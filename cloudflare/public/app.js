@@ -1155,7 +1155,7 @@
       top.lastChild.appendChild(refresh);
       if (anim) animateSwap(top.lastChild, '');
       clear(body);
-      var bcc2 = boardControlCard(); if (bcc2) body.appendChild(bcc2); body.appendChild(jongryeAdminCard()); body.appendChild(remoteCard()); body.appendChild(cleanLogCard()); body.appendChild(outLogCard());   // 전자칠판 띄우기는 맨 위
+      var bcc2 = boardControlCard(); if (bcc2) body.appendChild(bcc2); body.appendChild(jongryeAdminCard()); body.appendChild(classroomAlertCard()); body.appendChild(remoteCard()); body.appendChild(cleanLogCard()); body.appendChild(outLogCard());   // 전자칠판 띄우기는 맨 위
       var pnow = h('button', { class: 'btn out', type: 'button', text: '📣 지금 알림장 푸시 보내기 (테스트·재발송)' });
       pnow.addEventListener('click', function () { if (!confirm('알림을 켠 모든 학생에게 지금 오늘의 알림장을 보낼까요?')) return; pnow.disabled = true; aApi('push-now', {}).then(function (j) { pnow.disabled = false; alert(j._ok ? '보냄 ' + j.sent + '건 · 실패 ' + j.failed + '건 · 만료 정리 ' + j.gone + '건 · 건너뜀(보낼 내용 없음) ' + j.skipped + '명' : '실행하지 못했어요.'); }); });
       var reqOn = DATA.pushRequired !== false, reqSw = h('button', { class: 'sw' + (reqOn ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': reqOn ? 'true' : 'false', 'aria-label': '알림 필수' }, [h('i')]);
@@ -1216,7 +1216,7 @@
   function renderTeacher() {
     var p = document.getElementById('panel-teacher'); clear(p);
     p.appendChild(h('div', { class: 'greet' }, [h('div', { class: 'greet-hi', text: DATA.me.name + ' 선생님, 안녕하세요 👋' }), h('div', { class: 'greet-s', text: DATA.className + ' 교사 도구' })]));
-    var bcc = boardControlCard(); if (bcc) p.appendChild(bcc); p.appendChild(jongryeAdminCard()); p.appendChild(remoteCard()); p.appendChild(cleanLogCard()); p.appendChild(outLogCard());   // 수업 의견 보드(전자칠판) — 선생님 화면 맨 위
+    var bcc = boardControlCard(); if (bcc) p.appendChild(bcc); p.appendChild(jongryeAdminCard()); p.appendChild(classroomAlertCard()); p.appendChild(remoteCard()); p.appendChild(cleanLogCard()); p.appendChild(outLogCard());   // 수업 의견 보드(전자칠판) — 선생님 화면 맨 위
     p.appendChild(dailyCard());
     p.appendChild(msgComposer());
 
@@ -2777,6 +2777,198 @@
       kapi('state').then(function (j) { if (j.error) { status.textContent = '권한이 없어요'; return; } annSt.textContent = j.ann ? ((j.state && j.state.annSeen === j.ann.id) ? '📢 최근 방송: 칠판에 표시됨 ✓ — ' : '📢 최근 방송: 아직 칠판이 받지 못했어요 (꺼져 있으면 켜질 때 표시돼요) — ') + j.ann.text.slice(0, 40) : ''; status.textContent = j.online ? '🟢 전자칠판 연결됨' : '🔴 전자칠판이 꺼져 있거나 연결이 없어요 (전자칠판 계정으로 로그인된 화면이 켜져 있어야 해요)'; status.classList.toggle('off', !j.online); paintLive(j.online ? j.state : null); if (j.online && j.state && j.state.clean) { done = {}; Object.keys(j.state.clean).forEach(function (n) { if (j.state.clean[n]) done[n] = 1; }); paintClean(); } }).catch(function () {});
     }
     var iv = setInterval(refresh, 3500); refresh(); loadClean(); loadOut();
+    return box;
+  }
+
+  // 교실 알림 (학생 호출 · 게시 공지 · classroom-alert-cloud 외부 연동)
+  function classroomAlertCard() {
+    var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
+    function capi(path, body) {
+      return fetch('/api/ca/' + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: body === undefined ? { authorization: 'Bearer ' + tk() } : { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store'
+      }).then(function (r) { return r.json().then(function (j) { j._ok = r.ok; return j; }); });
+    }
+    function syncBoard() {
+      fetch('/api/kiosk/cmd', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'casync', args: {} }) }).catch(function () {});
+    }
+    var body = h('div', { class: 'card-b ca-card' }), box = h('div', { class: 'card' }, [head('CLASSROOM ALERT', '📢 교실 알림 (학생 호출 · 공지)'), body]);
+    var toast = h('div', { class: 'note-sm ca-toast', text: '' });
+    var extBox = h('div', { class: 'ca-ext' }), extOpen = false;
+    var mode = 'call', photoData = '', state = { calls: [], posts: [], extCalls: [], extPosts: [], ext: { connected: false } };
+
+    var tCall = h('button', { class: 'seg-b', type: 'button', 'aria-pressed': 'true', text: '📣 학생 호출' });
+    var tPost = h('button', { class: 'seg-b', type: 'button', 'aria-pressed': 'false', text: '📌 게시 공지' });
+    var seg = h('div', { class: 'seg' }, [tCall, tPost]);
+
+    // 학생 호출 폼
+    var callWrap = h('div', { class: 'ca-pane' });
+    var stuSel = h('select', { class: 'rc-in wide' }, [h('option', { value: '', text: '학생 명단에서 고르기 (선택)' })]);
+    var stuIn = h('input', { type: 'text', class: 'rc-in wide', maxlength: '30', placeholder: '학생 이름 직접 입력 (예: 김민수)' });
+    stuSel.addEventListener('change', function () { if (stuSel.value) stuIn.value = stuSel.value; });
+    fetch('/api/classmates', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      (j.students || []).forEach(function (st) { stuSel.appendChild(h('option', { value: st.name, text: st.n + ' ' + st.name })); });
+    }).catch(function () {});
+    var placeIn = h('input', { type: 'text', class: 'rc-in wide', maxlength: '30', placeholder: '호출 장소 (예: 교무실, 상담실, 보건실)' });
+    var teacherIn = h('input', { type: 'text', class: 'rc-in wide', maxlength: '30', value: (DATA.me && DATA.me.name) || '', placeholder: '선생님 성함' });
+    var alsoExt = h('input', { type: 'checkbox' }), alsoExtLbl = h('label', { class: 'ca-chk' }, [alsoExt, h('span', { text: '연결된 classroom-alert-cloud 학급에도 동시 전송' })]);
+    alsoExtLbl.hidden = true;
+    var callBtn = h('button', { class: 'btn pri', type: 'button', text: '📣 전자칠판에 호출 띄우기' });
+    callBtn.addEventListener('click', function () {
+      var student = stuIn.value.trim(), place = placeIn.value.trim(), teacher = teacherIn.value.trim() || (DATA.me && DATA.me.name) || '선생님';
+      if (!student || !place) { toast.textContent = '⚠ 학생 이름과 호출 장소를 모두 입력하세요'; return; }
+      callBtn.disabled = true; toast.textContent = '전송 중…';
+      capi('call', { student: student, place: place, teacher: teacher, alsoExternal: alsoExt.checked }).then(function (j) {
+        callBtn.disabled = false;
+        if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '보내지 못했어요'); return; }
+        state = j; stuIn.value = ''; stuSel.value = '';
+        toast.textContent = '✅ 전자칠판에 호출을 띄웠어요' + (alsoExt.checked ? (j.extSent ? ' (외부 서버 전송 완료)' : ' (외부 서버 전송 실패)') : '');
+        syncBoard(); paintList();
+      }).catch(function () { callBtn.disabled = false; toast.textContent = '⚠ 연결 오류'; });
+    });
+    callWrap.appendChild(h('div', { class: 'rc-row' }, [stuSel, stuIn, placeIn, teacherIn]));
+    callWrap.appendChild(alsoExtLbl);
+    callWrap.appendChild(h('div', { class: 'ca-actions' }, [callBtn]));
+
+    // 게시 공지 폼
+    var postWrap = h('div', { class: 'ca-pane' }); postWrap.hidden = true;
+    var pTitle = h('input', { type: 'text', class: 'rc-in wide', maxlength: '80', placeholder: '공지 제목 (예: 5교시 강당 집합 안내)' });
+    var pBody = h('textarea', { class: 'rc-in wide ca-ta', maxlength: '1000', placeholder: '자세한 내용 (선택)' });
+    var pLink = h('input', { type: 'text', class: 'rc-in wide', maxlength: '300', placeholder: '안내 링크 URL (입력 시 전자칠판에 QR코드 생성)' });
+    var pExp = h('select', { class: 'rc-in wide' }, [
+      h('option', { value: '3600', text: '1시간 동안 표시' }),
+      h('option', { value: '10800', text: '3시간 동안 표시' }),
+      h('option', { value: '43200', text: '오늘(12시간) 표시' }),
+      h('option', { value: '86400', text: '내일까지(24시간) 표시' }),
+      h('option', { value: '604800', text: '일주일 동안 표시' })
+    ]);
+    var pUrgent = h('input', { type: 'checkbox' }), pSound = h('input', { type: 'checkbox' }); pSound.checked = true;
+    var pFile = h('input', { type: 'file', accept: 'image/*' }), pPrev = h('img', { class: 'ca-prev' }), pClrImg = h('button', { class: 'btn out rc-b', type: 'button', text: '사진 지우기' });
+    pPrev.hidden = true; pClrImg.hidden = true;
+    pClrImg.addEventListener('click', function () { photoData = ''; pFile.value = ''; pPrev.hidden = true; pClrImg.hidden = true; });
+    pFile.addEventListener('change', function () {
+      var f = pFile.files && pFile.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var max = 960, sc = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          photoData = cv.toDataURL('image/jpeg', 0.78);
+          if (photoData.length > 440000) photoData = cv.toDataURL('image/jpeg', 0.55);
+          pPrev.src = photoData; pPrev.hidden = false; pClrImg.hidden = false;
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    });
+    var postBtn = h('button', { class: 'btn pri', type: 'button', text: '📌 전자칠판에 공지 올리기' });
+    postBtn.addEventListener('click', function () {
+      var title = pTitle.value.trim(); if (!title) { toast.textContent = '⚠ 공지 제목을 입력하세요'; return; }
+      postBtn.disabled = true; toast.textContent = '올리는 중…';
+      var expMs = Date.now() + (Number(pExp.value) || 3600) * 1000;
+      capi('post', { title: title, body: pBody.value.trim(), link: pLink.value.trim(), urgent: pUrgent.checked, sound: pSound.checked, expires: expMs, photo: photoData, author: (DATA.me && DATA.me.name) || '선생님' }).then(function (j) {
+        postBtn.disabled = false;
+        if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '올리지 못했어요'); return; }
+        state = j; pTitle.value = ''; pBody.value = ''; pLink.value = ''; photoData = ''; pFile.value = ''; pPrev.hidden = true; pClrImg.hidden = true;
+        toast.textContent = '✅ 전자칠판에 공지를 올렸어요'; syncBoard(); paintList();
+      }).catch(function () { postBtn.disabled = false; toast.textContent = '⚠ 연결 오류'; });
+    });
+    postWrap.appendChild(h('div', { class: 'rc-row' }, [pTitle, pBody, pLink, pExp]));
+    postWrap.appendChild(h('div', { class: 'ca-opts' }, [
+      h('label', { class: 'ca-chk' }, [pUrgent, h('span', { text: '긴급 공지' })]),
+      h('label', { class: 'ca-chk' }, [pSound, h('span', { text: '알림음 울리기' })])
+    ]));
+    postWrap.appendChild(h('div', { class: 'rc-row' }, [pFile, pClrImg, pPrev]));
+    postWrap.appendChild(h('div', { class: 'ca-actions' }, [postBtn]));
+
+    function setTab(m) {
+      mode = m; callWrap.hidden = m !== 'call'; postWrap.hidden = m !== 'post';
+      tCall.setAttribute('aria-pressed', m === 'call' ? 'true' : 'false');
+      tPost.setAttribute('aria-pressed', m === 'post' ? 'true' : 'false');
+    }
+    tCall.addEventListener('click', function () { setTab('call'); });
+    tPost.addEventListener('click', function () { setTab('post'); });
+
+    var listBox = h('div', { class: 'ca-list' });
+    function paintExt() {
+      clear(extBox);
+      var ex = state.ext || {};
+      alsoExtLbl.hidden = !ex.connected;
+      if (ex.connected) {
+        var row = h('div', { class: 'ca-ext-row' }, [
+          h('span', { class: 'ca-ext-st', text: '🟢 외부 classroom-alert 연동: ' + (ex.className || '학급') + ' (' + ex.username + ')' + (ex.error ? ' · ⚠ ' + ex.error : '') })
+        ]);
+        var sel = h('select', { class: 'rc-in' });
+        (ex.classes || []).forEach(function (c) { var op = h('option', { value: String(c.id), text: c.name }); if (c.id === ex.classId) op.selected = true; sel.appendChild(op); });
+        sel.addEventListener('change', function () {
+          capi('ext', { action: 'class', classId: Number(sel.value) }).then(function (j) { if (j._ok) { state = j; paintExt(); paintList(); syncBoard(); toast.textContent = '✅ 외부 수신 반 변경됨'; } });
+        });
+        var dis = h('button', { class: 'btn out rc-b', type: 'button', text: '연결 해제' });
+        dis.addEventListener('click', function () {
+          if (!confirm('외부 classroom-alert-cloud 연동을 해제할까요?')) return;
+          capi('ext', { action: 'disconnect' }).then(function (j) { if (j._ok) { state = j; paintExt(); paintList(); syncBoard(); } });
+        });
+        row.appendChild(sel); row.appendChild(dis); extBox.appendChild(row);
+      } else {
+        var hdr = h('div', { class: 'ca-ext-row' }, [
+          h('span', { class: 'note-sm', text: '외부 classroom-alert-cloud 서버와 연동하면 다른 선생님이 보낸 호출·공지도 2-6 전자칠판에 바로 뜹니다.' }),
+          h('button', { class: 'btn out rc-b', type: 'button', text: extOpen ? '접기' : '🔗 외부 서버 연결' })
+        ]);
+        hdr.lastChild.addEventListener('click', function () { extOpen = !extOpen; paintExt(); });
+        extBox.appendChild(hdr);
+        if (extOpen) {
+          var uIn = h('input', { type: 'text', class: 'rc-in', placeholder: '아이디 (예: 김민수)' });
+          var pwIn = h('input', { type: 'password', class: 'rc-in', placeholder: '비밀번호' });
+          var go = h('button', { class: 'btn pri rc-b', type: 'button', text: '연결하기' });
+          go.addEventListener('click', function () {
+            go.disabled = true;
+            capi('ext', { action: 'connect', username: uIn.value.trim(), password: pwIn.value }).then(function (j) {
+              go.disabled = false;
+              if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '연결 실패'); return; }
+              state = j; extOpen = false; paintExt(); paintList(); syncBoard(); toast.textContent = '✅ 외부 classroom-alert 서버와 연결됐어요';
+            }).catch(function () { go.disabled = false; toast.textContent = '⚠ 연결 오류'; });
+          });
+          extBox.appendChild(h('div', { class: 'rc-row ca-ext-form' }, [uIn, pwIn, go]));
+        }
+      }
+    }
+    function paintList() {
+      clear(listBox);
+      var allCalls = [].concat(state.calls || [], state.extCalls || []);
+      var allPosts = [].concat(state.posts || [], state.extPosts || []);
+      if (!allCalls.length && !allPosts.length) { listBox.appendChild(h('div', { class: 'note-sm', text: '최근 보낸 호출이나 게시 공지가 없어요' })); return; }
+      allPosts.forEach(function (p) {
+        var r = h('div', { class: 'rc-orow ca-item' });
+        r.appendChild(h('span', { text: (p.urgent ? '🚨 [긴급 공지] ' : '📌 [공지] ') + p.title + (p.ext ? ' (외부)' : '') }));
+        if (!p.ext) {
+          var del = h('button', { class: 'btn out rc-b', type: 'button', text: '내리기' });
+          del.addEventListener('click', function () { capi('post', { action: 'remove', id: p.id }).then(function (j) { if (j._ok) { state = j; paintList(); syncBoard(); } }); });
+          r.appendChild(del);
+        }
+        listBox.appendChild(r);
+      });
+      allCalls.slice(0, 10).forEach(function (c) {
+        var st = c.cancelled ? '취소됨' : c.acked ? '칠판 확인함' : c.ext ? '외부 수신' : '전송됨';
+        var r = h('div', { class: 'rc-orow ca-item' });
+        r.appendChild(h('span', { text: '📣 ' + c.body.replace(/\n/g, ' ') + ' · [' + st + ']' }));
+        if (!c.ext && !c.cancelled && !c.acked) {
+          var can = h('button', { class: 'btn out rc-b', type: 'button', text: '취소' });
+          can.addEventListener('click', function () { capi('call', { action: 'cancel', id: c.id }).then(function (j) { if (j._ok) { state = j; paintList(); syncBoard(); } }); });
+          r.appendChild(can);
+        }
+        listBox.appendChild(r);
+      });
+    }
+    function loadCA() {
+      if (!document.body.contains(box)) { clearInterval(caIv); return; }
+      capi('state?sync=1').then(function (j) { if (j && j._ok) { state = j; paintExt(); paintList(); } }).catch(function () {});
+    }
+    body.appendChild(extBox); body.appendChild(seg); body.appendChild(callWrap); body.appendChild(postWrap); body.appendChild(toast);
+    body.appendChild(h('b', { class: 'rc-h', text: '최근 호출 · 게시 공지' })); body.appendChild(listBox);
+    var caIv = setInterval(loadCA, 6000); loadCA();
     return box;
   }
 

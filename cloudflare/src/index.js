@@ -322,6 +322,153 @@ export class Board {
       const log = await this.state.storage.get('clean:' + b.date);
       return out({ ok: true, log: log || null });
     }
+    // ---- 교실 알림 (자체 학생 호출·게시 공지 + 외부 classroom-alert-cloud 웹 연동) ----
+    if (b.op && b.op.startsWith('ca_')) {
+      if (!this.ca) this.ca = (await this.state.storage.get('ca')) || { seq: 0, calls: [], posts: [], ext: null };
+      if (!this.extCalls) this.extCalls = [];
+      if (!this.extPosts) this.extPosts = [];
+      if (!this.extAcked) this.extAcked = {};
+      const ca = this.ca, now = Date.now(), isTeacher = !!(me.admin || me.role === 'teacher');
+      const prune = () => {
+        ca.calls = (ca.calls || []).filter((c) => now - c.created < 86400e3).slice(-40);
+        ca.posts = (ca.posts || []).filter((p) => !p.expires || p.expires > now).slice(-20);
+      };
+      const extSync = async (force) => {
+        if (!ca.ext || !ca.ext.cookie || !ca.ext.classId) return;
+        if (!force && now - (this.extLastFetch || 0) < 4000) return;
+        this.extLastFetch = now;
+        try {
+          const r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          if (r.status === 401) { ca.ext.error = '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
+          if (!r.ok) { ca.ext.error = '연결 오류 (' + r.status + ')'; return; }
+          const v = await r.json();
+          ca.ext.error = ''; ca.ext.lastSync = now;
+          this.extCalls = (v.messages || []).filter((m) => !m.cancelled && !m.acked && m.body).map((m) => ({
+            id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
+            body: m.body, created: m.created || now, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
+          }));
+          this.extPosts = (v.posts || []).filter((p) => !p.expires || p.expires > now).map((p) => ({
+            id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
+            author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
+            expires: p.expires || (now + 3600e3), link: p.link || '',
+            photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
+            created: p.created || now
+          }));
+        } catch { ca.ext.error = '외부 서버 연결 지연'; }
+      };
+      const caView = () => ({
+        calls: ca.calls, posts: ca.posts,
+        extCalls: this.extCalls, extPosts: this.extPosts,
+        ext: ca.ext ? {
+          connected: true, username: ca.ext.username, userName: ca.ext.userName,
+          classId: ca.ext.classId, className: ca.ext.className, classes: ca.ext.classes || [],
+          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || ''
+        } : { connected: false }
+      });
+      prune();
+      if (b.op === 'ca_state') {
+        if (!power) return out({ error: 'forbidden' }, 403);
+        if (b.sync) await extSync(!!b.force);
+        return out(caView());
+      }
+      if (b.op === 'ca_call') {
+        if (!power) return out({ error: 'forbidden' }, 403);
+        if (b.action === 'ack') {
+          const idStr = String(b.id || '');
+          if (idStr.startsWith('ext-m-')) { this.extAcked['m:' + idStr.slice(6)] = now; this.extCalls = this.extCalls.map((c) => c.id === idStr ? { ...c, acked: now } : c); return out(caView()); }
+          const c = ca.calls.find((x) => x.id === b.id); if (c && !c.acked) { c.acked = now; ca.seq++; await this.state.storage.put('ca', ca); }
+          return out(caView());
+        }
+        if (!isTeacher) return out({ error: 'forbidden' }, 403);
+        if (b.action === 'cancel') {
+          const c = ca.calls.find((x) => x.id === b.id); if (c && !c.cancelled) { c.cancelled = now; ca.seq++; await this.state.storage.put('ca', ca); }
+          return out(caView());
+        }
+        const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+        const student = str(b.student, 30), place = str(b.place, 30), teacher = str(b.teacher, 30) || me.name;
+        if (!student || !place) return out({ error: 'missing_fields' }, 400);
+        const body = `${student} 학생,\n${place}의 ${teacher} 선생님에게 오세요!`;
+        ca.seq++;
+        ca.calls.unshift({ id: ca.seq, student, place, teacher_name: teacher, body, created: now, acked: 0, cancelled: 0, by: me.n });
+        prune(); await this.state.storage.put('ca', ca);
+        let extSent = null;
+        if (b.alsoExternal && ca.ext && ca.ext.cookie && ca.ext.classId) {
+          try {
+            const er = await fetch(`${ca.ext.base}/api/messages`, {
+              method: 'POST', headers: { cookie: ca.ext.cookie, 'content-type': 'application/json' },
+              body: JSON.stringify({ targets: [ca.ext.classId], body })
+            });
+            extSent = er.ok;
+          } catch { extSent = false; }
+        }
+        return out({ ...caView(), extSent });
+      }
+      if (b.op === 'ca_post') {
+        if (!isTeacher) return out({ error: 'forbidden' }, 403);
+        if (b.action === 'remove') {
+          ca.posts = ca.posts.filter((p) => p.id !== b.id); ca.seq++;
+          await this.state.storage.put('ca', ca); return out(caView());
+        }
+        const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+        const title = str(b.title, 80), body = str(b.body, 1000), author = str(b.author, 30) || me.name;
+        if (!title) return out({ error: 'title' }, 400);
+        let link = str(b.link, 300);
+        if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+        try { if (link) new URL(link); } catch { return out({ error: 'bad_link' }, 400); }
+        const photo = typeof b.photo === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo) && b.photo.length <= 450000 ? b.photo : '';
+        const expMs = Math.max(now + 300e3, Math.min(now + 14 * 86400e3, Number(b.expires) || (now + 3600e3)));
+        ca.seq++;
+        const post = { id: ca.seq, title, body, author, urgent: !!b.urgent, sound: b.sound !== false, expires: expMs, link, photo_url: photo, created: now };
+        ca.posts.unshift(post); prune(); await this.state.storage.put('ca', ca);
+        return out(caView());
+      }
+      if (b.op === 'ca_ext') {
+        if (!isTeacher) return out({ error: 'forbidden' }, 403);
+        const base = 'https://classroom-alert-school-7b83d2.classroom-alert-cloud.workers.dev';
+        if (b.action === 'disconnect') {
+          ca.ext = null; this.extCalls = []; this.extPosts = [];
+          await this.state.storage.put('ca', ca); return out(caView());
+        }
+        if (b.action === 'class') {
+          if (!ca.ext) return out({ error: 'not_connected' }, 400);
+          const cid = Number(b.classId), cls = (ca.ext.classes || []).find((x) => x.id === cid);
+          if (!cls) return out({ error: 'bad_class' }, 400);
+          ca.ext.classId = cls.id; ca.ext.className = cls.name; this.extCalls = []; this.extPosts = [];
+          await extSync(true); await this.state.storage.put('ca', ca); return out(caView());
+        }
+        if (b.action === 'connect') {
+          const username = String(b.username || '').trim(), password = String(b.password || '');
+          if (!username || !password) return out({ error: '아이디와 비밀번호를 입력하세요' }, 400);
+          try {
+            const lr = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) });
+            const lj = await lr.json().catch(() => ({}));
+            if (!lr.ok) return out({ error: lj.error || '외부 서버 로그인 실패' }, lr.status);
+            const rawCookie = lr.headers.get('set-cookie') || '';
+            const cookie = rawCookie.split(';')[0].trim();
+            if (!cookie) return out({ error: '세션 쿠키를 받지 못했어요' }, 502);
+            const mr = await fetch(`${base}/api/me`, { headers: { cookie } });
+            const mj = await mr.json().catch(() => null);
+            if (!mr.ok || !mj || !mj.classes) return out({ error: '학급 목록을 불러오지 못했어요' }, 502);
+            const defCls = mj.classes.find((c) => c.id === mj.user.homeroom) || mj.classes.find((c) => /2학년\s*6반/.test(c.name)) || mj.classes[0];
+            ca.ext = { base, cookie, username, userName: mj.user.name || username, classId: defCls ? defCls.id : 0, className: defCls ? defCls.name : '', classes: mj.classes, lastSync: 0, error: '' };
+            this.extCalls = []; this.extPosts = [];
+            await extSync(true); await this.state.storage.put('ca', ca);
+            return out(caView());
+          } catch { return out({ error: '외부 서버에 연결하지 못했어요' }, 502); }
+        }
+        return out({ error: 'bad' }, 400);
+      }
+      if (b.op === 'ca_ext_photo') {
+        if (!power || !ca.ext || !ca.ext.cookie) return new Response('not_found', { status: 404 });
+        const path = String(b.path || '');
+        if (!path.startsWith('/api/')) return new Response('bad', { status: 400 });
+        try {
+          const pr = await fetch(ca.ext.base + path, { headers: { cookie: ca.ext.cookie } });
+          if (!pr.ok) return new Response('upstream', { status: pr.status });
+          return new Response(pr.body, { status: 200, headers: { 'content-type': pr.headers.get('content-type') || 'image/jpeg', 'cache-control': 'private, max-age=300' } });
+        } catch { return new Response('error', { status: 502 }); }
+      }
+    }
     return out({ error: 'bad' }, 400);
   }
 }
@@ -639,17 +786,29 @@ export default {
       await env.CLASS_KV.put('pins:' + tok.w, JSON.stringify(pins));
       return json({ ok: true, pins });
     }
-    if ((url.pathname.startsWith('/api/board/') || url.pathname.startsWith('/api/kiosk/')) && env.BOARD) {   // 수업 의견 보드: 로그인한 누구나 보고 올리고, 교사·관리자만 조작
+    if ((url.pathname.startsWith('/api/board/') || url.pathname.startsWith('/api/kiosk/') || url.pathname.startsWith('/api/ca/')) && env.BOARD) {   // 수업 의견 보드 · 전자칠판 리모컨 · 교실 알림
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
       const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
       if (!me0) return json({ error: 'unauthorized' }, 401);
+      const meObj = { n: me0.n, name: me0.name, role: me0.role === 'teacher' ? 'teacher' : me0.role === 'board' ? 'board' : 'student', admin: !!me0.admin };
+      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      if (url.pathname.startsWith('/api/ca/')) {
+        const sub = url.pathname.slice('/api/ca/'.length);
+        if (sub === 'ext-photo' && request.method === 'GET') {
+          return stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'ca_ext_photo', path: url.searchParams.get('path') || '', me: meObj }) });
+        }
+        const allowed = { state: 'GET', call: 'POST', post: 'POST', ext: 'POST' };
+        if (!allowed[sub] || request.method !== allowed[sub]) return json({ error: 'not_found' }, 404);
+        const body = request.method === 'POST' ? await request.json().catch(() => ({})) : { sync: url.searchParams.get('sync') === '1', force: url.searchParams.get('force') === '1' };
+        const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ ...body, op: 'ca_' + sub, me: meObj }) });
+        return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+      }
       const isK = url.pathname.startsWith('/api/kiosk/'), act = isK ? 'k' + url.pathname.slice('/api/kiosk/'.length) : url.pathname.slice('/api/board/'.length), body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
       if (!(isK ? ['kcmd', 'kpoll', 'kstate'] : ['state', 'post', 'ctl']).includes(act)) return json({ error: 'not_found' }, 404);
       if (isK && request.method !== 'POST') return json({ error: 'not_found' }, 404);
-      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
-      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ ...body, op: act, me: { n: me0.n, name: me0.name, role: me0.role === 'teacher' ? 'teacher' : me0.role === 'board' ? 'board' : 'student', admin: !!me0.admin } }) });
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ ...body, op: act, me: meObj }) });
       return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/api/push/key' && request.method === 'GET') return json({ key: env.VAPID_PUBLIC || '' });

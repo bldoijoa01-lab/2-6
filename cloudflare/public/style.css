@@ -1407,6 +1407,35 @@ body.kiosk{overflow:hidden}
 .ks-alert-x{border:0; border-radius:999px; padding:.5em 1em; font:inherit; font-weight:800; background:rgba(0,0,0,.28); color:#fff; cursor:pointer}
 @keyframes ksAl{from{transform:translateY(-100%)} to{transform:none}}
 
+/* 교실 알림 전체 화면 오버레이 (classroom-alert 통합) */
+.ks-cabadge{cursor:pointer; background:var(--k-accent-soft); color:var(--k-accent); border-color:transparent; font-weight:800}
+.ks-cabadge::before{background:var(--k-accent)}
+.ks-cabadge.hot{background:var(--k-rose); color:#fff; animation:ksBlink 1.4s ease-in-out infinite}
+.ks-cabadge.hot::before{background:#fff}
+.ks-ca-ov{position:fixed; inset:0; z-index:450; display:flex; align-items:center; justify-content:center; padding:clamp(18px,3vw,42px); background:rgba(6,8,24,.78); backdrop-filter:blur(20px) saturate(160%); -webkit-backdrop-filter:blur(20px) saturate(160%); animation:ksFadeIn .26s ease}
+.ks-ca-card{width:min(1160px,96vw); max-height:92vh; display:flex; flex-direction:column; gap:1.2em; padding:clamp(22px,3vw,40px); border-radius:1.6em; background:var(--k-surface); backdrop-filter:blur(28px) saturate(185%); -webkit-backdrop-filter:blur(28px) saturate(185%); border:1.5px solid var(--k-line-strong); box-shadow:0 30px 90px rgba(0,0,0,.55),inset 0 1.5px 0 rgba(255,255,255,.26); color:var(--k-ink); animation:ksModalIn .38s var(--k-ease) both; overflow:hidden}
+.ks-ca-card.call{border-color:rgba(122,162,255,.65); box-shadow:0 30px 90px rgba(32,64,180,.42),inset 0 1.5px 0 rgba(255,255,255,.30)}
+.ks-ca-card.urgent{border-color:rgba(255,100,145,.82); box-shadow:0 30px 90px rgba(200,32,80,.45),inset 0 1.5px 0 rgba(255,180,200,.35)}
+.ks-ca-top{display:flex; justify-content:space-between; align-items:center; gap:1em; flex-wrap:wrap; padding-bottom:.85em; border-bottom:1px solid var(--k-line)}
+.ks-ca-badges{display:flex; align-items:center; gap:.6em; flex-wrap:wrap}
+.ks-ca-badge{padding:.34em .95em; border-radius:999px; background:var(--k-accent-soft); color:var(--k-accent); font-weight:800; font-size:1.05em}
+.ks-ca-badge.call{background:linear-gradient(135deg,#4F7CFF,#7B6AF0); color:#fff}
+.ks-ca-badge.urgent{background:var(--k-rose); color:#fff}
+.ks-ca-ext{padding:.28em .75em; border-radius:999px; background:var(--k-row); border:1px solid var(--k-line); color:var(--k-sub); font-size:.9em; font-weight:700}
+.ks-ca-nav{display:flex; align-items:center; gap:.6em; margin-left:auto}
+.ks-ca-cnt{font-weight:800; font-size:1.1em; color:var(--k-sub); padding:0 .4em; font-variant-numeric:tabular-nums}
+.ks-ca-body{flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:1em; padding:.4em 0}
+.ks-ca-calltxt{font-size:clamp(32px,4.4vw,68px); font-weight:900; line-height:1.25; letter-spacing:-.03em; white-space:pre-line; text-align:center; padding:.6em .2em; color:var(--k-ink); word-break:keep-all}
+.ks-ca-title{font-size:clamp(28px,3.6vw,54px); font-weight:900; line-height:1.2; letter-spacing:-.03em; color:var(--k-ink); word-break:keep-all}
+.ks-ca-meta{font-size:1.15em; font-weight:700; color:var(--k-sub); text-align:center}
+.ks-ca-title + .ks-ca-meta{text-align:left}
+.ks-ca-text{font-size:clamp(18px,1.9vw,30px); line-height:1.55; font-weight:600; color:var(--k-ink); white-space:pre-wrap; word-break:keep-all; padding:.85em 1.05em; border-radius:1em; background:var(--k-row); border:1px solid var(--k-line)}
+.ks-ca-media{display:flex; gap:1.4em; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:.4em}
+.ks-ca-photo{max-width:min(640px,80vw); max-height:42vh; border-radius:1em; object-fit:contain; border:1px solid var(--k-line-strong); box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.ks-ca-qr{display:flex; flex-direction:column; align-items:center; gap:.45em; padding:1em 1.2em; border-radius:1em; background:var(--k-row); border:1px solid var(--k-line); text-align:center}
+.ks-ca-qr img{width:170px; height:170px; border-radius:.6em; background:#fff; padding:8px}
+.ks-ca-qr b{font-size:1.05em; color:var(--k-ink)} .ks-ca-qr small{font-size:.88em; color:var(--k-sub)}
+
 @media (max-width:1100px){ .ks-today,.ks-today:not(:has(.ks-e)){grid-template-columns:1fr 1fr; grid-template-areas:"a a" "b c" "d e"} }
 @media (max-width:900px){ .ks-jcols,.ks-study{grid-template-columns:1fr} .ks-suml{columns:1} .ks-sgrid{gap:1em} .ks-sdesk{min-width:4em; font-size:1em} }
 @media (max-width:720px){ .ks-today,.ks-today:not(:has(.ks-e)){grid-template-columns:1fr; grid-template-areas:"a" "b" "c" "d" "e"} .ks-clock{font-size:2.6em} .ks-head{flex-direction:column; align-items:flex-start} }
@@ -1448,6 +1477,20 @@ body.kiosk{overflow:hidden}
 .rc-in{width:4.2em; padding:.5em; border-radius:.6em; border:1px solid rgba(128,128,128,.4); background:transparent; color:inherit; font:inherit} .rc-in.wide{width:100%; flex:1 1 14em}
 .rc-live{font-size:.92em; line-height:1.6; padding:.6em .8em; border-radius:.7em; background:rgba(128,128,128,.12)} .rc-seat div{white-space:pre-wrap}
 .rc-card .rc-b{display:inline-flex; width:auto !important; min-width:0; flex:0 0 auto; justify-content:center; margin:0; padding:.55em .9em; font-size:.95em}
+.ca-card{display:flex; flex-direction:column; gap:10px}
+.ca-ext{padding:10px 12px; border-radius:14px; background:var(--gray-t); display:flex; flex-direction:column; gap:8px}
+.ca-ext-row{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.ca-ext-st{font-size:13px; font-weight:800}
+.ca-ext-form{margin-top:4px}
+.ca-pane{display:flex; flex-direction:column; gap:8px}
+.ca-ta{min-height:80px; resize:vertical}
+.ca-opts{display:flex; gap:14px; flex-wrap:wrap; align-items:center}
+.ca-chk{display:inline-flex; align-items:center; gap:6px; font-size:13.5px; font-weight:700; cursor:pointer}
+.ca-actions{display:flex; gap:8px; flex-wrap:wrap}
+.ca-prev{max-width:140px; max-height:90px; border-radius:10px; object-fit:cover; border:1px solid var(--line)}
+.ca-list{display:flex; flex-direction:column; gap:6px}
+.ca-item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:12px; background:var(--gray-t); font-size:13.5px; font-weight:600}
+.ca-toast{min-height:18px; font-weight:700}
 .updbar{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:700; border:0; border-radius:999px; padding:12px 20px; font:inherit; font-weight:800; background:#2F6BFF; color:#fff; box-shadow:0 10px 30px rgba(0,0,0,.35); cursor:pointer}
 
 /* ===== 미니게임 ===== */
