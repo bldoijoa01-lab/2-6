@@ -1625,3 +1625,8 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .fg-wbar{position:absolute; left:50%; bottom:8px; transform:translateX(-50%); display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94vw; z-index:3}
 .fg-wb{border:1px solid rgba(255,255,255,.35); background:rgba(10,14,40,.72); color:#fff; border-radius:12px; padding:7px 12px; font:inherit; font-weight:800; font-size:14px; cursor:pointer; touch-action:manipulation}
 .fg-wb.on{background:#FFE08A; color:#2b1f00; border-color:#FFE08A} .fg-wb:disabled{opacity:.35; cursor:default} .fg-wb.sh{border-color:rgba(120,220,255,.7)}
+
+.fg-modes{position:absolute; inset:0; z-index:6; display:flex; align-items:center; justify-content:center; background:rgba(5,7,26,.72)}
+.fg-modec{background:#141a45; border:1px solid rgba(255,255,255,.3); border-radius:24px; padding:22px 24px; width:min(640px,94vw); color:#fff; text-align:center} .fg-modec h2{margin:0 0 14px; font-size:24px}
+.fg-moder{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px}
+.fg-modeb{display:flex; flex-direction:column; gap:2px; align-items:center; padding:14px 8px; border-radius:16px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font:inherit; cursor:pointer} .fg-modeb b{font-size:17px} .fg-modeb small{opacity:.75} .fg-modeb.on{background:#FFE08A; color:#2b1f00; border-color:#FFE08A}
