@@ -946,7 +946,7 @@
         if (d < blastR) {
           if (t.hp <= 0) return;
           if (wp.heal) { if (ti % 2 === owner % 2) { var hv = Math.min(wp.heal, 100 - t.hp); t.hp += hv; t.hit = { v: hv, t: 1.35, direct: false, heal: true }; } return; }
-          var dm = Math.round(Math.max(wp.dmg === 0.25 ? 3 : 5, 48 * (1 - d / blastR) * (wp.dmg != null ? wp.dmg : 1) * sm));
+          var dm = Math.min(55, Math.round(Math.max(wp.dmg === 0.25 ? 3 : 5, 48 * (1 - d / blastR) * (wp.dmg != null ? wp.dmg : 1) * sm)));   // 한 번에 최대 55 (한 방에 끝나지 않게)
           if (t.shield) { dm = Math.max(1, Math.round(dm * 0.5)); t.shield = 0; }
           t.hp = Math.max(0, t.hp - dm); hitAny = true;
           t.hit = { v: dm, t: 1.35, direct: d < 28, mul: sm };
@@ -1015,7 +1015,7 @@
         }
       }
       if (!best) best = { a: dir > 0 ? 50 : 130, p: 0.7 };
-      var sa = lv === 1 ? 8 : lv === 2 ? 3.5 : 1, sp = lv === 1 ? 0.16 : lv === 2 ? 0.06 : 0.02;
+      var sa = lv === 1 ? 11 : lv === 2 ? 5.5 : 1.6, sp = lv === 1 ? 0.22 : lv === 2 ? 0.1 : 0.03;
       var plan = { a: clamp(best.a + (Math.random() * 2 - 1) * sa, 3, 177), p: clamp(best.p * (1 + (Math.random() * 2 - 1) * sp), 0.15, 1), w: 'n', shield: false };
       if (lv >= 2 && (t.ammo.big || 0) > 0 && Math.random() < 0.4) plan.w = 'big'; else if (lv >= 3 && (t.ammo.tri || 0) > 0 && Math.random() < 0.3) plan.w = 'tri';
       if (lv >= 3 && t.hp < 40 && t.shieldLeft > 0 && !t.shield && Math.random() < 0.4) plan.shield = true;
