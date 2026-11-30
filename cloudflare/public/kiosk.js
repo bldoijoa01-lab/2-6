@@ -68,7 +68,8 @@
 
   function start(data) {
     var D = data, mode = 'today', timers = [], root = el('div', 'ks-root'), head = el('div', 'ks-head'), main = el('div', 'ks-main'), dock = el('div', 'ks-dock');
-    var clockEl = el('div', 'ks-clock'), dateEl = el('div', 'ks-date'), periodEl = el('div', 'ks-period'), suEl = el('div', 'ks-period ks-sucd'), examEl = el('div', 'ks-period ks-examcd');
+    var clockEl = el('div', 'ks-clock'), dateEl = el('div', 'ks-date'), periodEl = el('div', 'ks-period'), caBadgeEl = el('button', 'ks-period ks-cabadge'), suEl = el('div', 'ks-period ks-sucd'), examEl = el('div', 'ks-period ks-examcd');
+    caBadgeEl.type = 'button'; caBadgeEl.style.display = 'none';
     var hl = el('div', 'ks-hl'), hmeta = el('div', 'ks-hmeta'), dateline = el('div', 'ks-dateline');
     dateline.appendChild(el('span', 'ks-classbadge', D.className || '2-6'));
     dateline.appendChild(dateEl);
@@ -78,7 +79,7 @@
     hl.appendChild(el('div', 'ks-hdiv'));
     hl.appendChild(hmeta);
     var hr = el('div', 'ks-hr'), prow = el('div', 'ks-prow');
-    prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
+    prow.appendChild(caBadgeEl); prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
     var atmo = el('div', 'ks-atmo'); atmo.setAttribute('aria-hidden', 'true');
     atmo.appendChild(el('div', 'ks-orb ks-orb-a'));
     atmo.appendChild(el('div', 'ks-orb ks-orb-b'));
@@ -1021,9 +1022,10 @@
       var apr = el('div', 'ks-row left'); apr.appendChild(ap); apr.appendChild(el('span', 'ks-note', (/; wv\)/.test(navigator.userAgent) ? '지금 앱으로 실행 중이에요 · ' : '') + '주소로 직접 받으려면 ' + location.host + '/app')); card.appendChild(apr);
       var fs = el('button', 'ks-btn', '전체화면'); fs.type = 'button'; fs.addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); });
       var wl = el('div', 'ks-note', wakeLock ? '화면이 꺼지지 않게 유지 중이에요' : '이 브라우저는 화면 꺼짐 방지를 지원하지 않거나 아직 켜지지 않았어요');
+      var caNote = el('div', 'ks-note', caExtInfo && caExtInfo.connected ? ('교실 알림 외부 연동: ' + (caExtInfo.className || '') + ' (' + caExtInfo.username + ')' + (caExtInfo.error ? ' · ' + caExtInfo.error : '')) : '교실 알림 외부 연동: 미연결 (교사 도구에서 설정)');
       var out = el('button', 'ks-btn danger', '로그아웃'); out.type = 'button'; out.addEventListener('click', function () { if (window.confirm('전자칠판 계정을 로그아웃할까요? 다시 로그인하려면 비밀번호가 필요해요.')) { store('tok26', null); store('gk26', null); location.hash = ''; location.reload(); } });
       var close = el('button', 'ks-btn', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); });
-      var row = el('div', 'ks-row'); row.appendChild(fs); row.appendChild(close); card.appendChild(wl); card.appendChild(row); card.appendChild(out);
+      var row = el('div', 'ks-row'); row.appendChild(fs); row.appendChild(close); card.appendChild(wl); card.appendChild(caNote); card.appendChild(row); card.appendChild(out);
       ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
     }
 
@@ -1115,9 +1117,125 @@
       else if (c.cmd === 'cleansync') { if (mode === 'clean') pullLog(); else api('GET').then(function (j) { if (j && j.logs) CL = j.logs[j.today] || {}; }).catch(function () {}); }
       else if (c.cmd === 'jongryesync') { if (dictOn || jrPending) return; JR = a.rec || null; D.jongrye = JR; if (mode === 'jongrye') paintJrNote(true); paintSum(); }
       else if (c.cmd === 'outsync') { if (outBox) pullOut(); }
+      else if (c.cmd === 'casync') { caPull(true); }
       else if (c.cmd === 'chime') chime();
       else if (c.cmd === 'reload') location.reload();
     }
+    // ---------- 교실 알림 (전체 화면 오버레이 팝업 · 학생 호출 & 게시 공지) ----------
+    var caItems = [], caIdx = 0, caOv = null, caSeen = {}, caDismissed = {}, caExtInfo = null, caPhotoUrl = null;
+    function callTone() {
+      try { var C = window.AudioContext || window.webkitAudioContext, a = new C(); [[784, 0], [1046, 0.2], [1318, 0.4]].forEach(function (n) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = n[0]; o.connect(g); g.connect(a.destination); var t = a.currentTime + n[1]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); o.start(t); o.stop(t + 0.75); }); } catch (e) {}
+    }
+    function caSig(it) { return it.t + ':' + it.id + ':' + (it.created || 0) + ':' + (it.title || '') + ':' + (it.body || ''); }
+    function closeCAOverlay() {
+      if (caPhotoUrl) { try { URL.revokeObjectURL(caPhotoUrl); } catch (e) {} caPhotoUrl = null; }
+      if (caOv) { caOv.remove(); caOv = null; }
+    }
+    function paintCABadge() {
+      if (!caItems.length) { caBadgeEl.style.display = 'none'; return; }
+      caBadgeEl.style.display = '';
+      var hasUrgent = caItems.some(function (x) { return x.t === 'call' || x.urgent; });
+      caBadgeEl.classList.toggle('hot', hasUrgent);
+      caBadgeEl.textContent = '교실 알림 ' + caItems.length + '건';
+    }
+    caBadgeEl.addEventListener('click', function () { if (caItems.length) { caIdx = 0; renderCAOverlay(); } });
+    function renderCAOverlay() {
+      if (!caItems.length) { closeCAOverlay(); return; }
+      if (caIdx >= caItems.length) caIdx = 0;
+      if (caIdx < 0) caIdx = caItems.length - 1;
+      var it = caItems[caIdx];
+      if (!caOv) { caOv = el('div', 'ks-ca-ov'); root.appendChild(caOv); }
+      if (caPhotoUrl) { try { URL.revokeObjectURL(caPhotoUrl); } catch (e) {} caPhotoUrl = null; }
+      clear(caOv);
+      var card = el('div', 'ks-ca-card' + (it.t === 'call' ? ' call' : it.urgent ? ' urgent' : ''));
+      var top = el('div', 'ks-ca-top');
+      var badges = el('div', 'ks-ca-badges');
+      badges.appendChild(el('span', 'ks-ca-badge' + (it.t === 'call' ? ' call' : it.urgent ? ' urgent' : ''), it.t === 'call' ? '학생 호출' : it.urgent ? '긴급 · 게시 공지' : '게시 공지'));
+      if (it.ext) badges.appendChild(el('span', 'ks-ca-ext', '외부 연동'));
+      top.appendChild(badges);
+      var nav = el('div', 'ks-ca-nav');
+      if (caItems.length > 1) {
+        var prev = el('button', 'ks-btn', '◀'); prev.type = 'button'; prev.addEventListener('click', function () { caIdx--; renderCAOverlay(); });
+        var cnt = el('span', 'ks-ca-cnt', (caIdx + 1) + ' / ' + caItems.length);
+        var next = el('button', 'ks-btn', '▶'); next.type = 'button'; next.addEventListener('click', function () { caIdx++; renderCAOverlay(); });
+        nav.appendChild(prev); nav.appendChild(cnt); nav.appendChild(next);
+      }
+      var act = el('button', 'ks-btn big', it.t === 'call' ? '확인 완료' : '잠시 닫기'); act.type = 'button';
+      act.addEventListener('click', function () {
+        if (it.t === 'call') {
+          caItems = caItems.filter(function (x) { return x.id !== it.id; });
+          paintCABadge();
+          fetch('/api/ca/call', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ack', id: it.id }) }).catch(function () {});
+          if (caItems.length) renderCAOverlay(); else closeCAOverlay();
+        } else {
+          caDismissed[caSig(it)] = 1;
+          closeCAOverlay();
+        }
+      });
+      nav.appendChild(act); top.appendChild(nav); card.appendChild(top);
+      var body = el('div', 'ks-ca-body');
+      if (it.t === 'call') {
+        body.appendChild(el('div', 'ks-ca-calltxt', it.body));
+        var cm = new Date(it.created + 9 * 3600e3);
+        body.appendChild(el('div', 'ks-ca-meta', (it.teacher_name || '선생님') + ' 선생님 · ' + pad(cm.getUTCHours()) + ':' + pad(cm.getUTCMinutes()) + ' 호출'));
+      } else {
+        body.appendChild(el('div', 'ks-ca-title', it.title));
+        var expD = new Date((it.expires || Date.now()) + 9 * 3600e3);
+        body.appendChild(el('div', 'ks-ca-meta', (it.author || '선생님') + ' · ' + (expD.getUTCMonth() + 1) + '/' + expD.getUTCDate() + ' ' + pad(expD.getUTCHours()) + ':' + pad(expD.getUTCMinutes()) + '까지'));
+        if (it.body) body.appendChild(el('div', 'ks-ca-text', it.body));
+        if (it.photo_url || it.link) {
+          var media = el('div', 'ks-ca-media');
+          if (it.photo_url) {
+            var img = el('img', 'ks-ca-photo'); img.alt = '공지 첨부 사진';
+            if (it.photo_url.indexOf('/api/') === 0) {
+              fetch(it.photo_url, { headers: { authorization: 'Bearer ' + tok() } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (!b || !img.isConnected) return; caPhotoUrl = URL.createObjectURL(b); img.src = caPhotoUrl; }).catch(function () {});
+            } else img.src = it.photo_url;
+            media.appendChild(img);
+          }
+          if (it.link) {
+            var qbox = el('div', 'ks-ca-qr');
+            var qimg = el('img'); qimg.alt = '안내 링크 QR'; qimg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(it.link);
+            qimg.addEventListener('error', function () { qimg.style.display = 'none'; });
+            qbox.appendChild(qimg);
+            var hostTxt = it.link; try { hostTxt = new URL(it.link).hostname; } catch (e) {}
+            qbox.appendChild(el('b', null, '휴대폰으로 QR 스캔'));
+            qbox.appendChild(el('small', null, hostTxt));
+            media.appendChild(qbox);
+          }
+          body.appendChild(media);
+        }
+      }
+      card.appendChild(body); caOv.appendChild(card);
+    }
+    var caBusy = false;
+    function caPull(force) {
+      if (caBusy) return; caBusy = true;
+      fetch('/api/ca/state?sync=1' + (force ? '&force=1' : ''), { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          caBusy = false; if (!j) return;
+          caExtInfo = j.ext || null;
+          var calls = [].concat(j.calls || [], j.extCalls || []).filter(function (c) { return !c.acked && !c.cancelled; }).map(function (c) { return { t: 'call', id: c.id, body: c.body, teacher_name: c.teacher_name, created: c.created, ext: !!c.ext, sound: true }; });
+          var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, created: p.created, ext: !!p.ext }; });
+          caItems = calls.concat(posts);
+          paintCABadge();
+          var newIdx = -1, wantSound = false;
+          caItems.forEach(function (it, idx) {
+            var sg = caSig(it);
+            if (!caSeen[sg]) { caSeen[sg] = 1; if (newIdx < 0 && !caDismissed[sg]) newIdx = idx; if (it.sound !== false) wantSound = true; }
+          });
+          if (newIdx >= 0) {
+            caIdx = newIdx; renderCAOverlay(); if (wantSound) callTone();
+            var topIt = caItems[newIdx];
+            var tickText = topIt.t === 'call'
+              ? topIt.body.replace(/\s*\n\s*/g, ' ')
+              : (topIt.urgent ? '[긴급] ' : '') + topIt.title + (topIt.body ? ' · ' + topIt.body.replace(/\s*\n\s*/g, ' ') : '');
+            ntcShow({ id: 'ca-' + topIt.t + '-' + topIt.id + '-' + (topIt.created || 0), text: tickText, secs: 120, tts: false });
+          }
+          else if (caOv && !caItems.length) closeCAOverlay();
+        }).catch(function () { caBusy = false; });
+    }
+    setInterval(function () { caPull(false); }, 4500);
     var rSince = null, rBusy = false;
     function remoteState() {
       var st = { mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen };
@@ -1142,7 +1260,7 @@
     setInterval(tick, 1000); setInterval(refresh, 5 * 60 * 1000); keepAwake();
     document.body.appendChild(root);
     var startMode = 'today', hm0 = /^#k-(\w+)/.exec(location.hash || ''); try { var sm = JSON.parse(load('ks_mode') || 'null'); if (hm0) sm = { m: hm0[1], v: sm && sm.v, at: Date.now() }; /* 주소에 #k-화면이 있으면 우선 */ if (sm && sm.m && Date.now() - sm.at < 12 * 3600e3 && MODES.some(function (x) { return x[0] === sm.m && x[0] !== 'board' && x[0] !== 'game'; })) { startMode = sm.m; if (sm.v === 'jo' || sm.v === 'jong') jView = sm.v; } } catch (e) {}
-    setMode(startMode); tick(); setTimeout(rpoll, 1500);
+    setMode(startMode); tick(); setTimeout(rpoll, 1500); setTimeout(function () { caPull(false); }, 900);
   }
   window.Kiosk26 = { start: start };
 })();
