@@ -2971,8 +2971,10 @@
         listBox.appendChild(r);
       });
     }
+    var caFirst = true;
     function loadCA() {
-      if (!document.body.contains(box)) { clearInterval(caIv); return; }
+      if (!caFirst && !document.body.contains(box)) { clearInterval(caIv); return; }   // 처음 한 번은 카드가 화면에 붙기 전이라도 불러옴 (전엔 여기서 멈춰 아무것도 안 떴음)
+      caFirst = false;
       capi('state?sync=1').then(function (j) { if (j && j._ok) { state = j; paintExt(); paintList(); } }).catch(function () {});
     }
     body.appendChild(infoBan); body.appendChild(extBox); body.appendChild(seg); body.appendChild(callWrap); body.appendChild(postWrap); body.appendChild(toast);
