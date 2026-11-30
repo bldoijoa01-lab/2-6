@@ -904,8 +904,8 @@
         deskEls.forEach(function (d, k) { d.addEventListener('click', function () { pickSeat(k); }); });
         paint();
       }
-      var go = el('button', 'ks-btn big', '🎲 자리 섞기'), pk = el('button', 'ks-btn', '🙋 자리 고르기'), rs = el('button', 'ks-btn', '처음 배치로'), by = el('button', 'ks-btn', '번호순'), pic = el('button', 'ks-btn', '📷 사진 저장'), skipBtn = el('button', 'ks-btn', '⏭ 건너뛰기');
-      pk.addEventListener('click', pkSetup); [go, pk, rs, by, pic, skipBtn].forEach(function (b2) { b2.type = 'button'; }); skipBtn.hidden = true; busyBtns = [go, pk, rs, by, pic];
+      var go = el('button', 'ks-btn big', '🎲 자리 섞기'), pkBtn = el('button', 'ks-btn', '🙋 자리 고르기'), rs = el('button', 'ks-btn', '처음 배치로'), by = el('button', 'ks-btn', '번호순'), pic = el('button', 'ks-btn', '📷 사진 저장'), skipBtn = el('button', 'ks-btn', '⏭ 건너뛰기');
+      pkBtn.addEventListener('click', pkSetup); [go, pkBtn, rs, by, pic, skipBtn].forEach(function (b2) { b2.type = 'button'; }); skipBtn.hidden = true; busyBtns = [go, pkBtn, rs, by, pic];
       go.addEventListener('click', start); skipBtn.addEventListener('click', function () { if (run) run.skip(); });
       rs.addEventListener('click', function () { if (run) return; seats = JSON.parse(JSON.stringify(SEAT_DEF)); sel = null; save(); draw(true); note.textContent = '처음 배치로 돌아왔어요'; });
       by.addEventListener('click', function () { if (run) return; getNames(function (all) { var a2 = all.slice().sort(function (p2, q2) { return p2.n - q2.n; }).map(function (x) { return x.name; }); if (a2.length === flat().length) { put(a2); save(); draw(true); note.textContent = '번호순으로 앉아 봤어요'; } else note.textContent = '학생 수가 달라서 번호순은 못 만들었어요'; }); });
@@ -926,7 +926,7 @@
       var av = el('button', 'ks-chip' + (fx.avoid ? ' on' : ''), fx.avoid ? '👥 지난 짝 피하기 ✓' : '👥 지난 짝 피하기'); av.type = 'button'; av.addEventListener('click', function () { fx.avoid = !fx.avoid; saveFx(); av.classList.toggle('on', fx.avoid); av.textContent = fx.avoid ? '👥 지난 짝 피하기 ✓' : '👥 지난 짝 피하기'; });
       opt.appendChild(snd); opt.appendChild(av);
       KAPI.seat = { shuffle: function () { go.click(); }, reset: function () { rs.click(); }, num: function () { by.click(); }, state: function () { return { seats: seats, mode: fx.mode }; } };
-      [go, pk, rs, by, pic, skipBtn].forEach(function (x) { ctl.appendChild(x); }); note.textContent = '연출을 고르고 🎲 자리 섞기! · 자리를 누르고 다른 자리를 누르면 서로 바뀌어요 · 배치는 이 전자칠판에 저장돼요';
+      [go, pkBtn, rs, by, pic, skipBtn].forEach(function (x) { ctl.appendChild(x); }); note.textContent = '연출을 고르고 🎲 자리 섞기! · 자리를 누르고 다른 자리를 누르면 서로 바뀌어요 · 배치는 이 전자칠판에 저장돼요';
       wrap.appendChild(grid); wrap.appendChild(el('div', 'ks-podium', '교탁')); wrap.appendChild(ov);
       box.appendChild(opt); box.appendChild(ctl); box.appendChild(sbar); box.appendChild(wrap); box.appendChild(note); main.appendChild(box); draw();
     }
