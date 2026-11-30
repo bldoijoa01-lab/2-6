@@ -1644,3 +1644,13 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-dytop{top:1.2vmin} .ks-dybot{bottom:1.2vmin; align-items:center} .ks-dysp{width:1.5em}
 .ks-dy.idle .ks-dyctl{opacity:0; pointer-events:none}
 .ks-root.ks-lite .ks-dyctl{transition:none !important}
+
+/* 디데이: 롤러 숫자 + 큰 글씨 */
+.ks-odo{display:inline-block; height:1em; overflow:hidden; vertical-align:top; position:relative; width:.64em}
+.ks-odos{display:block; will-change:transform} .ks-odos>span{display:block; height:1em; line-height:1; text-align:center}
+.ks-odc{display:inline-block; height:1em; line-height:1; vertical-align:top}
+.ks-dyn{display:flex; align-items:flex-start; justify-content:center; height:1em; font-size:19vmin; font-weight:900; letter-spacing:-.02em; background:none; color:#fff; filter:drop-shadow(0 0 34px rgba(140,170,255,.5)); text-shadow:0 0 40px rgba(160,190,255,.35)}
+.ks-dy.hg .ks-dyn{justify-content:flex-start}
+.ks-dyseg b{display:inline-flex; font-size:8vmin; font-weight:800; height:1em; align-items:flex-start}
+
+.ks-dyctl .ks-chip{background:rgba(10,14,32,.55); color:#fff; border-color:rgba(255,255,255,.25)} .ks-dyctl .ks-chip.on{background:rgba(52,211,153,.28); border-color:rgba(52,211,153,.8)}

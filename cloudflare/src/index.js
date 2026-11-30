@@ -768,6 +768,27 @@ export default {
       isos.forEach((iso, i) => { const r = vals[i] ? JSON.parse(vals[i]) : null; if (r && (r.text || (r.hist && r.hist.length))) logs[iso] = r; });
       return json({ ok: true, today, logs });
     }
+    if (url.pathname === '/api/dday' && (request.method === 'GET' || request.method === 'POST')) {   // 디데이 목록: 로그인한 누구나 조회, 교사·관리자·전자칠판만 추가/삭제
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      let list = JSON.parse(await env.CLASS_KV.get('dday') || '[]');
+      if (request.method === 'POST') {
+        if (!(me0.role === 'teacher' || me0.role === 'board' || me0.admin)) return json({ error: 'forbidden' }, 403);
+        const b = await request.json().catch(() => ({}));
+        if (b.op === 'del') { list = list.filter((x) => x.id !== String(b.id)); }
+        else {
+          const label = String(b.label || '').replace(/\s+/g, ' ').trim().slice(0, 20), date = String(b.date || ''), time = /^\d{2}:\d{2}$/.test(String(b.time || '')) ? String(b.time) : '00:00', emoji = String(b.emoji || '').slice(0, 4);
+          if (!label || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) return json({ error: 'bad' }, 400);
+          if (list.length >= 20) return json({ error: 'too_many' }, 400);
+          list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label, date, time, emoji, by: me0.name });
+        }
+        await env.CLASS_KV.put('dday', JSON.stringify(list));
+      }
+      return json({ ok: true, list });
+    }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
