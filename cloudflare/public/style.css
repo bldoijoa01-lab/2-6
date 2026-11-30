@@ -1561,3 +1561,11 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-jpast .ks-suml,.ks-pastm .ks-suml{columns:1; font-size:1.18em; line-height:1.55; max-width:34em}
 .ks-jpast .ks-btn{align-self:flex-start}
 @media (max-width:1100px){ .ks-jrow{grid-template-columns:1fr} .ks-jpast{position:static} }
+.sq-root{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2.2vmin; padding:6vmin 3vmin}
+.sq-info{color:#fff; font-weight:900; font-size:5vmin} .sq-msg{color:#FFE08A; font-weight:800; font-size:3.2vmin; min-height:1.4em}
+.sq-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:2vmin; width:min(66vmin,92vw)}
+.sq-t{aspect-ratio:1/1; border:0; border-radius:2.4vmin; background:#222a6b; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+.sq-t.on{background:#FFE08A} .sq-t.ok{background:#5CE6A6} .sq-t.bad{background:#FF6B6B}
+.sq-rank{top:auto; bottom:14px}
+@media (min-width:900px){ .sq-root{flex-direction:column} }
+.sq-root .gm-end{position:static; transform:none; margin-top:1vmin}

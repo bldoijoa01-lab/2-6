@@ -1529,16 +1529,79 @@
   }
 
   // ================= 게임 고르기 =================
+
+  // ================= 기억력 테스트 (시퀀스 메모리) =================
+  // 3×3 칸에서 순서대로 반짝이는 걸 기억했다가 같은 순서로 누르기. 맞출 때마다 한 칸씩 길어지고, 틀리면 끝. 5등까지 이름을 남기는 랭킹(점수 = 성공한 레벨)
+  var curS = null;
+  function seqGame(opts) {
+    if (curS) return; opts = opts || {};
+    var root = el('div', 'gm-root sq-root'), bar = el('div', 'gm-bar'), btnX = el('button', 'gm-btn', '✕ 나가기'), btnS = el('button', 'gm-btn', '🔇 소리'); btnX.type = btnS.type = 'button'; bar.appendChild(btnX); bar.appendChild(btnS);
+    var info = el('div', 'sq-info', '기억력 테스트'), msg = el('div', 'sq-msg', ''), grid = el('div', 'sq-grid'), rankEl = el('div', 'cg-rank sq-rank'), tiles = [], sound = false, ac = null;
+    root.appendChild(bar); root.appendChild(info); root.appendChild(msg); root.appendChild(grid); root.appendChild(rankEl); document.body.appendChild(root);
+    var seq = [], level = 0, idx = 0, phase = 'idle', alive = true, timers = [], rank = [];
+    function later(fn, ms) { var t = setTimeout(function () { if (alive) fn(); }, ms); timers.push(t); return t; }
+    function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
+    function beep(i, d) { if (!sound) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), gn = ac.createGain(); o.type = 'triangle'; o.frequency.value = 262 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14][i] / 12); o.connect(gn); gn.connect(ac.destination); var t0 = ac.currentTime; gn.gain.setValueAtTime(0.08, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d / 1000); o.start(t0); o.stop(t0 + d / 1000 + 0.02); } catch (e) {} }
+    for (var i = 0; i < 9; i++) (function (k) { var b = el('button', 'sq-t'); b.type = 'button'; b.addEventListener('pointerdown', function (e) { e.preventDefault(); press(k); }); tiles.push(b); grid.appendChild(b); })(i);
+    function lit(k, cls, ms) { var b = tiles[k]; b.classList.add(cls || 'on'); beep(k, ms); later(function () { b.classList.remove('on', 'ok', 'bad'); }, ms); }   // 클래스만 바꿔 색을 교체(애니메이션 없이 → 가벼운 화면에서도 동작)
+    function startLevel() {
+      level++; idx = 0; phase = 'show'; seq.push((Math.random() * 9) | 0); info.textContent = '레벨 ' + level; msg.textContent = '잘 보세요 👀';
+      var on = Math.max(260, 560 - level * 14), gap = Math.max(120, 240 - level * 6), t = 800;
+      seq.forEach(function (k) { later(function () { lit(k, 'on', on); }, t); t += on + gap; });
+      later(function () { phase = 'input'; msg.textContent = '같은 순서로 눌러 보세요!'; }, t);
+    }
+    function press(k) {
+      if (phase !== 'input') return;
+      if (k === seq[idx]) { lit(k, 'ok', 180); idx++; if (idx === seq.length) { phase = 'wait'; msg.textContent = '✔ 정답!'; later(startLevel, 850); } }
+      else gameOver(k);
+    }
+    function qualifies(s) { return s > 0 && (rank.length < 5 || s > rank[4].acc); }
+    function placeOf(s) { var n = 1; rank.forEach(function (r) { if (r.acc >= s) n++; }); return n; }
+    function rapi(body) { return fetch('/api/rank/seq', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
+    function paintRank() {
+      while (rankEl.firstChild) rankEl.removeChild(rankEl.firstChild);
+      if (!rank.length) { rankEl.appendChild(el('div', 'cg-rt', '🏆 랭킹')); rankEl.appendChild(el('div', 'cg-rn', '첫 기록의 주인공이 되어 보세요!')); return; }
+      var top1 = el('div', 'cg-top1'); top1.appendChild(el('div', 'cg-t1l', '👑 1등')); top1.appendChild(el('b', 'cg-t1n', rank[0].name)); top1.appendChild(el('div', 'cg-t1a', '레벨 ' + rank[0].acc)); rankEl.appendChild(top1);
+      rank.slice(1, 5).forEach(function (r, i) { var row = el('div', 'cg-rr'); row.appendChild(el('span', 'cg-rk', String(i + 2))); row.appendChild(el('b', null, r.name)); row.appendChild(el('span', 'cg-ra', '레벨 ' + r.acc)); rankEl.appendChild(row); });
+    }
+    function loadRank() { rapi().then(function (j) { if (j && j.list) { rank = j.list; paintRank(); } }).catch(function () {}); }
+    function askName(score) {
+      var pl = placeOf(score), ov = el('div', 'cg-ask'), card = el('div', 'cg-askc'); card.appendChild(el('h2', null, pl === 1 ? '🏆 새 최고 기록 레벨 ' + score + '!' : '🏅 ' + pl + '등 기록 레벨 ' + score + '!')); card.appendChild(el('div', 'cg-asks', '이름을 써서 랭킹에 남겨요'));
+      var inp = el('input', 'cg-in'); inp.type = 'text'; inp.maxLength = 10; inp.placeholder = '이름 (10자까지)'; try { inp.value = localStorage.getItem('seq_name') || ''; } catch (e) {} card.appendChild(inp);
+      var chips = el('div', 'cg-chips'); card.appendChild(chips);
+      fetch('/api/classmates', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { (j.students || []).forEach(function (st) { var b = el('button', 'cg-chip', st.name); b.type = 'button'; b.addEventListener('click', function () { inp.value = st.name; }); chips.appendChild(b); }); }).catch(function () {});
+      var m = el('div', 'cg-askm'), row = el('div', 'cg-askr'), ok = el('button', 'gm-big', '기록하기'), skip = el('button', 'gm-big out', '건너뛰기'); ok.type = skip.type = 'button';
+      skip.addEventListener('click', function () { ov.remove(); });
+      ok.addEventListener('click', function () {
+        var nm = inp.value.trim(); if (!nm) { m.textContent = '이름을 써 주세요'; return; } ok.disabled = true;
+        rapi({ name: nm, acc: score }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('seq_name', nm); } catch (e) {} paintRank(); ov.remove(); msg.textContent = (pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!'; } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 5등 안에서 밀려났어요' : '기록하지 못했어요. 다시 눌러 주세요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
+      });
+      row.appendChild(ok); row.appendChild(skip); card.appendChild(m); card.appendChild(row); ov.appendChild(card); ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); root.appendChild(ov); later(function () { try { inp.focus(); } catch (e) {} }, 100);
+    }
+    function gameOver(wrongK) {
+      phase = 'over'; var score = level - 1; var want = seq[idx];
+      lit(wrongK, 'bad', 700); for (var r = 0; r < 2; r++) (function (n) { later(function () { tiles[want].classList.add('ok'); later(function () { tiles[want].classList.remove('ok'); }, 300); }, 400 + n * 700); })(r);
+      info.textContent = '레벨 ' + level + ' 에서 틀렸어요'; msg.textContent = score > 0 ? '성공한 레벨: ' + score + (qualifies(score) ? '  ⭐ 랭킹 기록!' : '') : '다시 도전해 보세요!';
+      var endBox = el('div', 'gm-end'), again = el('button', 'gm-big', '🔁 다시 하기'), exit = el('button', 'gm-big out', '🚪 게임 나가기'); again.type = exit.type = 'button';
+      again.addEventListener('click', function () { endBox.remove(); seq = []; level = 0; startLevel(); }); exit.addEventListener('click', close); endBox.appendChild(again); endBox.appendChild(exit); root.appendChild(endBox);
+      if (qualifies(score)) later(function () { askName(score); }, 1500);
+    }
+    function close() { if (!alive) return; alive = false; timers.forEach(clearTimeout); root.remove(); curS = null; if (opts.onExit) opts.onExit(); }
+    btnX.addEventListener('click', close);
+    btnS.addEventListener('click', function () { sound = !sound; btnS.textContent = sound ? '🔊 소리' : '🔇 소리'; beep(4, 150); });
+    curS = { close: close }; paintRank(); loadRank(); info.textContent = '기억력 테스트'; msg.textContent = '곧 시작해요!'; later(startLevel, 900);
+  }
+
   var hubOpen = null;
   function hub(opts) {
     if (hubOpen) return; opts = opts || {};
     var root = el('div', 'gm-hub'), card = el('div', 'gm-hubc'); card.appendChild(el('h2', null, '🎮 미니게임'));
     var row = el('div', 'gm-hubrow');
-    [['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }], ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }], ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }]].forEach(function (g) {
+    [['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }], ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }], ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }], ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }]].forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
     var x = el('button', 'gm-btn', '✕ 닫기'); x.type = 'button'; x.addEventListener('click', function () { root.remove(); hubOpen = null; if (opts.onExit) opts.onExit(); });
     card.appendChild(row); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
   }
-  window.Game26 = { show: show, circle: circle, fortress: fortress, hub: hub };
+  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, hub: hub };
 })();
