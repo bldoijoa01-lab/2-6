@@ -851,8 +851,61 @@
         if (run) return; sel = null; note.textContent = '두근두근… 자리를 정하는 중!'; setBusy(true); showOv('', ''); hideOv(); var target = smartShuffle();
         if (fx.mode === 'cards') runCards(target); else if (fx.mode === 'fly') runFly(target); else runShow(target);
       }
-      var go = el('button', 'ks-btn big', '🎲 자리 섞기'), rs = el('button', 'ks-btn', '처음 배치로'), by = el('button', 'ks-btn', '번호순'), pic = el('button', 'ks-btn', '📷 사진 저장'), skipBtn = el('button', 'ks-btn', '⏭ 건너뛰기');
-      [go, rs, by, pic, skipBtn].forEach(function (b2) { b2.type = 'button'; }); skipBtn.hidden = true; busyBtns = [go, rs, by, pic];
+      // ===== 🙋 자리 고르기: 순서를 정하고, 그 순서대로 한 명씩 원하는 자리를 직접 찍어서 앉기 =====
+      var pkPanel = null;
+      function pkClose() { if (pkPanel) { pkPanel.remove(); pkPanel = null; } }
+      function pkSetup() {
+        if (run) return; pkClose(); sel = null; pkPanel = el('div', 'ks-pkp'); box.insertBefore(pkPanel, wrap);
+        pkPanel.appendChild(el('b', 'ks-pkh', '🙋 자리 고르기 · 먼저 순서를 정해요'));
+        var row = el('div', 'ks-row'); pkPanel.appendChild(row);
+        function chip(label, fn) { var b = el('button', 'ks-chip', label); b.type = 'button'; b.addEventListener('click', fn); row.appendChild(b); return b; }
+        chip('🎲 무작위 순서', function () { getNames(function (all) { pkBegin(shuffle(all.map(function (x) { return x.name; }))); }); });
+        chip('🔢 번호 순서', function () { getNames(function (all) { pkBegin(all.slice().sort(function (p, q) { return p.n - q.n; }).map(function (x) { return x.name; })); }); });
+        chip('🔢 번호 거꾸로', function () { getNames(function (all) { pkBegin(all.slice().sort(function (p, q) { return q.n - p.n; }).map(function (x) { return x.name; })); }); });
+        chip('✍️ 직접 정하기', function () { pkManual(); });
+        chip('✕ 취소', function () { pkClose(); });
+      }
+      function pkManual() {   // 이름을 누르는 순서가 곧 고르는 순서 (안 누른 사람은 마지막에 무작위)
+        pkClose(); pkPanel = el('div', 'ks-pkp'); box.insertBefore(pkPanel, wrap);
+        pkPanel.appendChild(el('b', 'ks-pkh', '✍️ 이름을 누르는 순서대로 고르게 돼요'));
+        var picked = [], list = el('div', 'ks-pkn'), seq = el('div', 'ks-pkseq', '아직 아무도 안 골랐어요'); pkPanel.appendChild(seq); pkPanel.appendChild(list);
+        getNames(function (all) {
+          var chips = {};
+          all.slice().sort(function (p, q) { return p.n - q.n; }).forEach(function (x) { var b = el('button', 'ks-chip', x.name); b.type = 'button'; chips[x.name] = b; b.addEventListener('click', function () { var i = picked.indexOf(x.name); if (i >= 0) { picked.splice(i, 1); b.classList.remove('on'); } else { picked.push(x.name); b.classList.add('on'); } seq.textContent = picked.length ? picked.map(function (n, k) { return (k + 1) + '. ' + n; }).join('   ') : '아직 아무도 안 골랐어요'; }); list.appendChild(b); });
+          var r2 = el('div', 'ks-row'), go2 = el('button', 'ks-btn big', '▶ 이 순서로 시작'), cc = el('button', 'ks-btn', '✕ 취소'); go2.type = cc.type = 'button';
+          go2.addEventListener('click', function () { var rest = shuffle(all.map(function (x) { return x.name; }).filter(function (n) { return picked.indexOf(n) < 0; })); pkBegin(picked.concat(rest)); }); cc.addEventListener('click', pkClose); r2.appendChild(go2); r2.appendChild(cc); pkPanel.appendChild(r2);
+        });
+      }
+      function pkBegin(order) {
+        pkClose(); if (!order.length) return; var n = deskEls.length, assign = {}, pos = 0, hist = [];
+        if (order.length !== n) { note.textContent = '학생 수(' + order.length + '명)와 자리 수(' + n + '개)가 달라요'; if (order.length > n) return; }
+        setBusy(true); run = { skip: function () { fillRest(); } }; skipBtn.textContent = '🎲 남은 사람은 랜덤';
+        pkPanel = el('div', 'ks-pkp'); box.insertBefore(pkPanel, wrap);
+        var head = el('div', 'ks-pkcur'), nextEl = el('div', 'ks-pkq'), r3 = el('div', 'ks-row'); pkPanel.appendChild(head); pkPanel.appendChild(nextEl);
+        var un = el('button', 'ks-btn', '↩ 방금 선택 취소'), sk = el('button', 'ks-btn', '⏭ 이 사람은 뒤로'), qt = el('button', 'ks-btn', '✕ 그만두기'); un.type = sk.type = qt.type = 'button';
+        un.addEventListener('click', function () { if (!hist.length) return; var k = hist.pop(); delete assign[k]; pos--; paint(); });
+        sk.addEventListener('click', function () { if (pos < order.length - 1) { order.push(order.splice(pos, 1)[0]); paint(); } });
+        qt.addEventListener('click', function () { if (!confirm('자리 고르기를 그만둘까요? (지금까지 고른 건 사라져요)')) return; done(false); });
+        r3.appendChild(un); r3.appendChild(sk); r3.appendChild(qt); pkPanel.appendChild(r3);
+        function paint() {
+          deskEls.forEach(function (d, k) { d.textContent = assign[k] || ''; d.className = 'ks-sdesk' + (assign[k] ? ' fx-land' : ' pk-free'); });
+          if (pos >= order.length) { head.textContent = '✅ 모두 골랐어요!'; nextEl.textContent = ''; return; }
+          head.textContent = '지금 차례 · ' + order[pos] + '  (' + (pos + 1) + ' / ' + order.length + ')'; nextEl.textContent = '다음: ' + (order.slice(pos + 1, pos + 6).join(' → ') || '마지막이에요') + (order.length - pos - 1 > 5 ? ' …' : '');
+          note.textContent = '👆 ' + order[pos] + ' 님이 앉고 싶은 자리를 눌러 주세요';
+        }
+        function pickSeat(k) { if (pos >= order.length || assign[k]) return; assign[k] = order[pos]; hist.push(k); pos++; paint(); if (pos >= order.length) later(function () { done(true); }, 700); }
+        function fillRest() { var free = []; deskEls.forEach(function (d, k) { if (!assign[k]) free.push(k); }); shuffle(free); for (; pos < order.length; pos++) assign[free.shift()] = order[pos]; paint(); later(function () { done(true); }, 700); }
+        function done(ok) {
+          pkClose(); skipBtn.textContent = '⏭ 건너뛰기';
+          if (!ok) { run = null; setBusy(false); draw(false); note.textContent = '자리 고르기를 그만뒀어요 (원래 자리 그대로)'; return; }
+          var target = []; deskEls.forEach(function (d, k) { target[k] = assign[k]; }); var sl = slotsOf(), front = []; sl.forEach(function (x, k) { if (x.front) front.push(target[k]); });
+          put(target); save(); finish(target, front, '');
+        }
+        deskEls.forEach(function (d, k) { d.addEventListener('click', function () { pickSeat(k); }); });
+        paint();
+      }
+      var go = el('button', 'ks-btn big', '🎲 자리 섞기'), pk = el('button', 'ks-btn', '🙋 자리 고르기'), rs = el('button', 'ks-btn', '처음 배치로'), by = el('button', 'ks-btn', '번호순'), pic = el('button', 'ks-btn', '📷 사진 저장'), skipBtn = el('button', 'ks-btn', '⏭ 건너뛰기');
+      pk.addEventListener('click', pkSetup); [go, pk, rs, by, pic, skipBtn].forEach(function (b2) { b2.type = 'button'; }); skipBtn.hidden = true; busyBtns = [go, pk, rs, by, pic];
       go.addEventListener('click', start); skipBtn.addEventListener('click', function () { if (run) run.skip(); });
       rs.addEventListener('click', function () { if (run) return; seats = JSON.parse(JSON.stringify(SEAT_DEF)); sel = null; save(); draw(true); note.textContent = '처음 배치로 돌아왔어요'; });
       by.addEventListener('click', function () { if (run) return; getNames(function (all) { var a2 = all.slice().sort(function (p2, q2) { return p2.n - q2.n; }).map(function (x) { return x.name; }); if (a2.length === flat().length) { put(a2); save(); draw(true); note.textContent = '번호순으로 앉아 봤어요'; } else note.textContent = '학생 수가 달라서 번호순은 못 만들었어요'; }); });
@@ -873,7 +926,7 @@
       var av = el('button', 'ks-chip' + (fx.avoid ? ' on' : ''), fx.avoid ? '👥 지난 짝 피하기 ✓' : '👥 지난 짝 피하기'); av.type = 'button'; av.addEventListener('click', function () { fx.avoid = !fx.avoid; saveFx(); av.classList.toggle('on', fx.avoid); av.textContent = fx.avoid ? '👥 지난 짝 피하기 ✓' : '👥 지난 짝 피하기'; });
       opt.appendChild(snd); opt.appendChild(av);
       KAPI.seat = { shuffle: function () { go.click(); }, reset: function () { rs.click(); }, num: function () { by.click(); }, state: function () { return { seats: seats, mode: fx.mode }; } };
-      [go, rs, by, pic, skipBtn].forEach(function (x) { ctl.appendChild(x); }); note.textContent = '연출을 고르고 🎲 자리 섞기! · 자리를 누르고 다른 자리를 누르면 서로 바뀌어요 · 배치는 이 전자칠판에 저장돼요';
+      [go, pk, rs, by, pic, skipBtn].forEach(function (x) { ctl.appendChild(x); }); note.textContent = '연출을 고르고 🎲 자리 섞기! · 자리를 누르고 다른 자리를 누르면 서로 바뀌어요 · 배치는 이 전자칠판에 저장돼요';
       wrap.appendChild(grid); wrap.appendChild(el('div', 'ks-podium', '교탁')); wrap.appendChild(ov);
       box.appendChild(opt); box.appendChild(ctl); box.appendChild(sbar); box.appendChild(wrap); box.appendChild(note); main.appendChild(box); draw();
     }

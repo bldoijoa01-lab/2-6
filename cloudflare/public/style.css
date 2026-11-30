@@ -1569,3 +1569,9 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .sq-rank{top:auto; bottom:14px}
 @media (min-width:900px){ .sq-root{flex-direction:column} }
 .sq-root .gm-end{position:static; transform:none; margin-top:1vmin}
+
+/* ===== 자리 고르기 ===== */
+.ks-pkp{display:flex; flex-direction:column; align-items:center; gap:.5em; margin:.6em auto; padding:.7em 1.2em; border-radius:16px; background:rgba(120,140,255,.12); border:1px solid rgba(160,180,255,.45); max-width:94%}
+.ks-pkh{font-size:1.15em} .ks-pkcur{font-size:2em; font-weight:900; color:var(--k-amber,#FFE08A)} .ks-pkq{opacity:.85}
+.ks-pkn{display:flex; flex-wrap:wrap; gap:.4em; justify-content:center; max-width:60em} .ks-pkseq{opacity:.9; min-height:1.2em; text-align:center}
+.ks-sdesk.pk-free{background:rgba(255,224,138,.16) !important; border:2px dashed #FFE08A !important; cursor:pointer}
