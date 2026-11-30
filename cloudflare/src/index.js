@@ -304,9 +304,46 @@ export class Board {
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
         if (b.state && typeof b.state === 'object') { k.st = b.state; k.ts = Date.now(); }
-        const ann = k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc = k.ntc && k.ntc.exp > Date.now() ? k.ntc : null;
-        if (b.since == null) return out({ last: k.id, cmds: [], ann, ntc });
-        return out({ last: k.id, cmds: k.q.filter((c) => c.id > b.since && Date.now() - c.at < 120000), ann, ntc });
+        const now0 = Date.now();
+        if (!this.ca) this.ca = (await this.state.storage.get('ca')) || { seq: 0, calls: [], posts: [], ext: null };
+        if (!this.extCalls) this.extCalls = [];
+        if (!this.extPosts) this.extPosts = [];
+        if (!this.extAcked) this.extAcked = {};
+        const ca0 = this.ca;
+        if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= 6000) {
+          this.extLastFetch = now0;
+          try {
+            const er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            if (er.ok) {
+              const ev = await er.json();
+              ca0.ext.error = ''; ca0.ext.lastSync = now0;
+              this.extCalls = (ev.messages || []).filter((m) => !m.cancelled && !m.acked && m.body).map((m) => ({
+                id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
+                body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
+              }));
+              this.extPosts = (ev.posts || []).filter((p) => !p.expires || p.expires > now0).map((p) => ({
+                id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
+                author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
+                expires: p.expires || (now0 + 3600e3), link: p.link || '',
+                photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
+                created: p.created || now0
+              }));
+            }
+          } catch {}
+        }
+        const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
+        const activePosts = [...(ca0.posts || []), ...(this.extPosts || [])].filter((p) => !p.expires || p.expires > now0);
+        let caTop = null;
+        if (activeCalls.length) {
+          const c = activeCalls[0], flat = String(c.body || '').replace(/\s*\n\s*/g, ' ').trim();
+          caTop = { sig: 'call:' + c.id + ':' + (c.created || 0), kind: 'call', urgent: true, text: flat, speech: '학생 호출입니다. ' + flat, sound: true, secs: 120 };
+        } else if (activePosts.length) {
+          const p = activePosts[0], flat = (p.urgent ? '[긴급] ' : '') + p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ').trim() : '');
+          caTop = { sig: 'post:' + p.id + ':' + (p.created || 0) + ':' + p.title, kind: 'post', urgent: !!p.urgent, text: flat, speech: (p.urgent ? '긴급 공지입니다. ' : '교실 공지입니다. ') + p.title + (p.body ? '. ' + p.body : ''), sound: p.sound !== false, secs: 120 };
+        }
+        const ann = k.ann && k.ann.exp > now0 ? k.ann : null, ntc = k.ntc && k.ntc.exp > now0 ? k.ntc : null;
+        if (b.since == null) return out({ last: k.id, cmds: [], ann, ntc, ca: caTop });
+        return out({ last: k.id, cmds: k.q.filter((c) => c.id > b.since && now0 - c.at < 120000), ann, ntc, ca: caTop });
       }
       if (!ctl) return out({ error: 'forbidden' }, 403);
       return out({ online: Date.now() - k.ts < 20000, state: k.st, age: k.ts ? Date.now() - k.ts : null, ann: k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc: k.ntc && k.ntc.exp > Date.now() ? k.ntc : null });

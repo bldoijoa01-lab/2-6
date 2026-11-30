@@ -18,6 +18,7 @@ import android.webkit.WebViewClient;
 
 /** 전자칠판 화면(웹)을 전체 화면으로 보여 주는 앱. 방송이 오면 WatchService가 이 화면을 맨 앞으로 올림 */
 public class MainActivity extends Activity {
+    static volatile boolean fg = false;
     private WebView web;
     private final Handler h = new Handler();
     private final Runnable syncTok = new Runnable() {
@@ -62,7 +63,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (web != null) web.evaluateJavascript("try{window.dispatchEvent(new Event('focus'))}catch(e){}", null); }
-    @Override protected void onResume() { super.onResume(); immersive(); askPermissions(); }
+    @Override protected void onResume() { super.onResume(); fg = true; immersive(); askPermissions(); }
+    @Override protected void onPause() { fg = false; super.onPause(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
     private void immersive() { getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); }
