@@ -51,14 +51,14 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
     }
 
-    /** 처음 한 번: 다른 앱 위에 표시 · 배터리 절전 예외를 허용하도록 설정 화면으로 보냄 */
+    /** 처음 한 번씩만: 알림 허용 → 다른 앱 위에 표시 → 배터리 절전 예외. 허용할 수 없는 칠판이면 건너뛰어도 소리·알림·음성 방송은 동작함 */
     private void askPermissions() {
         try {
-            if (!Settings.canDrawOverlays(this)) { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); return; }
+            if (Build.VERSION.SDK_INT >= 33 && !Cfg.asked(this, "notif")) { Cfg.setAsked(this, "notif"); requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1); return; }
+            if (!Settings.canDrawOverlays(this) && !Cfg.asked(this, "overlay")) { Cfg.setAsked(this, "overlay"); startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); return; }
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(getPackageName())) startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
-            if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-        } catch (Exception e) { /* 설정 화면이 없는 기기는 건너뜀 */ }
+            if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(getPackageName()) && !Cfg.asked(this, "battery")) { Cfg.setAsked(this, "battery"); startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+        } catch (Exception e) { /* 설정 화면이 없거나 막힌 기기는 건너뜀 */ }
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (web != null) web.evaluateJavascript("try{window.dispatchEvent(new Event('focus'))}catch(e){}", null); }

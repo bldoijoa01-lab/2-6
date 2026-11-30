@@ -11,4 +11,8 @@ final class Cfg {
     static void setToken(Context c, String t) { p(c).edit().putString("tok", t == null ? "" : t).apply(); }
     static long launched(Context c) { return p(c).getLong("annLaunched", 0); }
     static void setLaunched(Context c, long id) { p(c).edit().putLong("annLaunched", id).apply(); }
+    static boolean asked(Context c, String k) { return p(c).getBoolean("asked_" + k, false); }
+    static void setAsked(Context c, String k) { p(c).edit().putBoolean("asked_" + k, true).apply(); }
+    static long launchedNtc(Context c) { return p(c).getLong("ntcLaunched", 0); }
+    static void setLaunchedNtc(Context c, long id) { p(c).edit().putLong("ntcLaunched", id).apply(); }
 }
