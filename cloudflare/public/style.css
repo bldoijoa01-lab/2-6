@@ -1631,26 +1631,35 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .fg-moder{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px}
 .fg-modeb{display:flex; flex-direction:column; gap:2px; align-items:center; padding:14px 8px; border-radius:16px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font:inherit; cursor:pointer} .fg-modeb b{font-size:17px} .fg-modeb small{opacity:.75} .fg-modeb.on{background:#FFE08A; color:#2b1f00; border-color:#FFE08A}
 
-/* ===== 디데이 (멍때리는 카운트다운) ===== */
-.ks-dy{position:absolute; inset:0; overflow:hidden; border-radius:0}
+/* ===== 디데이 (럭셔리 카운트다운) ===== */
+.ks-dy{--dy-acc:#96BEFF; --dy-soft:rgba(150,190,255,.24); position:absolute; inset:0; overflow:hidden; border-radius:0}
+.ks-dy[data-scene="1"]{--dy-acc:#55EEC6; --dy-soft:rgba(85,238,198,.24)}
+.ks-dy[data-scene="2"]{--dy-acc:#FFCC73; --dy-soft:rgba(255,204,115,.26)}
+.ks-dy[data-scene="3"]{--dy-acc:#FF9E58; --dy-soft:rgba(255,158,88,.26)}
+.ks-dy[data-scene="4"]{--dy-acc:#FFA8D0; --dy-soft:rgba(255,168,208,.26)}
 .ks-dycv{position:absolute; inset:0; width:100%; height:100%; display:block}
-.ks-dyov{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vmin; color:#fff; text-align:center; pointer-events:none; text-shadow:0 2px 30px rgba(0,0,0,.55)}
+.ks-dyov{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.6vmin; color:#fff; text-align:center; pointer-events:none; text-shadow:0 4px 32px rgba(0,0,0,.55)}
+.ks-dyov.ks-dysw{animation:ksDySw .45s cubic-bezier(.22,1,.36,1)}
+@keyframes ksDySw{0%{opacity:.45; transform:translateY(8px) scale(.98)} 100%{opacity:1; transform:none}}
 .ks-dy.hg .ks-dyov{align-items:flex-start; padding-left:46%; text-align:left}
-.ks-dyl{font-size:3.4vmin; font-weight:800; opacity:.85; letter-spacing:.04em}
-.ks-dyn{font-size:19vmin; font-weight:900; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; background:linear-gradient(180deg,#fff 20%,#bcd0ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 30px rgba(140,170,255,.45))}
-.ks-dysegs{display:flex; gap:3vmin; margin-top:1vmin}
-.ks-dyseg{display:flex; align-items:baseline; gap:.5vmin; font-variant-numeric:tabular-nums} .ks-dyseg b{font-size:8vmin; font-weight:800} .ks-dyseg small{font-size:2.6vmin; opacity:.7}
-.ks-dyctl{position:absolute; left:0; right:0; display:flex; gap:.5em; justify-content:center; flex-wrap:wrap; padding:0 1em; transition:opacity .8s}
-.ks-dytop{top:1.2vmin} .ks-dybot{bottom:1.2vmin; align-items:center} .ks-dysp{width:1.5em}
-.ks-dy.idle .ks-dyctl{opacity:0; pointer-events:none}
-.ks-root.ks-lite .ks-dyctl{transition:none !important}
+.ks-dyl{font-size:2.55vmin; font-weight:800; letter-spacing:.04em; padding:.38em 1.2em; border-radius:999px; background:rgba(12,16,36,.44); border:1px solid rgba(255,255,255,.2); backdrop-filter:blur(16px) saturate(160%); -webkit-backdrop-filter:blur(16px) saturate(160%); box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22); color:rgba(255,255,255,.94)}
+.ks-dyn{display:flex; align-items:flex-start; justify-content:center; height:1em; font-size:19vmin; font-weight:900; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; color:#fff; filter:drop-shadow(0 8px 36px var(--dy-soft)); text-shadow:0 0 42px var(--dy-soft)}
+.ks-dy.hg .ks-dyn{justify-content:flex-start}
+.ks-dysegs{display:flex; gap:1.8vmin; margin-top:.6vmin; flex-wrap:wrap; justify-content:center}
+.ks-dyseg{display:flex; align-items:baseline; gap:.6vmin; padding:1.15vmin 2.1vmin; border-radius:1.6vmin; background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.04)); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(16px) saturate(160%); -webkit-backdrop-filter:blur(16px) saturate(160%); box-shadow:0 12px 32px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.22); font-variant-numeric:tabular-nums}
+.ks-dyseg b{display:inline-flex; font-size:7.4vmin; font-weight:800; height:1em; align-items:flex-start; color:#fff}
+.ks-dyseg small{font-size:2.3vmin; font-weight:700; color:rgba(255,255,255,.72)}
+.ks-dyctl{position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:94vw; display:flex; gap:.45em; justify-content:center; align-items:center; flex-wrap:wrap; padding:.42em .65em; border-radius:999px; background:rgba(12,16,36,.52); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%); box-shadow:0 14px 38px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.2); transition:opacity .55s cubic-bezier(.22,1,.36,1),transform .55s cubic-bezier(.22,1,.36,1)}
+.ks-dytop{top:1.4vmin} .ks-dybot{bottom:1.4vmin} .ks-dysp{width:1px; height:1.4em; background:rgba(255,255,255,.2); margin:0 .25em}
+.ks-dy.idle .ks-dytop{opacity:0; transform:translate(-50%,-10px); pointer-events:none}
+.ks-dy.idle .ks-dybot{opacity:0; transform:translate(-50%,10px); pointer-events:none}
+.ks-root.ks-lite .ks-dyctl,.ks-root.ks-lite .ks-dyl,.ks-root.ks-lite .ks-dyseg{backdrop-filter:none !important; -webkit-backdrop-filter:none !important; transition:none !important}
 
-/* 디데이: 롤러 숫자 + 큰 글씨 */
-.ks-odo{display:inline-block; height:1em; overflow:hidden; vertical-align:top; position:relative; width:.64em}
+/* 디데이: 롤러 숫자 (상하 페더드 렌즈 마스크) */
+.ks-odo{display:inline-block; height:1em; overflow:hidden; vertical-align:top; position:relative; width:.64em; -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 13%,#000 87%,transparent 100%); mask-image:linear-gradient(180deg,transparent 0%,#000 13%,#000 87%,transparent 100%)}
 .ks-odos{display:block; will-change:transform} .ks-odos>span{display:block; height:1em; line-height:1; text-align:center}
 .ks-odc{display:inline-block; height:1em; line-height:1; vertical-align:top}
-.ks-dyn{display:flex; align-items:flex-start; justify-content:center; height:1em; font-size:19vmin; font-weight:900; letter-spacing:-.02em; background:none; color:#fff; filter:drop-shadow(0 0 34px rgba(140,170,255,.5)); text-shadow:0 0 40px rgba(160,190,255,.35)}
-.ks-dy.hg .ks-dyn{justify-content:flex-start}
-.ks-dyseg b{display:inline-flex; font-size:8vmin; font-weight:800; height:1em; align-items:flex-start}
 
-.ks-dyctl .ks-chip{background:rgba(10,14,32,.55); color:#fff; border-color:rgba(255,255,255,.25)} .ks-dyctl .ks-chip.on{background:rgba(52,211,153,.28); border-color:rgba(52,211,153,.8)}
+.ks-dyctl .ks-chip{background:rgba(255,255,255,.07); color:rgba(255,255,255,.88); border-color:rgba(255,255,255,.16); font-size:.96em; padding:.32em .86em; transition:background .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,transform .2s cubic-bezier(.22,1,.36,1)}
+.ks-dyctl .ks-chip:hover{background:rgba(255,255,255,.16); color:#fff; transform:translateY(-1px)}
+.ks-dyctl .ks-chip.on{background:var(--dy-soft); border-color:var(--dy-acc); color:#fff; box-shadow:0 4px 16px var(--dy-soft),inset 0 1px 0 rgba(255,255,255,.28)}
