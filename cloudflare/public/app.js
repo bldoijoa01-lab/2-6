@@ -2794,6 +2794,10 @@
       fetch('/api/kiosk/cmd', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'casync', args: {} }) }).catch(function () {});
     }
     var body = h('div', { class: 'card-b ca-card' }), box = h('div', { class: 'card' }, [head('CLASSROOM ALERT', '📢 교실 알림 (학생 호출 · 공지)'), body]);
+    var infoBan = h('div', { class: 'ca-info-ban' }, [
+      h('b', { text: '🔗 기존 교실 알림(classroom-alert) 사이트 통합 안내' }),
+      h('span', { text: '박준선 학생이 원래 있던 교실 알림 사이트에 우연히 접속하게 되면서, 기존 사이트에 올라오는 공지·호출도 2-6 알림장(전자칠판)으로 함께 전달되도록 통합했습니다. 아래에서 외부 계정을 연결하면 다른 선생님이 기존 사이트에서 보낸 알림도 바로 뜹니다.' })
+    ]);
     var toast = h('div', { class: 'note-sm ca-toast', text: '' });
     var extBox = h('div', { class: 'ca-ext' }), extOpen = false;
     var mode = 'call', photoData = '', state = { calls: [], posts: [], extCalls: [], extPosts: [], ext: { connected: false } };
@@ -2966,7 +2970,7 @@
       if (!document.body.contains(box)) { clearInterval(caIv); return; }
       capi('state?sync=1').then(function (j) { if (j && j._ok) { state = j; paintExt(); paintList(); } }).catch(function () {});
     }
-    body.appendChild(extBox); body.appendChild(seg); body.appendChild(callWrap); body.appendChild(postWrap); body.appendChild(toast);
+    body.appendChild(infoBan); body.appendChild(extBox); body.appendChild(seg); body.appendChild(callWrap); body.appendChild(postWrap); body.appendChild(toast);
     body.appendChild(h('b', { class: 'rc-h', text: '최근 호출 · 게시 공지' })); body.appendChild(listBox);
     var caIv = setInterval(loadCA, 6000); loadCA();
     return box;

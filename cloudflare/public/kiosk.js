@@ -1224,7 +1224,14 @@
             var sg = caSig(it);
             if (!caSeen[sg]) { caSeen[sg] = 1; if (newIdx < 0 && !caDismissed[sg]) newIdx = idx; if (it.sound !== false) wantSound = true; }
           });
-          if (newIdx >= 0) { caIdx = newIdx; renderCAOverlay(); if (wantSound) callTone(); }
+          if (newIdx >= 0) {
+            caIdx = newIdx; renderCAOverlay(); if (wantSound) callTone();
+            var topIt = caItems[newIdx];
+            var tickText = topIt.t === 'call'
+              ? topIt.body.replace(/\s*\n\s*/g, ' ')
+              : (topIt.urgent ? '[긴급] ' : '') + topIt.title + (topIt.body ? ' · ' + topIt.body.replace(/\s*\n\s*/g, ' ') : '');
+            ntcShow({ id: 'ca-' + topIt.t + '-' + topIt.id + '-' + (topIt.created || 0), text: tickText, secs: 120, tts: false });
+          }
           else if (caOv && !caItems.length) closeCAOverlay();
         }).catch(function () { caBusy = false; });
     }

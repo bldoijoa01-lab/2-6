@@ -1412,7 +1412,7 @@ body.kiosk{overflow:hidden}
 .ks-cabadge::before{background:var(--k-accent)}
 .ks-cabadge.hot{background:var(--k-rose); color:#fff; animation:ksBlink 1.4s ease-in-out infinite}
 .ks-cabadge.hot::before{background:#fff}
-.ks-ca-ov{position:fixed; inset:0; z-index:450; display:flex; align-items:center; justify-content:center; padding:clamp(18px,3vw,42px); background:rgba(6,8,24,.78); backdrop-filter:blur(20px) saturate(160%); -webkit-backdrop-filter:blur(20px) saturate(160%); animation:ksFadeIn .26s ease}
+.ks-ca-ov{position:fixed; inset:0; z-index:450; display:flex; align-items:center; justify-content:center; padding:max(10vmin,42px) clamp(18px,3vw,42px) clamp(18px,3vw,42px); background:rgba(6,8,24,.78); backdrop-filter:blur(20px) saturate(160%); -webkit-backdrop-filter:blur(20px) saturate(160%); animation:ksFadeIn .26s ease}
 .ks-ca-card{width:min(1160px,96vw); max-height:92vh; display:flex; flex-direction:column; gap:1.2em; padding:clamp(22px,3vw,40px); border-radius:1.6em; background:var(--k-surface); backdrop-filter:blur(28px) saturate(185%); -webkit-backdrop-filter:blur(28px) saturate(185%); border:1.5px solid var(--k-line-strong); box-shadow:0 30px 90px rgba(0,0,0,.55),inset 0 1.5px 0 rgba(255,255,255,.26); color:var(--k-ink); animation:ksModalIn .38s var(--k-ease) both; overflow:hidden}
 .ks-ca-card.call{border-color:rgba(122,162,255,.65); box-shadow:0 30px 90px rgba(32,64,180,.42),inset 0 1.5px 0 rgba(255,255,255,.30)}
 .ks-ca-card.urgent{border-color:rgba(255,100,145,.82); box-shadow:0 30px 90px rgba(200,32,80,.45),inset 0 1.5px 0 rgba(255,180,200,.35)}
@@ -1478,6 +1478,8 @@ body.kiosk{overflow:hidden}
 .rc-live{font-size:.92em; line-height:1.6; padding:.6em .8em; border-radius:.7em; background:rgba(128,128,128,.12)} .rc-seat div{white-space:pre-wrap}
 .rc-card .rc-b{display:inline-flex; width:auto !important; min-width:0; flex:0 0 auto; justify-content:center; margin:0; padding:.55em .9em; font-size:.95em}
 .ca-card{display:flex; flex-direction:column; gap:10px}
+.ca-info-ban{padding:10px 13px; border-radius:14px; background:var(--blue-t); border:1px solid rgba(91,140,255,.28); font-size:13px; line-height:1.55; color:var(--ink)}
+.ca-info-ban b{display:block; margin-bottom:2px; color:var(--blue)}
 .ca-ext{padding:10px 12px; border-radius:14px; background:var(--gray-t); display:flex; flex-direction:column; gap:8px}
 .ca-ext-row{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
 .ca-ext-st{font-size:13px; font-weight:800}
