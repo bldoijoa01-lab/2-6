@@ -581,6 +581,107 @@
       suEl.appendChild(el('span', 'ks-cdlbl', '수능'));
       suEl.appendChild(el('b', 'ks-cdval', left.toLocaleString('ko-KR') + '초'));
     }
+    // ---------- 디데이: 멍하니 바라보는 카운트다운 (별똥별 · 오로라 · 모래시계) ----------
+    function ddTargets() {
+      var out = [], now = Date.now(), x = nextExam();
+      if (x) out.push({ id: 'exam', label: x.label, ms: x.ms });
+      out.push({ id: 'suneung', label: '2028 수능', ms: SUNEUNG_AT });
+      var seen = {}, today = isoOf(kst());
+      (D.events || []).filter(function (e) { return e.date && e.date > today && !/중간고사|기말고사|수능|대학수학능력/.test(e.title) && !e.noSchool; }).sort(function (p, q) { return p.date < q.date ? -1 : 1; }).forEach(function (e) {
+        if (out.length >= 6 || seen[e.title]) return; seen[e.title] = 1;
+        var ms = Date.UTC(+e.date.slice(0, 4), +e.date.slice(5, 7) - 1, +e.date.slice(8, 10), 0, 0) - 9 * 3600e3; if (ms > now) out.push({ id: 'ev:' + e.date + e.title, label: e.title.length > 14 ? e.title.slice(0, 13) + '…' : e.title, ms: ms });
+      });
+      return out;
+    }
+    function paintDday() {
+      var box = el('div', 'ks-dd'), cv = el('canvas', 'ks-ddcv'), ctx = cv.getContext('2d'), ov = el('div', 'ks-ddov'), top = el('div', 'ks-ddtop ks-ddctl'), bot = el('div', 'ks-ddbot ks-ddctl');
+      var targets = ddTargets(), ti = 0, scene = 0, unit = 'day', st = load('ks_dd_t'); try { scene = Math.max(0, Math.min(2, parseInt(load('ks_dd_s') || '0', 10) || 0)); unit = load('ks_dd_u') || 'day'; } catch (e) {}
+      targets.forEach(function (t, i) { if (t.id === st) ti = i; });
+      var lblEl = el('div', 'ks-ddl'), numEl = el('div', 'ks-ddn'), segs = el('div', 'ks-ddsegs'), segEls = {};
+      ['d', 'h', 'm', 's'].forEach(function (k) { var w = el('div', 'ks-ddseg'), v = el('b', null, '0'), u = el('small', null, { d: '일', h: '시간', m: '분', s: '초' }[k]); w.appendChild(v); w.appendChild(u); segs.appendChild(w); segEls[k] = v; });
+      ov.appendChild(lblEl); ov.appendChild(numEl); ov.appendChild(segs);
+      box.appendChild(cv); box.appendChild(ov); box.appendChild(top); box.appendChild(bot); main.appendChild(box);
+      function chip(par, text, on, fn) { var b = el('button', 'ks-chip' + (on ? ' on' : ''), text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); par.appendChild(b); return b; }
+      function paintCtl() {
+        clear(top); clear(bot);
+        targets.forEach(function (t, i) { chip(top, t.label, i === ti, function () { ti = i; store('ks_dd_t', t.id); last = ''; paintCtl(); }); });
+        ['🌌 별똥별', '🌈 오로라', '⏳ 모래시계'].forEach(function (n, i) { chip(bot, n, i === scene, function () { scene = i; store('ks_dd_s', String(i)); initScene(); paintCtl(); }); });
+        bot.appendChild(el('span', 'ks-ddsp', ''));
+        [['day', '일'], ['hour', '시간'], ['min', '분'], ['sec', '초']].forEach(function (u) { chip(bot, u[1], unit === u[0], function () { unit = u[0]; store('ks_dd_u', u[0]); last = ''; paintCtl(); }); });
+      }
+      var last = '';
+      function pulse(e2) { try { e2.animate([{ transform: 'translateY(26%)', opacity: 0.1 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (x) {} }
+      function tickText() {
+        var t = targets[ti]; if (!t) { lblEl.textContent = '다가오는 일정이 없어요'; return; }
+        var left = Math.max(0, t.ms - Date.now()), sec = Math.floor(left / 1000), d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+        var k = kst(), cal = Math.round((Date.UTC(+new Date(t.ms + 9 * 3600e3).getUTCFullYear(), new Date(t.ms + 9 * 3600e3).getUTCMonth(), new Date(t.ms + 9 * 3600e3).getUTCDate()) - Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate())) / 864e5);
+        var big = unit === 'day' ? (cal <= 0 ? 'D-DAY' : 'D-' + cal) : unit === 'hour' ? Math.floor(sec / 3600).toLocaleString('ko-KR') + '시간' : unit === 'min' ? Math.floor(sec / 60).toLocaleString('ko-KR') + '분' : sec.toLocaleString('ko-KR') + '초';
+        var tm = new Date(t.ms + 9 * 3600e3); lblEl.textContent = t.label + ' · ' + (tm.getUTCMonth() + 1) + '월 ' + tm.getUTCDate() + '일';
+        if (numEl.textContent !== big) { numEl.textContent = big; if (unit !== 'sec' || true) pulse(numEl); }
+        var vals = { d: d, h: h, m: pad(m), s: pad(s) }; vals.h = pad(h);
+        ['d', 'h', 'm', 's'].forEach(function (q) { var v = String(vals[q]); if (segEls[q].textContent !== v) { segEls[q].textContent = v; pulse(segEls[q]); } });
+        var wd = left <= 45 * 864e5 ? 45 : left <= 200 * 864e5 ? 200 : 730; frac = Math.max(0.04, Math.min(1, left / (wd * 864e5)));   // 남은 기간에 맞춰 모래시계 눈금을 잡음
+      }
+      var frac = 1, W = 0, H = 0, DPR = lite ? 0.75 : Math.min(1.5, window.devicePixelRatio || 1), stars = [], shoot = [], sand = [], nextShoot = 1.5, T = 0, raf = 0, lastF = 0, dead = false;
+      function resize() { W = box.clientWidth || 1600; H = box.clientHeight || 800; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+      function initScene() {
+        stars = []; sand = []; shoot = []; var n = lite ? 90 : 170; for (var i = 0; i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), r: 0.5 + Math.random() * 1.6, p: Math.random() * 6.28 });
+        box.classList.toggle('hg', scene === 2);
+      }
+      function sceneStars(dt) {
+        var g1 = ctx.createLinearGradient(0, 0, 0, H); g1.addColorStop(0, '#02030c'); g1.addColorStop(0.55, '#0a1030'); g1.addColorStop(1, '#241046'); ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+        [[0.25, 0.35, '120,90,255'], [0.75, 0.6, '60,170,255'], [0.5, 0.85, '255,100,190']].forEach(function (nb, i) {   // 천천히 움직이는 성운
+          var cx = (nb[0] + Math.sin(T * 0.05 + i * 2) * 0.08) * W, cy = (nb[1] + Math.cos(T * 0.04 + i) * 0.06) * H, r = Math.max(W, H) * 0.42, gg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); gg.addColorStop(0, 'rgba(' + nb[2] + ',.20)'); gg.addColorStop(1, 'rgba(' + nb[2] + ',0)'); ctx.fillStyle = gg; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        });
+        stars.forEach(function (s) { s.x -= (4 + s.z * 26) * dt; if (s.x < -4) { s.x = W + 4; s.y = Math.random() * H; } ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(T * (0.6 + s.z) + s.p)); ctx.fillStyle = s.z > 0.8 ? '#cfe3ff' : '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (0.6 + s.z * 0.8), 0, 6.283); ctx.fill(); });
+        ctx.globalAlpha = 1; nextShoot -= dt;
+        if (nextShoot <= 0) { nextShoot = 2.2 + Math.random() * 3.5; var sx = Math.random() * W * 0.8 + W * 0.2, sy = Math.random() * H * 0.45; shoot.push({ x: sx, y: sy, vx: -(500 + Math.random() * 400), vy: 260 + Math.random() * 220, life: 1 }); }
+        for (var i = shoot.length - 1; i >= 0; i--) { var q = shoot[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt * 0.9; if (q.life <= 0) { shoot.splice(i, 1); continue; } var gg2 = ctx.createLinearGradient(q.x, q.y, q.x - q.vx * 0.22, q.y - q.vy * 0.22); gg2.addColorStop(0, 'rgba(255,255,255,' + q.life + ')'); gg2.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = gg2; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.22, q.y - q.vy * 0.22); ctx.stroke(); }
+      }
+      function sceneAurora(dt) {
+        ctx.fillStyle = '#030814'; ctx.fillRect(0, 0, W, H);
+        stars.slice(0, 60).forEach(function (s) { ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(T * 0.7 + s.p)); ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y * 0.6, s.r, s.r); }); ctx.globalAlpha = 1;
+        var cols = ['60,255,170', '70,170,255', '170,100,255', '60,230,230', '255,120,200'];
+        ctx.globalCompositeOperation = 'lighter';
+        for (var b = 0; b < 5; b++) {
+          var base = H * (0.28 + b * 0.09), amp = H * (0.07 + b * 0.012), f = 0.0022 + b * 0.0007, sp = 0.25 + b * 0.09;
+          [[130, 0.05], [72, 0.07], [26, 0.11]].forEach(function (pass) {
+            ctx.strokeStyle = 'rgba(' + cols[b] + ',' + pass[1] + ')'; ctx.lineWidth = pass[0]; ctx.lineCap = 'round'; ctx.beginPath();
+            for (var x = -40; x <= W + 40; x += 28) { var y = base + Math.sin(x * f + T * sp + b) * amp + Math.sin(x * f * 2.3 - T * sp * 0.7) * amp * 0.45; if (x === -40) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+            ctx.stroke();
+          });
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      function sceneSand(dt) {
+        var g1 = ctx.createLinearGradient(0, 0, 0, H); g1.addColorStop(0, '#1a1024'); g1.addColorStop(1, '#3a1d2a'); ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+        var cx = W * 0.27, top0 = H * 0.12, bot0 = H * 0.88, neck = (top0 + bot0) / 2, hw = Math.min(W * 0.17, H * 0.3), gw = hw * 0.07;
+        // 유리
+        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - hw, top0); ctx.lineTo(cx + hw, top0); ctx.lineTo(cx + gw, neck); ctx.lineTo(cx + hw, bot0); ctx.lineTo(cx - hw, bot0); ctx.lineTo(cx - gw, neck); ctx.closePath(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fill();
+        // 윗모래(남은 시간) — 위쪽 삼각형 안에서 frac 만큼
+        var tH = (neck - top0), fillTop = tH * frac, yTop = neck - fillTop, wAt = function (y) { return gw + (hw - gw) * (Math.abs(y - neck) / tH); };
+        ctx.fillStyle = '#F6C65B'; ctx.beginPath(); ctx.moveTo(cx - wAt(yTop) + 5, yTop); ctx.lineTo(cx + wAt(yTop) - 5, yTop); ctx.lineTo(cx + gw, neck); ctx.lineTo(cx - gw, neck); ctx.closePath(); ctx.fill();
+        // 아랫모래(지난 시간) — 봉우리 모양
+        var bH = (bot0 - neck), fillBot = bH * (1 - frac) * 0.95, hy = bot0 - fillBot;
+        ctx.fillStyle = '#E8B04A'; ctx.beginPath(); ctx.moveTo(cx - hw + 6, bot0 - 2); ctx.lineTo(cx - hw * 0.5, bot0 - fillBot * 0.45); ctx.quadraticCurveTo(cx, hy - 8, cx + hw * 0.5, bot0 - fillBot * 0.45); ctx.lineTo(cx + hw - 6, bot0 - 2); ctx.closePath(); ctx.fill();
+        // 떨어지는 모래알
+        var spawn = lite ? 2 : 3; for (var i = 0; i < spawn; i++) if (sand.length < (lite ? 70 : 130)) sand.push({ x: cx + (Math.random() - 0.5) * gw * 1.2, y: neck, vy: 40 + Math.random() * 60 });
+        ctx.fillStyle = '#FFD87A';
+        for (var j = sand.length - 1; j >= 0; j--) { var p = sand[j]; p.vy += 520 * dt; p.y += p.vy * dt; if (p.y >= hy - 4) { sand.splice(j, 1); continue; } ctx.fillRect(p.x, p.y, 2.4, 2.4); }
+      }
+      function frame(now) {
+        if (dead) return; raf = requestAnimationFrame(frame);
+        if (lite && now - lastF < 33) return; var dt = Math.min(0.06, (now - lastF) / 1000 || 0.016); lastF = now; T += dt;
+        if (scene === 0) sceneStars(dt); else if (scene === 1) sceneAurora(dt); else sceneSand(dt);
+      }
+      resize(); initScene(); paintCtl(); tickText(); raf = requestAnimationFrame(frame);
+      var iv = setInterval(tickText, 200), idleT = 0;
+      function wake() { box.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(function () { box.classList.add('idle'); }, 7000); }   // 멍때릴 땐 조작 버튼이 사라지고, 건드리면 다시 나타남
+      box.addEventListener('pointerdown', wake); box.addEventListener('pointermove', wake); wake();
+      var rs = function () { resize(); initScene(); }; window.addEventListener('resize', rs);
+      cleanups.push(function () { dead = true; cancelAnimationFrame(raf); clearInterval(iv); clearTimeout(idleT); window.removeEventListener('resize', rs); });
+    }
     function paintJongrye() {
       var box = el('div', 'ks-jbox'), jv = jView || (JR && JR.hist && JR.hist.length ? 'jong' : (kst().getUTCHours() < 12 ? 'jo' : 'jong')), jo = jv === 'jo';   // 조회를 끝냈으면 다시 열 때 종례 화면
       var tg = el('div', 'ks-jtog'); [['jo', '조회'], ['jong', '종례']].forEach(function (x) { var b = el('button', 'ks-chip' + (jv === x[0] ? ' on' : ''), x[1]); b.type = 'button'; b.addEventListener('click', function () { if (jv !== x[0]) { jView = x[0]; setMode('jongrye'); } }); tg.appendChild(b); });
@@ -1035,6 +1136,7 @@
       ['clean', 'clean', '청소'],
       ['jongrye', 'announce', '조회/종례'],
       ['study', 'study', '자습'],
+      ['dday', 'clock', '디데이'],
       ['seat', 'seat', '자리'],
       ['game', 'game', '미니게임'],
       ['board', 'board', '의견 보드'],
@@ -1073,7 +1175,7 @@
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
       if (m === 'today') { todayEl = null; paintToday(); sumBox = el('div', 'ks-sumbn'); main.appendChild(sumBox); paintSum(); main.appendChild(todayEl); lastIdx = -2; tick(); }
       else if (m === 'clean') { paintClean(); tick(); } else if (m === 'jongrye') { paintJongrye(); tick(); } else if (m === 'study') { paintStudy(); tick(); } else if (m === 'seat') paintSeat();
-      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup();
+      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday();
     }
 
     // ---------- 원격 제어 (관리자·교사 폰 → 전자칠판) ----------

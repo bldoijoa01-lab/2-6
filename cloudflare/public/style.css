@@ -1630,3 +1630,17 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .fg-modec{background:#141a45; border:1px solid rgba(255,255,255,.3); border-radius:24px; padding:22px 24px; width:min(640px,94vw); color:#fff; text-align:center} .fg-modec h2{margin:0 0 14px; font-size:24px}
 .fg-moder{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px}
 .fg-modeb{display:flex; flex-direction:column; gap:2px; align-items:center; padding:14px 8px; border-radius:16px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font:inherit; cursor:pointer} .fg-modeb b{font-size:17px} .fg-modeb small{opacity:.75} .fg-modeb.on{background:#FFE08A; color:#2b1f00; border-color:#FFE08A}
+
+/* ===== 디데이 (멍때리는 카운트다운) ===== */
+.ks-dd{position:absolute; inset:0; overflow:hidden; border-radius:0}
+.ks-ddcv{position:absolute; inset:0; width:100%; height:100%; display:block}
+.ks-ddov{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vmin; color:#fff; text-align:center; pointer-events:none; text-shadow:0 2px 30px rgba(0,0,0,.55)}
+.ks-dd.hg .ks-ddov{align-items:flex-start; padding-left:46%; text-align:left}
+.ks-ddl{font-size:3.4vmin; font-weight:800; opacity:.85; letter-spacing:.04em}
+.ks-ddn{font-size:19vmin; font-weight:900; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; background:linear-gradient(180deg,#fff 20%,#bcd0ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 0 30px rgba(140,170,255,.45))}
+.ks-ddsegs{display:flex; gap:3vmin; margin-top:1vmin}
+.ks-ddseg{display:flex; align-items:baseline; gap:.5vmin; font-variant-numeric:tabular-nums} .ks-ddseg b{font-size:8vmin; font-weight:800} .ks-ddseg small{font-size:2.6vmin; opacity:.7}
+.ks-ddctl{position:absolute; left:0; right:0; display:flex; gap:.5em; justify-content:center; flex-wrap:wrap; padding:0 1em; transition:opacity .8s}
+.ks-ddtop{top:1.2vmin} .ks-ddbot{bottom:1.2vmin; align-items:center} .ks-ddsp{width:1.5em}
+.ks-dd.idle .ks-ddctl{opacity:0; pointer-events:none}
+.ks-root.ks-lite .ks-ddctl{transition:none !important}
