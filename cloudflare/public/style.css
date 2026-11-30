@@ -1575,3 +1575,8 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-pkh{font-size:1.15em} .ks-pkcur{font-size:2em; font-weight:900; color:var(--k-amber,#FFE08A)} .ks-pkq{opacity:.85}
 .ks-pkn{display:flex; flex-wrap:wrap; gap:.4em; justify-content:center; max-width:60em} .ks-pkseq{opacity:.9; min-height:1.2em; text-align:center}
 .ks-sdesk.pk-free{background:rgba(255,224,138,.16) !important; border:2px dashed #FFE08A !important; cursor:pointer}
+
+/* ===== 포트리스: 무기 선택 줄 ===== */
+.fg-wbar{position:absolute; left:50%; bottom:8px; transform:translateX(-50%); display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94vw; z-index:3}
+.fg-wb{border:1px solid rgba(255,255,255,.35); background:rgba(10,14,40,.72); color:#fff; border-radius:12px; padding:7px 12px; font:inherit; font-weight:800; font-size:14px; cursor:pointer; touch-action:manipulation}
+.fg-wb.on{background:#FFE08A; color:#2b1f00; border-color:#FFE08A} .fg-wb:disabled{opacity:.35; cursor:default} .fg-wb.sh{border-color:rgba(120,220,255,.7)}

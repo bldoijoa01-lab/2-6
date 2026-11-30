@@ -284,9 +284,9 @@
   function fortress(opts) {
     if (curF) return; opts = opts || {};
     var root = el('div', 'gm-root fg-root'), cv = el('canvas', 'gm-cv'), ctx = cv.getContext('2d'), bar = el('div', 'gm-bar');
-    var btnZ = el('button', 'gm-btn', '🔍 줌: ' + 'x'), btnR = el('button', 'gm-btn', '🔁 다시'), btnS = el('button', 'gm-btn', '🔇 소리 꺼짐'), btnX = el('button', 'gm-btn', '✕ 나가기');
-    [btnZ, btnR, btnS, btnX].forEach(function (b) { b.type = 'button'; bar.appendChild(b); });
-    root.appendChild(cv); root.appendChild(bar); document.body.appendChild(root);
+    var btnZ = el('button', 'gm-btn', '🔍 줌: ' + 'x'), btnG = el('button', 'gm-btn', '🎯 조준선'), btnP = el('button', 'gm-btn', '🎬 다시보기'), btnR = el('button', 'gm-btn', '🔁 다시'), btnS = el('button', 'gm-btn', '🔇 소리 꺼짐'), btnX = el('button', 'gm-btn', '✕ 나가기'), wbar = el('div', 'fg-wbar');
+    [btnZ, btnG, btnP, btnR, btnS, btnX].forEach(function (b) { b.type = 'button'; bar.appendChild(b); });
+    root.appendChild(cv); root.appendChild(bar); root.appendChild(wbar); document.body.appendChild(root);
 
     var LITE = window.KS_LITE !== false, DPR = LITE ? (window.KS_LITE ? 0.75 : Math.min(1.25, window.devicePixelRatio || 1)) : Math.min(2, window.devicePixelRatio || 1), SW = 0, SH = 0, FW = 1600, FH = 800, alive = true, raf = 0, last = 0, sound = false, ac = null, wins = [0, 0], g;
     var CR = 46, GRAV = 620, MAXV = 1120, MOVE = 170, BEDROCK = 24, MS = 2;
@@ -295,6 +295,10 @@
     var ZP = [{ n: '넓게', aim: 0.98, fly: 0.86, settle: 1.0 }, { n: '보통', aim: 1.22, fly: 1.0, settle: 1.1 }, { n: '가깝게', aim: 1.5, fly: 1.08, settle: 1.24 }], zi = 0; try { zi = Math.max(0, Math.min(2, parseInt(localStorage.getItem('fg_zoom') || '0', 10) || 0)); } catch (e) {}
     var ZOOM_INTRO = 0.88, ZOOM_AIM = ZP[zi].aim, ZOOM_FLY = ZP[zi].fly, ZOOM_SETTLE = ZP[zi].settle, INTRO_DUR = 3.1;
     var AIM_RING_R = 64, AIM_RING_HIT = 92;
+    // 무기: 기본탄(무제한) + 상자·시작 때 받는 특수탄. burst=연발 수, cr=폭발 크기 배율, dmg=피해 배율, heal=회복량
+    var WP = [{ id: 'n', n: '기본탄', e: '●', start: 99 }, { id: 'tri', n: '3연발', e: '⁝', start: 2, burst: 3 }, { id: 'big', n: '큰 폭발', e: '💥', start: 2, cr: 1.55, dmg: 1.5 }, { id: 'dig', n: '땅파기', e: '⛏', start: 2, cr: 1.75, dmg: 0.25 }, { id: 'heal', n: '회복탄', e: '💚', start: 1, cr: 0.55, dmg: 0, heal: 30 }], WPBY = {};
+    WP.forEach(function (w) { WPBY[w.id] = w; });
+    var GUIDES = ['짧게', '길게', '끔'], gi = 0; try { gi = Math.max(0, Math.min(2, parseInt(localStorage.getItem('fg_guide') || '0', 10) || 0)); } catch (e) {}
     var TCOL = [['#38BDF8', '#0284C7', '#BAE6FD'], ['#FB7185', '#E11D48', '#FECDD3']];
     var chunks = Object.create(null), mapIdx = -1;
     var baseSc = 1, cam = { x: 800, y: 415, z: ZOOM_INTRO, tx: 800, ty: 415, tz: ZOOM_INTRO, manual: false };
@@ -479,6 +483,51 @@
             }
           };
         }
+      },
+      {
+        name: '🌙 달 표면', sub: '중력이 약해 포탄이 아주 멀리 날아가요 (바람은 거의 없어요)', grav: 0.45, windK: 0.15,
+        sky: ['#05060F', '#0B1030', '#17204A', '#2A3568'], stars: 1,
+        celestial: { x: 1180, y: 210, r: 70, c: '#E6EDFF', glow: 'rgba(180,200,255,.32)' },
+        farCol: '#14182E', midCol: '#1E2442', crust: '#B9BDC9', crustHi: '#E4E7F0',
+        earth: ['#6C707F', '#4A4D5A', '#2A2C36'], dirt: ['#E4E7F0', '#8F93A3', '#B9BDC9', '#FFFFFF'],
+        gen: function (ph, sp1, sp2) {
+          return { heightAt: function (x) {
+            var pad = Math.exp(-Math.pow((x - sp1) / 88, 2)) + Math.exp(-Math.pow((x - sp2) / 88, 2));
+            var outer = (1 - smoothstep(-260, 80, x)) + smoothstep(1520, 1860, x);
+            var y = 560 + Math.sin(x * 0.006 + ph[0]) * 26 * (1 - clamp(pad, 0, 1) * 0.85) + Math.sin(x * 0.0021 + ph[1]) * 70 * outer + bump(x, 520, 64, 46) + bump(x, 1090, 72, 50) + bump(x, 800, 120, -90);
+            return clamp(y, 165, FH - BEDROCK - 32);
+          } };
+        }
+      },
+      {
+        name: '🏜️ 사막 폭풍', sub: '바람이 아주 강해요! 바람을 잘 읽어야 맞혀요', windK: 1.7,
+        sky: ['#3B2A55', '#B5564A', '#E89B5B', '#F7D58A'], stars: 0.1,
+        celestial: { x: 700, y: 230, r: 66, c: '#FFF1B8', glow: 'rgba(255,220,130,.4)' },
+        farCol: '#8B4B45', midCol: '#A8594A', crust: '#E3B466', crustHi: '#F6D48B',
+        earth: ['#B7793F', '#8C5530', '#5C3820'], dirt: ['#F6D48B', '#B7793F', '#E3B466', '#FFF1B8'],
+        gen: function (ph, sp1, sp2) {
+          return { heightAt: function (x) {
+            var pad = Math.exp(-Math.pow((x - sp1) / 88, 2)) + Math.exp(-Math.pow((x - sp2) / 88, 2));
+            var outer = (1 - smoothstep(-260, 80, x)) + smoothstep(1520, 1860, x);
+            var y = 560 + Math.sin(x * 0.011 + ph[0]) * 34 * (1 - clamp(pad, 0, 1) * 0.85) + Math.sin(x * 0.0043 + ph[1]) * 38 + Math.sin(x * 0.0021 + ph[2]) * 60 * outer - bump(x, 800, 140, 80);
+            return clamp(y, 165, FH - BEDROCK - 32);
+          } };
+        }
+      },
+      {
+        name: '❄️ 설원 고원', sub: '눈 덮인 능선 위에서 겨뤄요 (중력이 조금 약해요)', grav: 0.9,
+        sky: ['#1B2A4A', '#4A6A93', '#9CC3E0', '#E6F2FA'], stars: 0.2,
+        celestial: { x: 300, y: 210, r: 50, c: '#F4FAFF', glow: 'rgba(200,230,255,.38)' },
+        farCol: '#3A5578', midCol: '#4E6D91', crust: '#F2F8FF', crustHi: '#FFFFFF',
+        earth: ['#7E93A8', '#566B80', '#33414F'], dirt: ['#FFFFFF', '#BFD3E6', '#7E93A8', '#E6F2FA'],
+        gen: function (ph, sp1, sp2) {
+          return { heightAt: function (x) {
+            var pad = Math.exp(-Math.pow((x - sp1) / 88, 2)) + Math.exp(-Math.pow((x - sp2) / 88, 2));
+            var outer = (1 - smoothstep(-260, 80, x)) + smoothstep(1520, 1860, x);
+            var y = 540 + Math.sin(x * 0.0085 + ph[0]) * 22 * (1 - clamp(pad, 0, 1) * 0.85) + Math.sin(x * 0.0026 + ph[1]) * 55 * outer - bump(x, 800, 150, 210) - bump(x, 560, 70, 70);
+            return clamp(y, 165, FH - BEDROCK - 32);
+          } };
+        }
       }
     ];
 
@@ -656,6 +705,7 @@
     }
 
     function finishIntro() {
+      setTimeout(function () { if (alive && g) paintW(); }, 0);
       if (!g || g.phase !== 'intro') return;
       var tgt = aimCamTarget(g.turn);
       cam.tx = tgt.x; cam.ty = tgt.y; cam.tz = tgt.z; cam.manual = false;
@@ -680,16 +730,37 @@
         seed: seed, ph: ph, sp1: sp1, sp2: sp2, map: map, geo: geo, clouds: clouds, stars: stars, windPts: windPts,
         phase: 'intro', introT: 0, turn: Math.floor(Math.random() * 2), wind: 0, shake: 0,
         tanks: [
-          { x: sp1, y: 0, vy: 0, tilt: 0, wheelRot: 0, recoil: 0, hp: 100, a: 55, p: 0.68, lastA: null, lastP: null, lastTrail: null, lastHit: null, fuel: MOVE, hit: null, smokeT: 0 },
-          { x: sp2, y: 0, vy: 0, tilt: 0, wheelRot: 0, recoil: 0, hp: 100, a: 125, p: 0.68, lastA: null, lastP: null, lastTrail: null, lastHit: null, fuel: MOVE, hit: null, smokeT: 0 }
+          { x: sp1, y: 0, vy: 0, tilt: 0, wheelRot: 0, recoil: 0, hp: 100, a: 55, p: 0.68, lastA: null, lastP: null, lastTrail: null, lastHit: null, fuel: MOVE, hit: null, smokeT: 0, w: 'n', ammo: startAmmo(), shield: 0, shieldLeft: 2 },
+          { x: sp2, y: 0, vy: 0, tilt: 0, wheelRot: 0, recoil: 0, hp: 100, a: 125, p: 0.68, lastA: null, lastP: null, lastTrail: null, lastHit: null, fuel: MOVE, hit: null, smokeT: 0, w: 'n', ammo: startAmmo(), shield: 0, shieldLeft: 2 }
         ],
-        shot: null, lastHit: null, mmSpan: { min: -260, max: 1860 }, parts: [], expl: [], msg: '', msgT: 0, over: 0, winner: -1, trail: [], t: 0
+        shot: null, burst: 0, burstSrc: null, crates: [], lastRec: null, rec: null, rp: null, grav: map.grav || 1, windK: map.windK != null ? map.windK : 1, lastHit: null, mmSpan: { min: -260, max: 1860 }, parts: [], expl: [], msg: '', msgT: 0, over: 0, winner: -1, trail: [], t: 0
       };
       for (var ci = -2; ci <= 4; ci++) buildChunk(ci);
       g.tanks.forEach(function (t) { t.y = surfaceY(t.x); });
-      newWind();
+      newWind(); spawnCrate(); spawnCrate(); paintW();
       cam.x = cam.tx = (sp1 + sp2) / 2; cam.y = cam.ty = 415; cam.z = cam.tz = ZOOM_INTRO; cam.manual = false;
     }
+    function paintW() {   // 아래쪽 무기 선택 줄: 지금 차례인 탱크의 탄 종류·남은 개수, 방패
+      while (wbar.firstChild) wbar.removeChild(wbar.firstChild);
+      if (!g || g.phase !== 'aim') { wbar.style.visibility = 'hidden'; return; } wbar.style.visibility = 'visible';
+      var t = g.tanks[g.turn];
+      WP.forEach(function (w) {
+        var n = w.id === 'n' ? null : (t.ammo[w.id] || 0), b = el('button', 'fg-wb' + (t.w === w.id ? ' on' : ''), w.e + ' ' + w.n + (n == null ? '' : ' ' + n)); b.type = 'button'; if (n === 0) b.disabled = true;
+        b.addEventListener('click', function () { if (g.phase === 'aim') { t.w = w.id; paintW(); } }); wbar.appendChild(b);
+      });
+      var sb = el('button', 'fg-wb sh' + (t.shield ? ' on' : ''), '🛡 방패 ' + t.shieldLeft); sb.type = 'button'; if (t.shield || t.shieldLeft <= 0) sb.disabled = true;
+      sb.addEventListener('click', useShield); wbar.appendChild(sb);
+    }
+    function useShield() {   // 이번 턴을 쓰고 방패를 켬: 다음에 맞을 때 피해가 절반
+      if (!g || g.phase !== 'aim') return; var t = g.tanks[g.turn]; if (t.shield || t.shieldLeft <= 0) return;
+      t.shield = 1; t.shieldLeft--; say('🛡 ' + (g.turn + 1) + 'P 방패! 다음 피해 절반'); g.phase = 'settle'; g.waitT = 1.1; g.lastHit = null; paintW(); beep(330, 0.15, 0.05);
+    }
+    function startReplay() {   // 마지막 발사를 슬로모션으로 다시 보기
+      if (!g || g.phase !== 'aim' || !g.lastRec) { if (g && g.phase === 'aim') say('아직 다시 볼 발사가 없어요'); return; }
+      g.rp = { t: 0, i: 0, pts: g.lastRec.pts, o: g.lastRec.o, hold: 0 }; g.phase = 'replay'; cam.manual = false; say('🎬 다시보기 (화면을 누르면 건너뛰기)'); paintW();
+    }
+    function endReplay() { g.rp = null; g.phase = 'aim'; cam.manual = false; paintW(); }
+    function startAmmo() { var o = {}; WP.forEach(function (w) { if (w.id !== 'n') o[w.id] = w.start; }); return o; }
     function newWind() { g.wind = Math.round((Math.random() * 2 - 1) * 8); }
     function say(t) { g.msg = t; g.msgT = 1.6; }
     function resize() { SW = window.innerWidth; SH = window.innerHeight; cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR); cv.style.width = SW + 'px'; cv.style.height = SH + 'px'; baseSc = Math.min(SW / FW, SH / FH); }
@@ -722,6 +793,7 @@
     function down(e) {
       if (g.phase === 'intro') { finishIntro(); return; }
       if (g.phase === 'over') { if (g.over > 1.2) newGame(); return; }
+      if (g.phase === 'replay') { endReplay(); return; }
       if (g.phase !== 'aim') return;
       if (cam.manual && inRect(e.clientX, e.clientY, recenterRect())) { cam.manual = false; return; }
       var bt = moveBtnAt(e.clientX, e.clientY);
@@ -789,35 +861,48 @@
     function ku(e) { keys[e.key.toLowerCase()] = false; }
     document.addEventListener('keydown', kd); document.addEventListener('keyup', ku); window.addEventListener('resize', resize);
 
-    function fire() {
-      var t = g.tanks[g.turn], rad = t.a * Math.PI / 180, v = t.p * MAXV, bx = t.x + Math.cos(rad) * 32, by = t.y - 16 - Math.sin(rad) * 32;
-      t.lastA = t.a; t.lastP = t.p; t.lastTrail = null; t.lastHit = null; t.recoil = 1; cam.manual = false;
-      g.shot = { x: bx, y: by, vx: Math.cos(rad) * v, vy: -Math.sin(rad) * v, o: g.turn, age: 0, smT: 0 };
-      g.trail = [[bx, by]]; g.phase = 'fly';
+    function launch(t, a, p, w, oi) {
+      var rad = a * Math.PI / 180, v = p * MAXV, bx = t.x + Math.cos(rad) * 32, by = t.y - 16 - Math.sin(rad) * 32;
+      g.shot = { x: bx, y: by, vx: Math.cos(rad) * v, vy: -Math.sin(rad) * v, o: oi, age: 0, smT: 0, w: w };
+      g.trail = [[bx, by]]; g.rec = [[bx, by, 0]];
       for (var m = 0; m < 10; m++) {
         var ma = rad + (Math.random() - 0.5) * 0.7, ms = 70 + Math.random() * 140;
         g.parts.push({ x: bx, y: by, vx: Math.cos(ma) * ms, vy: -Math.sin(ma) * ms, life: 0.35 + Math.random() * 0.2, maxLife: 0.55, r: 4 + Math.random() * 4, c: m < 4 ? '#FFE08A' : 'rgba(255,255,255,.75)', smoke: m >= 4 });
       }
       beep(210, 0.16, 0.06);
     }
+    function fire() {
+      var t = g.tanks[g.turn], w = t.w || 'n', wp = WPBY[w];
+      if (w !== 'n') { if ((t.ammo[w] || 0) <= 0) { t.w = 'n'; w = 'n'; wp = WPBY.n; } else t.ammo[w]--; }
+      t.lastA = t.a; t.lastP = t.p; t.lastTrail = null; t.lastHit = null; t.recoil = 1; cam.manual = false;
+      g.burst = (wp.burst || 1) - 1; g.burstSrc = { a: t.a, p: t.p, w: w, o: g.turn };
+      launch(t, t.a, t.p, w, g.turn); g.phase = 'fly'; g.lastRec = null;
+      if (w !== 'n' && (t.ammo[w] || 0) <= 0) t.w = 'n';   // 다 쓰면 기본탄으로
+      paintW();
+    }
+    function nextBurst() {   // 3연발: 앞 탄이 터지면 약간씩 흩어진 다음 탄을 이어서 발사
+      var bs = g.burstSrc, t = g.tanks[bs.o]; g.burst--;
+      launch(t, bs.a + (Math.random() - 0.5) * 7, clamp(bs.p * (0.92 + Math.random() * 0.14), 0.1, 1), bs.w, bs.o); t.recoil = 1;
+    }
 
-    function explode(x, y, owner) {
-      var c0 = Math.floor((x - CR - 18 - PAD) / CW), c1 = Math.floor((x + CR + 18 + PAD) / CW);
+    function explode(x, y, owner, sh) {
+      var wp = (sh && WPBY[sh.w]) || WPBY.n, crR = CR * (wp.cr || 1);
+      var c0 = Math.floor((x - crR - 18 - PAD) / CW), c1 = Math.floor((x + crR + 18 + PAD) / CW);
       for (var ci = c0; ci <= c1; ci++) {
         var ch = getChunk(ci), lx = x - ch.x0, cxDraw = lx + PAD, cCtx = ch.ctx;
         cCtx.save();
         cCtx.beginPath(); cCtx.rect(0, 0, CWP, FH - BEDROCK); cCtx.clip();
         cCtx.globalCompositeOperation = 'source-atop';
-        var sg = cCtx.createRadialGradient(cxDraw, y, Math.max(4, CR * 0.65), cxDraw, y, CR + 14);
+        var sg = cCtx.createRadialGradient(cxDraw, y, Math.max(4, crR * 0.65), cxDraw, y, crR + 14);
         sg.addColorStop(0, 'rgba(18,10,6,.88)'); sg.addColorStop(0.55, 'rgba(32,18,10,.62)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-        cCtx.fillStyle = sg; cCtx.beginPath(); cCtx.arc(cxDraw, y, CR + 14, 0, 6.283); cCtx.fill();
+        cCtx.fillStyle = sg; cCtx.beginPath(); cCtx.arc(cxDraw, y, crR + 14, 0, 6.283); cCtx.fill();
         cCtx.globalCompositeOperation = 'destination-out';
-        cCtx.fillStyle = '#000'; cCtx.beginPath(); cCtx.arc(cxDraw, y, CR, 0, 6.283); cCtx.fill();
+        cCtx.fillStyle = '#000'; cCtx.beginPath(); cCtx.arc(cxDraw, y, crR, 0, 6.283); cCtx.fill();
         cCtx.restore();
 
-        var r2 = CR * CR;
-        var mx0 = Math.max(0, Math.floor((lx - CR - 2) / MS)), mx1 = Math.min(CMW - 1, Math.ceil((lx + CR + 2) / MS));
-        var my0 = Math.max(0, Math.floor((y - CR - 2) / MS)), my1 = Math.min(Math.floor((FH - BEDROCK - 1) / MS), Math.ceil((y + CR + 2) / MS));
+        var r2 = crR * crR;
+        var mx0 = Math.max(0, Math.floor((lx - crR - 2) / MS)), mx1 = Math.min(CMW - 1, Math.ceil((lx + crR + 2) / MS));
+        var my0 = Math.max(0, Math.floor((y - crR - 2) / MS)), my1 = Math.min(Math.floor((FH - BEDROCK - 1) / MS), Math.ceil((y + crR + 2) / MS));
         for (var my = my0; my <= my1; my++) {
           var wy = my * MS + 1 - y;
           for (var mx = mx0; mx <= mx1; mx++) {
@@ -835,28 +920,58 @@
         g.tanks[owner].lastTrail = g.trail.slice();
       }
       g.shake = Math.min(18, g.shake + 12);
-      g.expl.push({ x: x, y: y, t: 0, r: CR });
+      g.expl.push({ x: x, y: y, t: 0, r: crR });
       var dc = g.map.dirt;
       for (var k = 0; k < 36; k++) {
         var a = Math.random() * 6.283, sp = 70 + Math.random() * 340, isSm = k >= 26;
         g.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (isSm ? 120 : 95), life: (isSm ? 0.75 : 0.45) + Math.random() * 0.45, maxLife: 1.1, r: isSm ? 9 + Math.random() * 10 : 2.5 + Math.random() * 3.5, c: isSm ? 'rgba(90,85,95,.55)' : dc[k % dc.length], smoke: isSm });
       }
-      var blastR = CR * 2.0;
-      g.tanks.forEach(function (t) {
+      var blastR = crR * 2.0, spd = sh ? Math.hypot(sh.vx, sh.vy) : MAXV * 0.6, sm = clamp(0.55 + 0.7 * spd / MAXV, 0.6, 1.5), hitAny = false;   // 탄속이 빠를수록(세게 쏘거나 높은 곳에서 떨어질수록) 더 아픔
+      g.tanks.forEach(function (t, ti) {
         var d = Math.hypot(t.x - x, (t.y - 14) - y);
         if (d < blastR) {
-          var dm = Math.round(Math.max(5, 48 * (1 - d / blastR)));
-          t.hp = Math.max(0, t.hp - dm);
-          t.hit = { v: dm, t: 1.35, direct: d < 28 };
+          if (wp.heal) { if (ti === owner) { var hv = Math.min(wp.heal, 100 - t.hp); t.hp += hv; t.hit = { v: hv, t: 1.35, direct: false, heal: true }; } return; }
+          var dm = Math.round(Math.max(wp.dmg === 0.25 ? 3 : 5, 48 * (1 - d / blastR) * (wp.dmg != null ? wp.dmg : 1) * sm));
+          if (t.shield) { dm = Math.max(1, Math.round(dm * 0.5)); t.shield = 0; }
+          t.hp = Math.max(0, t.hp - dm); hitAny = true;
+          t.hit = { v: dm, t: 1.35, direct: d < 28, mul: sm };
         }
       });
+      if (hitAny) say('탄속 ×' + sm.toFixed(1) + (sm >= 1.2 ? ' 💨 강한 타격!' : sm <= 0.8 ? ' 약한 타격' : ''));
+      collectCrates(x, y, blastR, owner);
       playBoom();
     }
 
+    // ---- 아이템 상자: 폭발에 맞히거나 탱크가 다가가면 획득 ----
+    var CRATE_KINDS = [{ k: 'hp', e: '💚', t: '체력 +30' }, { k: 'ammo', e: '🎁', t: '특수탄 +2' }, { k: 'again', e: '⏩', t: '한 번 더 쏘기' }];
+    function spawnCrate() {
+      var lo = Math.min(g.tanks[0].x, g.tanks[1].x) + 120, hi = Math.max(g.tanks[0].x, g.tanks[1].x) - 120; if (hi - lo < 80) return;
+      var x = lo + Math.random() * (hi - lo), y = surfaceY(x), kd = CRATE_KINDS[(Math.random() * CRATE_KINDS.length) | 0];
+      g.crates.push({ x: x, y: y - 600, ty: y, k: kd.k, e: kd.e, t: kd.t, vy: 0 });
+    }
+    function takeCrate(c, ti) {
+      var t = g.tanks[ti];
+      if (c.k === 'hp') { var hv = Math.min(30, 100 - t.hp); t.hp += hv; t.hit = { v: hv, t: 1.35, direct: false, heal: true }; }
+      else if (c.k === 'ammo') { var ids = WP.filter(function (w) { return w.id !== 'n'; }), w = ids[(Math.random() * ids.length) | 0]; t.ammo[w.id] = (t.ammo[w.id] || 0) + 2; say('🎁 ' + (ti + 1) + 'P ' + w.n + ' +2'); }
+      else if (c.k === 'again') { g.bonus = (ti === g.turn); say('⏩ ' + (ti + 1) + 'P ' + (g.bonus ? '한 번 더 쏠 수 있어요!' : '보너스 획득')); }
+      if (c.k === 'hp') say('💚 ' + (ti + 1) + 'P 체력 회복');
+      g.crates.splice(g.crates.indexOf(c), 1); beep(660, 0.12, 0.05); paintW();
+    }
+    function collectCrates(x, y, r, owner) {
+      for (var i = g.crates.length - 1; i >= 0; i--) { var c = g.crates[i]; if (Math.hypot(c.x - x, (c.y - 10) - y) < r && typeof owner === 'number') takeCrate(c, owner); }
+    }
+    function endShot(s) {
+      if (g.rec) { g.lastRec = { pts: g.rec, o: s.o, w: s.w }; g.rec = null; }
+      if (g.burst > 0 && g.tanks.every(function (t) { return t.hp > 0; })) { nextBurst(); return; }
+      g.shot = null; g.phase = 'settle'; g.waitT = 1.35; paintW();
+    }
     function nextTurn() {
       var dead = g.tanks.filter(function (t) { return t.hp <= 0; });
-      if (dead.length) { g.phase = 'over'; g.over = 0; g.winner = g.tanks[0].hp > 0 ? 0 : g.tanks[1].hp > 0 ? 1 : -1; if (g.winner >= 0) wins[g.winner]++; return; }
+      if (dead.length) { g.phase = 'over'; g.over = 0; g.winner = g.tanks[0].hp > 0 ? 0 : g.tanks[1].hp > 0 ? 1 : -1; if (g.winner >= 0) wins[g.winner]++; paintW(); return; }
+      if (g.bonus) { g.bonus = false; g.tanks[g.turn].fuel = MOVE; cam.manual = false; g.phase = 'aim'; say('⏩ ' + (g.turn + 1) + 'P 한 번 더!'); paintW(); return; }
       g.turn = 1 - g.turn; g.tanks[g.turn].fuel = MOVE; newWind(); cam.manual = false; g.phase = 'aim'; say((g.turn + 1) + 'P 차례');
+      if (g.crates.length < 3 && Math.random() < 0.35) spawnCrate();
+      paintW();
     }
 
     function update(dt) {
@@ -905,6 +1020,10 @@
         t.tilt += (tgtTilt - t.tilt) * Math.min(1, dt * 12);
       });
 
+      for (var ci2 = g.crates.length - 1; ci2 >= 0; ci2--) {   // 상자: 하늘에서 떨어지고, 땅이 파이면 따라 내려옴
+        var cr = g.crates[ci2], gy = surfaceY(cr.x); cr.ty = gy;
+        if (cr.y < gy - 1) { cr.vy = Math.min(520, cr.vy + 900 * dt); cr.y = Math.min(gy, cr.y + cr.vy * dt); } else { cr.vy = 0; cr.y = gy; }
+      }
       if (g.phase === 'aim') {
         var tk = g.tanks[g.turn], dir = 0, aimDir = 0;
         if (drag && drag.mode === 'move') dir = drag.move;
@@ -926,6 +1045,7 @@
           }
           if (moved) {
             var dx = Math.abs(nx - tk.x); tk.fuel = Math.max(0, tk.fuel - dx); tk.x = nx; tk.y = ny; tk.wheelRot += dir * dx * 0.14;
+            for (var cj = g.crates.length - 1; cj >= 0; cj--) { var cc = g.crates[cj]; if (Math.abs(cc.x - tk.x) < 28 && Math.abs(cc.y - tk.y) < 34) takeCrate(cc, g.turn); }
             if (Math.random() < 0.25) g.parts.push({ x: tk.x - dir * 18, y: tk.y - 2, vx: -dir * 25, vy: -20, life: 0.3, maxLife: 0.3, r: 3.5, c: 'rgba(200,190,175,.45)', smoke: true });
           }
         }
@@ -934,15 +1054,20 @@
       if (g.phase === 'fly' && g.shot) {
         var s = g.shot, spd = Math.hypot(s.vx, s.vy), steps = Math.min(24, Math.max(8, Math.ceil(spd * dt / 4)));
         for (var k = 0; k < steps; k++) {
-          var h = dt / steps; s.vx += g.wind * 32 * h; s.vy += GRAV * h; s.x += s.vx * h; s.y += s.vy * h; s.age += h; s.smT += h;
+          var h = dt / steps; s.vx += g.wind * 32 * g.windK * h; s.vy += GRAV * g.grav * h; s.x += s.vx * h; s.y += s.vy * h; s.age += h; s.smT += h;
+          if (g.rec && g.rec.length < 900) g.rec.push([s.x, s.y, s.age]);
           if (g.trail.length === 0 || Math.hypot(s.x - g.trail[g.trail.length - 1][0], s.y - g.trail[g.trail.length - 1][1]) > 10) g.trail.push([s.x, s.y]);
           if (s.smT > 0.03) { s.smT = 0; g.parts.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 14, vy: -12, life: 0.4, maxLife: 0.4, r: 4, c: 'rgba(255,255,255,.45)', smoke: true }); }
           var hitT = -1;
           g.tanks.forEach(function (t, ti) { if (s.age > 0.14 && Math.hypot(s.x - t.x, s.y - (t.y - 14)) < 24) hitT = ti; });
-          if (s.y > FH + 80 || s.age > 24) { explode(s.x, Math.min(FH - BEDROCK - 2, s.y), s.o); g.shot = null; g.phase = 'settle'; g.waitT = 1.35; break; }
-          if (hitT >= 0 || (s.y >= 0 && isSolid(s.x, s.y))) { explode(s.x, s.y, s.o); g.shot = null; g.phase = 'settle'; g.waitT = 1.35; break; }
+          if (s.y > FH + 80 || s.age > 24) { explode(s.x, Math.min(FH - BEDROCK - 2, s.y), s.o, s); endShot(s); break; }
+          if (hitT >= 0 || (s.y >= 0 && isSolid(s.x, s.y))) { explode(s.x, s.y, s.o, s); endShot(s); break; }
         }
       } else if (g.phase === 'wait' || g.phase === 'settle') { g.waitT -= dt; if (g.waitT <= 0) nextTurn(); }
+      else if (g.phase === 'replay' && g.rp) {
+        var rp = g.rp; rp.t += dt * 0.4; while (rp.i < rp.pts.length - 1 && rp.pts[rp.i + 1][2] <= rp.t) rp.i++;
+        if (rp.i >= rp.pts.length - 1) { rp.hold += dt; if (rp.hold > 1.0) endReplay(); }
+      }
 
       // 카메라 상태 머신
       var midX = (g.tanks[0].x + g.tanks[1].x) / 2;
@@ -978,6 +1103,10 @@
           cam.tz = flyZ;
           cam.ty = clampCamY(Math.min(rawY, topSafeY), flyZ);
           posRate = 7.5; zoomRate = 4.2;
+        } else if (g.phase === 'replay' && g.rp) {
+          var rq = g.rp.pts[g.rp.i];
+          cam.tx = rq[0]; cam.tz = ZOOM_FLY; cam.ty = clampCamY(Math.min(rq[1] * 0.7 + 120, 560), ZOOM_FLY);
+          posRate = 6.5; zoomRate = 4.0;
         } else if (g.phase === 'settle' && g.lastHit) {
           cam.tx = g.lastHit.x; cam.tz = ZOOM_SETTLE; cam.ty = clampCamY(Math.min(g.lastHit.y - 30, 560), ZOOM_SETTLE);
           posRate = 6.0; zoomRate = 3.6;
@@ -1035,8 +1164,8 @@
       if (t.hp > 0) { roundRect(ctx, t.x - bw / 2, t.y - 60, Math.max(6, bw * t.hp / 100), 8, 4); ctx.fill(); }
       ctx.fillStyle = '#fff'; ctx.font = '800 14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText((i + 1) + 'P · ' + t.hp, t.x, t.y - 70);
       if (t.hit) {
-        ctx.fillStyle = t.hit.direct ? '#FF6B6B' : '#FFE08A'; ctx.font = '900 24px system-ui,sans-serif';
-        ctx.fillText((t.hit.direct ? '직격! -' : '-') + t.hit.v, t.x, t.y - 94 - (1.35 - t.hit.t) * 28);
+        ctx.fillStyle = t.hit.heal ? '#4ADE80' : t.hit.direct ? '#FF6B6B' : '#FFE08A'; ctx.font = '900 24px system-ui,sans-serif';
+        ctx.fillText(t.hit.heal ? '+' + t.hit.v : (t.hit.direct ? '직격! -' : '-') + t.hit.v, t.x, t.y - 94 - (1.35 - t.hit.t) * 28);
       }
       if (g.phase === 'aim' && g.turn === i) {
         var bob = Math.sin(g.t * 5) * 4;
@@ -1153,7 +1282,18 @@
       }
       ctx.fillStyle = '#12101A'; ctx.fillRect(visL - 200, FH - 1, (visR - visL) + 400, 1200);
 
+      g.crates.forEach(function (c) {   // 상자
+        ctx.save(); ctx.translate(c.x, c.y - 12); var bobc = Math.sin(g.t * 3 + c.x) * 2;
+        ctx.fillStyle = '#B7791F'; roundRect(ctx, -13, -13 + bobc, 26, 26, 5); ctx.fill(); ctx.strokeStyle = '#FFE08A'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.font = '16px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(c.e, 0, 1 + bobc); ctx.restore();
+      });
       g.tanks.forEach(drawTank);
+      g.tanks.forEach(function (t) { if (t.shield) { ctx.save(); ctx.strokeStyle = 'rgba(120,220,255,.85)'; ctx.fillStyle = 'rgba(120,220,255,.14)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t.x, t.y - 14, 38 + Math.sin(g.t * 6) * 2, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.restore(); } });
+      if (g.phase === 'replay' && g.rp) {   // 다시보기: 궤적 + 날아가는 탄
+        var rq2 = g.rp.pts, ri = g.rp.i;
+        ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.5 / es; ctx.beginPath(); for (var rj = 0; rj <= ri; rj += 2) { if (!rj) ctx.moveTo(rq2[rj][0], rq2[rj][1]); else ctx.lineTo(rq2[rj][0], rq2[rj][1]); } ctx.lineTo(rq2[ri][0], rq2[ri][1]); ctx.stroke();
+        ctx.fillStyle = '#FFE08A'; ctx.beginPath(); ctx.arc(rq2[ri][0], rq2[ri][1], 7, 0, 6.283); ctx.fill(); ctx.restore();
+      }
 
       // 컷신 스포트라이트 & 레이더 마커
       if (g.phase === 'intro') {
@@ -1211,7 +1351,7 @@
           ctx.fillStyle = '#93D2FF'; ctx.beginPath(); ctx.arc(rx1, ry1, 3, 0, Math.PI * 2); ctx.fill();
 
           for (var gn = 1; gn <= 10; gn++) {
-            var gtt = gn * 0.068, gqx = lpx + lvx * gtt + 0.5 * g.wind * 32 * gtt * gtt, gqy = lpy + lvy * gtt + 0.5 * GRAV * gtt * gtt;
+            var gtt = gn * 0.068, gqx = lpx + lvx * gtt + 0.5 * g.wind * 32 * g.windK * gtt * gtt, gqy = lpy + lvy * gtt + 0.5 * GRAV * g.grav * gtt * gtt;
             ctx.fillStyle = 'rgba(147,210,255,' + (0.72 - gn * 0.05) + ')';
             ctx.beginPath(); ctx.arc(gqx, gqy, 3.0 - gn * 0.16, 0, Math.PI * 2); ctx.fill();
           }
@@ -1230,11 +1370,23 @@
           ctx.fillText('당겨서 발사', t0.x, t0.y + 28);
         }
         ctx.restore();
-        if (t0.p > 0.05) {
-          for (var n = 1; n <= 10; n++) {
-            var tt = n * 0.068, qx = px + vx * tt + 0.5 * g.wind * 32 * tt * tt, qy = py + vy * tt + 0.5 * GRAV * tt * tt;
-            ctx.fillStyle = 'rgba(255,248,210,' + (0.9 - n * 0.075) + ')';
-            ctx.beginPath(); ctx.arc(qx, qy, 3.6 - n * 0.22, 0, 6.283); ctx.fill();
+        if (t0.p > 0.05 && gi < 2) {   // 조준선: 짧게(앞부분 점) / 길게(땅에 닿을 때까지, 지형·바람 반영)
+          if (gi === 0) {
+            for (var n = 1; n <= 10; n++) {
+              var tt = n * 0.068, qx = px + vx * tt + 0.5 * g.wind * 32 * g.windK * tt * tt, qy = py + vy * tt + 0.5 * GRAV * g.grav * tt * tt;
+              ctx.fillStyle = 'rgba(255,248,210,' + (0.9 - n * 0.075) + ')';
+              ctx.beginPath(); ctx.arc(qx, qy, 3.6 - n * 0.22, 0, 6.283); ctx.fill();
+            }
+          } else {
+            var sx2 = px, sy2 = py, svx = vx, svy = vy, hitX = null;
+            ctx.fillStyle = 'rgba(255,248,210,.85)';
+            for (var st2 = 1; st2 <= 150; st2++) {
+              svx += g.wind * 32 * g.windK * 0.02; svy += GRAV * g.grav * 0.02; sx2 += svx * 0.02; sy2 += svy * 0.02;
+              if (st2 % 3 === 0 && st2 > 3) { ctx.beginPath(); ctx.arc(sx2, sy2, 3, 0, 6.283); ctx.fill(); }
+              if (sy2 > 0 && isSolid(sx2, sy2) && st2 > 4) { hitX = [sx2, sy2]; break; }
+              if (sy2 > FH + 60) break;
+            }
+            if (hitX) { ctx.strokeStyle = '#FFE08A'; ctx.lineWidth = 2.5 / es; ctx.beginPath(); ctx.arc(hitX[0], hitX[1], 9, 0, 6.283); ctx.stroke(); }
           }
         }
         if (hasLast) {
@@ -1510,6 +1662,8 @@
     function setZoom(i) { zi = i; ZOOM_AIM = ZP[i].aim; ZOOM_FLY = ZP[i].fly; ZOOM_SETTLE = ZP[i].settle; btnZ.textContent = '🔍 줌: ' + ZP[i].n; try { localStorage.setItem('fg_zoom', String(i)); } catch (e) {} if (g) cam.manual = false; }
     btnZ.addEventListener('click', function () { setZoom((zi + 1) % 3); }); btnZ.textContent = '🔍 줌: ' + ZP[zi].n;
     btnX.addEventListener('click', close);
+    btnG.textContent = '🎯 조준선: ' + GUIDES[gi]; btnG.addEventListener('click', function () { gi = (gi + 1) % 3; btnG.textContent = '🎯 조준선: ' + GUIDES[gi]; try { localStorage.setItem('fg_guide', String(gi)); } catch (e) {} });
+    btnP.addEventListener('click', startReplay);
     btnR.addEventListener('click', function () { newGame(); });
     btnS.addEventListener('click', function () { sound = !sound; btnS.textContent = sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐'; if (sound) beep(500, 0.08, 0.04); });
     resize(); newGame(); curF = { close: close }; raf = requestAnimationFrame(frame);
