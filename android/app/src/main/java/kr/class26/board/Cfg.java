@@ -15,4 +15,6 @@ final class Cfg {
     static void setAsked(Context c, String k) { p(c).edit().putBoolean("asked_" + k, true).apply(); }
     static long launchedNtc(Context c) { return p(c).getLong("ntcLaunched", 0); }
     static void setLaunchedNtc(Context c, long id) { p(c).edit().putLong("ntcLaunched", id).apply(); }
+    static String launchedCA(Context c) { return p(c).getString("caLaunched", ""); }
+    static void setLaunchedCA(Context c, String sig) { p(c).edit().putString("caLaunched", sig == null ? "" : sig).apply(); }
 }
