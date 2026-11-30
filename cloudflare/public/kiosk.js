@@ -594,11 +594,11 @@
       return out;
     }
     function paintDday() {
-      var box = el('div', 'ks-dd'), cv = el('canvas', 'ks-ddcv'), ctx = cv.getContext('2d'), ov = el('div', 'ks-ddov'), top = el('div', 'ks-ddtop ks-ddctl'), bot = el('div', 'ks-ddbot ks-ddctl');
+      var box = el('div', 'ks-dy'), cv = el('canvas', 'ks-dycv'), ctx = cv.getContext('2d'), ov = el('div', 'ks-dyov'), top = el('div', 'ks-dytop ks-dyctl'), bot = el('div', 'ks-dybot ks-dyctl');
       var targets = ddTargets(), ti = 0, scene = 0, unit = 'day', st = load('ks_dd_t'); try { scene = Math.max(0, Math.min(2, parseInt(load('ks_dd_s') || '0', 10) || 0)); unit = load('ks_dd_u') || 'day'; } catch (e) {}
       targets.forEach(function (t, i) { if (t.id === st) ti = i; });
-      var lblEl = el('div', 'ks-ddl'), numEl = el('div', 'ks-ddn'), segs = el('div', 'ks-ddsegs'), segEls = {};
-      ['d', 'h', 'm', 's'].forEach(function (k) { var w = el('div', 'ks-ddseg'), v = el('b', null, '0'), u = el('small', null, { d: '일', h: '시간', m: '분', s: '초' }[k]); w.appendChild(v); w.appendChild(u); segs.appendChild(w); segEls[k] = v; });
+      var lblEl = el('div', 'ks-dyl'), numEl = el('div', 'ks-dyn'), segs = el('div', 'ks-dysegs'), segEls = {};
+      ['d', 'h', 'm', 's'].forEach(function (k) { var w = el('div', 'ks-dyseg'), v = el('b', null, '0'), u = el('small', null, { d: '일', h: '시간', m: '분', s: '초' }[k]); w.appendChild(v); w.appendChild(u); segs.appendChild(w); segEls[k] = v; });
       ov.appendChild(lblEl); ov.appendChild(numEl); ov.appendChild(segs);
       box.appendChild(cv); box.appendChild(ov); box.appendChild(top); box.appendChild(bot); main.appendChild(box);
       function chip(par, text, on, fn) { var b = el('button', 'ks-chip' + (on ? ' on' : ''), text); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); par.appendChild(b); return b; }
@@ -606,7 +606,7 @@
         clear(top); clear(bot);
         targets.forEach(function (t, i) { chip(top, t.label, i === ti, function () { ti = i; store('ks_dd_t', t.id); last = ''; paintCtl(); }); });
         ['🌌 별똥별', '🌈 오로라', '⏳ 모래시계'].forEach(function (n, i) { chip(bot, n, i === scene, function () { scene = i; store('ks_dd_s', String(i)); initScene(); paintCtl(); }); });
-        bot.appendChild(el('span', 'ks-ddsp', ''));
+        bot.appendChild(el('span', 'ks-dysp', ''));
         [['day', '일'], ['hour', '시간'], ['min', '분'], ['sec', '초']].forEach(function (u) { chip(bot, u[1], unit === u[0], function () { unit = u[0]; store('ks_dd_u', u[0]); last = ''; paintCtl(); }); });
       }
       var last = '';

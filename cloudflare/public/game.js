@@ -952,7 +952,6 @@
           t.hit = { v: dm, t: 1.35, direct: d < 28, mul: sm };
         }
       });
-      if (hitAny) say('탄속 ×' + sm.toFixed(1) + (sm >= 1.2 ? ' 💨 강한 타격!' : sm <= 0.8 ? ' 약한 타격' : ''));
       collectCrates(x, y, blastR, owner);
       playBoom();
     }
