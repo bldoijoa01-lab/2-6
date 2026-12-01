@@ -538,6 +538,7 @@
     // 인사
     p.appendChild(h('div', { class: 'greet' }, [h('div', { class: 'greet-hi', text: me.name + '님, 안녕 👋' }),
       h('div', { class: 'greet-s', text: PREVIEW && PREVIEW.guest ? '둘러보기 모드 · 모든 내용은 샘플이에요' : me.n + '번 · ' + DATA.className })]));
+    var ss0 = selfStudyCard(); if (ss0) p.appendChild(ss0);   // 자습 중 내가 직접 나가요/돌아왔어요 체크
     var mc0 = msgCard(); if (mc0) p.appendChild(mc0);   // 받은 쪽지
     var bd0 = boardSlot(); if (bd0) p.appendChild(bd0);   // 수업 의견 (의견 받는 중일 때만)
     var pn0 = pushNudge(); if (pn0) p.appendChild(pn0);   // 알림 켜기 안내
@@ -2989,6 +2990,33 @@
     body.appendChild(infoBan); body.appendChild(extBox); body.appendChild(seg); body.appendChild(callWrap); body.appendChild(postWrap); body.appendChild(toast);
     body.appendChild(h('b', { class: 'rc-h', text: '최근 호출 · 게시 공지' })); body.appendChild(listBox);
     var caIv = setInterval(loadCA, 6000); loadCA();
+    return box;
+  }
+
+
+  // 자습 체크: 학생이 자기 폰·패드에서 직접 '나가요 / 돌아왔어요' 를 누르면 전자칠판 자습 화면에 바로 표시돼요 (본인 것만)
+  function selfStudyCard() {
+    if (PREVIEW || !DATA || !DATA.me || DATA.me.role === 'teacher' || DATA.me.role === 'board') return null;
+    var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
+    function sapi(body) { return fetch('/api/out/self', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._ok = r.ok; return j; }); }); }
+    var body = h('div', { class: 'card-b' }), box = h('div', { class: 'card self-card' }, [head('SELF STUDY', '📖 자습 체크 (내가 직접)'), body]);
+    var st = h('div', { class: 'self-st', text: '불러오는 중…' }), toast = h('div', { class: 'note-sm', text: '' }), why = h('input', { type: 'text', class: 'rc-in wide', maxlength: '25', placeholder: '자세한 내용 (선택)' });
+    var rs = h('select', { class: 'rc-in wide' }, [h('option', { value: '📖 밖에서 공부', text: '📖 밖에서 공부' }), h('option', { value: '기타', text: '기타' })]);
+    var goBtn = h('button', { class: 'btn pri', type: 'button', text: '🚪 나가요' }), backBtn = h('button', { class: 'btn pri', type: 'button', text: '✅ 돌아왔어요' });
+    var form = h('div', { class: 'self-form' }, [rs, why, goBtn]); var cur = null, tmr = 0;
+    function hm(ts) { var d = new Date(ts + 9 * 3600e3); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
+    function paint() {
+      form.hidden = !!cur; backBtn.hidden = !cur;
+      if (cur) { var mins = Math.max(0, Math.round((Date.now() - cur.out) / 60000)); st.textContent = '🚪 밖에 나가 있어요 · ' + hm(cur.out) + '부터 ' + mins + '분째 (' + cur.reason + ')'; st.className = 'self-st out'; }
+      else { st.textContent = '🪑 자리에 있어요'; st.className = 'self-st in'; }
+    }
+    function apply(j) { if (!j || !j._ok) { toast.textContent = j && j.error === 'already' ? '이미 나가 있어요' : j && j.error === 'not_out' ? '나간 기록이 없어요' : j && j.error === 'too_many' ? '잠시 뒤에 다시 눌러 주세요' : '⚠ 처리하지 못했어요'; return; } cur = j.out || null; paint(); }
+    goBtn.addEventListener('click', function () { goBtn.disabled = true; sapi({ op: 'out', reason: rs.value, why: why.value.trim() }).then(function (j) { goBtn.disabled = false; apply(j); if (j && j._ok) { toast.textContent = '🚪 전자칠판 자습 화면에 표시됐어요'; why.value = ''; } }).catch(function () { goBtn.disabled = false; toast.textContent = '⚠ 연결 오류'; }); });
+    backBtn.addEventListener('click', function () { backBtn.disabled = true; sapi({ op: 'back' }).then(function (j) { backBtn.disabled = false; apply(j); if (j && j._ok) toast.textContent = '✅ 돌아온 걸로 표시했어요'; }).catch(function () { backBtn.disabled = false; toast.textContent = '⚠ 연결 오류'; }); });
+    body.appendChild(st); body.appendChild(form); body.appendChild(backBtn); body.appendChild(toast);
+    body.appendChild(h('div', { class: 'note-sm', text: '자습 중 자리를 비울 때 눌러 두면 전자칠판 자리표에 바로 표시돼요. 돌아오면 꼭 "돌아왔어요"를 눌러 주세요.' }));
+    function load() { if (!document.body.contains(box) && tmr) { clearInterval(tmr); return; } sapi().then(apply).catch(function () {}); }
+    tmr = setInterval(load, 20000); sapi().then(apply).catch(function () { st.textContent = '불러오지 못했어요'; }); setInterval(function () { if (cur && document.body.contains(box)) paint(); }, 30000);
     return box;
   }
 

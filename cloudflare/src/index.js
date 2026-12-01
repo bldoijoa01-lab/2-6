@@ -727,6 +727,27 @@ export default {
       { const isos = Array.from({ length: days }, (_, i) => addDaysISO(today, -i)), vals = await Promise.all(isos.map((iso) => env.CLASS_KV.get('outlog:' + iso))); isos.forEach((iso, i) => { const l = vals[i] ? JSON.parse(vals[i]) : null; if (l && l.length) logs[iso] = l; }); }
       return json({ today, logs, now: Date.now() });
     }
+    if (url.pathname === '/api/out/self' && (request.method === 'GET' || request.method === 'POST')) {   // 자습 중 이탈: 학생이 자기 폰·패드에서 직접 '나가요 / 돌아왔어요' 체크 (본인 것만)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0 || !isStu(me0)) return json({ error: 'forbidden' }, 403);
+      const today = env.TODAY_OVERRIDE || kstISO(), key = 'outlog:' + today, list = JSON.parse(await env.CLASS_KV.get(key) || '[]');
+      const mine = () => list.filter((e) => e.n === me0.n), open = () => mine().find((e) => !e.back) || null;
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({})), now = Date.now();
+        if (await limited(env, 'rl:self:' + me0.n, 12)) return json({ error: 'too_many' }, 429);
+        if (b.op === 'out') {
+          if (open()) return json({ error: 'already' }, 409);
+          const base = b.reason === '기타' ? '기타' : '📖 밖에서 공부', why = String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, 25), reason = (why ? base + ' · ' + why : base).slice(0, 40);
+          list.push({ id: (now % 1e8) * 100 + (list.length % 100), n: me0.n, name: me0.name, reason, out: now, back: null, by: me0.name + ' (본인)' });
+        } else if (b.op === 'back') { const e = open(); if (!e) return json({ error: 'not_out' }, 409); e.back = now; }
+        else return json({ error: 'bad' }, 400);
+        await env.CLASS_KV.put(key, JSON.stringify(list.slice(-300)), { expirationTtl: 120 * 86400 });
+      }
+      return json({ ok: true, today, now: Date.now(), out: open(), history: mine().slice(-8) });
+    }
     if (url.pathname === '/api/jongrye' && (request.method === 'GET' || request.method === 'POST')) {   // 오늘·지난 종례 안내사항: 누구나 조회, 관리자·교사·전자칠판만 작성(실시간 칠판 반영)
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
