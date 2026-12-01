@@ -837,6 +837,28 @@ export default {
       }
       return json({ ok: true, list });
     }
+    if (url.pathname === '/api/cheer' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 기말고사 응원 한마디: 로그인한 누구나 쓰기·보기, 본인 글 또는 교사·관리자·칠판은 삭제
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      let list = JSON.parse(await env.CLASS_KV.get('cheer') || '[]');
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({})), mgr = !!(me0.role === 'teacher' || me0.role === 'board' || me0.admin);
+        if (b.op === 'del') { const t = list.find((x) => x.id === String(b.id)); if (t && (mgr || t.n === me0.n)) list = list.filter((x) => x.id !== t.id); else if (t) return json({ error: 'forbidden' }, 403); }
+        else {
+          const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12) || me0.name;
+          if (!text) return json({ error: 'bad' }, 400);
+          const mine = list.filter((x) => x.n === me0.n && Date.now() - x.at < 600000).length;
+          if (mine >= 5 && !mgr) return json({ error: 'slow' }, 429);   // 10분에 5개까지(도배 방지)
+          list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: me0.n, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: !!(me0.role === 'teacher') });
+          if (list.length > 150) list = list.slice(-150);
+        }
+        await env.CLASS_KV.put('cheer', JSON.stringify(list));
+      }
+      return json({ ok: true, list: list.map((x) => ({ id: x.id, text: x.text, from: x.from, at: x.at, hue: x.hue, teacher: !!x.teacher, mine: x.n === me0.n })), me: me0.name });
+    }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');

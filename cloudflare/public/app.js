@@ -544,6 +544,7 @@
     var pn0 = pushNudge(); if (pn0) p.appendChild(pn0);   // 알림 켜기 안내
     p.appendChild(dailyCard());   // 오늘의 알림장
     var jhc = jongryeHomeCard(); if (jhc) p.appendChild(jhc);   // 오늘의 종례 안내사항
+    var chc = cheerCard(); if (chc) p.appendChild(chc);   // 💌 기말고사 응원 (기말 기간에만)
     if (!PREVIEW) {   // 쪽지 보내기 (눌러서 펼침 — 펼칠 때 받는 사람 목록을 불러옴)
       var mdet = h('details', { class: 'card el-card msg-det' }, [h('summary', { class: 'el-sum' }, [h('div', null, [h('div', { class: 'eyebrow', text: 'MESSAGE' }), h('h2', { text: '💌 쪽지 보내기' })]), h('span', { class: 'el-count', text: '친구에게' })])]), mfilled = false;
       function fillMsg() { if (mfilled || !mdet.open) return; mfilled = true; var c = msgComposer(); c.className = 'msg-inner'; var hd = c.querySelector('.card-h'); if (hd) hd.parentNode.removeChild(hd); mdet.appendChild(c); }
@@ -2665,6 +2666,22 @@
     (jr.hist || []).forEach(function (e) { kids.push(h('div', { class: 'jr-ent' }, [h('div', { class: 'jr-entl', text: (KL[e.kind] || '📢') + (e.at ? ' · ' + new Date(e.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }) : '') }), jrSummaryBlock({ text: e.text, summary: e.summary })])); });
     if (jr.text) kids.push(h('div', { class: 'jr-ent' }, [(jr.hist && jr.hist.length) ? h('div', { class: 'jr-entl', text: '📢 지금 안내사항' }) : null, jrSummaryBlock(jr)]));
     return h('div', null, kids);
+  }
+  // ---------- 💌 기말고사 응원 한마디 (기말고사 2주 전 ~ 시험 마지막 날에만 보임, 전자칠판 '응원' 탭과 같은 벽) ----------
+  function cheerCard() {
+    var a = '', z = ''; (DATA.events || []).forEach(function (e) { if (e.date && /기말고사/.test(e.title)) { if (!a || e.date < a) a = e.date; var en = e.end || e.date; if (!z || en > z) z = en; } });
+    if (!a) return null; var iso = isoToday(); if (diffDays(a, toUTC(iso)) > 14 || iso > z) return null;
+    var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
+    function api(b) { return fetch('/api/cheer', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
+    var from = h('input', { type: 'text', class: 'rc-in', maxlength: '12', placeholder: '이름 (비우면 내 이름)' }), tx = h('textarea', { class: 'rc-in wide', maxlength: '140', rows: '2', placeholder: '응원 한마디를 남겨요 (칠판 응원 벽에 붙어요)' });
+    var st = h('div', { class: 'note-sm', text: '' }), list = h('div', { class: 'cheer-list' }), all = false, data = [];
+    var send = h('button', { class: 'btn', type: 'button', text: '💌 붙이기' }), more = h('button', { class: 'linkbtn', type: 'button', text: '전체 보기' });
+    function paint() { clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' })); (all ? arr : arr.slice(0, 4)).forEach(function (x) { list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })])); }); more.style.display = arr.length > 4 ? '' : 'none'; more.textContent = all ? '접기' : '전체 보기 (' + arr.length + ')'; }
+    function load() { api().then(function (j) { if (j && j.list) { data = j.list; paint(); } }).catch(function () {}); }
+    send.addEventListener('click', function () { var t = tx.value.trim(); if (!t) { st.textContent = '응원 내용을 써 주세요'; return; } send.disabled = true; api({ text: t, from: from.value.trim() }).then(function (j) { send.disabled = false; if (j && j.list) { data = j.list; tx.value = ''; st.textContent = '✅ 칠판 응원 벽에 붙였어요!'; paint(); } else st.textContent = j && j._st === 429 ? '너무 빨라요. 잠시 후 다시 (10분에 5개까지)' : '붙이지 못했어요'; }).catch(function () { send.disabled = false; st.textContent = '연결이 불안정해요'; }); });
+    more.addEventListener('click', function () { all = !all; paint(); });
+    var c = h('div', { class: 'card cheer-card' }, [head('CHEER', '💌 기말고사 응원'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '시험 보는 우리 반에게 응원 한마디! 전자칠판 \'응원\' 벽에 바로 붙어요.' }), from, tx, h('div', { class: 'rc-row' }, [send, more]), st, list])]);
+    load(); return c;
   }
   function jongryeHomeCard() {
     var jr = DATA && DATA.jongrye;
