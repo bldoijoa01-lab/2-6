@@ -1814,16 +1814,154 @@
     curS = { close: close }; paintRank(); loadRank(); info.textContent = '기억력 테스트'; msg.textContent = '곧 시작해요!'; later(startLevel, 900);
   }
 
+
+  // ================= 벽돌깨기 =================
+  // 마우스·손가락으로 패들을 움직여 공을 튕겨 벽돌을 깨요. 아이템(W 넓은 패들 / M 공 3개 / S 느린 공 / ♥ 목숨), 레벨이 오를수록 빨라지고, 점수는 5등까지 이름을 남겨요.
+  var curB = null;
+  function brickGame(opts) {
+    if (curB) return; opts = opts || {};
+    var root = el('div', 'gm-root bk-root'), cv = el('canvas', 'gm-cv'), ctx = cv.getContext('2d'), bar = el('div', 'gm-bar'), btnX = el('button', 'gm-btn', '✕ 나가기'), btnS = el('button', 'gm-btn', '🔇 소리'), btnR = el('button', 'gm-btn', '🔁 다시'); [btnX, btnS, btnR].forEach(function (b) { b.type = 'button'; bar.appendChild(b); });
+    root.appendChild(cv); root.appendChild(bar); document.body.appendChild(root);
+    var W = 800, H = 600, SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = window.KS_LITE ? 1 : Math.min(2, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
+    var COLS = 10, BW = 72, BH = 24, BG = 4, BX0 = (W - (COLS * (BW + BG) - BG)) / 2, BY0 = 78, PY = H - 36, PH = 14, BR = 8;
+    var st = null, keys = {};
+    function later(fn, ms) { var t = setTimeout(function () { if (alive) fn(); }, ms); timers.push(t); }
+    function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
+    function beep(f, d, v) { if (!sound) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), gn = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; o.connect(gn); gn.connect(ac.destination); var t0 = ac.currentTime; gn.gain.setValueAtTime(v || 0.05, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.start(t0); o.stop(t0 + d + 0.02); } catch (e) {} }
+    var HUES = [350, 22, 45, 140, 190, 220, 265, 300];
+    function buildLevel(L) {
+      var rows = Math.min(4 + L, 8), bricks = [];
+      for (var r = 0; r < rows; r++) for (var c = 0; c < COLS; c++) {
+        var pat = L % 3, skip = false;
+        if (pat === 0 && (r + c) % 2 === 1) skip = true;                 // 체스판
+        if (pat === 2 && (c < r - 1 || c > COLS - r)) skip = true;       // 피라미드 비슷
+        if (skip) continue;
+        var hp = (L >= 2 && r < Math.min(2, L - 1)) ? 2 : 1;
+        bricks.push({ x: BX0 + c * (BW + BG), y: BY0 + r * (BH + BG), w: BW, h: BH, hp: hp, hue: HUES[r % HUES.length] });
+      }
+      return bricks;
+    }
+    function newGame() {
+      st = { score: 0, lives: 3, level: 1, bricks: buildLevel(1), balls: [], items: [], paddle: { x: W / 2, w: 110, wide: 0 }, slow: 0, msg: '화면을 눌러 공을 쏘세요!', msgT: 99, over: false, combo: 0, tx: W / 2, t: 0, askOpen: false };
+      resetBall();
+    }
+    function ballSpeed() { return (330 + 26 * (st.level - 1)) * (st.slow > 0 ? 0.7 : 1); }
+    function resetBall() { st.balls = [{ x: st.paddle.x, y: PY - BR - 1, vx: 0, vy: 0, stuck: true }]; st.combo = 0; }
+    function launch() { st.balls.forEach(function (b) { if (b.stuck) { b.stuck = false; var a = (Math.random() * 0.5 - 0.25), sp = ballSpeed(); b.vx = Math.sin(a) * sp; b.vy = -Math.cos(a) * sp; } }); if (st.msgT > 0 && !st.over) st.msg = ''; }
+    function say(t, s) { st.msg = t; st.msgT = s || 1.6; }
+    function dropItem(b) {
+      if (Math.random() > 0.16) return; var r = Math.random(), k = r < 0.3 ? 'W' : r < 0.55 ? 'M' : r < 0.8 ? 'S' : 'L';
+      st.items.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, k: k, vy: 150 });
+    }
+    function applyItem(k) {
+      if (k === 'W') { st.paddle.wide = 12; st.paddle.w = 170; say('패들이 넓어졌어요!'); }
+      else if (k === 'S') { st.slow = 10; st.balls.forEach(function (b) { b.vx *= 0.7; b.vy *= 0.7; }); say('공이 느려졌어요'); }
+      else if (k === 'L') { st.lives = Math.min(6, st.lives + 1); say('♥ 목숨 +1'); }
+      else if (k === 'M') { var src = st.balls.filter(function (b) { return !b.stuck; })[0]; if (src) { for (var i = -1; i <= 1; i += 2) { var sp = Math.hypot(src.vx, src.vy) || ballSpeed(), a = Math.atan2(src.vx, -src.vy) + i * 0.45; st.balls.push({ x: src.x, y: src.y, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, stuck: false }); } say('공 3개!'); } }
+      beep(660, 0.12, 0.05);
+    }
+    function hitBrick(ball, br) {
+      var cx = Math.max(br.x, Math.min(ball.x, br.x + br.w)), cy = Math.max(br.y, Math.min(ball.y, br.y + br.h)), dx = ball.x - cx, dy = ball.y - cy;
+      if (dx * dx + dy * dy > BR * BR) return false;
+      var ox = (br.w / 2 + BR) - Math.abs(ball.x - (br.x + br.w / 2)), oy = (br.h / 2 + BR) - Math.abs(ball.y - (br.y + br.h / 2));
+      if (ox < oy) ball.vx = Math.abs(ball.vx) * (ball.x < br.x + br.w / 2 ? -1 : 1); else ball.vy = Math.abs(ball.vy) * (ball.y < br.y + br.h / 2 ? -1 : 1);
+      br.hp--; st.combo++; st.score += 10 * Math.min(5, 1 + Math.floor(st.combo / 4)); beep(380 + Math.min(500, st.combo * 25), 0.05, 0.04);
+      if (br.hp <= 0) { st.bricks.splice(st.bricks.indexOf(br), 1); dropItem(br); }
+      return true;
+    }
+    function update(dt) {
+      st.t += dt; if (st.msgT > 0 && st.msgT < 90) st.msgT -= dt;
+      var pd = st.paddle;
+      if (keys.arrowleft || keys.a) st.tx -= 520 * dt; if (keys.arrowright || keys.d) st.tx += 520 * dt;
+      st.tx = Math.max(pd.w / 2, Math.min(W - pd.w / 2, st.tx)); pd.x += (st.tx - pd.x) * Math.min(1, dt * 22); pd.x = Math.max(pd.w / 2, Math.min(W - pd.w / 2, pd.x));
+      if (pd.wide > 0) { pd.wide -= dt; if (pd.wide <= 0) pd.w = 110; } if (st.slow > 0) st.slow -= dt;
+      if (st.over) return;
+      for (var bi = st.balls.length - 1; bi >= 0; bi--) {
+        var b = st.balls[bi];
+        if (b.stuck) { b.x = pd.x; b.y = PY - BR - 1; continue; }
+        var sp = Math.hypot(b.vx, b.vy), steps = Math.max(1, Math.ceil(sp * dt / 5)), h = dt / steps;
+        for (var s = 0; s < steps; s++) {
+          b.x += b.vx * h; b.y += b.vy * h;
+          if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx); } else if (b.x > W - BR) { b.x = W - BR; b.vx = -Math.abs(b.vx); }
+          if (b.y < BR + 40) { b.y = BR + 40; b.vy = Math.abs(b.vy); }
+          if (b.vy > 0 && b.y + BR >= PY && b.y - BR <= PY + PH && b.x >= pd.x - pd.w / 2 - 4 && b.x <= pd.x + pd.w / 2 + 4) {
+            var rel = Math.max(-1, Math.min(1, (b.x - pd.x) / (pd.w / 2))), a = rel * 1.05, spd = Math.min(ballSpeed() * 1.35, Math.max(ballSpeed(), sp));
+            b.vx = Math.sin(a) * spd; b.vy = -Math.cos(a) * spd; b.y = PY - BR; st.combo = 0; beep(250, 0.06, 0.05);
+          }
+          var hit = false; for (var k = 0; k < st.bricks.length; k++) { if (hitBrick(b, st.bricks[k])) { hit = true; break; } } if (hit) break;
+        }
+        if (b.y > H + 30) st.balls.splice(bi, 1);
+      }
+      for (var ii = st.items.length - 1; ii >= 0; ii--) {
+        var it = st.items[ii]; it.y += it.vy * dt;
+        if (it.y >= PY - 8 && it.y <= PY + PH + 10 && it.x >= pd.x - pd.w / 2 - 12 && it.x <= pd.x + pd.w / 2 + 12) { applyItem(it.k); st.items.splice(ii, 1); }
+        else if (it.y > H + 20) st.items.splice(ii, 1);
+      }
+      if (!st.balls.length) {
+        st.lives--; beep(140, 0.3, 0.07);
+        if (st.lives <= 0) { st.over = true; gameOver(); } else { st.items = []; resetBall(); say('♥ ' + st.lives + ' 남았어요 · 화면을 눌러 다시 쏘세요', 99); }
+      }
+      if (!st.bricks.length && !st.over) { st.level++; st.score += 100; st.bricks = buildLevel(st.level); st.items = []; resetBall(); say('🎉 레벨 ' + st.level + '!', 99); beep(880, 0.25, 0.06); }
+    }
+    // ---- 랭킹 (5등까지 이름 기록) ----
+    function rapi(body) { return fetch('/api/rank/brick', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
+    function loadRank() { rapi().then(function (j) { if (j && j.list) rank = j.list; }).catch(function () {}); }
+    function qualifies(sc) { return sc > 0 && (rank.length < 5 || sc > rank[4].acc); }
+    function placeOf(sc) { var n = 1; rank.forEach(function (r) { if (r.acc >= sc) n++; }); return n; }
+    function askName(sc) {
+      var pl = placeOf(sc), ov = el('div', 'cg-ask'), card = el('div', 'cg-askc'); card.appendChild(el('h2', null, pl === 1 ? '🏆 새 최고 기록 ' + sc + '점!' : '🏅 ' + pl + '등 기록 ' + sc + '점!')); card.appendChild(el('div', 'cg-asks', '이름을 써서 랭킹에 남겨요'));
+      var inp = el('input', 'cg-in'); inp.type = 'text'; inp.maxLength = 10; inp.placeholder = '이름 (10자까지)'; try { inp.value = localStorage.getItem('brick_name') || ''; } catch (e) {} card.appendChild(inp);
+      var chips = el('div', 'cg-chips'); card.appendChild(chips);
+      fetch('/api/classmates', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { (j.students || []).forEach(function (s0) { var b = el('button', 'cg-chip', s0.name); b.type = 'button'; b.addEventListener('click', function () { inp.value = s0.name; }); chips.appendChild(b); }); }).catch(function () {});
+      var m = el('div', 'cg-askm'), row = el('div', 'cg-askr'), ok = el('button', 'gm-big', '기록하기'), skip = el('button', 'gm-big out', '건너뛰기'); ok.type = skip.type = 'button';
+      skip.addEventListener('click', function () { ov.remove(); st.askOpen = false; });
+      ok.addEventListener('click', function () {
+        var nm = inp.value.trim(); if (!nm) { m.textContent = '이름을 써 주세요'; return; } ok.disabled = true;
+        rapi({ name: nm, acc: sc }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('brick_name', nm); } catch (e) {} ov.remove(); st.askOpen = false; say((pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!', 6); } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 5등 안에서 밀려났어요' : '기록하지 못했어요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
+      });
+      row.appendChild(ok); row.appendChild(skip); card.appendChild(m); card.appendChild(row); ov.appendChild(card); ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); root.appendChild(ov); st.askOpen = true; later(function () { try { inp.focus(); } catch (e) {} }, 100);
+    }
+    function gameOver() { say('게임 오버! ' + st.score + '점', 99); if (qualifies(st.score)) later(function () { askName(st.score); }, 900); }
+    // ---- 그리기 ----
+    function draw() {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#080b1e'; ctx.fillRect(0, 0, SW, SH);
+      ctx.save(); ctx.translate(OX, OY); ctx.scale(SC, SC);
+      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#12183f'); g.addColorStop(1, '#1d1038'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 40, W, 2);
+      st.bricks.forEach(function (b) { ctx.fillStyle = b.hp > 1 ? 'hsl(215,18%,58%)' : 'hsl(' + b.hue + ',78%,58%)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(b.x, b.y, b.w, 5); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(b.x, b.y + b.h - 4, b.w, 4); });
+      st.items.forEach(function (it) { ctx.fillStyle = it.k === 'L' ? '#FF7C9C' : it.k === 'M' ? '#7AA2FF' : it.k === 'S' ? '#4FD1A1' : '#F0BA5C'; ctx.fillRect(it.x - 15, it.y - 11, 30, 22); ctx.fillStyle = '#10122B'; ctx.font = '900 16px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.k === 'L' ? '♥' : it.k, it.x, it.y + 1); });
+      var pd = st.paddle; ctx.fillStyle = pd.wide > 0 ? '#FFD27A' : '#EAEEFB'; ctx.fillRect(pd.x - pd.w / 2, PY, pd.w, PH); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(pd.x - pd.w / 2, PY + PH - 4, pd.w, 4);
+      ctx.fillStyle = '#fff'; st.balls.forEach(function (b) { ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, 6.283); ctx.fill(); });
+      ctx.fillStyle = '#EAEEFB'; ctx.font = '800 22px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText('점수 ' + st.score, 16, 24); ctx.textAlign = 'left'; ctx.fillText('레벨 ' + st.level, 190, 24); ctx.textAlign = 'right'; ctx.fillText('♥'.repeat(Math.max(0, st.lives)) + (rank[0] ? '   🏆 ' + rank[0].acc : ''), W - 16, 24);
+      if (st.msg && (st.msgT > 0 || st.over)) { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = '900 34px system-ui,sans-serif'; ctx.fillText(st.msg, W / 2, H * 0.58); }
+      if (st.over && !st.askOpen) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '700 22px system-ui,sans-serif'; ctx.fillText('위쪽 🔁 다시 버튼으로 새 게임', W / 2, H * 0.58 + 44); }
+      ctx.restore();
+    }
+    function frame(now) { raf = requestAnimationFrame(frame); var dt = Math.min(0.033, (now - last) / 1000 || 0.016); last = now; if (!st) return; update(dt); draw(); }
+    function resize() { SW = window.innerWidth; SH = window.innerHeight; cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR); cv.style.width = SW + 'px'; cv.style.height = SH + 'px'; SC = Math.min(SW / W, (SH - 8) / H); OX = (SW - W * SC) / 2; OY = (SH - H * SC) / 2; }
+    function px(e) { return (e.clientX - OX) / SC; }
+    function down(e) { if (!st || st.askOpen) return; st.tx = px(e); if (st.over) return; launch(); }
+    function mv(e) { if (!st || st.askOpen) return; st.tx = px(e); }
+    function kd(e) { var k = e.key.toLowerCase(); if (k === 'escape') { close(); return; } keys[k] = true; if (k === ' ' && st && !st.over) { e.preventDefault(); launch(); } }
+    function ku(e) { keys[e.key.toLowerCase()] = false; }
+    function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); timers.forEach(clearTimeout); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); window.removeEventListener('resize', resize); root.remove(); curB = null; if (opts.onExit) opts.onExit(); }
+    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', mv); document.addEventListener('keydown', kd); document.addEventListener('keyup', ku); window.addEventListener('resize', resize);
+    btnX.addEventListener('click', close); btnR.addEventListener('click', function () { var o = root.querySelector('.cg-ask'); if (o) o.remove(); newGame(); });
+    btnS.addEventListener('click', function () { sound = !sound; btnS.textContent = sound ? '🔊 소리' : '🔇 소리'; beep(500, 0.08, 0.05); });
+    resize(); newGame(); loadRank(); curB = { close: close }; raf = requestAnimationFrame(frame);
+    window.Game26._debugB = { state: function () { return st; }, launch: launch, setX: function (x) { st.tx = x; }, kill: function () { st.lives = 1; st.balls = []; }, W: W };
+  }
+
   var hubOpen = null;
   function hub(opts) {
     if (hubOpen) return; opts = opts || {};
     var root = el('div', 'gm-hub'), card = el('div', 'gm-hubc'); card.appendChild(el('h2', null, '🎮 미니게임'));
     var row = el('div', 'gm-hubrow');
-    [['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }], ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }], ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }], ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }]].forEach(function (g) {
+    [['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }], ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }], ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }], ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }], ['🧱', '벽돌깨기', '공을 튕겨 벽돌을 깨요 (아이템·레벨·랭킹)', function () { brickGame({}); }]].forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
     var x = el('button', 'gm-btn', '✕ 닫기'); x.type = 'button'; x.addEventListener('click', function () { root.remove(); hubOpen = null; if (opts.onExit) opts.onExit(); });
     card.appendChild(row); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
   }
-  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, hub: hub };
+  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, brick: brickGame, hub: hub };
 })();
