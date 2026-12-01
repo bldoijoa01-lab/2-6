@@ -774,6 +774,7 @@
       return tk;
     }
     function startAmmo() { var o = {}; WP.forEach(function (w) { if (w.id !== 'n') o[w.id] = w.start; }); return o; }
+    function effWind() { return Math.round(g.wind * g.windK); }   // 화면에 보이는 바람 = 일반 맵 기준으로 환산한 실제 세기
     function newWind() { g.wind = Math.round((Math.random() * 2 - 1) * 8); }
     function say(t) { g.msg = t; g.msgT = 1.6; }
     function resize() { SW = window.innerWidth; SH = window.innerHeight; cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR); cv.style.width = SW + 'px'; cv.style.height = SH + 'px'; baseSc = Math.min(SW / FW, SH / FH); }
@@ -1040,7 +1041,7 @@
         if (c.x > visR) c.x -= visSpan; else if (c.x < visL) c.x += visSpan;
       });
       g.windPts.forEach(function (w) {
-        var spd = g.wind === 0 ? 5 : Math.sign(g.wind) * (36 + Math.abs(g.wind) * 32);
+        var ew = effWind(), spd = ew === 0 ? 5 : Math.sign(ew) * (36 + Math.min(14, Math.abs(ew)) * 32);
         w[0] += spd * (0.65 + w[4] * 0.55) * dt;
         w[1] += Math.sin(g.t * 2.2 + w[3]) * 10 * dt;
         if (w[0] > visR) w[0] -= visSpan; else if (w[0] < visL) w[0] += visSpan;
@@ -1215,7 +1216,7 @@
       ctx.restore();
 
       var mastX = t.x + Math.sin(t.tilt) * 30, mastY = t.y - Math.cos(t.tilt) * 30;
-      drawWindsock(ctx, mastX, mastY, 16, 0.72, g.wind, g.t, windMeta(g.wind));
+      drawWindsock(ctx, mastX, mastY, 16, 0.72, effWind(), g.t, windMeta(effWind()));
 
       var bw = 72; ctx.fillStyle = 'rgba(10,14,32,.68)'; roundRect(ctx, t.x - bw / 2 - 2, t.y - 62, bw + 4, 12, 6); ctx.fill();
       ctx.fillStyle = t.hp > 50 ? '#4ADE80' : t.hp > 25 ? '#FBBF24' : '#F87171';
@@ -1255,7 +1256,7 @@
     }
     function draw() {
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      var m = g.map, wm = windMeta(g.wind), es = effSc(), sxOff = g.shake > 0 ? (Math.random() - 0.5) * g.shake : 0, syOff = g.shake > 0 ? (Math.random() - 0.5) * g.shake : 0;
+      var m = g.map, wm = windMeta(effWind()), es = effSc(), sxOff = g.shake > 0 ? (Math.random() - 0.5) * g.shake : 0, syOff = g.shake > 0 ? (Math.random() - 0.5) * g.shake : 0;
 
       // 1. 하늘 (가벼운 화면: 한 번만 그려 두고 복사, 아니면 매 프레임 그려 별이 반짝임)
       if (LITE) {   // 하늘은 뒤쪽 캔버스에 한 번만 그려 두고, 게임 캔버스는 투명하게 비우기만 함 (매 프레임 화면 전체 복사 없음)
@@ -1329,7 +1330,7 @@
         var vy0 = Math.max(0, Math.floor(Math.max(ch.minY, cam.y - (SH * 0.54) / es - 6))), vy1 = Math.min(FH, Math.ceil(cam.y + (SH * 0.46) / es + 6));
         if (vy1 > vy0) ctx.drawImage(ch.cv, PAD, vy0, CW + 1, vy1 - vy0, ch.x0, vy0, CW + 1, vy1 - vy0);   // 안 보이는 하늘/땅속은 그리지 않음
         ch.props.forEach(function (pr) {
-          var sway = g.wind === 0 ? Math.sin(g.t * 1.5 + pr.x * 0.04) * 0.5 : g.wind * (0.65 + 0.35 * Math.sin(g.t * (2.2 + wm.abs * 0.6) + pr.x * 0.04));
+          var sway = effWind() === 0 ? Math.sin(g.t * 1.5 + pr.x * 0.04) * 0.5 : Math.max(-8, Math.min(8, effWind())) * (0.65 + 0.35 * Math.sin(g.t * (2.2 + wm.abs * 0.6) + pr.x * 0.04));
           if (pr.kind === 'tree') {
             ctx.fillStyle = '#4E342E'; ctx.fillRect(pr.x - 2, pr.y - 8, 4, 9);
             ctx.fillStyle = m.crust; ctx.beginPath(); ctx.moveTo(pr.x + sway * 0.85, pr.y - pr.h - 6); ctx.lineTo(pr.x - 10, pr.y - 6); ctx.lineTo(pr.x + 10, pr.y - 6); ctx.closePath(); ctx.fill();
@@ -1542,8 +1543,8 @@
       ctx.fillStyle = wm.bg;
       ctx.beginPath(); ctx.arc(bL, 83, 16, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(bR, 83, 16, 0, Math.PI * 2); ctx.fill();
-      drawWindsock(ctx, bL - (wm.abs > 0 ? wm.dir * 6 : 0), 93, 19, 0.80, g.wind, g.t, wm);
-      drawWindWaveIcon(ctx, bR, 83, g.wind, g.t, wm);
+      drawWindsock(ctx, bL - (wm.abs > 0 ? wm.dir * 6 : 0), 93, 19, 0.80, effWind(), g.t, wm);
+      drawWindWaveIcon(ctx, bR, 83, effWind(), g.t, wm);
 
       if (wm.abs === 0) {
         ctx.fillStyle = '#CBD5E1'; ctx.font = '800 16px system-ui,sans-serif'; ctx.textAlign = 'center';
