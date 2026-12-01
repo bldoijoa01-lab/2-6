@@ -1130,6 +1130,7 @@
       var hd = el('div', 'ks-smaph'); hd.appendChild(el('b', null, '교실 자리표')); hd.appendChild(el('span', 'ks-smapc', '재석 ' + (total - out) + ' / ' + total + '명')); var oc = el('span', 'ks-smapc o' + (out ? ' on' : ''), out ? '이탈 ' + out + '명' : '전원 재석'); hd.appendChild(oc);
       var lg = el('div', 'ks-smapl', '이름을 누르면 이탈 등록 · 빨간 자리(나간 사람)를 누르면 "돌아옴"');
       seatMapEl.appendChild(hd); seatMapEl.appendChild(grid); seatMapEl.appendChild(el('div', 'ks-podium small', '교탁')); seatMapEl.appendChild(lg);
+      var sn = el('div', 'ks-selfnote'); sn.appendChild(el('b', null, '📱 내 폰·패드에서도 체크할 수 있어요!')); sn.appendChild(el('span', null, ' 알림장(' + location.host + ') 접속 → 홈 → 📖 자습 체크 → 「나가요」 / 「돌아왔어요」 를 눌러요')); seatMapEl.appendChild(sn);
     }
     function paintStudy() {
       var box = el('div', 'ks-study'), side = el('div', 'ks-side'), mainc = el('div', 'ks-smain');
