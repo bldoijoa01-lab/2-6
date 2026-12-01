@@ -79,7 +79,8 @@
     hl.appendChild(el('div', 'ks-hdiv'));
     hl.appendChild(hmeta);
     var hr = el('div', 'ks-hr'), prow = el('div', 'ks-prow');
-    prow.appendChild(caBadgeEl); prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
+    var logBtnEl = el('button', 'ks-period ks-logbtn', '🔔 알림 기록'); logBtnEl.type = 'button'; logBtnEl.addEventListener('click', function () { openAlertLog(); });
+    prow.appendChild(logBtnEl); prow.appendChild(caBadgeEl); prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
     var atmo = el('div', 'ks-atmo'); atmo.setAttribute('aria-hidden', 'true');
     atmo.appendChild(el('div', 'ks-orb ks-orb-a'));
     atmo.appendChild(el('div', 'ks-orb ks-orb-b'));
@@ -1523,6 +1524,28 @@
     }
     function later2(fn, ms) { ntcTimer = setTimeout(fn, ms); }
     function ntcSync(n) { if (!n) { if (ntcEl) ntcClose(ntcSeen); return; } if (n.id !== ntcSeen) ntcShow(n); }
+    // ---- 알림 기록: 최근 방송(긴급·알림)과 교실 알림(학생 호출·게시 공지)을 시간순으로 한 곳에서 봄 ----
+    function openAlertLog() {
+      var ov = el('div', 'ks-modal'), card = el('div', 'ks-mcard ks-logm'); card.appendChild(el('h2', null, '🔔 알림 기록')); var body = el('div', 'ks-logl'); body.appendChild(el('div', 'ks-note', '불러오는 중…')); card.appendChild(body);
+      var close = el('button', 'ks-btn', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
+      var hdr = { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' };
+      Promise.all([
+        fetch('/api/kiosk/hist', { method: 'POST', headers: hdr, body: '{}', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { list: [] }; }).catch(function () { return { list: [] }; }),
+        fetch('/api/ca/state', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      ]).then(function (res) {
+        var items = [];
+        (res[0].list || []).forEach(function (h) { items.push({ at: h.at, icon: h.type === 'ann' ? '🚨' : '🔔', kind: h.type === 'ann' ? '긴급 방송' : '알림 방송', text: h.text, by: h.by, st: h.seenAt ? '칠판 표시됨 ✓' : '칠판 미확인' }); });
+        var ca = res[1] || {};
+        [].concat(ca.calls || [], ca.extCalls || []).forEach(function (c) { items.push({ at: c.created, icon: '📣', kind: '학생 호출' + (c.ext ? ' (외부)' : ''), text: String(c.body || '').replace(/\s*\n\s*/g, ' '), by: c.teacher_name || '', st: c.cancelled ? '취소됨' : c.acked ? '확인 완료 ✓' : '확인 전' }); });
+        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), text: p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ') : ''), by: p.author || '', st: '' }); });
+        items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); });
+        clear(body); if (!items.length) { body.appendChild(el('div', 'ks-note', '아직 받은 알림이 없어요')); return; }
+        items.slice(0, 40).forEach(function (it) {
+          var r = el('div', 'ks-logi'), d = new Date((it.at || 0) + 9 * 3600e3); var tm = (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
+          var h = el('div', 'ks-logh'); h.appendChild(el('b', null, it.icon + ' ' + it.kind)); h.appendChild(el('small', null, tm + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : ''))); r.appendChild(h); r.appendChild(el('div', 'ks-logt', it.text)); body.appendChild(r);
+        });
+      });
+    }
     function runCmd(c) {
       var a = c.args || {};
       if (c.cmd === 'mode' && a.m) { if (a.m === 'board') return; if (a.m === 'jongrye' && (a.view === 'jo' || a.view === 'jong')) { jView = a.view; setMode('jongrye'); } else if (a.m !== mode) setMode(a.m); }

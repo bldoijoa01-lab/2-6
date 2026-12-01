@@ -70,15 +70,44 @@ public class WatchService extends Service {
         }
     }
 
+    private long lastCmd = -1;
+
+    /** 원격으로 다른 앱 켜기: 바로 실행해 보고, 백그라운드 실행이 막히면 '눌러서 열기' 알림으로 대신 */
+    private void launchApp(String pkg) {
+        if (pkg == null || !pkg.matches("[A-Za-z0-9_.]{3,100}")) return;
+        Intent li = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (li == null) { notifyOnly("📱 앱을 찾지 못했어요", pkg + " 가 칠판에 설치돼 있지 않아요", null); return; }
+        li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try { startActivity(li); } catch (Exception e) { /* 아래 알림으로 */ }
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("ann", "긴급 방송", NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent pi = PendingIntent.getActivity(this, 7, li, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "ann") : new Notification.Builder(this);
+        nb.setContentTitle("📱 앱 열기").setContentText("눌러서 열기 (자동으로 안 열리면)").setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true);
+        nm.notify(7, nb.build());
+    }
+
     private void check() throws Exception {
         String tok = Cfg.token(this); if (tok.isEmpty()) return;
         HttpURLConnection c = (HttpURLConnection) new URL(Cfg.BASE + "/api/kiosk/poll").openConnection();
         c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setRequestProperty("authorization", "Bearer " + tok); c.setRequestProperty("content-type", "application/json");
-        OutputStream os = c.getOutputStream(); os.write("{}".getBytes("UTF-8")); os.close();
+        OutputStream os = c.getOutputStream(); os.write((lastCmd < 0 ? "{}" : "{\"since\":" + lastCmd + "}").getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
         InputStream is = c.getInputStream(); String body = new Scanner(is, "UTF-8").useDelimiter("\\A").next(); is.close();
         JSONObject o = new JSONObject(body);
+        // 원격 명령(앱 켜기 등): 처음엔 현재 번호만 기억하고(옛 명령은 무시), 이후 새 명령만 처리
+        long lastNow = o.optLong("last", 0);
+        if (lastCmd < 0) lastCmd = lastNow;
+        else {
+            org.json.JSONArray cmds = o.optJSONArray("cmds");
+            if (cmds != null) for (int i = 0; i < cmds.length(); i++) {
+                JSONObject cm = cmds.optJSONObject(i); if (cm == null) continue;
+                long cid = cm.optLong("id"); if (cid <= lastCmd) continue;
+                if ("launch".equals(cm.optString("cmd"))) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
+            }
+            if (lastNow > lastCmd) lastCmd = lastNow;
+        }
         JSONObject ann = o.optJSONObject("ann"), ntc = o.optJSONObject("ntc"), ca = o.optJSONObject("ca");
         if (ann != null) {
             long id = ann.optLong("id");

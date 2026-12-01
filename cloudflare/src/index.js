@@ -277,9 +277,15 @@ export class Board {
       return out(view());
     }
     // ---- 전자칠판 원격 제어: 관리자·교사가 명령(kcmd)을 올리면 전자칠판이 주기적으로(kpoll) 가져가 실행하고 상태를 알려 줌 ----
+    if (b.op === 'khist') {   // 방송 기록: 교사·관리자·전자칠판이 조회
+      if (!(me.admin || me.role === 'teacher' || me.role === 'board')) return out({ error: 'forbidden' }, 403);
+      if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
+      return out({ ok: true, list: this.hist.slice(-60).reverse() });
+    }
     if (b.op === 'kcmd' || b.op === 'kpoll' || b.op === 'kstate') {
       if (!this.k) this.k = { id: 0, q: [], st: null, ts: 0 };
       const k = this.k, ctl = !!(me.admin || me.role === 'teacher' || (me.role === 'board' && b.cmd === 'jongryesync'));
+      const logHist = async (type, id, text, by) => { if (!this.hist) this.hist = (await this.state.storage.get('khist')) || []; this.hist.push({ id, type, text, by, at: Date.now(), seenAt: 0 }); if (this.hist.length > 80) this.hist.splice(0, this.hist.length - 80); await this.state.storage.put('khist', this.hist); };
       if (b.op === 'kcmd') {
         if (!ctl) return out({ error: 'forbidden' }, 403);
         const cmd = String(b.cmd || '').slice(0, 20); if (!/^[a-z]+$/.test(cmd)) return out({ error: 'bad' }, 400);
@@ -288,6 +294,7 @@ export class Board {
           const text = String(ar.text || '').trim().slice(0, 300); if (!text) return out({ error: 'bad' }, 400);
           const secs = Math.max(0, Math.min(600, parseInt(ar.secs, 10) || 0)), ttl = Math.max(1, Math.min(180, parseInt(ar.ttl, 10) || 30));
           k.ann = { id: k.id, text, secs, sound: ar.sound !== false, by: me.name, at: Date.now(), exp: Date.now() + ttl * 60000 };
+          await logHist('ann', k.id, text, me.name);
           return out({ ok: true, id: k.id });
         }
         if (cmd === 'annclear') { k.ann = null; k.annClearAt = Date.now(); return out({ ok: true }); }
@@ -295,6 +302,7 @@ export class Board {
           const text = String(ar.text || '').trim().slice(0, 300); if (!text) return out({ error: 'bad' }, 400);
           const secs = Math.max(20, Math.min(600, parseInt(ar.secs, 10) || 120));
           k.ntc = { id: k.id, text, secs, tts: ar.tts !== false, by: me.name, at: Date.now(), exp: Date.now() + Math.max(secs, 1800) * 1000 };
+          await logHist('ntc', k.id, text, me.name);
           return out({ ok: true, id: k.id });
         }
         if (cmd === 'ntcclear') { k.ntc = null; return out({ ok: true }); }
@@ -303,7 +311,12 @@ export class Board {
       }
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
-        if (b.state && typeof b.state === 'object') { k.st = b.state; k.ts = Date.now(); }
+        if (b.state && typeof b.state === 'object') {
+          k.st = b.state; k.ts = Date.now();
+          if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
+          let hc = false; this.hist.forEach((h) => { if (!h.seenAt && ((h.type === 'ann' && b.state.annSeen >= h.id) || (h.type === 'ntc' && b.state.ntcSeen >= h.id))) { h.seenAt = Date.now(); hc = true; } });   // 칠판이 확인한 방송 표시
+          if (hc) await this.state.storage.put('khist', this.hist);
+        }
         const now0 = Date.now();
         if (!this.ca) this.ca = (await this.state.storage.get('ca')) || { seq: 0, calls: [], posts: [], ext: null };
         if (!this.extCalls) this.extCalls = [];
@@ -864,7 +877,7 @@ export default {
         return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
       }
       const isK = url.pathname.startsWith('/api/kiosk/'), act = isK ? 'k' + url.pathname.slice('/api/kiosk/'.length) : url.pathname.slice('/api/board/'.length), body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
-      if (!(isK ? ['kcmd', 'kpoll', 'kstate'] : ['state', 'post', 'ctl']).includes(act)) return json({ error: 'not_found' }, 404);
+      if (!(isK ? ['kcmd', 'kpoll', 'kstate', 'khist'] : ['state', 'post', 'ctl']).includes(act)) return json({ error: 'not_found' }, 404);
       if (isK && request.method !== 'POST') return json({ error: 'not_found' }, 404);
       const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ ...body, op: act, me: meObj }) });
       return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
