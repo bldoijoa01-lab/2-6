@@ -837,6 +837,20 @@ export default {
       }
       return json({ ok: true, list });
     }
+    if (url.pathname === '/api/cheer/pub' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 로그인 없이 응원 쓰기/보기 (선생님께 링크만 드리면 됨). 지우기는 불가, 같은 기기는 10분에 5개까지
+      let list = JSON.parse(await env.CLASS_KV.get('cheer') || '[]');
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({}));
+        const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+        if (!text || !from) return json({ error: 'bad' }, 400);
+        const ipb = new TextEncoder().encode((request.headers.get('cf-connecting-ip') || 'x') + 'cheer'), ip = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', ipb))).slice(0, 6).map((x) => x.toString(16).padStart(2, '0')).join('');
+        if (list.filter((x) => x.ip === ip && Date.now() - x.at < 600000).length >= 5) return json({ error: 'slow' }, 429);
+        list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: -1, ip, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: false });
+        if (list.length > 150) list = list.slice(-150);
+        await env.CLASS_KV.put('cheer', JSON.stringify(list));
+      }
+      return json({ ok: true, list: list.map((x) => ({ id: x.id, text: x.text, from: x.from, at: x.at, hue: x.hue, teacher: !!x.teacher })) });
+    }
     if (url.pathname === '/api/cheer' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 기말고사 응원 한마디: 로그인한 누구나 쓰기·보기, 본인 글 또는 교사·관리자·칠판은 삭제
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
@@ -1220,7 +1234,7 @@ export default {
     }
     if (url.pathname === '/api/version') return new Response(JSON.stringify({ v: BUILD }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });   // 새 버전 배포 확인용
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname];
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
     if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });
