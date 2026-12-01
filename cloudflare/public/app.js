@@ -3101,7 +3101,7 @@
       if (ttc) { var tb = ttc.querySelector('.card-b'), tdet = h('details', { class: 'gc-more dl-sec', open: '' }, [h('summary', { text: '🕘 오늘 일과' })]); Array.prototype.slice.call(tb.children).forEach(function (c) { tdet.appendChild(c); }); body.appendChild(tdet); }
       if (td && td.meals && td.meals.length) {
         var mdet = h('details', { class: 'gc-more dl-sec', open: '' }, [h('summary', { text: '🍚 오늘 급식' })]);
-        td.meals.forEach(function (m) { mdet.appendChild(h('div', { class: 'meal' }, [h('div', { class: 'meal-h' }, [h('b', { text: m.name }), m.kcal ? h('small', { text: m.kcal + 'kcal' }) : null]), h('div', { class: 'meal-d', text: m.dishes.join(' · ') })])); });
+        td.meals.forEach(function (m) { mdet.appendChild(h('div', { class: 'meal' }, [h('div', { class: 'meal-h' }, [h('b', { text: m.name }), m.tag ? h('small', { text: '⭐ ' + m.tag }) : null, m.kcal ? h('small', { text: m.kcal + 'kcal' }) : null]), h('div', { class: 'meal-d', text: m.dishes.join(' · ') })])); });
         if (!DATA.me.dorm && DATA.me.role !== 'teacher') mdet.appendChild(h('div', { class: 'note-sm', text: '조식은 기숙사생에게만 보여요.' }));
         body.appendChild(mdet);
       }

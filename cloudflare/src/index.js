@@ -2,6 +2,7 @@
 // KV: "roster" = [{"n":1,"name":"홍길동"}, ...], "data" = data.json 내용
 // Secret: SESSION_SECRET
 import ASSETS, { BUILD } from './assets.js';
+import MEALS_MANUAL from './meals_manual.js';
 import FONT from './pretendard.woff2';
 import OG from './og.jpg';
 import ICON from './icon.png';
@@ -87,6 +88,7 @@ async function savePrep(env, b, who) {
 
 // 오송고 급식(NEIS 오픈API). 하루치를 KV에 캐시해서 외부 호출을 최소화
 async function getMeals(env, iso) {
+  if (MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));   // 학교 식단표를 직접 옮겨 둔 날은 그걸 우선
   const ymd = iso.replace(/-/g, ''), key = 'meal:' + ymd, c = await env.CLASS_KV.get(key);
   if (c) return JSON.parse(c);
   let meals = [];

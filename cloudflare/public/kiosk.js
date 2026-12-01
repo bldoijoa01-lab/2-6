@@ -245,7 +245,7 @@
       meals.forEach(function (m) {
         var b = el('div', 'ks-meal' + (m.name === now ? ' now' : '')), h = el('div', 'ks-mh');
         h.appendChild(el('b', null, m.name));
-        if (m.name === now) h.appendChild(el('span', 'ks-mbadge', '현재'));
+        if (m.name === now) h.appendChild(el('span', 'ks-mbadge', '현재')); if (m.tag) h.appendChild(el('span', 'ks-mbadge', '⭐ ' + m.tag));
         if (m.kcal) h.appendChild(el('small', null, m.kcal + 'kcal'));
         b.appendChild(h); b.appendChild(el('div', 'ks-md', m.dishes.join(' · '))); b.classList.add('ks-tap'); b.addEventListener('click', function () { openFullText('🍚 오늘 ' + m.name, m.dishes.join('\n'), m.kcal ? m.kcal + 'kcal' : ''); }); c3.appendChild(b);
       });
