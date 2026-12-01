@@ -3522,6 +3522,8 @@
     var cur = window.BUILD, pending = false; if (!cur) return;
     function isKiosk() { return document.body.classList.contains('kiosk'); }
     function busy() { return !!document.querySelector('.gm-root, .bd-root, .ks-jnote.rec, .ks-recbadge, .ks-modal, input:focus, textarea:focus, .modal, .jr-modal'); }
+    var lastTouch = Date.now(); ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { lastTouch = Date.now(); }, true); });
+    function idleLong() { return Date.now() - lastTouch > 180000 && !document.querySelector('.gm-root, .ks-jnote.rec, .ks-recbadge'); }   // 3분 동안 아무도 안 만졌으면(창이 열려 있거나 입력칸이 선택된 채 방치돼도) 새 버전으로 바꿈 — 게임·받아쓰기 중만 제외
     function reload() { try { location.reload(); } catch (e) {} }
     function banner() {
       if (document.getElementById('updbar')) return;
@@ -3529,14 +3531,14 @@
     }
     function onNew(returning) {
       pending = true;
-      if (isKiosk()) { if (!busy()) reload(); return; }
+      if (isKiosk()) { if (!busy() || idleLong()) reload(); return; }
       if (returning && !busy()) { reload(); return; }   // 앱으로 막 돌아온 순간엔 바로
       banner();
     }
     function check(returning) {
       fetch('/api/version', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.v && j.v !== cur) onNew(returning === true); }).catch(function () {});
     }
-    setInterval(function () { if (pending && isKiosk() && !busy()) { reload(); return; } if (isKiosk() || !document.hidden) check(); }, 60000);
+    setInterval(function () { if (pending && isKiosk() && (!busy() || idleLong())) { reload(); return; } if (isKiosk() || !document.hidden) check(); }, 60000);
     document.addEventListener('visibilitychange', function () { if (document.hidden) return; check(true); });   // 앱으로 돌아왔을 때 바로 확인
     window.addEventListener('focus', function () { check(true); });
   })();
