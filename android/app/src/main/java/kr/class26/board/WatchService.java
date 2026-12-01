@@ -54,11 +54,26 @@ public class WatchService extends Service {
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "watch") : new Notification.Builder(this);
         nb.setContentTitle("2-6 전자칠판").setContentText("방송을 기다리는 중").setSmallIcon(android.R.drawable.ic_dialog_info);
         startForeground(1, nb.build());
+        arm(this, 3 * 60 * 1000L);   // 서비스가 죽어도 3분 안에 되살리는 감시 알람
         if (!run) {
             run = true;
             th = new Thread(this::loop, "watch"); th.start();
         }
         return START_STICKY;
+    }
+
+    /** 앱을 최근 앱에서 밀어 끄면 곧바로 서비스를 다시 살림 */
+    @Override public void onTaskRemoved(Intent root) { arm(this, 1500); super.onTaskRemoved(root); }
+
+    static void arm(Context c, long ms) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            Intent bi = new Intent(c, BootReceiver.class).setAction("kr.class26.board.REVIVE");
+            PendingIntent pi = PendingIntent.getBroadcast(c, 21, bi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            long at = SystemClock.elapsedRealtime() + ms;
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
+            else am.set(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
+        } catch (Exception e) { }
     }
 
     @Override public void onDestroy() { run = false; if (th != null) th.interrupt(); ui.post(this::hideTopTicker); super.onDestroy(); }
@@ -70,7 +85,7 @@ public class WatchService extends Service {
         }
     }
 
-    private long lastCmd = -1;
+    private long lastCmd = Long.MIN_VALUE;
 
     /** 원격으로 다른 앱 켜기: 바로 실행해 보고, 백그라운드 실행이 막히면 '눌러서 열기' 알림으로 대신 */
     private void launchApp(String pkg) {
@@ -92,21 +107,21 @@ public class WatchService extends Service {
         HttpURLConnection c = (HttpURLConnection) new URL(Cfg.BASE + "/api/kiosk/poll").openConnection();
         c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setRequestProperty("authorization", "Bearer " + tok); c.setRequestProperty("content-type", "application/json");
-        OutputStream os = c.getOutputStream(); os.write((lastCmd < 0 ? "{}" : "{\"since\":" + lastCmd + "}").getBytes("UTF-8")); os.close();
+        OutputStream os = c.getOutputStream(); os.write((lastCmd == Long.MIN_VALUE ? "{\"since\":" + Math.max(-1, Cfg.lastCmd(this)) + "}" : "{\"since\":" + lastCmd + "}").getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
         InputStream is = c.getInputStream(); String body = new Scanner(is, "UTF-8").useDelimiter("\\A").next(); is.close();
         JSONObject o = new JSONObject(body);
         // 원격 명령(앱 켜기 등): 처음엔 현재 번호만 기억하고(옛 명령은 무시), 이후 새 명령만 처리
         long lastNow = o.optLong("last", 0);
-        if (lastCmd < 0) lastCmd = lastNow;
-        else {
+        if (lastCmd == Long.MIN_VALUE) { lastCmd = Cfg.lastCmd(this); if (lastCmd < 0) { lastCmd = lastNow; Cfg.setLastCmd(this, lastCmd); } }   // 꺼져 있던 동안(2분 이내) 온 명령도 처리
+        {
             org.json.JSONArray cmds = o.optJSONArray("cmds");
             if (cmds != null) for (int i = 0; i < cmds.length(); i++) {
                 JSONObject cm = cmds.optJSONObject(i); if (cm == null) continue;
                 long cid = cm.optLong("id"); if (cid <= lastCmd) continue;
                 if ("launch".equals(cm.optString("cmd"))) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
             }
-            if (lastNow > lastCmd) lastCmd = lastNow;
+            if (lastNow > lastCmd) { lastCmd = lastNow; Cfg.setLastCmd(this, lastCmd); }
         }
         JSONObject ann = o.optJSONObject("ann"), ntc = o.optJSONObject("ntc"), ca = o.optJSONObject("ca");
         if (ann != null) {
