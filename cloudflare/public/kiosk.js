@@ -199,6 +199,7 @@
       if (!sm || !sm.lines || !sm.lines.length) { sumBox.style.display = 'none'; return; }
       sumBox.style.display = ''; var h1 = el('div', 'ks-sumh'); h1.appendChild(el('b', null, sm.kind === 'jo' ? '오늘 조회 요약' : sm.kind === 'jong' ? '오늘 종례 요약' : '오늘의 안내 요약')); h1.appendChild(el('small', null, hm(sm.at) + ' 정리')); sumBox.appendChild(h1);
       var ul = el('ul', 'ks-suml'); sm.lines.forEach(function (t) { ul.appendChild(el('li', null, t)); }); sumBox.appendChild(ul);
+      sumBox.classList.add('ks-tap'); sumBox.onclick = function () { openFullText('📋 ' + h1.firstChild.textContent, sm.lines.join('\n'), hm(sm.at) + ' 정리'); };
     }
 
     // ---------- 오늘 대시보드 ----------
@@ -219,7 +220,7 @@
       var c1 = card('오늘의 알림장', 'notice', daily && daily.items ? items.length + '건' : ''), ul = el('ul', 'ks-list');
       items.forEach(function (i) {
         var km = KIND_META[i.k] || KIND_META.notice, li = el('li', 'ks-ni ks-ni-' + km.cls);
-        li.appendChild(el('span', 'ks-tag', km.label)); li.appendChild(el('span', 'ks-t', i.t)); ul.appendChild(li);
+        li.appendChild(el('span', 'ks-tag', km.label)); li.appendChild(el('span', 'ks-t', i.t)); li.classList.add('ks-tap'); li.addEventListener('click', function () { openFullText('📝 ' + km.label, i.t, dayLabel(iso)); }); ul.appendChild(li);
       });
       c1.appendChild(ul); todayEl.appendChild(c1);
       // 일과
@@ -246,13 +247,13 @@
         h.appendChild(el('b', null, m.name));
         if (m.name === now) h.appendChild(el('span', 'ks-mbadge', '현재'));
         if (m.kcal) h.appendChild(el('small', null, m.kcal + 'kcal'));
-        b.appendChild(h); b.appendChild(el('div', 'ks-md', m.dishes.join(' · '))); c3.appendChild(b);
+        b.appendChild(h); b.appendChild(el('div', 'ks-md', m.dishes.join(' · '))); b.classList.add('ks-tap'); b.addEventListener('click', function () { openFullText('🍚 오늘 ' + m.name, m.dishes.join('\n'), m.kcal ? m.kcal + 'kcal' : ''); }); c3.appendChild(b);
       });
       todayEl.appendChild(c3);
       // 다가오는 일정
       var c4 = card('다가오는 일정', 'calendar'); c4.classList.add('ks-d'); var up = (D.events || []).filter(function (e) { return !e.calOnly && Math.round((toUTC(e.end || e.date) - toUTC(iso)) / 86400000) >= 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 6);
       if (!up.length) c4.appendChild(el('div', 'ks-empty', '예정된 일정이 없어요'));
-      up.forEach(function (e) { var d = Math.round((toUTC(e.date) - toUTC(iso)) / 86400000), r = el('div', 'ks-ev'); r.appendChild(el('span', 'ks-evt', e.title)); var badge = el('span', 'ks-dd' + (d <= 1 ? ' hot' : ''), d < 0 ? '진행 중' : d === 0 ? 'D-DAY' : 'D-' + d); r.appendChild(badge); c4.appendChild(r); });
+      up.forEach(function (e) { var d = Math.round((toUTC(e.date) - toUTC(iso)) / 86400000), r = el('div', 'ks-ev'); r.appendChild(el('span', 'ks-evt', e.title)); var badge = el('span', 'ks-dd' + (d <= 1 ? ' hot' : ''), d < 0 ? '진행 중' : d === 0 ? 'D-DAY' : 'D-' + d); r.appendChild(badge); r.classList.add('ks-tap'); r.addEventListener('click', function () { var ds = e.date + (e.end && e.end !== e.date ? ' ~ ' + e.end : ''); openFullText('📅 ' + e.title, ds + (d < 0 ? '\n진행 중' : d === 0 ? '\n오늘이에요!' : '\nD-' + d), e.noSchool ? '수업이 없는 날이에요' : ''); }); c4.appendChild(r); });
       todayEl.appendChild(c4);
       // 청소
       var C = D.clean; if (C && C.zones && !noSchool && dow >= 1 && dow <= 5 && (!C.until || iso <= C.until) && (!C.from || iso >= C.from)) {
@@ -670,6 +671,15 @@
         });
         chip(top, '＋ 추가', false, function () { ddAddForm(function (c) { targets = ddTargets(); st = 'c:' + c.id; store('ks_dd_t', st); pickSaved(); pulseSwitch(); paintCtl(); tickText(true); }); });
         if (ddCustom.length) chip(top, manage ? '완료' : '🗑 관리', manage, function () { manage = !manage; paintCtl(); });
+        if (targets[ti]) chip(top, 'ℹ 자세히', false, function () {
+          var t = targets[ti], dt = new Date(t.ms + 9 * 3600e3), k = kst(), t0 = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()), t1 = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()), cal = Math.round((t1 - t0) / 864e5), wk = 0;
+          for (var q = 1; q <= cal; q++) { var wd2 = new Date(t0 + q * 864e5).getUTCDay(); if (wd2 >= 1 && wd2 <= 5) wk++; }
+          var left = Math.max(0, t.ms - Date.now()), hrs = Math.floor(left / 3600e3);
+          var lines = [dt.getUTCFullYear() + '년 ' + (dt.getUTCMonth() + 1) + '월 ' + dt.getUTCDate() + '일 ' + '일월화수목금토'.charAt(dt.getUTCDay()) + '요일'];
+          if (cal > 0) { lines.push('D-' + cal + (cal >= 7 ? ' · 약 ' + Math.floor(cal / 7) + '주 ' + (cal % 7) + '일' : '') + ' 남았어요'); lines.push('주말을 빼면 평일 ' + wk + '일'); lines.push('시간으로는 ' + hrs.toLocaleString('ko-KR') + '시간'); }
+          else lines.push(cal === 0 ? '바로 오늘이에요! 🎉' : '이미 지난 날이에요');
+          openFullText('⏳ ' + t.label, lines.join('\n'), t.custom ? '직접 추가한 디데이' : '학사 일정');
+        });
         SCN.forEach(function (n, i) { chip(bot, n, i === scene, function () { scene = i; store('ks_dd_s', String(i)); initScene(); paintCtl(); }); });
         bot.appendChild(el('span', 'ks-dysp', ''));
         [['day', '일'], ['hour', '시간'], ['min', '분'], ['sec', '초']].forEach(function (u) { chip(bot, u[1], unit === u[0], function () { unit = u[0]; store('ks_dd_u', u[0]); pulseSwitch(); paintCtl(); tickText(true); }); });
