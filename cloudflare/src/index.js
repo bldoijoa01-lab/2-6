@@ -321,6 +321,7 @@ export class Board {
       }
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
+        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
         if (b.state && typeof b.state === 'object') {
           k.st = b.state; k.ts = Date.now();
           if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
@@ -370,7 +371,7 @@ export class Board {
         return out({ last: k.id, cmds: k.q.filter((c) => c.id > b.since && now0 - c.at < 120000), ann, ntc, ca: caTop });
       }
       if (!ctl) return out({ error: 'forbidden' }, 403);
-      return out({ online: Date.now() - k.ts < 20000, state: k.st, age: k.ts ? Date.now() - k.ts : null, ann: k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc: k.ntc && k.ntc.exp > Date.now() ? k.ntc : null });
+      return out({ apk: k.apk && Date.now() - k.apk.at < 30000 ? k.apk : null, online: Date.now() - k.ts < 20000, state: k.st, age: k.ts ? Date.now() - k.ts : null, ann: k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc: k.ntc && k.ntc.exp > Date.now() ? k.ntc : null });
     }
     if (b.op === 'out_get') { const l = await this.state.storage.get('out:' + b.date); return out({ list: Array.isArray(l) ? l : null }); }
     if (b.op === 'out_put') { await this.state.storage.put('out:' + b.date, Array.isArray(b.list) ? b.list : []); return out({ ok: true }); }

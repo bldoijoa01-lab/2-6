@@ -85,6 +85,11 @@ public class WatchService extends Service {
         }
     }
 
+    private boolean fsiOk() {
+        if (Build.VERSION.SDK_INT < 34) return true;
+        try { return ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).canUseFullScreenIntent(); } catch (Exception e) { return false; }
+    }
+
     private long lastCmd = Long.MIN_VALUE;
 
     /** 원격으로 다른 앱 켜기: 바로 실행해 보고, 백그라운드 실행이 막히면 '눌러서 열기' 알림으로 대신 */
@@ -107,7 +112,10 @@ public class WatchService extends Service {
         HttpURLConnection c = (HttpURLConnection) new URL(Cfg.BASE + "/api/kiosk/poll").openConnection();
         c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setRequestProperty("authorization", "Bearer " + tok); c.setRequestProperty("content-type", "application/json");
-        OutputStream os = c.getOutputStream(); os.write((lastCmd == Long.MIN_VALUE ? "{\"since\":" + Math.max(-1, Cfg.lastCmd(this)) + "}" : "{\"since\":" + lastCmd + "}").getBytes("UTF-8")); os.close();
+        JSONObject pb = new JSONObject(); pb.put("since", lastCmd == Long.MIN_VALUE ? Math.max(-1, Cfg.lastCmd(this)) : lastCmd);
+        JSONObject ap = new JSONObject(); ap.put("ov", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)); ap.put("fsi", fsiOk()); try { ap.put("v", getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { }
+        pb.put("apk", ap);
+        OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
         InputStream is = c.getInputStream(); String body = new Scanner(is, "UTF-8").useDelimiter("\\A").next(); is.close();
         JSONObject o = new JSONObject(body);
