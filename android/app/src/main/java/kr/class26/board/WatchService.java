@@ -146,8 +146,8 @@ public class WatchService extends Service {
         }
         if (ca != null) {
             String sig = ca.optString("sig", "");
-            if (!sig.isEmpty() && !sig.equals(Cfg.launchedCA(this))) {
-                Cfg.setLaunchedCA(this, sig);
+            if (!sig.isEmpty() && !sig.equals(Cfg.launchedCA(this)) && !Cfg.caDone(this, sig)) {
+                Cfg.setLaunchedCA(this, sig); Cfg.caAdd(this, sig);
                 String kind = ca.optString("kind", "post");
                 boolean urgent = ca.optBoolean("urgent", false);
                 boolean sound = ca.optBoolean("sound", true);

@@ -356,12 +356,13 @@ export class Board {
         }
         const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
         const activePosts = [...(ca0.posts || []), ...(this.extPosts || [])].filter((p) => !p.expires || p.expires > now0);
+        const ringPosts = activePosts.filter((p) => !p.created || now0 - p.created < 600000);   // 게시 공지는 올라온 뒤 10분 안에만 울림(호출이 끝난 뒤 옛 공지가 다시 울리지 않게)
         let caTop = null;
         if (activeCalls.length) {
           const c = activeCalls[0], flat = String(c.body || '').replace(/\s*\n\s*/g, ' ').trim();
           caTop = { sig: 'call:' + c.id + ':' + (c.created || 0), kind: 'call', urgent: true, text: flat, speech: '학생 호출입니다. ' + flat, sound: true, secs: 120 };
-        } else if (activePosts.length) {
-          const p = activePosts[0], flat = (p.urgent ? '[긴급] ' : '') + p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ').trim() : '');
+        } else if (ringPosts.length) {
+          const p = ringPosts[0], flat = (p.urgent ? '[긴급] ' : '') + p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ').trim() : '');
           caTop = { sig: 'post:' + p.id + ':' + (p.created || 0) + ':' + p.title, kind: 'post', urgent: !!p.urgent, text: flat, speech: (p.urgent ? '긴급 공지입니다. ' : '교실 공지입니다. ') + p.title + (p.body ? '. ' + p.body : ''), sound: p.sound !== false, secs: 120 };
         }
         const ann = k.ann && k.ann.exp > now0 ? k.ann : null, ntc = k.ntc && k.ntc.exp > now0 ? k.ntc : null;
