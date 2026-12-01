@@ -1586,7 +1586,8 @@
       posts.forEach(function (p) {
         var c = el('div', 'ks-jpost' + (p.urgent ? ' urgent' : '')); c.appendChild(el('b', 'ks-jpt', (p.urgent ? '🚨 ' : '') + p.title));
         if (p.body) c.appendChild(el('div', 'ks-jpb', p.body));
-        var meta = (p.author ? p.author + ' · ' : '') + (p.expires ? hm(p.expires) + '까지' : ''); if (meta) c.appendChild(el('small', null, meta)); jpostBox.appendChild(c);
+        var meta = (p.author ? p.author + ' · ' : '') + (p.expires ? hm(p.expires) + '까지' : ''); if (meta) c.appendChild(el('small', null, meta));
+        c.appendChild(el('em', 'ks-jmore', '눌러서 자세히 ›')); c.addEventListener('click', function () { var ix = caItems.indexOf(p); if (ix < 0) return; caIdx = ix; renderCAOverlay(); }); jpostBox.appendChild(c);
       });
     }
     var caItems = [], caIdx = 0, caOv = null, caSeen = {}, caDismissed = {}, caExtInfo = null, caPhotoUrl = null;
