@@ -48,6 +48,16 @@ async function checkPw(rec, pw) {
 }
 
 // 시도 제한: IP당 10분 8회, 학생(번호)당 10분 10회
+// 자습 이탈 기록: KV는 지역별로 최대 1분 늦게 보여서(학생 폰에서 눌러도 칠판엔 한참 뒤에 뜸) 오늘 것은 Durable Object에 두고 읽고 씀 (KV는 보관용 사본)
+async function outRead(env, date) {
+  try { if (env.BOARD) { const stub = env.BOARD.get(env.BOARD.idFromName('main')), r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'out_get', date }) }), j = await r.json(); if (Array.isArray(j.list)) return j.list; } } catch (e) { /* KV로 */ }
+  return JSON.parse((await env.CLASS_KV.get('outlog:' + date)) || '[]');
+}
+async function outWrite(env, date, list) {
+  const l = list.slice(-300);
+  try { if (env.BOARD) { const stub = env.BOARD.get(env.BOARD.idFromName('main')); await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'out_put', date, list: l }) }); } } catch (e) { /* KV로 */ }
+  await env.CLASS_KV.put('outlog:' + date, JSON.stringify(l), { expirationTtl: 120 * 86400 });
+}
 async function limited(env, key, max) {
   const n = parseInt(await env.CLASS_KV.get(key) || '0', 10);
   if (n >= max) return true;
@@ -361,6 +371,8 @@ export class Board {
       if (!ctl) return out({ error: 'forbidden' }, 403);
       return out({ online: Date.now() - k.ts < 20000, state: k.st, age: k.ts ? Date.now() - k.ts : null, ann: k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc: k.ntc && k.ntc.exp > Date.now() ? k.ntc : null });
     }
+    if (b.op === 'out_get') { const l = await this.state.storage.get('out:' + b.date); return out({ list: Array.isArray(l) ? l : null }); }
+    if (b.op === 'out_put') { await this.state.storage.put('out:' + b.date, Array.isArray(b.list) ? b.list : []); return out({ ok: true }); }
     if (b.op === 'clean_post') {
       const key = 'clean:' + b.date;
       const log = (await this.state.storage.get(key)) || b.fallback || {};
@@ -708,7 +720,7 @@ export default {
       if (!me0 || !(me0.role === 'board' || me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
       const today = env.TODAY_OVERRIDE || kstISO(), key = 'outlog:' + today;
       if (request.method === 'POST') {
-        const b = await request.json().catch(() => ({})), list = JSON.parse(await env.CLASS_KV.get(key) || '[]');
+        const b = await request.json().catch(() => ({})), list = await outRead(env, today);
         if (b.op === 'out') {   // 여러 명을 한 번에(names) 또는 한 명(name)
           const names = Array.isArray(b.names) ? b.names.slice(0, 40) : [b.name], reason = String(b.reason || '').replace(/\s+/g, ' ').trim().slice(0, 40) || '사유 없음', now = Date.now();
           const sts = names.map((nm) => roster.find((x) => isStu(x) && x.name === nm)).filter(Boolean);
@@ -720,11 +732,12 @@ export default {
         else if (b.op === 'back') { const e = list.find((x) => x.id === b.id); if (!e) return json({ error: 'bad' }, 400); if (!e.back) e.back = Date.now(); }
         else if (b.op === 'del') { const i = list.findIndex((x) => x.id === b.id); if (i < 0) return json({ error: 'bad' }, 400); list.splice(i, 1); }
         else return json({ error: 'bad' }, 400);
-        await env.CLASS_KV.put(key, JSON.stringify(list.slice(-300)), { expirationTtl: 120 * 86400 });
+        await outWrite(env, today, list);
         return json({ ok: true, today, list });
       }
       const days = me0.role === 'board' ? 1 : Math.min(31, Math.max(1, parseInt(url.searchParams.get('days'), 10) || 14)), logs = {};
       { const isos = Array.from({ length: days }, (_, i) => addDaysISO(today, -i)), vals = await Promise.all(isos.map((iso) => env.CLASS_KV.get('outlog:' + iso))); isos.forEach((iso, i) => { const l = vals[i] ? JSON.parse(vals[i]) : null; if (l && l.length) logs[iso] = l; }); }
+      { const tl = await outRead(env, today); if (tl.length) logs[today] = tl; else delete logs[today]; }   // 오늘 것은 Durable Object(즉시 반영)에서
       return json({ today, logs, now: Date.now() });
     }
     if (url.pathname === '/api/out/self' && (request.method === 'GET' || request.method === 'POST')) {   // 자습 중 이탈: 학생이 자기 폰·패드에서 직접 '나가요 / 돌아왔어요' 체크 (본인 것만)
@@ -733,7 +746,7 @@ export default {
       if (!tok) return json({ error: 'unauthorized' }, 401);
       const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
       if (!me0 || !isStu(me0)) return json({ error: 'forbidden' }, 403);
-      const today = env.TODAY_OVERRIDE || kstISO(), key = 'outlog:' + today, list = JSON.parse(await env.CLASS_KV.get(key) || '[]');
+      const today = env.TODAY_OVERRIDE || kstISO(), list = await outRead(env, today);
       const mine = () => list.filter((e) => e.n === me0.n), open = () => mine().find((e) => !e.back) || null;
       if (request.method === 'POST') {
         const b = await request.json().catch(() => ({})), now = Date.now();
@@ -744,7 +757,7 @@ export default {
           list.push({ id: (now % 1e8) * 100 + (list.length % 100), n: me0.n, name: me0.name, reason, out: now, back: null, by: me0.name + ' (본인)' });
         } else if (b.op === 'back') { const e = open(); if (!e) return json({ error: 'not_out' }, 409); e.back = now; }
         else return json({ error: 'bad' }, 400);
-        await env.CLASS_KV.put(key, JSON.stringify(list.slice(-300)), { expirationTtl: 120 * 86400 });
+        await outWrite(env, today, list);
       }
       return json({ ok: true, today, now: Date.now(), out: open(), history: mine().slice(-8) });
     }

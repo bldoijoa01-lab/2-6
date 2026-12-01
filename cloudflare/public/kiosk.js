@@ -1026,7 +1026,7 @@
       var jrow = el('div', 'ks-jrow'), jleft = el('div', 'ks-jleft');   // 왼쪽: 오늘의 안내사항(받아쓰기) · 오른쪽: 지난 기록 → 글줄이 너무 길어지지 않게 나눔
       histBox = el('div', 'ks-jhist'); jleft.appendChild(histBox);
       jrBox = el('div', 'ks-jnote'); jleft.appendChild(jrBox); jrow.appendChild(jleft);
-      pastBox = el('div', 'ks-jpast'); jrow.appendChild(pastBox); box.appendChild(jrow); paintPast(); paintJrNote(); cleanups.push(function () { jrBox = null; histBox = null; pastBox = null; });
+      pastBox = el('div', 'ks-jpast'); jpostBox = el('div', 'ks-jposts'); var jright = el('div', 'ks-jright'); jright.appendChild(jpostBox); jright.appendChild(pastBox); jrow.appendChild(jright); box.appendChild(jrow); paintPast(); paintJPosts(); paintJrNote(); cleanups.push(function () { jrBox = null; histBox = null; pastBox = null; jpostBox = null; });
    // 받아쓰기는 다른 화면으로 가도 계속 듣고, 끄기 버튼을 눌러야 멈춤
       var cols = el('div', 'ks-jcols'), iso = isoOf(kst()), daily = (D.daily || {})[iso];
       var c1 = card('오늘의 알림장', 'notice'), ul = el('ul', 'ks-list');
@@ -1577,6 +1577,17 @@
       else if (c.cmd === 'reload') location.reload();
     }
     // ---------- 교실 알림 (전체 화면 오버레이 팝업 · 학생 호출 & 게시 공지) ----------
+    var jpostBox = null;
+    function paintJPosts() {   // 종례 화면: 지금 게시 중인 공지(교실 알림 게시 공지, 외부 연동 포함)를 한눈에
+      if (!jpostBox) return; clear(jpostBox);
+      var posts = caItems.filter(function (x) { return x.t === 'post'; }); if (!posts.length) { jpostBox.style.display = 'none'; return; } jpostBox.style.display = '';
+      jpostBox.appendChild(el('div', 'ks-pasth', '📌 게시 공지'));
+      posts.forEach(function (p) {
+        var c = el('div', 'ks-jpost' + (p.urgent ? ' urgent' : '')); c.appendChild(el('b', 'ks-jpt', (p.urgent ? '🚨 ' : '') + p.title));
+        if (p.body) c.appendChild(el('div', 'ks-jpb', p.body));
+        var meta = (p.author ? p.author + ' · ' : '') + (p.expires ? hm(p.expires) + '까지' : ''); if (meta) c.appendChild(el('small', null, meta)); jpostBox.appendChild(c);
+      });
+    }
     var caItems = [], caIdx = 0, caOv = null, caSeen = {}, caDismissed = {}, caExtInfo = null, caPhotoUrl = null;
     try { caSeen = JSON.parse(load('ks_ca_seen') || '{}') || {}; } catch (e) { caSeen = {}; }   // 한 번 뜬 공지·호출은 새로고침해도 다시 팝업으로 뜨지 않음
     function caSaveSeen() { var now = Date.now(); Object.keys(caSeen).forEach(function (k) { if (now - (caSeen[k] || 0) > 14 * 86400e3) delete caSeen[k]; }); store('ks_ca_seen', JSON.stringify(caSeen)); }
@@ -1675,7 +1686,7 @@
           var calls = [].concat(j.calls || [], j.extCalls || []).filter(function (c) { return !c.acked && !c.cancelled; }).map(function (c) { return { t: 'call', id: c.id, body: c.body, teacher_name: c.teacher_name, created: c.created, ext: !!c.ext, sound: true }; });
           var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, created: p.created, ext: !!p.ext }; });
           caItems = calls.concat(posts);
-          paintCABadge();
+          paintCABadge(); paintJPosts();
           var newIdx = -1, wantSound = false, seenChanged = false;
           caItems.forEach(function (it, idx) {
             var sg = caSig(it);
