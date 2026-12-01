@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Bridge(), "AndroidApp");   // 칠판 설정 화면에서 앱 버전 확인·업데이트 확인
+        web.setDownloadListener(new android.webkit.DownloadListener() { @Override public void onDownloadStart(String u, String ua, String cd, String mime, long len) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception e) { } } });   // 앱 안에서 다운로드 링크를 누르면 기본 브라우저로 넘겨서 받음
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         setContentView(web);

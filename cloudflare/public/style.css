@@ -1668,3 +1668,5 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-logbtn{cursor:pointer; border:1px solid var(--k-line-strong); background:var(--k-row); color:var(--k-ink)}
 .ks-logm{max-height:86vh; overflow:auto; min-width:min(48em,92vw)} .ks-logl{display:flex; flex-direction:column; gap:.55em; margin:.8em 0}
 .ks-logi{padding:.65em .95em; border-radius:.9em; background:var(--k-row); border:1px solid var(--k-line)} .ks-logh{display:flex; justify-content:space-between; gap:1em; flex-wrap:wrap; align-items:baseline} .ks-logh small{color:var(--k-mute); font-weight:600} .ks-logt{margin-top:.25em; font-size:1.08em; line-height:1.4; word-break:keep-all}
+
+.ks-updbtn{cursor:pointer; border:1px solid rgba(240,186,92,.6); background:rgba(240,186,92,.18); color:#F0BA5C; font-weight:800}

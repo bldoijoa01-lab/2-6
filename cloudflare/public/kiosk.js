@@ -80,7 +80,20 @@
     hl.appendChild(hmeta);
     var hr = el('div', 'ks-hr'), prow = el('div', 'ks-prow');
     var logBtnEl = el('button', 'ks-period ks-logbtn', '🔔 알림 기록'); logBtnEl.type = 'button'; logBtnEl.addEventListener('click', function () { openAlertLog(); });
-    prow.appendChild(logBtnEl); prow.appendChild(caBadgeEl); prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
+    var updBtnEl = el('button', 'ks-period ks-updbtn'); updBtnEl.type = 'button'; updBtnEl.style.display = 'none';   // 앱 새 버전이 있으면 헤더에 '앱 업데이트' 표시
+    (function () {
+      var inWv = /; wv\)/.test(navigator.userAgent), bridge = !!window.AndroidApp;
+      function chk() {
+        if (!inWv && !bridge) return;   // 일반 브라우저에서는 앱 업데이트와 무관
+        fetch('/app/version', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+          var latest = parseInt(v, 10) || 0; if (!latest) return;
+          if (bridge) { var cur = 0; try { cur = window.AndroidApp.version(); } catch (e) {} if (latest > cur) { updBtnEl.textContent = '📱 앱 업데이트 (v' + latest + ')'; updBtnEl.style.display = ''; updBtnEl.onclick = function () { try { window.AndroidApp.checkUpdate(); } catch (e) {} }; } else updBtnEl.style.display = 'none'; }
+          else { updBtnEl.textContent = '📱 앱 업데이트'; updBtnEl.style.display = ''; updBtnEl.onclick = function () { var ov = el('div', 'ks-modal'), c = el('div', 'ks-mcard'); c.appendChild(el('h2', null, '📱 앱 업데이트')); c.appendChild(el('div', 'ks-note', '이 칠판 앱은 옛 버전이라 앱 안에서 업데이트할 수 없어요. 칠판의 크롬 브라우저 주소창에 아래 주소를 입력해 설치 파일을 받아 설치해 주세요. (이번 한 번만 하면 이후엔 앱 안에서 업데이트돼요)')); c.appendChild(el('div', 'ks-sec', location.host + '/app')); var x = el('button', 'ks-btn big', '닫기'); x.type = 'button'; x.addEventListener('click', function () { ov.remove(); }); c.appendChild(x); ov.appendChild(c); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov); }; }
+        }).catch(function () {});
+      }
+      setTimeout(chk, 4000); setInterval(chk, 30 * 60000);
+    })();
+    prow.appendChild(updBtnEl); prow.appendChild(logBtnEl); prow.appendChild(caBadgeEl); prow.appendChild(examEl); prow.appendChild(suEl); hr.appendChild(prow);
     var atmo = el('div', 'ks-atmo'); atmo.setAttribute('aria-hidden', 'true');
     atmo.appendChild(el('div', 'ks-orb ks-orb-a'));
     atmo.appendChild(el('div', 'ks-orb ks-orb-b'));
@@ -1512,10 +1525,10 @@
     }
     function annSync(a) { if (!a) { if (annEl) annClose(annSeen); return; } if (a.id !== annSeen) annShow(a); }   // 방송이 서버에서 사라지면(교사가 내림) 칠판에서도 닫음
     // ---- 알림 방송: 위쪽 노란 띠에 글이 오른쪽으로 흘러가며(기본 2분) 처음에 딩동 소리 후 한 번만 읽어 줌. 긴급 방송과 별개 ----
-    var ntcEl = null, ntcRaf = 0, ntcTimer = 0, ntcSeen = 0; try { ntcSeen = parseInt(load('ks_ntc') || '0', 10) || 0; } catch (e) {}
-    function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (id) { ntcSeen = id; store('ks_ntc', String(id)); } }
+    var ntcCa = false, ntcEl = null, ntcRaf = 0, ntcTimer = 0, ntcSeen = 0; try { ntcSeen = parseInt(load('ks_ntc') || '0', 10) || 0; } catch (e) {}
+    function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
     function ntcShow(n) {
-      ntcClose(0); ntcSeen = n.id; store('ks_ntc', String(n.id)); ntcEl = el('div', 'ks-ntc'); var tx = el('div', 'ks-ntc-t'); ntcEl.appendChild(tx); document.body.appendChild(ntcEl);
+      ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); } ntcEl = el('div', 'ks-ntc'); var tx = el('div', 'ks-ntc-t'); ntcEl.appendChild(tx); document.body.appendChild(ntcEl);
       // 글을 이어 붙여 여러 번 깔아 두고 한 칸 폭만큼 돌려 쓰기 → 흐르는 동안 빈 구간 없이 항상 글이 보임
       var unit = el('span', 'ks-ntc-u', '🔔 ' + n.text + '\u00A0\u00A0\u00A0●\u00A0\u00A0\u00A0'); tx.appendChild(unit); var uw = unit.offsetWidth || 400, Wd = ntcEl.clientWidth || 1920, copies = Math.ceil(Wd / uw) + 2;
       for (var ci = 1; ci < copies; ci++) tx.appendChild(unit.cloneNode(true));
@@ -1524,7 +1537,8 @@
       chime(); if (n.tts !== false) later2(function () { try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(n.text); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }, 1700);
     }
     function later2(fn, ms) { ntcTimer = setTimeout(fn, ms); }
-    function ntcSync(n) { if (!n) { if (ntcEl) ntcClose(ntcSeen); return; } if (n.id !== ntcSeen) ntcShow(n); }
+    function ntcSync(n) { if (!n) { if (ntcEl && !ntcCa) ntcClose(ntcSeen); return; }   // 교실 알림 띠(ca-)는 서버 방송이 없어도 2분간 유지
+      if (n.id !== ntcSeen) ntcShow(n); }
     // ---- 알림 기록: 최근 방송(긴급·알림)과 교실 알림(학생 호출·게시 공지)을 시간순으로 한 곳에서 봄 ----
     function openAlertLog() {
       var ov = el('div', 'ks-modal'), card = el('div', 'ks-mcard ks-logm'); card.appendChild(el('h2', null, '🔔 알림 기록')); var body = el('div', 'ks-logl'); body.appendChild(el('div', 'ks-note', '불러오는 중…')); card.appendChild(body);
@@ -1564,6 +1578,8 @@
     }
     // ---------- 교실 알림 (전체 화면 오버레이 팝업 · 학생 호출 & 게시 공지) ----------
     var caItems = [], caIdx = 0, caOv = null, caSeen = {}, caDismissed = {}, caExtInfo = null, caPhotoUrl = null;
+    try { caSeen = JSON.parse(load('ks_ca_seen') || '{}') || {}; } catch (e) { caSeen = {}; }   // 한 번 뜬 공지·호출은 새로고침해도 다시 팝업으로 뜨지 않음
+    function caSaveSeen() { var now = Date.now(); Object.keys(caSeen).forEach(function (k) { if (now - (caSeen[k] || 0) > 14 * 86400e3) delete caSeen[k]; }); store('ks_ca_seen', JSON.stringify(caSeen)); }
     function callTone() {
       try { var C = window.AudioContext || window.webkitAudioContext, a = new C(); [[784, 0], [1046, 0.2], [1318, 0.4]].forEach(function (n) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = n[0]; o.connect(g); g.connect(a.destination); var t = a.currentTime + n[1]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); o.start(t); o.stop(t + 0.75); }); } catch (e) {}
     }
@@ -1660,11 +1676,12 @@
           var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, created: p.created, ext: !!p.ext }; });
           caItems = calls.concat(posts);
           paintCABadge();
-          var newIdx = -1, wantSound = false;
+          var newIdx = -1, wantSound = false, seenChanged = false;
           caItems.forEach(function (it, idx) {
             var sg = caSig(it);
-            if (!caSeen[sg]) { caSeen[sg] = 1; if (newIdx < 0 && !caDismissed[sg]) newIdx = idx; if (it.sound !== false) wantSound = true; }
+            if (!caSeen[sg]) { caSeen[sg] = Date.now(); seenChanged = true; if (newIdx < 0 && !caDismissed[sg]) newIdx = idx; if (it.sound !== false) wantSound = true; }
           });
+          if (seenChanged) caSaveSeen();
           if (newIdx >= 0) {
             caIdx = newIdx; renderCAOverlay(); if (wantSound) callTone();
             var topIt = caItems[newIdx];
