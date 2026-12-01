@@ -1436,6 +1436,7 @@
       var tg = el('div', 'ks-row left'); tg.appendChild(toggle('시간 되면 자동 전환', 'auto')); tg.appendChild(toggle('딩동 소리', 'chime')); card.appendChild(tg);
       card.appendChild(el('div', 'ks-sec', '전자칠판 앱 (방송이 올 때 화면을 켜고 앞으로 올려 줘요)'));
       var ap = el('a', 'ks-btn', '📱 앱 설치 파일 받기'); ap.href = '/app'; ap.setAttribute('download', 'class26-board.apk'); ap.style.textDecoration = 'none'; ap.style.display = 'inline-block';
+      if (window.AndroidApp) { var avr = el('div', 'ks-row left'); avr.appendChild(el('span', 'ks-lbl', '앱 버전 ' + window.AndroidApp.version())); var avb = el('button', 'ks-btn', '🔄 업데이트 확인'); avb.type = 'button'; avb.addEventListener('click', function () { try { window.AndroidApp.checkUpdate(); } catch (e) {} }); avr.appendChild(avb); card.appendChild(avr); }
       var apr = el('div', 'ks-row left'); apr.appendChild(ap); apr.appendChild(el('span', 'ks-note', (/; wv\)/.test(navigator.userAgent) ? '지금 앱으로 실행 중이에요 · ' : '') + '주소로 직접 받으려면 ' + location.host + '/app')); card.appendChild(apr);
       var fs = el('button', 'ks-btn', '전체화면'); fs.type = 'button'; fs.addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); });
       var wl = el('div', 'ks-note', wakeLock ? '화면이 꺼지지 않게 유지 중이에요' : '이 브라우저는 화면 꺼짐 방지를 지원하지 않거나 아직 켜지지 않았어요');

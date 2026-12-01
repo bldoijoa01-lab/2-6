@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");   // 칠판 설정 화면에서 앱 버전 확인·업데이트 확인
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         setContentView(web);
@@ -45,6 +46,11 @@ public class MainActivity extends Activity {
         h.postDelayed(new Runnable() { @Override public void run() { Updater.check(MainActivity.this); h.postDelayed(this, 6 * 3600 * 1000L); } }, 20000);   // 켜진 뒤 20초 후, 이후 6시간마다 새 버전 확인
         askPermissions();
         startWatch();
+    }
+
+    public class Bridge {
+        @JavascriptInterface public int version() { return Updater.installed(MainActivity.this); }
+        @JavascriptInterface public void checkUpdate() { runOnUiThread(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, true); } }); }
     }
 
     private void startWatch() {

@@ -20,7 +20,8 @@ import java.util.Scanner;
 
 /** 앱 자체 업데이트: GitHub 릴리스의 version.txt 번호가 지금 설치된 것보다 크면 "업데이트" 버튼을 보여 주고, 누르면 새 APK를 내려받아 설치 화면을 열어 줌 */
 final class Updater {
-    static final String REL = "https://github.com/bldoijoa01-lab/2-6/releases/download/board-apk/";
+    static final String REL = Cfg.BASE + "/app/";   // 우리 서버가 GitHub에서 받아 전달 (학교망에서 GitHub가 막혀 있어도 됨)
+    static final String REL2 = "https://github.com/bldoijoa01-lab/2-6/releases/download/board-apk/";
     private static boolean busy = false;
 
     static int installed(Context c) {
@@ -34,15 +35,17 @@ final class Updater {
     }
 
     /** 새 버전이 있으면 대화상자를 띄움 (백그라운드 스레드에서 확인) */
-    static void check(final Activity a) {
+    static void check(final Activity a) { check(a, false); }
+    static void check(final Activity a, final boolean manual) {
         if (busy) return;
         new Thread(new Runnable() { @Override public void run() {
             try {
-                String v = get(REL + "version.txt"); if (v == null) return;
+                String v = null; try { v = get(REL + "version"); } catch (Exception e1) { }
+                if (v == null || v.isEmpty()) v = get(REL2 + "version.txt"); if (v == null) return;
                 final int latest = Integer.parseInt(v.replaceAll("[^0-9]", ""));
-                if (latest <= installed(a)) return;
+                if (latest <= installed(a)) { if (manual) a.runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(a, "이미 최신 버전이에요 (" + installed(a) + ")", Toast.LENGTH_LONG).show(); } }); return; }
                 a.runOnUiThread(new Runnable() { @Override public void run() { ask(a, latest); } });
-            } catch (Exception e) { /* 인터넷이 없으면 다음에 다시 */ }
+            } catch (Exception e) { if (manual) a.runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(a, "업데이트를 확인하지 못했어요 (인터넷 확인)", Toast.LENGTH_LONG).show(); } }); }
         } }, "upd-check").start();
     }
 
@@ -62,7 +65,7 @@ final class Updater {
         new Thread(new Runnable() { @Override public void run() {
             try {
                 File dir = new File(a.getCacheDir(), "upd"); dir.mkdirs(); File f = new File(dir, "update.apk");
-                HttpURLConnection c = (HttpURLConnection) new URL(REL + "class26-board.apk").openConnection(); c.setConnectTimeout(10000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+                HttpURLConnection c = (HttpURLConnection) new URL(REL + "apk").openConnection(); c.setConnectTimeout(10000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
                 if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
                 InputStream is = c.getInputStream(); FileOutputStream os = new FileOutputStream(f); byte[] buf = new byte[16384]; int n; while ((n = is.read(buf)) > 0) os.write(buf, 0, n); os.close(); is.close();
                 final Uri u = FileProvider.getUriForFile(a, "kr.class26.board.files", f);
