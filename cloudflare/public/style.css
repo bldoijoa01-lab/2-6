@@ -1680,3 +1680,4 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-selfnote{margin-top:.7em; padding:.65em 1em; border-radius:.9em; background:var(--k-amber-soft); border:1px solid rgba(240,186,92,.45); color:var(--k-amber); font-size:1.02em; line-height:1.4; text-align:center; word-break:keep-all} .ks-selfnote b{color:#FFD27A} .ks-selfnote span{color:var(--k-sub); font-weight:600}
 
 .ks-jpost{cursor:pointer} .ks-jpost:active{transform:scale(.99)} .ks-jmore{display:block; margin-top:.3em; font-style:normal; font-size:.85em; font-weight:700; color:var(--k-amber)}
+.ks-ntc{cursor:pointer} .ks-logi{cursor:pointer} .ks-fulltx{z-index:9500} .ks-fullt{font-size:2.2em; line-height:1.5; font-weight:800; white-space:pre-wrap; word-break:keep-all; margin:.6em 0; max-height:60vh; overflow:auto} .ks-fullm{display:block; color:var(--k-mute); font-weight:600; margin-bottom:.8em}

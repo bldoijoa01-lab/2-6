@@ -1528,8 +1528,12 @@
     // ---- 알림 방송: 위쪽 노란 띠에 글이 오른쪽으로 흘러가며(기본 2분) 처음에 딩동 소리 후 한 번만 읽어 줌. 긴급 방송과 별개 ----
     var ntcCa = false, ntcEl = null, ntcRaf = 0, ntcTimer = 0, ntcSeen = 0; try { ntcSeen = parseInt(load('ks_ntc') || '0', 10) || 0; } catch (e) {}
     function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
+    function openFullText(title, text, meta) {   // 흐르는 띠·기록을 눌렀을 때 전체 내용을 큰 글씨로
+      var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); card.appendChild(el('div', 'ks-fullt', text)); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
+      var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
+    }
     function ntcShow(n) {
-      ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); } ntcEl = el('div', 'ks-ntc'); var tx = el('div', 'ks-ntc-t'); ntcEl.appendChild(tx); document.body.appendChild(ntcEl);
+      ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); } ntcEl = el('div', 'ks-ntc'); var tx = el('div', 'ks-ntc-t'); ntcEl.appendChild(tx); document.body.appendChild(ntcEl); ntcEl.addEventListener('click', function () { openFullText('🔔 알림', n.text, '누르면 전체 내용을 볼 수 있어요'); });
       // 글을 이어 붙여 여러 번 깔아 두고 한 칸 폭만큼 돌려 쓰기 → 흐르는 동안 빈 구간 없이 항상 글이 보임
       var unit = el('span', 'ks-ntc-u', '🔔 ' + n.text + '\u00A0\u00A0\u00A0●\u00A0\u00A0\u00A0'); tx.appendChild(unit); var uw = unit.offsetWidth || 400, Wd = ntcEl.clientWidth || 1920, copies = Math.ceil(Wd / uw) + 2;
       for (var ci = 1; ci < copies; ci++) tx.appendChild(unit.cloneNode(true));
@@ -1558,7 +1562,7 @@
         clear(body); if (!items.length) { body.appendChild(el('div', 'ks-note', '아직 받은 알림이 없어요')); return; }
         items.slice(0, 40).forEach(function (it) {
           var r = el('div', 'ks-logi'), d = new Date((it.at || 0) + 9 * 3600e3); var tm = (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
-          var h = el('div', 'ks-logh'); h.appendChild(el('b', null, it.icon + ' ' + it.kind)); h.appendChild(el('small', null, tm + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : ''))); r.appendChild(h); r.appendChild(el('div', 'ks-logt', it.text)); body.appendChild(r);
+          var h = el('div', 'ks-logh'); h.appendChild(el('b', null, it.icon + ' ' + it.kind)); h.appendChild(el('small', null, tm + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : ''))); r.appendChild(h); r.appendChild(el('div', 'ks-logt', it.text)); r.addEventListener('click', function () { openFullText(it.icon + ' ' + it.kind, it.text, tm + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : '')); }); body.appendChild(r);
         });
       });
     }
