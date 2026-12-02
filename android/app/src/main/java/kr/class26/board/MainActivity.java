@@ -51,7 +51,21 @@ public class MainActivity extends Activity {
 
     public class Bridge {
         @JavascriptInterface public int version() { return Updater.installed(MainActivity.this); }
-        @JavascriptInterface public void checkUpdate() { runOnUiThread(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, true); } }); }
+        @JavascriptInterface public void checkUpdate() { runOnUiThread(() -> Updater.check(MainActivity.this, true)); }
+        @JavascriptInterface public boolean canDrawOverlays() { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this); }
+        @JavascriptInterface public boolean canInstallPackages() { return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls(); }
+        @JavascriptInterface public void openOverlaySettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+                }
+            });
+        }
+        @JavascriptInterface public void testOverlay() {
+            runOnUiThread(() -> WatchService.testOverlay("다른 앱 위 상단 공지 테스트입니다 · 정상 작동 중!"));
+        }
     }
 
     private void startWatch() {

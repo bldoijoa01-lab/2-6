@@ -1460,7 +1460,16 @@
       var tg = el('div', 'ks-row left'); tg.appendChild(toggle('시간 되면 자동 전환', 'auto')); tg.appendChild(toggle('딩동 소리', 'chime')); card.appendChild(tg);
       card.appendChild(el('div', 'ks-sec', '전자칠판 앱 (방송이 올 때 화면을 켜고 앞으로 올려 줘요)'));
       var ap = el('a', 'ks-btn', '📱 앱 설치 파일 받기'); ap.href = '/app'; ap.setAttribute('download', 'class26-board.apk'); ap.style.textDecoration = 'none'; ap.style.display = 'inline-block';
-      if (window.AndroidApp) { var avr = el('div', 'ks-row left'); avr.appendChild(el('span', 'ks-lbl', '앱 버전 ' + window.AndroidApp.version())); var avb = el('button', 'ks-btn', '🔄 업데이트 확인'); avb.type = 'button'; avb.addEventListener('click', function () { try { window.AndroidApp.checkUpdate(); } catch (e) {} }); avr.appendChild(avb); card.appendChild(avr); }
+      if (window.AndroidApp) {
+        var avr = el('div', 'ks-row left'), ovOk = null, pkgOk = null;
+        try { if (window.AndroidApp.canDrawOverlays) ovOk = !!window.AndroidApp.canDrawOverlays(); } catch (e) {}
+        try { if (window.AndroidApp.canInstallPackages) pkgOk = !!window.AndroidApp.canInstallPackages(); } catch (e) {}
+        avr.appendChild(el('span', 'ks-lbl', '앱 v' + window.AndroidApp.version() + (ovOk !== null ? ' · 오버레이 ' + (ovOk ? '✅' : '❌') : '') + (pkgOk !== null ? ' · 자동업데이트 ' + (pkgOk ? '✅' : '❌') : '')));
+        var avb = el('button', 'ks-btn', '🔄 업데이트 확인'); avb.type = 'button'; avb.addEventListener('click', function () { try { window.AndroidApp.checkUpdate(); } catch (e) {} }); avr.appendChild(avb);
+        if (window.AndroidApp.openOverlaySettings) { var ovb = el('button', 'ks-btn', '🪟 오버레이 권한'); ovb.type = 'button'; ovb.addEventListener('click', function () { try { window.AndroidApp.openOverlaySettings(); } catch (e) {} }); avr.appendChild(ovb); }
+        if (window.AndroidApp.testOverlay) { var tsb = el('button', 'ks-btn', '🧪 공지 띠 테스트'); tsb.type = 'button'; tsb.addEventListener('click', function () { try { window.AndroidApp.testOverlay(); } catch (e) {} }); avr.appendChild(tsb); }
+        card.appendChild(avr);
+      }
       var apr = el('div', 'ks-row left'); apr.appendChild(ap); apr.appendChild(el('span', 'ks-note', (/; wv\)/.test(navigator.userAgent) ? '지금 앱으로 실행 중이에요 · ' : '') + '주소로 직접 받으려면 ' + location.host + '/app')); card.appendChild(apr);
       var fs = el('button', 'ks-btn', '전체화면'); fs.type = 'button'; fs.addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}); });
       var wl = el('div', 'ks-note', wakeLock ? '화면이 꺼지지 않게 유지 중이에요' : '이 브라우저는 화면 꺼짐 방지를 지원하지 않거나 아직 켜지지 않았어요');
@@ -1582,12 +1591,23 @@
       var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
     }
     function ntcShow(n) {
-      ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); } ntcEl = el('div', 'ks-ntc'); var tx = el('div', 'ks-ntc-t'); ntcEl.appendChild(tx); document.body.appendChild(ntcEl); ntcEl.addEventListener('click', function () { openFullText('🔔 알림', n.text, '누르면 전체 내용을 볼 수 있어요'); });
+      ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); }
+      ntcEl = el('div', 'ks-ntc');
+      var badge = el('div', 'ks-ntc-badge', ntcCa ? '📌 공지' : '🔔 알림');
+      var wrap = el('div', 'ks-ntc-wrap'), tx = el('div', 'ks-ntc-t'); wrap.appendChild(tx);
+      var closeBtn = el('button', 'ks-ntc-x', '✕'); closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', '닫기');
+      closeBtn.addEventListener('click', function (e) { e.stopPropagation(); ntcClose(n.id); });
+      var bar = el('div', 'ks-ntc-bar');
+      ntcEl.appendChild(badge); ntcEl.appendChild(wrap); ntcEl.appendChild(closeBtn); ntcEl.appendChild(bar);
+      document.body.appendChild(ntcEl);
+      ntcEl.addEventListener('click', function () { openFullText(ntcCa ? '📌 교실 공지' : '🔔 알림', n.text, '누르면 전체 내용을 볼 수 있어요'); });
       // 글을 이어 붙여 여러 번 깔아 두고 한 칸 폭만큼 돌려 쓰기 → 흐르는 동안 빈 구간 없이 항상 글이 보임
-      var unit = el('span', 'ks-ntc-u', '🔔 ' + n.text + '\u00A0\u00A0\u00A0●\u00A0\u00A0\u00A0'); tx.appendChild(unit); var uw = unit.offsetWidth || 400, Wd = ntcEl.clientWidth || 1920, copies = Math.ceil(Wd / uw) + 2;
+      var unit = el('span', 'ks-ntc-u', n.text + '\u00A0\u00A0\u00A0●\u00A0\u00A0\u00A0'); tx.appendChild(unit);
+      var uw = unit.offsetWidth || 400, Wd = wrap.clientWidth || ntcEl.clientWidth || 1920, copies = Math.ceil(Wd / uw) + 2;
       for (var ci = 1; ci < copies; ci++) tx.appendChild(unit.cloneNode(true));
-      var x = -uw, last = 0, end = Date.now() + (n.secs || 120) * 1000, spd = Math.max(220, Wd / 6);   // 오른쪽으로 흐름: 화면 폭을 약 6초에 건넘 (px/초)
-      (function step(t) { if (!ntcEl) return; if (Date.now() >= end) { ntcClose(n.id); return; } var dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; x += spd * dt; if (x >= 0) x -= uw; tx.style.transform = 'translateX(' + x + 'px)'; ntcRaf = requestAnimationFrame(step); })(0);
+      var totalMs = Math.max(1000, (n.secs || 120) * 1000);
+      var x = -uw, last = 0, end = Date.now() + totalMs, spd = Math.max(220, Wd / 6);   // 오른쪽으로 흐름: 화면 폭을 약 6초에 건넘 (px/초)
+      (function step(t) { if (!ntcEl) return; var rem = end - Date.now(); if (rem <= 0) { ntcClose(n.id); return; } var dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; x += spd * dt; if (x >= 0) x -= uw; tx.style.transform = 'translateX(' + x + 'px)'; bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, rem / totalMs)) + ')'; ntcRaf = requestAnimationFrame(step); })(0);
       chime(); if (n.tts !== false) later2(function () { try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(n.text); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }, 1700);
     }
     function later2(fn, ms) { ntcTimer = setTimeout(fn, ms); }
@@ -1615,26 +1635,48 @@
       function detail() {
         clear(right); var it = items.filter(function (x) { return x.key === sel; })[0];
         if (!it) { right.appendChild(el('div', 'ks-empty', '왼쪽에서 알림을 누르면 자세히 볼 수 있어요')); return; }
-        right.appendChild(el('div', 'ks-ald-k', it.icon + ' ' + it.kind + (it.live ? '  · 지금 게시 중' : '')));
+        var kh = el('div', 'ks-ald-k');
+        if (it.live) kh.appendChild(el('span', 'ks-live-dot'));
+        kh.appendChild(document.createTextNode(it.icon + ' ' + it.kind + (it.live ? '  · 지금 게시 중' : '')));
+        right.appendChild(kh);
         right.appendChild(el('div', 'ks-ald-t', it.title)); if (it.body) right.appendChild(el('div', 'ks-ald-b', it.body));
         right.appendChild(el('div', 'ks-ald-m', stamp(it.at) + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : '')));
-        if (it.link) right.appendChild(el('div', 'ks-ald-m', '🔗 ' + it.link));
+        if (it.link) {
+          if (/^https?:\/\//i.test(it.link)) {
+            var a = el('a', 'ks-btn ks-ald-link', '🔗 링크 열기'); a.href = it.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            right.appendChild(a);
+          } else {
+            right.appendChild(el('div', 'ks-ald-m', '🔗 ' + it.link));
+          }
+        }
       }
       function paintList() {
         clear(listEl); var shown = items.filter(function (x) { return filt === 'all' || x.cat === filt; });
         if (!shown.length) listEl.appendChild(el('div', 'ks-note', '아직 받은 알림이 없어요'));
         shown.forEach(function (it) {
-          var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : '')); r.appendChild(el('b', null, it.icon + ' ' + it.kind)); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
+          var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : ''));
+          var hd = el('b');
+          if (it.live) hd.appendChild(el('span', 'ks-live-dot'));
+          hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind));
+          r.appendChild(hd); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
           r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; paintList(); detail(); }); listEl.appendChild(r);
         });
       }
-      function paintChips() { clear(chips); [['all', '전체'], ['post', '📌 게시 공지'], ['call', '📣 호출'], ['bc', '📢 방송']].forEach(function (c) { var b = el('button', 'ks-chip' + (filt === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.addEventListener('click', function () { filt = c[0]; paintChips(); paintList(); }); chips.appendChild(b); }); }
+      function paintChips() {
+        clear(chips);
+        var cnt = { all: items.length, post: 0, call: 0, bc: 0 };
+        items.forEach(function (x) { if (cnt[x.cat] !== undefined) cnt[x.cat]++; });
+        [['all', '전체'], ['post', '📌 게시 공지'], ['call', '📣 호출'], ['bc', '📢 방송']].forEach(function (c) {
+          var b = el('button', 'ks-chip' + (filt === c[0] ? ' on' : ''), c[1] + ' (' + cnt[c[0]] + ')');
+          b.type = 'button'; b.addEventListener('click', function () { filt = c[0]; paintChips(); paintList(); }); chips.appendChild(b);
+        });
+      }
       function paintExt(ext, n) {
         var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
         if (ok) { extEl.className = 'ks-alext'; extEl.textContent = ''; return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
         extEl.className = 'ks-alext bad'; extEl.textContent = t;
       }
-      function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintList(); detail(); }); }
+      function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintChips(); paintList(); detail(); }); }
       paintChips(); listEl.appendChild(el('div', 'ks-note', '불러오는 중…')); detail(); refresh();
       var iv = setInterval(refresh, 10000); cleanups.push(function () { clearInterval(iv); });
     }
