@@ -1000,8 +1000,8 @@ export default {
         return json({ ok: true, text });
       } catch (e) { return json({ error: 'ai_fail', msg: String(e && e.message || e).slice(0, 120) }, 502); }
     }
-    if ((url.pathname === '/api/rank/circle' || url.pathname === '/api/rank/seq' || url.pathname === '/api/rank/brick') && (request.method === 'GET' || request.method === 'POST')) {
-      const rk = url.pathname === '/api/rank/seq' ? 'seq' : url.pathname === '/api/rank/brick' ? 'brick' : 'circle', rkMax = rk === 'seq' ? 99 : rk === 'brick' ? 999999 : 100;   // 원 그리기 랭킹: 최고 기록을 깰 때마다 이름과 함께 기록 (로그인한 누구나 조회·기록, 초기화는 교사·관리자)
+    if ((url.pathname === '/api/rank/circle' || url.pathname === '/api/rank/seq' || url.pathname === '/api/rank/brick' || url.pathname === '/api/rank/swipe') && (request.method === 'GET' || request.method === 'POST')) {
+      const rk = url.pathname === '/api/rank/seq' ? 'seq' : url.pathname === '/api/rank/brick' ? 'brick' : url.pathname === '/api/rank/swipe' ? 'swipe' : 'circle', rkMax = rk === 'seq' ? 99 : rk === 'brick' ? 999999 : rk === 'swipe' ? 9999 : 100;   // 원 그리기 랭킹: 최고 기록을 깰 때마다 이름과 함께 기록 (로그인한 누구나 조회·기록, 초기화는 교사·관리자)
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
@@ -1011,7 +1011,7 @@ export default {
       if (request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
         if (b.op === 'reset') { if (!(me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403); list = []; await env.CLASS_KV.put('rank:' + rk, '[]'); return json({ ok: true, list }); }
-        const acc = rk === 'seq' || rk === 'brick' ? Math.round(Number(b.acc)) : Math.round(Number(b.acc) * 10) / 10, name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 10);
+        const acc = rk === 'seq' || rk === 'brick' || rk === 'swipe' ? Math.round(Number(b.acc)) : Math.round(Number(b.acc) * 10) / 10, name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 10);
         if (!name || !(acc > 0 && acc <= rkMax)) return json({ error: 'bad' }, 400);
         if (list.length >= 20 && acc <= list[19].acc) return json({ error: 'not_record', list }, 409);   // 20등 안에 드는 기록까지 보관(5등에서 밀려도 아래 순위로 계속 보임)
         list.unshift({ name, acc, at: Date.now() }); list.sort((a, b) => b.acc - a.acc || b.at - a.at); list = list.slice(0, 20);
