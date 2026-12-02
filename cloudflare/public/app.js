@@ -2804,7 +2804,8 @@
         tx.addEventListener('click', function () { full = !full; tx.textContent = (x.type === 'ann' ? '🚨 ' : '🔔 ') + (full ? x.text : x.text.slice(0, 60) + (x.text.length > 60 ? '… (눌러서 전체 보기)' : '')) + ' · ' + tm + (x.by ? ' · ' + x.by : ''); });
         hlist.appendChild(h('div', { class: 'rc-orow' }, [tx, bd])); }); }
     function loadHist() { kapi('hist').then(function (j) { if (j && j.list) paintHistList(j.list); }).catch(function () {}); }
-    body.appendChild(h('b', { class: 'rc-h', text: '📜 방송 기록 (최근)' })); body.appendChild(hlist); loadHist(); setInterval(function () { if (document.body.contains(box)) loadHist(); }, 8000);
+    body.appendChild(h('b', { class: 'rc-h', text: '📜 방송 기록 (최근)' })); body.appendChild(hlist); loadHist();
+    var histIv = setInterval(function () { if (!document.body.contains(box)) { clearInterval(histIv); return; } if (!document.hidden) loadHist(); }, 10000);
     body.appendChild(sec('📲 칠판 앱 설치·업데이트', [h('a', { class: 'btn out rc-b', href: '/app', text: '⬇ 칠판 앱(APK) 받기 / 업데이트', style: 'text-decoration:none; display:inline-block' }), h('span', { class: 'note-sm', text: '칠판의 크롬에서 ' + location.host + '/app 을 열어도 돼요' })]));
     var pkgIn = h('input', { type: 'text', class: 'rc-in wide', maxlength: '100', placeholder: '다른 앱 패키지 이름 (예: com.kakao.talk)' });
     function launchApp(pkg, label) { send('launch', { pkg: pkg }, label + ' 켜기 요청을 보냈어요 (칠판 앱이 켜져 있어야 해요)'); }
@@ -2849,10 +2850,15 @@
     var cleanBox = h('div', { class: 'rc-clean' }); body.appendChild(h('div', { class: 'rc-sec' }, [h('b', { text: '청소 체크 (오늘)' }), cleanBox]));
     body.appendChild(toast); body.appendChild(h('b', { class: 'rc-h', text: '전자칠판 현재 화면' })); body.appendChild(live);
     var C = DATA.clean, names = []; if (C && C.zones) C.zones.forEach(function (z) { (z.rows || []).forEach(function (r) { (r.who || []).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); }); });
-    var done = {};
-    function paintClean() { clear(cleanBox); if (!names.length) { cleanBox.appendChild(h('div', { class: 'empty', text: '이번 달 청소표가 없어요' })); return; } names.forEach(function (n) { var b = btn((done[n] ? '✓ ' : '') + n, function () { var d = !done[n]; fetch('/api/clean', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ name: n, done: d }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.log) { done = j.log; paintClean(); send('cleansync', {}, n + (d ? ' 체크' : ' 체크 취소')); } }); }, done[n] ? 'rc-on' : ''); cleanBox.appendChild(b); }); }
+    var done = {}, lastCleanSig = '', lastLiveSig = '';
+    function paintClean() {
+      var sig = JSON.stringify(done); if (sig === lastCleanSig) return; lastCleanSig = sig;
+      clear(cleanBox); if (!names.length) { cleanBox.appendChild(h('div', { class: 'empty', text: '이번 달 청소표가 없어요' })); return; } names.forEach(function (n) { var b = btn((done[n] ? '✓ ' : '') + n, function () { var d = !done[n]; fetch('/api/clean', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ name: n, done: d }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.log) { done = j.log; paintClean(); send('cleansync', {}, n + (d ? ' 체크' : ' 체크 취소')); } }); }, done[n] ? 'rc-on' : ''); cleanBox.appendChild(b); });
+    }
     function loadClean() { fetch('/api/clean?days=1', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { done = (j.logs && j.logs[j.today]) || {}; paintClean(); }).catch(function () {}); }
     function paintLive(st) {
+      var sig = st ? JSON.stringify({ m: st.mode, g: st.activeGame, b: st.boardOpen, l: st.locked, k: st.blackout, a: st.alert, p: st.pick, gr: st.group, s: st.seat }) : 'off';
+      if (sig === lastLiveSig) return; lastLiveSig = sig;
       clear(live);
       if (!st) { gameWarn.style.display = 'none'; curLocked = false; curBlack = false; lockBtn.textContent = '🔒 터치 잠금'; blackBtn.textContent = '⬛ 화면 가리기'; return; }
       curLocked = !!st.locked; curBlack = !!st.blackout;
@@ -2872,6 +2878,7 @@
     }
     function refresh() {
       if (!document.body.contains(box)) { clearInterval(iv); return; }
+      if (document.hidden) return;
       kapi('state').then(function (j) { if (j.error) { status.textContent = '권한이 없어요'; return; } apkSt.textContent = !j.apk ? '📱 칠판 앱(APK): 연결 안 됨 (앱이 꺼졌거나 옛 버전이에요)' : '📱 칠판 앱(APK) 연결됨' + (j.apk.v ? ' (v' + j.apk.v + ')' : '') + ' · 다른 앱 위에 띄우기 ' + (j.apk.ov ? '✅' : '❌ (칠판에서 설정 필요 → 다른 앱이 떠 있을 땐 "앱 켜기"가 알림으로만 와요)') + (j.apk.fsi ? '' : ' · 전체화면 알림 ❌') + (j.apk.ovErr ? ' · ⚠ 오버레이 오류: ' + j.apk.ovErr : '');
       volLbl.textContent = (j.apk && typeof j.apk.vol === 'number' && j.apk.vol >= 0) ? ('현재 볼륨: ' + j.apk.vol + '%') : '현재 볼륨: —';
       var annOk = j.ann && ((j.state && j.state.annSeen === j.ann.id) || (j.apk && j.apk.annSeen === j.ann.id));
@@ -2891,7 +2898,10 @@
     var box = h('div', { class: 'card qv-card' }), body = h('div', { class: 'card-b' });
     box.style.display = 'none';
     box.appendChild(head('QUICK VOTE', '📊 실시간 퀵 투표')); box.appendChild(body);
+    var lastQvSig = '';
     function paint(v) {
+      var sig = v ? JSON.stringify(v) : 'none';
+      if (sig === lastQvSig) return; lastQvSig = sig;
       if (!v) { box.style.display = 'none'; return; }
       box.style.display = '';
       clear(body);
@@ -2915,6 +2925,7 @@
     }
     function pull() {
       if (!document.body.contains(box)) { clearInterval(iv); return; }
+      if (document.hidden) return;
       fetch('/api/vote', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok) paint(j.vote); }).catch(function () {});
     }
@@ -3112,6 +3123,7 @@
     var caFirst = true;
     function loadCA() {
       if (!caFirst && !document.body.contains(box)) { clearInterval(caIv); return; }   // 처음 한 번은 카드가 화면에 붙기 전이라도 불러옴 (전엔 여기서 멈춰 아무것도 안 떴음)
+      if (!caFirst && document.hidden) return;
       caFirst = false;
       capi('state?sync=1').then(function (j) { if (j && j._ok) { state = j; paintExt(); paintList(); } }).catch(function () {});
     }

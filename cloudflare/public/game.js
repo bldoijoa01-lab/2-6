@@ -1824,7 +1824,7 @@
     var LITE = !!window.KS_LITE;
     var root = el('div', 'gm-root bk-root'), cv = el('canvas', 'gm-cv'), ctx = cv.getContext('2d'), bar = el('div', 'gm-bar'), btnX = el('button', 'gm-btn', '✕ 나가기'), btnP = el('button', 'gm-btn', '⏸ 일시정지'), btnS = el('button', 'gm-btn', '🔇 소리'), btnR = el('button', 'gm-btn', '🔁 다시'); [btnX, btnP, btnS, btnR].forEach(function (b) { b.type = 'button'; bar.appendChild(b); });
     root.appendChild(cv); root.appendChild(bar); document.body.appendChild(root);
-    var W = 800, H = 600, SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = LITE ? 1 : Math.min(2, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
+    var W = 800, H = 600, SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = LITE ? 1 : Math.min(1.5, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
     var COLS = 10, BW = 72, BH = 24, BG = 4, BX0 = (W - (COLS * (BW + BG) - BG)) / 2, BY0 = 84, PY = H - 36, PH = 14, BR = 8;
     var st = null, keys = {}, stars = [], MAXP = LITE ? 65 : 140, MAX_BALLS = 60, lastBeepAt = 0;
     for (var si = 0; si < 46; si++) stars.push([Math.random() * W, Math.random() * H, 0.5 + Math.random() * 1.5, Math.random() * 6.28]);
@@ -2047,12 +2047,12 @@
       st.lasers.forEach(function (lz) { ctx.fillStyle = '#FFE066'; ctx.fillRect(lz.x - 2, lz.y - 12, 4, 14); });
       st.rings.forEach(function (rg) { ctx.globalAlpha = Math.max(0, rg.life / 0.38); ctx.strokeStyle = '#FF9F43'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, 6.283); ctx.stroke(); }); ctx.globalAlpha = 1;
       // 아이템 캡슐
-      st.items.forEach(function (it) { var col = it.k === 'L' ? '#FF7C9C' : it.k === 'M' ? '#7AA2FF' : it.k === 'B' ? '#5EEAD4' : it.k === 'Z' ? '#FFE066' : it.k === 'G' ? '#4FD1A1' : it.k === 'F' ? '#FF8A3D' : '#F0BA5C'; ctx.shadowColor = col; ctx.shadowBlur = LITE ? 0 : 12; ctx.fillStyle = col; rr(it.x - 18, it.y - 12, 36, 24, 12); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#10122B'; ctx.font = '900 15px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.k === 'L' ? '♥' : it.k === 'F' ? '🔥' : it.k === 'Z' ? '⚡' : it.k === 'G' ? '🛡' : it.k === 'B' ? '+3' : it.k === 'M' ? '×3' : it.k, it.x, it.y + 1); });
+      var heavy = LITE || st.balls.length > 8;
+      st.items.forEach(function (it) { var col = it.k === 'L' ? '#FF7C9C' : it.k === 'M' ? '#7AA2FF' : it.k === 'B' ? '#5EEAD4' : it.k === 'Z' ? '#FFE066' : it.k === 'G' ? '#4FD1A1' : it.k === 'F' ? '#FF8A3D' : '#F0BA5C'; ctx.shadowColor = col; ctx.shadowBlur = heavy ? 0 : 12; ctx.fillStyle = col; rr(it.x - 18, it.y - 12, 36, 24, 12); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#10122B'; ctx.font = '900 15px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.k === 'L' ? '♥' : it.k === 'F' ? '🔥' : it.k === 'Z' ? '⚡' : it.k === 'G' ? '🛡' : it.k === 'B' ? '+3' : it.k === 'M' ? '×3' : it.k, it.x, it.y + 1); });
       // 패들
       var pd = st.paddle, pg = ctx.createLinearGradient(0, PY, 0, PY + PH); pg.addColorStop(0, pd.wide > 0 ? '#FFE9A8' : '#FFFFFF'); pg.addColorStop(1, pd.wide > 0 ? '#F0BA5C' : '#9AA8D8');
-      if (!LITE && pd.flash > 0) { ctx.shadowColor = '#9fb6ff'; ctx.shadowBlur = 18; } ctx.fillStyle = pg; rr(pd.x - pd.w / 2, PY, pd.w, PH, 7); ctx.fill(); ctx.shadowBlur = 0;
+      if (!heavy && pd.flash > 0) { ctx.shadowColor = '#9fb6ff'; ctx.shadowBlur = 18; } ctx.fillStyle = pg; rr(pd.x - pd.w / 2, PY, pd.w, PH, 7); ctx.fill(); ctx.shadowBlur = 0;
       // 공 (꼬리 + 빛)
-      var heavy = LITE || st.balls.length > 12;
       st.balls.forEach(function (b) {
         if (!heavy) b.trail.forEach(function (t, i) { ctx.globalAlpha = (i + 1) / b.trail.length * 0.28; ctx.fillStyle = st.fire > 0 ? '#FF8A3D' : '#bcd0ff'; ctx.beginPath(); ctx.arc(t[0], t[1], BR * (0.4 + 0.5 * i / b.trail.length), 0, 6.283); ctx.fill(); }); ctx.globalAlpha = 1;
         if (!heavy) { ctx.shadowColor = st.fire > 0 ? '#FF6A1A' : '#9fb6ff'; ctx.shadowBlur = 14; } ctx.fillStyle = st.fire > 0 ? '#FFB36A' : '#fff'; ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
@@ -2107,8 +2107,8 @@
       else { W = 630; H = 900; CS = 90; COLS = 7; ROWS = 8; TOP = 100; WALL = 60; FY = 850; BR = 9; SPD = 800; K = 1; }
       fieldC = null; bgS = null; stars = []; for (var si2 = 0; si2 < 60; si2++) stars.push([Math.random() * W, Math.random() * H, 0.5 + Math.random() * 1.4, Math.random() * 6.28]);
     }
-    var SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = LITE ? 1 : Math.min(2, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
-    var st = null, aim = null, stars = [], MAXP = LITE ? 60 : 160;
+    var SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = LITE ? 1 : Math.min(1.5, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
+    var st = null, aim = null, stars = [], MAXP = LITE ? 40 : 110;
         function later(fn, ms) { var t = setTimeout(function () { if (alive) fn(); }, ms); timers.push(t); }
     function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
     function beep(f, d, v, type) { if (!sound) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), gn = ac.createGain(); o.type = type || 'triangle'; o.frequency.value = f; o.connect(gn); gn.connect(ac.destination); var t0 = ac.currentTime; gn.gain.setValueAtTime(v || 0.04, t0); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.start(t0); o.stop(t0 + d + 0.02); } catch (e) {} }
@@ -2146,7 +2146,7 @@
     function cellAt(r, c) { for (var i = 0; i < st.cells.length; i++) { var q = st.cells[i]; if (q.r === r && q.c === c) return q; } return null; }
     function killCell(q, byBomb) {
       var i = st.cells.indexOf(q); if (i < 0) return; st.cells.splice(i, 1); var rc = cellRect(q);
-      if (q.t === 'b') { var kx = rc.x + rc.w / 2, ky = rc.y + rc.h / 2, hh = hueOf(q.max); parts(kx, ky, hh, 8); st.rings.push({ x: kx, y: ky, r: 14, v: 220, life: 0.35, hue: hh }); for (var sI = 0; sI < (LITE ? 4 : 9) && st.shards.length < 60; sI++) { var an = Math.random() * 6.283, spd = 120 + Math.random() * 300; st.shards.push({ x: kx, y: ky, vx: Math.cos(an) * spd, vy: Math.sin(an) * spd - 160, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, life: 0.6 + Math.random() * 0.4, max: 1, hue: hh, w: 9 + Math.random() * 12 }); } st.shake = Math.min(5, st.shake + 1); st.broken++; beep(260 + Math.min(500, q.max * 8), 0.05, 0.04); }
+      if (q.t === 'b') { var kx = rc.x + rc.w / 2, ky = rc.y + rc.h / 2, hh = hueOf(q.max); parts(kx, ky, hh, 8); st.rings.push({ x: kx, y: ky, r: 14, v: 220, life: 0.35, hue: hh }); for (var sI = 0; sI < (LITE ? 4 : 7) && st.shards.length < (LITE ? 24 : 48); sI++) { var an = Math.random() * 6.283, spd = 120 + Math.random() * 300; st.shards.push({ x: kx, y: ky, vx: Math.cos(an) * spd, vy: Math.sin(an) * spd - 160, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, life: 0.6 + Math.random() * 0.4, max: 1, hue: hh, w: 9 + Math.random() * 12 }); } st.shake = Math.min(5, st.shake + 1); st.broken++; beep(260 + Math.min(500, q.max * 8), 0.05, 0.04); }
     }
     function bomb(q) {   // 💣: 주변 3×3 칸에 큰 피해
       var dmg = Math.max(2, Math.ceil(st.R * 0.6)); var rc = cellRect(q); parts(rc.x + rc.w / 2, rc.y + rc.h / 2, 30, 30, true); st.rings.push({ x: rc.x + rc.w / 2, y: rc.y + rc.h / 2, r: 20, v: 700, life: 0.5, hue: 30 }); st.flashA = 0.35; st.shake = 9; beep(120, 0.3, 0.08, 'sawtooth'); say(rc.x + rc.w / 2, rc.y, '💥 -' + dmg, '#FFB36A');
@@ -2272,10 +2272,10 @@
         ctx.fillStyle = 'rgba(255,255,255,.85)'; rr(bx, by, bw * Math.max(0.08, c.hp / c.max), bh, bh / 2); ctx.fill();
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      var fs = Math.round((c.hp >= 1000 ? 22 : c.hp >= 100 ? 28 : 34) * K);
+      var fs = Math.round((c.hp >= 1000 ? 22 : c.hp >= 100 ? 28 : 34) * K), ty = cy + (c.hp < c.max ? -2 * K : 0);
       ctx.font = '800 ' + fs + 'px Pretendard,system-ui,-apple-system,sans-serif';
-      ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
-      ctx.fillStyle = '#FFFFFF'; ctx.fillText(String(c.hp), cx, cy + (c.hp < c.max ? -2 * K : 0));
+      if (!LITE) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillText(String(c.hp), cx, ty + 1.5); }
+      ctx.fillStyle = '#FFFFFF'; ctx.fillText(String(c.hp), cx, ty);
       ctx.restore();
     }
     function drawPickup(c, rc, y) {

@@ -161,19 +161,26 @@
       if (m >= mins(E.js) && m < mins(E.ee)) return 'jongrye';
       return null;
     }
+    function gameBusy() { return !!(window.Game26 && window.Game26.active && window.Game26.active()); }
+    var lastClock = '', lastDate = '', lastPeriodText = '';
     function tick() {
-      var k = kst(); clockEl.textContent = pad(k.getUTCHours()) + ':' + pad(k.getUTCMinutes());
-      dateEl.textContent = (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + DOW[k.getUTCDay()] + '요일';
-      var p = curPeriod(); periodEl.textContent = p.text; periodEl.style.display = p.text ? '' : 'none';
+      if (document.hidden || gameBusy()) return;
+      var k = kst(), clkS = pad(k.getUTCHours()) + ':' + pad(k.getUTCMinutes());
+      if (clkS !== lastClock) { lastClock = clkS; clockEl.textContent = clkS; }
+      var dtS = (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + DOW[k.getUTCDay()] + '요일';
+      if (dtS !== lastDate) { lastDate = dtS; dateEl.textContent = dtS; }
+      var p = curPeriod(), pTxt = p.text;
       if (mode === 'today' && p.idx !== lastIdx) { lastIdx = p.idx; paintToday(true); }
-      var ph = phase();
-      periodEl.classList.remove('ks-cdchip', 'soon', 'live');
-      if (p.idx >= 0) periodEl.classList.add('live');
+      var ph = phase(), cls = p.idx >= 0 ? 'live' : '';
       var nowSec = k.getUTCHours() * 3600 + k.getUTCMinutes() * 60 + k.getUTCSeconds(), toJo = mins(SC.hs) * 60 - nowSec, dw = k.getUTCDay();
       if (dw >= 1 && dw <= 5 && toJo > 0 && nowSec >= 6 * 3600 && !(D.events || []).some(function (e) { var i0 = isoOf(k); return e.noSchool && e.date <= i0 && i0 <= (e.end || e.date); })) {   // 조회 시작 전 카운트다운
-        periodEl.textContent = '조회까지 ' + (toJo >= 3600 ? Math.floor(toJo / 3600) + ':' : '') + pad(Math.floor(toJo % 3600 / 60)) + ':' + pad(toJo % 60); periodEl.style.display = ''; periodEl.classList.add('ks-cdchip'); if (toJo <= 60) periodEl.classList.add('soon');
+        pTxt = '조회까지 ' + (toJo >= 3600 ? Math.floor(toJo / 3600) + ':' : '') + pad(Math.floor(toJo % 3600 / 60)) + ':' + pad(toJo % 60);
+        cls = 'ks-cdchip' + (toJo <= 60 ? ' soon' : '');
       }
-      if (ph) { periodEl.textContent = ph === 'clean' ? '청소 시간' : ph === 'jo' ? '조회 시간' : '종례 시간'; periodEl.style.display = ''; periodEl.classList.add('live'); }
+      if (ph) { pTxt = ph === 'clean' ? '청소 시간' : ph === 'jo' ? '조회 시간' : '종례 시간'; cls = 'live'; }
+      if (pTxt !== lastPeriodText) { lastPeriodText = pTxt; periodEl.textContent = pTxt; periodEl.style.display = pTxt ? '' : 'none'; }
+      periodEl.classList.remove('ks-cdchip', 'soon', 'live');
+      if (cls) cls.split(' ').forEach(function (c) { periodEl.classList.add(c); });
       if (ph !== lastPhase) {   // 시간대가 바뀔 때 자동 전환 (설정에서 끌 수 있음)
         var prev = lastPhase; lastPhase = ph;
         if (SC.auto) {
@@ -1019,6 +1026,7 @@
       }
       function frame(now) {
         if (dead) return; raf = requestAnimationFrame(frame);
+        if (document.hidden || gameBusy()) return;
         if (lite && now - lastF < 33) return; var dt = Math.min(0.06, (now - lastF) / 1000 || 0.016); lastF = now; T += dt;
         [sceneStars, sceneAurora, sceneSand, sceneFire, sceneSakura][scene](dt); ringAndFx(dt);
         if (fadeA > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fadeA + ')'; ctx.fillRect(0, 0, W, H); fadeA = Math.max(0, fadeA - dt * 1.4); }   // 장면이 바뀔 때 부드럽게 밝아짐
@@ -1647,8 +1655,11 @@
     function paintVote() {
       var box = el('div', 'ks-vote'); main.appendChild(box);
       function vapi(b) { return fetch('/api/vote', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); }); }
-      var curId = null;
+      var curId = null, lastVoteSig = '';
       function draw(v) {
+        var sig = v ? JSON.stringify(v) : 'empty';
+        if (sig === lastVoteSig) return;
+        lastVoteSig = sig;
         if (!v) {
           if (curId === 'empty') return;
           curId = 'empty'; clear(box);
@@ -1696,7 +1707,7 @@
         wrap.appendChild(el('div', 'ks-vfoot', '📱 학생 폰 2-6 알림장 홈에서 지금 바로 투표할 수 있어요!'));
         box.appendChild(wrap);
       }
-      function pull() { vapi().then(function (j) { if (j && j.ok) draw(j.vote); }).catch(function () {}); }
+      function pull() { if (document.hidden || gameBusy()) return; vapi().then(function (j) { if (j && j.ok) draw(j.vote); }).catch(function () {}); }
       pull();
       var iv = setInterval(pull, 2000);
       cleanups.push(function () { clearInterval(iv); });
@@ -2017,8 +2028,9 @@
       }
       card.appendChild(body); caOv.appendChild(card);
     }
-    var caBusy = false;
+    var caBusy = false, lastCaSig = '';
     function caPull(force) {
+      if (!force && (document.hidden || gameBusy())) return;
       if (caBusy) return; caBusy = true;
       fetch('/api/ca/state?sync=1' + (force ? '&force=1' : ''), { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -2028,7 +2040,8 @@
           var calls = [].concat(j.calls || [], j.extCalls || []).filter(function (c) { return !c.acked && !c.cancelled; }).map(function (c) { return { t: 'call', id: c.id, body: c.body, teacher_name: c.teacher_name, created: c.created, ext: !!c.ext, sound: true }; });
           var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, created: p.created, ext: !!p.ext }; });
           caItems = calls.concat(posts);
-          paintCABadge(); paintJPosts();
+          var cSig = caItems.map(caSig).join('|');
+          if (cSig !== lastCaSig) { lastCaSig = cSig; paintCABadge(); paintJPosts(); }
           var newIdx = -1, wantSound = false, seenChanged = false;
           caItems.forEach(function (it, idx) {
             var sg = caSig(it);
@@ -2046,7 +2059,7 @@
           else if (caOv && !caItems.length) closeCAOverlay();
         }).catch(function () { caBusy = false; });
     }
-    setInterval(function () { caPull(false); }, 2500);
+    setInterval(function () { caPull(false); }, 5000);
     var rSince = null, rBusy = false, bellSeen = load('ks_bell') || '';
     function remoteState() {
       var st = {
@@ -2060,7 +2073,7 @@
       return st;
     }
     function rpoll() {
-      var hr = kst().getUTCHours(), delay = mode === 'jongrye' ? (lite ? 1500 : 800) : (hr >= 7 && hr < 22 ? 3000 : 15000);
+      var hr = kst().getUTCHours(), delay = document.hidden ? 12000 : gameBusy() ? 4000 : mode === 'jongrye' ? (lite ? 1500 : 800) : (hr >= 7 && hr < 22 ? 3000 : 15000);
       if (!rBusy) { rBusy = true;
         fetch('/api/kiosk/poll', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify({ since: rSince, state: remoteState() }), cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { rBusy = false; if (!j) return; rSince = j.last; annSync(j.ann); ntcSync(j.ntc); if (j.bell && j.bell.sig && j.bell.sig !== bellSeen) { bellSeen = j.bell.sig; store('ks_bell', bellSeen); ntcShow({ id: 'bell-' + j.bell.sig, text: j.bell.text, secs: j.bell.secs || 110, tts: false, badge: '⏰ 수업 예고' }); } (j.cmds || []).forEach(function (c) { try { runCmd(c); } catch (e) {} }); }).catch(function () { rBusy = false; });

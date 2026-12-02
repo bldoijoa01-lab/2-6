@@ -1540,6 +1540,8 @@ body.lite .bd-b{box-shadow:0 3px 8px rgba(0,0,0,.28) !important; filter:none !im
 body.lite .bd-b.new{box-shadow:0 0 0 4px rgba(255,255,255,.85) !important}
 body.lite .bd-root,body.lite .bd-top{animation:none !important}
 body.lite .gm-root *{backdrop-filter:none !important}
+body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,body.lite .ks-rtimer,body.lite .ks-lock-pill{backdrop-filter:none !important; -webkit-backdrop-filter:none !important; box-shadow:none !important}
+.ks-card,.ks-zone,.ks-alist,.ks-alr{contain:layout style}
 
 /* 원 그리기: 배경·가운데 점·정확도 숫자는 화면 요소 (캔버스는 선만) */
 .cg-root{background:radial-gradient(ellipse at center,#16204d 0%,#05071a 75%)}
