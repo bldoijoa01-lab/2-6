@@ -1148,11 +1148,61 @@
       var c2 = el('div', 'ks-sbox'); stLbl = el('small', null, '자습 종료'); c2.appendChild(stLbl); cdEl = el('b', 'ks-cd ks-scd'); cdEnd = 0; c2.appendChild(cdEl); c2.appendChild(el('small', null, '남았어요'));
       var bar = el('div', 'ks-sbar'); barEl = el('i'); bar.appendChild(barEl); c2.appendChild(bar); stRng = el('small', 'ks-srange'); c2.appendChild(stRng);
       var c3 = el('div', 'ks-sbox'); c3.appendChild(el('small', null, '내일 챙길 것')); var tm = tomorrowItems(), ul = el('ul', 'ks-slist'); (tm.length ? tm : ['특별한 일정 없음']).slice(0, 4).forEach(function (t) { ul.appendChild(el('li', null, t)); }); c3.appendChild(ul);
-      outBox = el('div', 'ks-sbox ks-outbox'); side.appendChild(c1); side.appendChild(c2); side.appendChild(outBox); paintOut(); pullOut();
+      var nBox = el('div', 'ks-sbox ks-noise'), nTop = el('div', 'ks-noise-top'), nBtn = el('button', 'ks-btn', '🎙 소음 측정 켜기'), nSens = el('button', 'ks-btn', '보통');
+      nBtn.type = nSens.type = 'button'; nTop.appendChild(el('small', null, '🎙 교실 소음 게이지')); nTop.appendChild(nSens); nTop.appendChild(nBtn); nBox.appendChild(nTop);
+      var nBars = el('div', 'ks-nbars'), barEls = []; for (var nb = 0; nb < 16; nb++) { var bEl = el('i'); nBars.appendChild(bEl); barEls.push(bEl); } nBox.appendChild(nBars);
+      var nSt = el('div', 'ks-nst', '대기 중 (버튼을 눌러 켜세요)'); nBox.appendChild(nSt);
+      var sensIdx = 1, SENS = [['엄격', 0.035], ['보통', 0.065], ['여유', 0.11]], nStream = null, nAc = null, nRaf = 0, nOn = false, loudSince = 0, lastHush = 0;
+      nSens.addEventListener('click', function () { sensIdx = (sensIdx + 1) % SENS.length; nSens.textContent = SENS[sensIdx][0]; });
+      function stopNoise() {
+        nOn = false; cancelAnimationFrame(nRaf); nRaf = 0;
+        if (nStream) { try { nStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {} nStream = null; }
+        if (nAc) { try { nAc.close(); } catch (e) {} nAc = null; }
+        nBtn.textContent = '🎙 소음 측정 켜기'; nBox.classList.remove('warn', 'loud'); barEls.forEach(function (x) { x.style.height = '12%'; }); nSt.textContent = '대기 중';
+      }
+      function startNoise() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { nSt.textContent = '이 환경에서는 마이크를 쓸 수 없어요'; return; }
+        nSt.textContent = '마이크 연결 중…';
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+          if (!document.body.contains(nBox)) { stream.getTracks().forEach(function (tr) { tr.stop(); }); return; }
+          nStream = stream; nOn = true; nBtn.textContent = '⏹ 측정 끄기';
+          var AC = window.AudioContext || window.webkitAudioContext; nAc = new AC();
+          var src = nAc.createMediaStreamSource(stream), an = nAc.createAnalyser(); an.fftSize = 256; src.connect(an);
+          var buf = new Uint8Array(an.frequencyBinCount), smooth = 0;
+          (function loop() {
+            if (!nOn) return;
+            an.getByteTimeDomainData(buf);
+            var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+            var rms = Math.sqrt(sum / buf.length); smooth = smooth * 0.78 + rms * 0.22;
+            var thr = SENS[sensIdx][1], ratio = Math.min(1.4, smooth / thr);
+            barEls.forEach(function (b, idx) {
+              var w = 1 - Math.abs(idx - 7.5) / 10;
+              var hPct = Math.max(12, Math.min(100, Math.round(12 + ratio * 75 * w + (Math.random() * 6 * ratio))));
+              b.style.height = hPct + '%';
+            });
+            var now = Date.now();
+            if (smooth >= thr) {
+              if (!loudSince) loudSince = now;
+              if (now - loudSince > 2500) {
+                nBox.classList.add('loud'); nBox.classList.remove('warn');
+                nSt.textContent = '🔴 🤫 조금만 조용히 해 주세요!';
+                if (now - lastHush > 15000) { lastHush = now; chime(); }
+              } else { nBox.classList.add('warn'); nBox.classList.remove('loud'); nSt.textContent = '🟡 조금 웅성거려요'; }
+            } else if (smooth >= thr * 0.65) {
+              loudSince = 0; nBox.classList.add('warn'); nBox.classList.remove('loud'); nSt.textContent = '🟡 조용히 집중하는 중';
+            } else {
+              loudSince = 0; nBox.classList.remove('warn', 'loud'); nSt.textContent = '🟢 아주 조용해요';
+            }
+            nRaf = requestAnimationFrame(loop);
+          })();
+        }).catch(function () { nSt.textContent = '마이크 권한이 없거나 장치가 없어요'; });
+      }
+      nBtn.addEventListener('click', function () { if (nOn) stopNoise(); else startNoise(); });
+      outBox = el('div', 'ks-sbox ks-outbox'); side.appendChild(c1); side.appendChild(c2); side.appendChild(nBox); side.appendChild(outBox); paintOut(); pullOut();
       mainc.appendChild(el('div', 'ks-smsg', SC.smsg)); seatMapEl = el('div', 'ks-smap'); mainc.appendChild(seatMapEl); paintSeatMap();   // 자리표: 빠진 사람이 한눈에
       box.appendChild(side); box.appendChild(mainc); main.appendChild(box);
       function t2() { var k = kst(); clk.textContent = pad(k.getUTCHours()) + ':' + pad(k.getUTCMinutes()) + ':' + pad(k.getUTCSeconds()); }
-      t2(); var iv = setInterval(t2, 1000), iv2 = setInterval(pullOut, 10000), iv3 = setInterval(paintOut, 30000); cleanups.push(function () { clearInterval(iv); clearInterval(iv2); clearInterval(iv3); seatMapEl = null; barEl = null; stLbl = null; stRng = null; outBox = null; });
+      t2(); var iv = setInterval(t2, 1000), iv2 = setInterval(pullOut, 10000), iv3 = setInterval(paintOut, 30000); cleanups.push(function () { stopNoise(); clearInterval(iv); clearInterval(iv2); clearInterval(iv3); seatMapEl = null; barEl = null; stLbl = null; stRng = null; outBox = null; });
     }
 
     // ---------- 자리 바꾸기 ----------
@@ -1490,6 +1540,7 @@
       ['clean', 'clean', '청소'],
       ['jongrye', 'announce', '조회/종례'],
       ['study', 'study', '자습'],
+      ['vote', 'board', '퀵 투표'],
       ['alert', 'announce', '알림'],
       ['dday', 'clock', '디데이'],
       ['cheer', 'notice', '응원'],
@@ -1568,7 +1619,66 @@
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
       if (m === 'today') { todayEl = null; paintToday(); sumBox = el('div', 'ks-sumbn'); main.appendChild(sumBox); paintSum(); main.appendChild(todayEl); lastIdx = -2; tick(); }
       else if (m === 'clean') { paintClean(); tick(); } else if (m === 'jongrye') { paintJongrye(); tick(); } else if (m === 'study') { paintStudy(); tick(); } else if (m === 'seat') paintSeat();
-      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer(); else if (m === 'alert') paintAlerts();
+      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer(); else if (m === 'alert') paintAlerts(); else if (m === 'vote') paintVote();
+    }
+
+    // ---------- 📊 실시간 1초 퀵 투표 ----------
+    function paintVote() {
+      var box = el('div', 'ks-vote'); main.appendChild(box);
+      function vapi(b) { return fetch('/api/vote', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); }); }
+      var curId = null;
+      function draw(v) {
+        if (!v) {
+          if (curId === 'empty') return;
+          curId = 'empty'; clear(box);
+          var card = el('div', 'ks-vcard');
+          card.appendChild(el('h2', null, '📊 실시간 1초 퀵 투표'));
+          card.appendChild(el('div', 'ks-note', '칠판이나 선생님 폰에서 투표를 시작하면 학생 폰 홈에 바로 떠요!'));
+          var qIn = el('input', 'ks-in ks-vin'); qIn.type = 'text'; qIn.maxLength = 120; qIn.placeholder = '질문 입력 (예: 오늘 자습 시간 음악 틀까요?)';
+          var oIn = el('input', 'ks-in ks-vin'); oIn.type = 'text'; oIn.maxLength = 180; oIn.placeholder = '선택지 쉼표 구분 (예: O, X 또는 피자, 치킨, 떡볶이)';
+          var pre = el('div', 'ks-row');
+          function mkPre(label, qTxt, oTxt) { var b = el('button', 'ks-btn', label); b.type = 'button'; b.addEventListener('click', function () { if (!qIn.value.trim()) qIn.value = qTxt; oIn.value = oTxt; }); return b; }
+          pre.appendChild(mkPre('⭕/❌ OX 투표', 'OX 퀴즈!', 'O, X'));
+          pre.appendChild(mkPre('👍 찬성 / 👎 반대', '찬성 vs 반대', '찬성, 반대'));
+          pre.appendChild(mkPre('🍕 간식 후보 4개', '오늘 간식은?', '피자, 치킨, 떡볶이, 버거'));
+          var go = el('button', 'ks-btn big', '📊 투표 시작하기'); go.type = 'button';
+          go.addEventListener('click', function () {
+            var q = qIn.value.trim(), opts = oIn.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+            if (!q || opts.length < 2) return;
+            vapi({ action: 'start', q: q, opts: opts }).then(function (j) { if (j && j.ok) draw(j.vote); });
+          });
+          card.appendChild(qIn); card.appendChild(oIn); card.appendChild(pre); card.appendChild(go);
+          box.appendChild(card); return;
+        }
+        curId = v.id; clear(box);
+        var wrap = el('div', 'ks-vlive');
+        var top = el('div', 'ks-vtop');
+        top.appendChild(el('span', 'ks-vbadge' + (v.open ? ' on' : ''), (v.open ? '🟢 진행 중' : '🔒 마감됨') + ' · ' + v.total + '명 참여'));
+        var ctl = el('div', 'ks-row');
+        var tog = el('button', 'ks-btn', v.open ? '🔒 투표 마감' : '🔓 다시 열기'); tog.type = 'button';
+        tog.addEventListener('click', function () { vapi({ action: v.open ? 'close' : 'reopen' }).then(function (j) { if (j && j.ok) draw(j.vote); }); });
+        var clr = el('button', 'ks-btn danger', '✕ 투표 종료'); clr.type = 'button';
+        clr.addEventListener('click', function () { vapi({ action: 'clear' }).then(function (j) { if (j && j.ok) draw(j.vote); }); });
+        ctl.appendChild(tog); ctl.appendChild(clr); top.appendChild(ctl); wrap.appendChild(top);
+        wrap.appendChild(el('div', 'ks-vq', v.q));
+        var bars = el('div', 'ks-vbars'), VCOLS = ['#8B7BFF', '#38D9A9', '#FFB74D', '#FF6B8B', '#4FC3F7', '#BA68C8'];
+        var maxC = Math.max.apply(null, [1].concat(v.counts || []));
+        v.opts.forEach(function (opt, idx) {
+          var cnt = v.counts[idx] || 0, pct = v.total ? Math.round(cnt * 100 / v.total) : 0, col = VCOLS[idx % VCOLS.length];
+          var row = el('div', 'ks-vrow' + (cnt > 0 && cnt === maxC && !v.open ? ' win' : ''));
+          var hdr = el('div', 'ks-vrh'); hdr.appendChild(el('b', null, opt)); hdr.appendChild(el('span', null, cnt + '표 (' + pct + '%)'));
+          var track = el('div', 'ks-vtrack'), fill = el('div', 'ks-vfill');
+          fill.style.width = pct + '%'; fill.style.background = col;
+          track.appendChild(fill); row.appendChild(hdr); row.appendChild(track); bars.appendChild(row);
+        });
+        wrap.appendChild(bars);
+        wrap.appendChild(el('div', 'ks-vfoot', '📱 학생 폰 2-6 알림장 홈에서 지금 바로 투표할 수 있어요!'));
+        box.appendChild(wrap);
+      }
+      function pull() { vapi().then(function (j) { if (j && j.ok) draw(j.vote); }).catch(function () {}); }
+      pull();
+      var iv = setInterval(pull, 2000);
+      cleanups.push(function () { clearInterval(iv); });
     }
 
     // ---------- 원격 제어 (관리자·교사 폰 → 전자칠판) ----------
@@ -1606,7 +1716,7 @@
     function ntcShow(n) {
       ntcClose(0); ntcCa = typeof n.id !== 'number'; if (typeof n.id === 'number') { ntcSeen = n.id; store('ks_ntc', String(n.id)); }
       ntcEl = el('div', 'ks-ntc');
-      var badge = el('div', 'ks-ntc-badge', ntcCa ? '📌 공지' : '🔔 알림');
+      var badge = el('div', 'ks-ntc-badge', n.badge || (ntcCa ? '📌 공지' : '🔔 알림'));
       var wrap = el('div', 'ks-ntc-wrap'), tx = el('div', 'ks-ntc-t'); wrap.appendChild(tx);
       var closeBtn = el('button', 'ks-ntc-x', '✕'); closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', '닫기');
       closeBtn.addEventListener('click', function (e) { e.stopPropagation(); ntcClose(n.id); });
@@ -1717,12 +1827,66 @@
         });
       });
     }
+    var locked = false, lockEl = null, blackout = false, blackEl = null, rTimerEl = null, rTimerIv = 0;
+    function closeOverlays() {
+      if (window.Game26 && window.Game26.closeAll) window.Game26.closeAll();
+      if (window.Board26 && window.Board26.close) window.Board26.close();
+      [].forEach.call(root.querySelectorAll('.ks-modal,.ks-askov'), function (n) { try { n.remove(); } catch (e) {} });
+    }
+    function setLocked(on) {
+      locked = !!on;
+      if (lockEl) { lockEl.remove(); lockEl = null; }
+      if (!locked) return;
+      lockEl = el('div', 'ks-lock-ov');
+      var pill = el('div', 'ks-lock-pill', '🔒 화면 잠김 (리모컨으로 해제)'), holdT = 0;
+      pill.addEventListener('pointerdown', function () { holdT = setTimeout(function () { setLocked(false); }, 4000); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { pill.addEventListener(ev, function () { clearTimeout(holdT); }); });
+      lockEl.appendChild(pill); document.body.appendChild(lockEl);
+    }
+    function setBlackout(on, txt) {
+      blackout = !!on;
+      if (blackEl) { blackEl.remove(); blackEl = null; }
+      if (!blackout) return;
+      blackEl = el('div', 'ks-blackout');
+      blackEl.appendChild(el('div', 'ks-black-t', txt || '수업에 집중해 주세요'));
+      blackEl.appendChild(el('div', 'ks-black-c', clockEl.textContent));
+      document.body.appendChild(blackEl);
+    }
+    function setRemoteTimer(secs, label) {
+      clearInterval(rTimerIv);
+      if (rTimerEl) { rTimerEl.remove(); rTimerEl = null; }
+      if (!secs || secs <= 0) return;
+      var endAt = Date.now() + secs * 1000;
+      rTimerEl = el('div', 'ks-rtimer');
+      var lb = el('span', 'ks-rt-l', '⏱ ' + (label || '타이머')), tm = el('b', 'ks-rt-t', ''), xb = el('button', 'ks-rt-x', '✕');
+      xb.type = 'button'; xb.addEventListener('click', function () { setRemoteTimer(0); });
+      rTimerEl.appendChild(lb); rTimerEl.appendChild(tm); rTimerEl.appendChild(xb);
+      document.body.appendChild(rTimerEl);
+      function upd() {
+        var rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        tm.textContent = pad(Math.floor(rem / 60)) + ':' + pad(rem % 60);
+        if (rem <= 0) { clearInterval(rTimerIv); rTimerEl.classList.add('done'); chime(); }
+      }
+      upd(); rTimerIv = setInterval(upd, 500);
+    }
     function runCmd(c) {
       var a = c.args || {};
-      if (c.cmd === 'mode' && a.m) { if (a.m === 'board') return; if (a.m === 'jongrye' && (a.view === 'jo' || a.view === 'jong')) { jView = a.view; setMode('jongrye'); } else if (a.m !== mode) setMode(a.m); }
-      else if (c.cmd === 'seat') { if (mode !== 'seat') setMode('seat'); var S = KAPI.seat; if (S && S[a.action]) S[a.action](); }
-      else if (c.cmd === 'pick') { if (mode !== 'pick') setMode('pick'); if (KAPI.pick) (a.action === 'reset' ? KAPI.pick.reset : KAPI.pick.go)(); }
-      else if (c.cmd === 'group') { if (mode !== 'group') setMode('group'); if (KAPI.group) KAPI.group.set(a.n); }
+      if (c.cmd === 'exitall') { closeOverlays(); setBlackout(false); showAlert(''); }
+      else if (c.cmd === 'mode' && a.m) {
+        closeOverlays();
+        if (a.m === 'board') { setMode('board', true); return; }
+        if (a.m === 'game') { if (a.g && window.Game26 && window.Game26[a.g]) window.Game26[a.g]({ onExit: function () { paintDock(); } }); else setMode('game', true); return; }
+        if (a.m === 'jongrye' && (a.view === 'jo' || a.view === 'jong')) { jView = a.view; setMode('jongrye', true); }
+        else if (a.m !== mode) setMode(a.m, true);
+      }
+      else if (c.cmd === 'seat') { closeOverlays(); if (mode !== 'seat') setMode('seat', true); var S = KAPI.seat; if (S && S[a.action]) S[a.action](); }
+      else if (c.cmd === 'pick') { closeOverlays(); if (mode !== 'pick') setMode('pick', true); if (KAPI.pick) (a.action === 'reset' ? KAPI.pick.reset : KAPI.pick.go)(); }
+      else if (c.cmd === 'group') { closeOverlays(); if (mode !== 'group') setMode('group', true); if (KAPI.group) KAPI.group.set(a.n); }
+      else if (c.cmd === 'lock') { if (a.on) closeOverlays(); setLocked(!!a.on); }
+      else if (c.cmd === 'blackout') { if (a.on) closeOverlays(); setBlackout(!!a.on, a.text); }
+      else if (c.cmd === 'timer') setRemoteTimer(parseInt(a.secs, 10) || 0, a.label || '');
+      else if (c.cmd === 'tts' && a.text) { chime(); try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(a.text).slice(0, 300)); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }
+      else if (c.cmd === 'theme' && a.theme) applyTheme(a.theme);
       else if (c.cmd === 'annclear') annClose(0);
       else if (c.cmd === 'banner') showAlert(a.text ? String(a.text).slice(0, 120) : '');
       else if (c.cmd === 'cleansync') { if (mode === 'clean') pullLog(); else api('GET').then(function (j) { if (j && j.logs) CL = j.logs[j.today] || {}; }).catch(function () {}); }
@@ -1862,9 +2026,14 @@
         }).catch(function () { caBusy = false; });
     }
     setInterval(function () { caPull(false); }, 2500);
-    var rSince = null, rBusy = false;
+    var rSince = null, rBusy = false, bellSeen = load('ks_bell') || '';
     function remoteState() {
-      var st = { mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen };
+      var st = {
+        mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen,
+        activeGame: (window.Game26 && window.Game26.active) ? window.Game26.active() : '',
+        boardOpen: (window.Board26 && window.Board26.active) ? window.Board26.active() : false,
+        locked: locked, blackout: blackout, theme: theme
+      };
       try { Object.keys(KAPI).forEach(function (k) { st[k] = KAPI[k].state(); }); } catch (e) {}
       if (mode === 'clean') { var all = {}; chips.forEach(function (b) { all[b.dataset.name] = !!CL[b.dataset.name]; }); st.clean = all; }
       return st;
@@ -1873,7 +2042,7 @@
       var hr = kst().getUTCHours(), delay = mode === 'jongrye' ? (lite ? 1500 : 800) : (hr >= 7 && hr < 22 ? 3000 : 15000);
       if (!rBusy) { rBusy = true;
         fetch('/api/kiosk/poll', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify({ since: rSince, state: remoteState() }), cache: 'no-store' })
-          .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { rBusy = false; if (!j) return; rSince = j.last; annSync(j.ann); ntcSync(j.ntc); (j.cmds || []).forEach(function (c) { try { runCmd(c); } catch (e) {} }); }).catch(function () { rBusy = false; });
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { rBusy = false; if (!j) return; rSince = j.last; annSync(j.ann); ntcSync(j.ntc); if (j.bell && j.bell.sig && j.bell.sig !== bellSeen) { bellSeen = j.bell.sig; store('ks_bell', bellSeen); ntcShow({ id: 'bell-' + j.bell.sig, text: j.bell.text, secs: j.bell.secs || 110, tts: false, badge: '⏰ 수업 예고' }); } (j.cmds || []).forEach(function (c) { try { runCmd(c); } catch (e) {} }); }).catch(function () { rBusy = false; });
       }
       setTimeout(rpoll, delay);
     }

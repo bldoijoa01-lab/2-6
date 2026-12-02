@@ -142,6 +142,7 @@ public class WatchService extends Service {
         JSONObject ap = new JSONObject(); ap.put("ov", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)); ap.put("fsi", fsiOk()); try { ap.put("v", getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { }
         ap.put("annSeen", Cfg.launched(this)); ap.put("ntcSeen", Cfg.launchedNtc(this));
         ap.put("ovErr", lastOverlayErr); ap.put("ovOn", tickerView != null); ap.put("fg", MainActivity.fg);
+        ap.put("vol", curVolPct());
         pb.put("apk", ap);
         OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
@@ -158,6 +159,16 @@ public class WatchService extends Service {
                 long cid = cm.optLong("id"); if (cid <= lastCmd) continue;
                 String cmdName = cm.optString("cmd");
                 if ("launch".equals(cmdName)) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
+                else if ("vol".equals(cmdName)) { handleVol(cm.optJSONObject("args")); }
+                else if ("wake".equals(cmdName)) {
+                    Intent wi = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    try { startActivity(wi); } catch (Exception e) { }
+                }
+                else if ("tts".equals(cmdName) && !MainActivity.fg) {
+                    JSONObject ar = cm.optJSONObject("args");
+                    String tt = ar == null ? "" : ar.optString("text", "").trim();
+                    if (!tt.isEmpty()) { playChime(); speak(tt); }
+                }
                 else if ("banner".equals(cmdName)) {
                     JSONObject ar = cm.optJSONObject("args");
                     String bt = ar == null ? "" : ar.optString("text", "").trim();
@@ -167,7 +178,7 @@ public class WatchService extends Service {
             }
             if (lastNow > lastCmd) { lastCmd = lastNow; Cfg.setLastCmd(this, lastCmd); }
         }
-        JSONObject ann = o.optJSONObject("ann"), ntc = o.optJSONObject("ntc"), ca = o.optJSONObject("ca");
+        JSONObject ann = o.optJSONObject("ann"), ntc = o.optJSONObject("ntc"), ca = o.optJSONObject("ca"), bell = o.optJSONObject("bell");
         if (ann != null) {
             long id = ann.optLong("id");
             if (id != 0 && id != Cfg.launched(this)) {
@@ -209,6 +220,58 @@ public class WatchService extends Service {
                 }
             }
         }
+        if (bell != null) {
+            String sig = bell.optString("sig", "");
+            if (!sig.isEmpty() && !sig.equals(Cfg.launchedBell(this))) {
+                Cfg.setLaunchedBell(this, sig);
+                String tx = bell.optString("text", "");
+                int secs = Math.max(30, bell.optInt("secs", 110));
+                showTopTickerOverlay(tx, secs, "bell");
+                playChime();
+            }
+        }
+    }
+
+    private int lastNonZeroVol = -1;
+
+    private int curVolPct() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            if (max <= 0) return 0;
+            return Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
+        } catch (Exception e) { return -1; }
+    }
+
+    private void handleVol(JSONObject ar) {
+        if (ar == null) return;
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            String act = ar.optString("act", "");
+            int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int nMax = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION));
+            if ("up".equals(act)) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI);
+            } else if ("down".equals(act)) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+            } else if ("mute".equals(act)) {
+                if (cur > 0) {
+                    lastNonZeroVol = cur;
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI);
+                    am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0);
+                } else {
+                    int restore = lastNonZeroVol > 0 ? Math.min(max, lastNonZeroVol) : Math.max(1, max / 2);
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, restore, AudioManager.FLAG_SHOW_UI);
+                    am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, Math.max(1, nMax / 2), 0);
+                }
+            } else if ("set".equals(act)) {
+                int pct = Math.max(0, Math.min(100, ar.optInt("pct", 50)));
+                int v = Math.round(max * pct / 100f);
+                if (v > 0) lastNonZeroVol = v;
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, v, AudioManager.FLAG_SHOW_UI);
+            }
+        } catch (Exception e) { }
     }
 
     private void playChime() {
@@ -304,7 +367,7 @@ public class WatchService extends Service {
             this.durationMs = Math.max(1000L, durationMs);
             this.endRealtime = SystemClock.elapsedRealtime() + this.durationMs;
             this.forceShow = forceShow;
-            this.badgeLabel = "ann".equals(kind) ? "🚨 긴급" : "ca".equals(kind) ? "📌 공지" : "test".equals(kind) ? "🧪 테스트" : "🔔 알림";
+            this.badgeLabel = "ann".equals(kind) ? "🚨 긴급" : "ca".equals(kind) ? "📌 공지" : "bell".equals(kind) ? "⏰ 수업 예고" : "test".equals(kind) ? "🧪 테스트" : "🔔 알림";
             this.unit = rawText.replace('\n', ' ') + "     ●     ";
             bgPaint.setShader(new LinearGradient(0, 0, 0, h, 0xFFFFE570, 0xFFF4B62A, Shader.TileMode.CLAMP));
             topHiPaint.setColor(0x66FFFFFF);

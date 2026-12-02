@@ -20,6 +20,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static volatile boolean fg = false;
     private WebView web;
+    private android.webkit.PermissionRequest pendingPermReq = null;
     private final Handler h = new Handler();
     private final Runnable syncTok = new Runnable() {
         @Override public void run() {
@@ -40,7 +41,24 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidApp");   // 칠판 설정 화면에서 앱 버전 확인·업데이트 확인
         web.setDownloadListener(new android.webkit.DownloadListener() { @Override public void onDownloadStart(String u, String ua, String cd, String mime, long len) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception e) { } } });   // 앱 안에서 다운로드 링크를 누르면 기본 브라우저로 넘겨서 받음
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final android.webkit.PermissionRequest req) {
+                runOnUiThread(() -> {
+                    boolean wantAudio = false;
+                    for (String r : req.getResources()) {
+                        if (android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantAudio = true;
+                    }
+                    if (!wantAudio) { req.deny(); return; }
+                    if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        req.grant(req.getResources());
+                    } else {
+                        if (pendingPermReq != null) { try { pendingPermReq.deny(); } catch (Exception ignored) { } }
+                        pendingPermReq = req;
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 2);
+                    }
+                });
+            }
+        });
         setContentView(web);
         web.loadUrl(Cfg.BASE + "/");
         h.postDelayed(syncTok, 8000);
@@ -81,6 +99,19 @@ public class MainActivity extends Activity {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(getPackageName()) && !Cfg.asked(this, "battery")) { Cfg.setAsked(this, "battery"); startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
         } catch (Exception e) { /* 설정 화면이 없거나 막힌 기기는 건너뜀 */ }
+    }
+
+    @Override public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(rc, perms, res);
+        if (rc == 2 && pendingPermReq != null) {
+            android.webkit.PermissionRequest r = pendingPermReq;
+            pendingPermReq = null;
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                try { r.grant(r.getResources()); } catch (Exception e) { }
+            } else {
+                try { r.deny(); } catch (Exception e) { }
+            }
+        }
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (web != null) web.evaluateJavascript("try{window.dispatchEvent(new Event('focus'))}catch(e){}", null); }
