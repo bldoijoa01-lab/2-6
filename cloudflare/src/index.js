@@ -354,8 +354,8 @@ export class Board {
                 photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
                 created: p.created || now0
               }));
-            }
-          } catch {}
+            } else ca0.ext.error = er.status === 401 || er.status === 403 ? '로그인이 만료됐어요 (다시 연결해 주세요)' : '선생님 서버 응답 오류 (' + er.status + ')';
+          } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
         const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
         const activePosts = [...(ca0.posts || []), ...(this.extPosts || [])].filter((p) => !p.expires || p.expires > now0);
