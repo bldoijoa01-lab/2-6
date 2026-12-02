@@ -2991,35 +2991,40 @@
       h('option', { value: '604800', text: '일주일 동안 표시' })
     ]);
     var pUrgent = h('input', { type: 'checkbox' }), pSound = h('input', { type: 'checkbox' }); pSound.checked = true;
-    var pFile = h('input', { type: 'file', accept: 'image/*' }), pPrev = h('img', { class: 'ca-prev' }), pClrImg = h('button', { class: 'btn out rc-b', type: 'button', text: '사진 지우기' });
-    pPrev.hidden = true; pClrImg.hidden = true;
-    pClrImg.addEventListener('click', function () { photoData = ''; pFile.value = ''; pPrev.hidden = true; pClrImg.hidden = true; });
-    pFile.addEventListener('change', function () {
-      var f = pFile.files && pFile.files[0]; if (!f) return;
-      var rd = new FileReader();
-      rd.onload = function () {
-        var im = new Image();
+    var photoIds = [], upBusy = 0, pFile = h('input', { type: 'file', accept: 'image/*', multiple: 'multiple' }), pThumbs = h('div', { class: 'ca-thumbs' }), pClrImg = h('button', { class: 'btn out rc-b', type: 'button', text: '사진 모두 지우기' }), pCnt = h('div', { class: 'note-sm', text: '사진은 한 번에 여러 장 고를 수 있어요 (최대 10장)' });
+    pClrImg.hidden = true;
+    function paintThumbs() {
+      clear(pThumbs); photoIds.forEach(function (p, i) { var w = h('div', { class: 'ca-th' }, [h('img', { src: p.thumb }), h('button', { type: 'button', text: '✕', 'aria-label': '이 사진 빼기' })]); w.querySelector('button').addEventListener('click', function () { photoIds.splice(i, 1); paintThumbs(); }); pThumbs.appendChild(w); });
+      pClrImg.hidden = !photoIds.length; pCnt.textContent = photoIds.length ? '📷 ' + photoIds.length + '장 첨부됨 (최대 10장)' + (upBusy ? ' · 올리는 중 ' + upBusy + '장…' : '') : (upBusy ? '📷 올리는 중 ' + upBusy + '장…' : '사진은 한 번에 여러 장 고를 수 있어요 (최대 10장)');
+    }
+    pClrImg.addEventListener('click', function () { photoIds = []; pFile.value = ''; paintThumbs(); });
+    function upOne(f) {   // 사진 한 장을 줄여(가로 1280px JPEG) 서버에 올리고 번호를 받음
+      return new Promise(function (res) {
+        var u = URL.createObjectURL(f), im = new Image();
         im.onload = function () {
-          var max = 960, sc = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
-          cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
-          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-          photoData = cv.toDataURL('image/jpeg', 0.78);
-          if (photoData.length > 440000) photoData = cv.toDataURL('image/jpeg', 0.55);
-          pPrev.src = photoData; pPrev.hidden = false; pClrImg.hidden = false;
+          var sc = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
+          var data = cv.toDataURL('image/jpeg', 0.78); if (data.length > 880000) data = cv.toDataURL('image/jpeg', 0.55);
+          var tc = document.createElement('canvas'); tc.width = 120; tc.height = Math.max(1, Math.round(120 * cv.height / cv.width)); tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
+          fetch('/api/annimg', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ data: data }) }).then(function (r) { return r.json(); }).then(function (j) { res(j.id ? { id: j.id, thumb: tc.toDataURL('image/jpeg', 0.6) } : null); }).catch(function () { res(null); });
         };
-        im.src = rd.result;
-      };
-      rd.readAsDataURL(f);
+        im.onerror = function () { res(null); }; im.src = u;
+      });
+    }
+    pFile.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(pFile.files || []); pFile.value = ''; if (!files.length) return;
+      var room = 10 - photoIds.length; if (files.length > room) { toast.textContent = '사진은 최대 10장까지예요 (' + room + '장만 올려요)'; files = files.slice(0, Math.max(0, room)); }
+      upBusy += files.length; paintThumbs();
+      files.reduce(function (pr, f) { return pr.then(function () { return upOne(f).then(function (r) { upBusy--; if (r) photoIds.push(r); else toast.textContent = '⚠ 사진 한 장을 올리지 못했어요'; paintThumbs(); }); }); }, Promise.resolve());
     });
     var postBtn = h('button', { class: 'btn pri', type: 'button', text: '📌 전자칠판에 공지 올리기' });
     postBtn.addEventListener('click', function () {
       var title = pTitle.value.trim(); if (!title) { toast.textContent = '⚠ 공지 제목을 입력하세요'; return; }
-      postBtn.disabled = true; toast.textContent = '올리는 중…';
+      if (upBusy) { toast.textContent = '사진을 올리는 중이에요. 잠시 후 다시 눌러 주세요'; return; } postBtn.disabled = true; toast.textContent = '올리는 중…';
       var expMs = Date.now() + (Number(pExp.value) || 3600) * 1000;
-      capi('post', { title: title, body: pBody.value.trim(), link: pLink.value.trim(), urgent: pUrgent.checked, sound: pSound.checked, expires: expMs, photo: photoData, author: (DATA.me && DATA.me.name) || '선생님' }).then(function (j) {
+      capi('post', { title: title, body: pBody.value.trim(), link: pLink.value.trim(), urgent: pUrgent.checked, sound: pSound.checked, expires: expMs, photoIds: photoIds.map(function (p) { return p.id; }), author: (DATA.me && DATA.me.name) || '선생님' }).then(function (j) {
         postBtn.disabled = false;
         if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '올리지 못했어요'); return; }
-        state = j; pTitle.value = ''; pBody.value = ''; pLink.value = ''; photoData = ''; pFile.value = ''; pPrev.hidden = true; pClrImg.hidden = true;
+        state = j; pTitle.value = ''; pBody.value = ''; pLink.value = ''; photoIds = []; pFile.value = ''; paintThumbs();
         toast.textContent = '✅ 전자칠판에 공지를 올렸어요'; syncBoard(); paintList();
       }).catch(function () { postBtn.disabled = false; toast.textContent = '⚠ 연결 오류'; });
     });
@@ -3028,7 +3033,7 @@
       h('label', { class: 'ca-chk' }, [pUrgent, h('span', { text: '긴급 공지' })]),
       h('label', { class: 'ca-chk' }, [pSound, h('span', { text: '알림음 울리기' })])
     ]));
-    postWrap.appendChild(h('div', { class: 'rc-row' }, [pFile, pClrImg, pPrev]));
+    postWrap.appendChild(h('div', { class: 'rc-row' }, [pFile, pClrImg])); postWrap.appendChild(pCnt); postWrap.appendChild(pThumbs);
     postWrap.appendChild(h('div', { class: 'ca-actions' }, [postBtn]));
 
     function setTab(m) {

@@ -1719,6 +1719,15 @@
       im.addEventListener('click', function () { var ov = el('div', 'ks-modal ks-fulltx'), big = el('img', 'ks-full-img'); big.style.maxHeight = '92vh'; big.style.maxWidth = '94vw'; ov.appendChild(big); ov.addEventListener('click', function () { ov.remove(); }); root.appendChild(ov); big.src = im.src; });
       return im;
     }
+    var galCache = {};
+    function galUrl(id, cb) { if (galCache[id]) return cb(galCache[id]); fetch('/api/annimg?id=' + encodeURIComponent(id), { headers: { authorization: 'Bearer ' + tok() } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) { galCache[id] = URL.createObjectURL(b); cb(galCache[id]); } }).catch(function () {}); }
+    function openGallery(ids, start) {   // 사진 여러 장: 크게 보며 ◀ ▶ 로 넘김
+      var i = start || 0, ov = el('div', 'ks-galv'), im = el('img'), nav = el('div', 'ks-galn'), pv = el('button', 'ks-btn', '◀'), cnt = el('span'), nx = el('button', 'ks-btn', '▶'), cl = el('button', 'ks-btn big', '닫기'); pv.type = nx.type = cl.type = 'button';
+      function show() { cnt.textContent = (i + 1) + ' / ' + ids.length; im.removeAttribute('src'); galUrl(ids[i], function (u) { im.src = u; }); }
+      pv.addEventListener('click', function () { i = (i + ids.length - 1) % ids.length; show(); }); nx.addEventListener('click', function () { i = (i + 1) % ids.length; show(); }); cl.addEventListener('click', function () { ov.remove(); });
+      if (ids.length > 1) { nav.appendChild(pv); nav.appendChild(cnt); nav.appendChild(nx); } nav.appendChild(cl); ov.appendChild(im); ov.appendChild(nav); root.appendChild(ov); show();
+    }
+    function galleryNode(ids) { var g = el('div', 'ks-gal'); ids.forEach(function (id, i) { var im = el('img'); im.alt = '공지 사진 ' + (i + 1); galUrl(id, function (u) { im.src = u; }); im.addEventListener('click', function () { openGallery(ids, i); }); g.appendChild(im); }); return g; }
     function annShow(a) {
       annClose(0); annSeen = a.id; store('ks_ann', String(a.id)); annEl = el('div', 'ks-ann'); var bx = el('div', 'ks-ann-b');
       bx.appendChild(el('div', 'ks-ann-h', '📢 안내 방송')); bx.appendChild(el('div', 'ks-ann-t', a.text)); if (a.img) bx.appendChild(annPhoto(a.img)); var meta = el('div', 'ks-ann-m', (a.by ? a.by + ' · ' : '') + hm(a.at)); bx.appendChild(meta);
@@ -1769,7 +1778,7 @@
         var items = [], ca = res[1] || {}, now = Date.now();
         (res[0].list || []).forEach(function (h) { items.push({ key: 'h' + h.id + h.type, cat: 'bc', at: h.at, icon: h.type === 'ann' ? '🚨' : '🔔', kind: h.type === 'ann' ? '긴급 방송' : '알림 방송', title: h.text, body: '', img: h.img || '', by: h.by, st: h.seenAt ? '칠판 표시됨 ✓' : '칠판 미확인' }); });
         [].concat(ca.calls || [], ca.extCalls || []).forEach(function (c) { var tx = String(c.body || '').replace(/\s*\n\s*/g, ' '); items.push({ key: 'c' + c.id, cat: 'call', at: c.created, icon: '📣', kind: '학생 호출' + (c.ext ? ' (외부)' : ''), title: tx, body: '', by: c.teacher_name || '', st: c.cancelled ? '취소됨' : c.acked ? '확인 완료 ✓' : '확인 전', live: !c.cancelled && !c.acked }); });
-        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '', photo: p.photo_url || '' }); });
+        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '', photo: p.photo_url || '', photos: p.photos || [] }); });
         items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); }); cb(items.slice(0, 60), ca.ext || { connected: false }, (ca.extPosts || []).length);
       });
     }
@@ -1796,6 +1805,7 @@
         }
         if (it.img) right.appendChild(annPhoto(it.img, 'ks-full-img'));
         if (it.photo) right.appendChild(postPhoto(it.photo, 'ks-full-img'));
+        if (it.photos && it.photos.length) right.appendChild(galleryNode(it.photos));
       }
       function paintList() {
         clear(listEl); var shown = items.filter(function (x) { return filt === 'all' || x.cat === filt; });
@@ -1804,7 +1814,7 @@
           var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : ''));
           var hd = el('b');
           if (it.live) hd.appendChild(el('span', 'ks-live-dot'));
-          hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind + (it.photo || it.img ? ' 📷' : '')));
+          hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind + (it.photo || it.img ? ' 📷' : '') + (it.photos && it.photos.length ? ' 📷' + it.photos.length : '')));
           r.appendChild(hd); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
           r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; paintList(); detail(); }); listEl.appendChild(r);
         });
@@ -1927,7 +1937,7 @@
         var c = el('div', 'ks-jpost' + (p.urgent ? ' urgent' : '')); c.appendChild(el('b', 'ks-jpt', (p.urgent ? '🚨 ' : '') + p.title));
         if (p.body) c.appendChild(el('div', 'ks-jpb', p.body));
         var meta = (p.author ? p.author + ' · ' : '') + (p.expires ? hm(p.expires) + '까지' : ''); if (meta) c.appendChild(el('small', null, meta));
-        c.appendChild(el('em', 'ks-jmore', '눌러서 자세히 ›')); c.addEventListener('click', function () { var ix = caItems.indexOf(p); if (ix < 0) return; caIdx = ix; renderCAOverlay(); }); jpostBox.appendChild(c);
+        c.appendChild(el('em', 'ks-jmore', (p.photos && p.photos.length ? '📷 ' + p.photos.length + '장 · ' : '') + '눌러서 자세히 ›')); c.addEventListener('click', function () { var ix = caItems.indexOf(p); if (ix < 0) return; caIdx = ix; renderCAOverlay(); }); jpostBox.appendChild(c);
       });
     }
     var caItems = [], caIdx = 0, caOv = null, caSeen = {}, caDismissed = {}, caExtInfo = null, caPhotoUrl = null;
@@ -1993,8 +2003,9 @@
         var expD = new Date((it.expires || Date.now()) + 9 * 3600e3);
         body.appendChild(el('div', 'ks-ca-meta', (it.author || '선생님') + ' · ' + (expD.getUTCMonth() + 1) + '/' + expD.getUTCDate() + ' ' + pad(expD.getUTCHours()) + ':' + pad(expD.getUTCMinutes()) + '까지'));
         if (it.body) body.appendChild(el('div', 'ks-ca-text', it.body));
-        if (it.photo_url || it.link) {
+        if (it.photo_url || it.link || (it.photos && it.photos.length)) {
           var media = el('div', 'ks-ca-media');
+          if (it.photos && it.photos.length) media.appendChild(galleryNode(it.photos));
           if (it.photo_url) {
             var img = el('img', 'ks-ca-photo'); img.alt = '공지 첨부 사진';
             if (it.photo_url.indexOf('/api/') === 0) {
@@ -2026,7 +2037,7 @@
           caBusy = false; if (!j) return;
           caExtInfo = j.ext || null;
           var calls = [].concat(j.calls || [], j.extCalls || []).filter(function (c) { return !c.acked && !c.cancelled; }).map(function (c) { return { t: 'call', id: c.id, body: c.body, teacher_name: c.teacher_name, created: c.created, ext: !!c.ext, sound: true }; });
-          var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, created: p.created, ext: !!p.ext }; });
+          var posts = [].concat(j.posts || [], j.extPosts || []).map(function (p) { return { t: 'post', id: p.id, title: p.title, body: p.body, author: p.author, urgent: !!p.urgent, sound: p.sound !== false, expires: p.expires, link: p.link, photo_url: p.photo_url, photos: p.photos || [], created: p.created, ext: !!p.ext }; });
           caItems = calls.concat(posts);
           paintCABadge(); paintJPosts();
           var newIdx = -1, wantSound = false, seenChanged = false;

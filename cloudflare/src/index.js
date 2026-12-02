@@ -555,7 +555,8 @@ export class Board {
         const photo = typeof b.photo === 'string' && /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo) && b.photo.length <= 450000 ? b.photo : '';
         const expMs = Math.max(now + 300e3, Math.min(now + 14 * 86400e3, Number(b.expires) || (now + 3600e3)));
         ca.seq++;
-        const post = { id: ca.seq, title, body, author, urgent: !!b.urgent, sound: b.sound !== false, expires: expMs, link, photo_url: photo, created: now };
+        const photos = (Array.isArray(b.photoIds) ? b.photoIds : []).map(String).filter((x) => /^[a-z0-9]{6,24}$/.test(x)).slice(0, 10);   // 여러 장: 사진은 따로 올려 두고(/api/annimg) 번호만 담음
+        const post = { id: ca.seq, title, body, author, urgent: !!b.urgent, sound: b.sound !== false, expires: expMs, link, photo_url: photo, ...(photos.length ? { photos } : {}), created: now };
         ca.posts.unshift(post); prune(); await this.state.storage.put('ca', ca);
         return out(caView());
       }
@@ -975,7 +976,7 @@ export default {
       const b = await request.json().catch(() => ({})), m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(b.data || ''));
       if (!m || m[1].length > 900000) return json({ error: 'bad' }, 400);
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      await env.CLASS_KV.put('annimg:' + id, m[1], { expirationTtl: 3 * 86400 });
+      await env.CLASS_KV.put('annimg:' + id, m[1], { expirationTtl: 15 * 86400 });   // 게시 공지는 최대 14일 게시되므로 그보다 길게 보관
       return json({ ok: true, id });
     }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
