@@ -340,6 +340,7 @@ export class Board {
           this.extLastFetch = now0;
           try {
             const er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            { const nc = (er.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca0.ext.cookie.split('=')[0] && nc !== ca0.ext.cookie) { ca0.ext.cookie = nc; await this.state.storage.put('ca', ca0); } }   // 선생님 서버가 세션을 갱신해 주면 그대로 이어받아 만료를 늦춤
             if (er.ok) {
               const ev = await er.json();
               ca0.ext.error = ''; ca0.ext.lastSync = now0;
@@ -405,6 +406,7 @@ export class Board {
         this.extLastFetch = now;
         try {
           const r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          { const nc = (r.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca.ext.cookie.split('=')[0] && nc !== ca.ext.cookie) { ca.ext.cookie = nc; await this.state.storage.put('ca', ca); } }
           if (r.status === 401) { ca.ext.error = '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
           if (!r.ok) { ca.ext.error = '연결 오류 (' + r.status + ')'; return; }
           const v = await r.json();
