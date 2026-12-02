@@ -8,6 +8,7 @@ try {
         /r:System.Drawing.dll `
         /r:System.Net.Http.dll `
         /r:System.Web.Extensions.dll `
+        /r:System.IO.Compression.FileSystem.dll `
         Class26Remote.cs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Get-Item Class26Remote.exe | Select-Object Name, Length, LastWriteTime

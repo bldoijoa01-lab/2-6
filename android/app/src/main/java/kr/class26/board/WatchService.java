@@ -144,6 +144,7 @@ public class WatchService extends Service {
         ap.put("ovErr", lastOverlayErr); ap.put("ovOn", tickerView != null); ap.put("fg", MainActivity.fg);
         ap.put("vol", curVolPct());
         ap.put("ttsOk", ttsReady);
+        ap.put("ip", localIp());
         pb.put("apk", ap);
         OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
@@ -246,6 +247,24 @@ public class WatchService extends Service {
             if (max <= 0) return 0;
             return Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
         } catch (Exception e) { return -1; }
+    }
+
+    private String localIp() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
+            while (en != null && en.hasMoreElements()) {
+                java.net.NetworkInterface ni = en.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
+                        return a.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) { }
+        return "";
     }
 
     private void handleVol(JSONObject ar) {

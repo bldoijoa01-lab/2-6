@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -59,7 +61,10 @@ namespace Class26Remote
 
         private readonly HttpClient http = new HttpClient();
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
+        private readonly string appDir;
         private readonly string tokenPath;
+        private readonly string adbPath;
+        private Process scrcpyProc = null;
 
         private string token = "";
         private bool isLocked = false;
@@ -102,14 +107,18 @@ namespace Class26Remote
         private TextBox tbVoteQ;
         private TextBox tbVoteOpts;
         private TextBox tbPkg;
+        private TextBox tbAdbAddr;
+        private ComboBox cbMirrorQual;
+        private Button btnMirrorStart;
 
         private readonly Dictionary<string, Button> modeButtons = new Dictionary<string, Button>();
 
         public MainForm()
         {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Class26Remote");
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-            tokenPath = Path.Combine(dir, "token.txt");
+            appDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Class26Remote");
+            if (!Directory.Exists(appDir)) Directory.CreateDirectory(appDir);
+            tokenPath = Path.Combine(appDir, "token.txt");
+            adbPath = Path.Combine(appDir, "adb_ip.txt");
             if (File.Exists(tokenPath))
             {
                 try { token = File.ReadAllText(tokenPath, Encoding.UTF8).Trim(); } catch { token = ""; }
@@ -156,6 +165,7 @@ namespace Class26Remote
                 RegisterHotKey(Handle, 2, MOD_CONTROL | MOD_SHIFT, (uint)Keys.B);
                 RegisterHotKey(Handle, 3, MOD_CONTROL | MOD_SHIFT, (uint)Keys.L);
                 RegisterHotKey(Handle, 4, MOD_CONTROL | MOD_SHIFT, (uint)Keys.M);
+                RegisterHotKey(Handle, 5, MOD_CONTROL | MOD_SHIFT, (uint)Keys.V);
             }
             catch { }
         }
@@ -171,6 +181,7 @@ namespace Class26Remote
                     else if (id == 2) SendCmd("blackout", new Dictionary<string, object> { { "on", !isBlackout } }, isBlackout ? "단축키: 화면 켜기" : "단축키: 화면 가리기");
                     else if (id == 3) SendCmd("lock", new Dictionary<string, object> { { "on", !isLocked } }, isLocked ? "단축키: 잠금 해제" : "단축키: 터치 잠금");
                     else if (id == 4) SendCmd("vol", new Dictionary<string, object> { { "act", "mute" } }, "단축키: 음소거 토글");
+                    else if (id == 5) StartMirror();
                 }
             }
             base.WndProc(ref m);
@@ -185,7 +196,7 @@ namespace Class26Remote
                 if (!trayTipShown)
                 {
                     trayTipShown = true;
-                    tray.ShowBalloonTip(2000, "2-6 원격 컨트롤러", "트레이에서 계속 실행 중입니다. 단축키(Ctrl+Shift+X/B/L/M)가 작동합니다.", ToolTipIcon.Info);
+                    tray.ShowBalloonTip(2000, "2-6 원격 컨트롤러", "트레이에서 계속 실행 중입니다. 단축키(Ctrl+Shift+X/B/L/M/V)가 작동합니다.", ToolTipIcon.Info);
                 }
                 return;
             }
@@ -195,6 +206,7 @@ namespace Class26Remote
                 UnregisterHotKey(Handle, 2);
                 UnregisterHotKey(Handle, 3);
                 UnregisterHotKey(Handle, 4);
+                UnregisterHotKey(Handle, 5);
             }
             catch { }
             if (tray != null) tray.Visible = false;
@@ -220,6 +232,7 @@ namespace Class26Remote
         {
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Items.Add("열기", null, delegate { ShowFromTray(); });
+            menu.Items.Add("🖥 화면 미러링 시작 (Ctrl+Shift+V)", null, delegate { StartMirror(); });
             menu.Items.Add("🛑 게임·팝업 강제 종료 (Ctrl+Shift+X)", null, delegate { SendCmd("exitall", null, "강제 종료"); });
             menu.Items.Add("⬛ 화면 가리기 토글 (Ctrl+Shift+B)", null, delegate { SendCmd("blackout", new Dictionary<string, object> { { "on", !isBlackout } }, "화면 가리기 토글"); });
             menu.Items.Add("🔇 음소거 토글 (Ctrl+Shift+M)", null, delegate { SendCmd("vol", new Dictionary<string, object> { { "act", "mute" } }, "음소거 토글"); });
@@ -329,7 +342,7 @@ namespace Class26Remote
             lblToast = new Label { Text = "준비됨", ForeColor = AccentEmerald, AutoSize = true, Left = 16, Top = 8 };
             Label lblHotkeys = new Label
             {
-                Text = "단축키:  Ctrl+Shift+X 강제종료  |  Ctrl+Shift+B 화면가리기  |  Ctrl+Shift+L 터치잠금  |  Ctrl+Shift+M 음소거",
+                Text = "단축키:  Ctrl+Shift+V 화면미러링  |  Ctrl+Shift+X 강제종료  |  Ctrl+Shift+B 가리기  |  Ctrl+Shift+L 잠금  |  Ctrl+Shift+M 음소거",
                 ForeColor = TextMuted,
                 AutoSize = true,
                 Left = 16,
@@ -376,6 +389,38 @@ namespace Class26Remote
             Button bReload = MakeButton("🔄 새로고침", BgInput, 98, 34);
             bReload.Click += delegate { SendCmd("reload", null, "화면 새로고침"); };
             pInstant.Controls.AddRange(new Control[] { bKill, bWake, btnLock, btnBlackout, bDark, bLight, bChime, bReload });
+
+            // 1.5. Live Screen Mirroring (ADB + scrcpy)
+            FlowLayoutPanel pMirror = AddSection("🖥 칠판 화면 60fps 실시간 미러링 & 마우스 직접 조종 (ADB + scrcpy)");
+            tbAdbAddr = MakeInput(0, 0, 175);
+            if (File.Exists(adbPath))
+            {
+                try { tbAdbAddr.Text = File.ReadAllText(adbPath, Encoding.UTF8).Trim(); } catch { }
+            }
+            cbMirrorQual = new ComboBox { Width = 132, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = BgInput, ForeColor = TextMain, FlatStyle = FlatStyle.Flat, Margin = new Padding(4, 4, 4, 4) };
+            cbMirrorQual.Items.AddRange(new object[] { "1080p · 60fps", "720p · 60fps", "720p · 30fps" });
+            cbMirrorQual.SelectedIndex = 0;
+            btnMirrorStart = MakeButton("🖥 화면 미러링 시작", AccentIndigo, 152, 34);
+            btnMirrorStart.Click += delegate { StartMirror(); };
+            Button btnPair = MakeButton("🔗 무선 페어링", BgInput, 114, 34);
+            btnPair.Click += delegate { ShowPairDialog(); };
+            Button btnMirrorStop = MakeButton("🔌 미러링 종료", BgInput, 114, 34);
+            btnMirrorStop.Click += delegate { StopMirror(); };
+            Button btnMirrorHelp = MakeButton("❓ 1회 설정 방법", BgInput, 120, 34);
+            btnMirrorHelp.Click += delegate
+            {
+                MessageBox.Show(
+                    "전자칠판에서 딱 한 번만 설정하면 PC에서 마우스·키보드로 100% 조종할 수 있습니다.\n\n" +
+                    "1) 전자칠판 [설정 → 태블릿/기기 정보 → 빌드 번호] 7번 터치 (개발자 옵션 활성화)\n" +
+                    "2) [설정 → 개발자 옵션] 에서 '무선 디버깅' 또는 '네트워크 ADB' 켜기\n" +
+                    "   (Android 11 이상은 '무선 디버깅' 안의 IP:포트 입력, 처음 1회는 '무선 페어링' 버튼으로 6자리 코드 입력)\n" +
+                    "3) 위 '화면 미러링 시작' 클릭! (최초 1회 scrcpy 공식 파일을 자동 다운로드합니다)",
+                    "칠판 화면 실시간 미러링 설정 안내",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            };
+            pMirror.Controls.AddRange(new Control[] { tbAdbAddr, cbMirrorQual, btnMirrorStart, btnPair, btnMirrorStop, btnMirrorHelp });
 
             // 2. Modes
             FlowLayoutPanel pModes = AddSection("📺 화면 전환");
@@ -729,8 +774,11 @@ namespace Class26Remote
                     string v = apk.ContainsKey("v") ? Convert.ToString(apk["v"]) : "?";
                     bool ov = apk.ContainsKey("ov") && Convert.ToBoolean(apk["ov"]);
                     string vol = apk.ContainsKey("vol") && apk["vol"] != null ? Convert.ToString(apk["vol"]) + "%" : "—";
-                    lblApk.Text = "📱 APK v" + v + " · 오버레이 " + (ov ? "✅" : "❌") + " · 볼륨 " + vol;
+                    string ip = apk.ContainsKey("ip") && apk["ip"] != null ? Convert.ToString(apk["ip"]) : "";
+                    lblApk.Text = "📱 APK v" + v + " · 오버레이 " + (ov ? "✅" : "❌") + " · 볼륨 " + vol + (!string.IsNullOrEmpty(ip) ? " · IP " + ip : "");
                     lblVol.Text = "볼륨: " + vol;
+                    if (!string.IsNullOrEmpty(ip) && string.IsNullOrEmpty(tbAdbAddr.Text.Trim()))
+                        tbAdbAddr.Text = ip + ":5555";
                 }
 
                 Dictionary<string, object> st = online && j.ContainsKey("state") ? j["state"] as Dictionary<string, object> : null;
@@ -766,6 +814,190 @@ namespace Class26Remote
                 }
             }
             catch { }
+        }
+
+        private string FindTool(string exeName)
+        {
+            string local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, exeName);
+            if (File.Exists(local)) return local;
+            string scDir = Path.Combine(appDir, "scrcpy");
+            if (!Directory.Exists(scDir)) return null;
+            string[] hits = Directory.GetFiles(scDir, exeName, SearchOption.AllDirectories);
+            return hits.Length > 0 ? hits[0] : null;
+        }
+
+        private async Task<bool> EnsureScrcpy()
+        {
+            if (FindTool("scrcpy.exe") != null && FindTool("adb.exe") != null) return true;
+            SetToast("⬇ scrcpy 공식 파일 최초 다운로드 중... (약 10~20초)", true);
+            string scDir = Path.Combine(appDir, "scrcpy");
+            string zipPath = Path.Combine(appDir, "scrcpy.zip");
+            try
+            {
+                HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Genymobile/scrcpy/releases/latest");
+                req.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
+                HttpResponseMessage res = await http.SendAsync(req);
+                string body = await res.Content.ReadAsStringAsync();
+                Dictionary<string, object> rel = json.Deserialize<Dictionary<string, object>>(body);
+                object[] assets = rel != null && rel.ContainsKey("assets") ? rel["assets"] as object[] : null;
+                string dlUrl = null;
+                if (assets != null)
+                {
+                    foreach (object obj in assets)
+                    {
+                        Dictionary<string, object> a = obj as Dictionary<string, object>;
+                        if (a == null || !a.ContainsKey("name")) continue;
+                        string nm = Convert.ToString(a["name"]);
+                        if (nm.StartsWith("scrcpy-win64-") && nm.EndsWith(".zip"))
+                        {
+                            dlUrl = Convert.ToString(a["browser_download_url"]);
+                            break;
+                        }
+                    }
+                }
+                if (string.IsNullOrEmpty(dlUrl))
+                {
+                    SetToast("⚠ scrcpy 다운로드 주소를 찾지 못했어요", false);
+                    return false;
+                }
+                HttpRequestMessage dreq = new HttpRequestMessage(HttpMethod.Get, dlUrl);
+                dreq.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
+                HttpResponseMessage dres = await http.SendAsync(dreq);
+                byte[] bytes = await dres.Content.ReadAsByteArrayAsync();
+                File.WriteAllBytes(zipPath, bytes);
+                if (Directory.Exists(scDir)) Directory.Delete(scDir, true);
+                ZipFile.ExtractToDirectory(zipPath, scDir);
+                try { File.Delete(zipPath); } catch { }
+                return FindTool("scrcpy.exe") != null && FindTool("adb.exe") != null;
+            }
+            catch (Exception ex)
+            {
+                SetToast("⚠ scrcpy 준비 실패: " + ex.Message, false);
+                return false;
+            }
+        }
+
+        private Task<string> RunCmdCapture(string exe, string args)
+        {
+            return Task.Run(delegate
+            {
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = args,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (Process p = Process.Start(psi))
+                {
+                    string outTxt = p.StandardOutput.ReadToEnd() + "\n" + p.StandardError.ReadToEnd();
+                    p.WaitForExit(8000);
+                    return outTxt.Trim();
+                }
+            });
+        }
+
+        private async void StartMirror()
+        {
+            string addr = tbAdbAddr != null ? tbAdbAddr.Text.Trim() : "";
+            if (string.IsNullOrEmpty(addr))
+            {
+                SetToast("⚠ 전자칠판 IP:포트(예: 192.168.0.50:5555)를 입력하세요", false);
+                return;
+            }
+            if (addr.IndexOf(':') < 0) addr = addr + ":5555";
+            btnMirrorStart.Enabled = false;
+            try
+            {
+                if (!await EnsureScrcpy()) return;
+                try { File.WriteAllText(adbPath, addr, Encoding.UTF8); } catch { }
+                string adb = FindTool("adb.exe");
+                string scrcpy = FindTool("scrcpy.exe");
+                SetToast("🔗 전자칠판 ADB 연결 중 (" + addr + ")...", true);
+                string res = await RunCmdCapture(adb, "connect " + addr);
+                if (res.IndexOf("connected", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    res.IndexOf("already", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    SetToast("⚠ ADB 연결 실패: " + res.Replace("\r", " ").Replace("\n", " "), false);
+                    return;
+                }
+                if (scrcpyProc != null && !scrcpyProc.HasExited)
+                {
+                    try { scrcpyProc.Kill(); } catch { }
+                }
+                int maxSize = cbMirrorQual.SelectedIndex == 0 ? 1920 : 1280;
+                int maxFps = cbMirrorQual.SelectedIndex == 2 ? 30 : 60;
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = scrcpy,
+                    Arguments = "-s " + addr + " --window-title=\"2-6 전자칠판 실시간 조종\" --max-size=" + maxSize + " --max-fps=" + maxFps + " --video-bit-rate=8M --stay-awake",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                scrcpyProc = Process.Start(psi);
+                SetToast("🖥 실시간 미러링 시작됨 (" + maxSize + "p · " + maxFps + "fps)", true);
+            }
+            catch (Exception ex)
+            {
+                SetToast("⚠ 미러링 오류: " + ex.Message, false);
+            }
+            finally
+            {
+                btnMirrorStart.Enabled = true;
+            }
+        }
+
+        private async void StopMirror()
+        {
+            if (scrcpyProc != null && !scrcpyProc.HasExited)
+            {
+                try { scrcpyProc.Kill(); } catch { }
+            }
+            scrcpyProc = null;
+            string adb = FindTool("adb.exe");
+            string addr = tbAdbAddr != null ? tbAdbAddr.Text.Trim() : "";
+            if (!string.IsNullOrEmpty(adb) && !string.IsNullOrEmpty(addr))
+            {
+                if (addr.IndexOf(':') < 0) addr = addr + ":5555";
+                try { await RunCmdCapture(adb, "disconnect " + addr); } catch { }
+            }
+            SetToast("🔌 미러링을 종료했습니다", true);
+        }
+
+        private async void ShowPairDialog()
+        {
+            Form dlg = new Form
+            {
+                Text = "Android 11+ 무선 디버깅 페어링",
+                Width = 360,
+                Height = 230,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterParent,
+                BackColor = BgCard,
+                ForeColor = TextMain,
+                MaximizeBox = false,
+                MinimizeBox = false
+            };
+            Label l1 = new Label { Text = "페어링 IP:포트 (예: 192.168.0.50:37123)", ForeColor = TextMuted, AutoSize = true, Left = 20, Top = 18 };
+            TextBox tAddr = MakeInput(20, 40, 304);
+            Label l2 = new Label { Text = "6자리 페어링 코드", ForeColor = TextMuted, AutoSize = true, Left = 20, Top = 80 };
+            TextBox tCode = MakeInput(20, 102, 304);
+            Button bOk = MakeButton("🔗 페어링 실행", AccentIndigo, 304, 34);
+            bOk.Left = 20; bOk.Top = 144;
+            bool okClicked = false;
+            bOk.Click += delegate { okClicked = true; dlg.Close(); };
+            dlg.Controls.AddRange(new Control[] { l1, tAddr, l2, tCode, bOk });
+            dlg.ShowDialog(this);
+            if (!okClicked) return;
+
+            string pAddr = tAddr.Text.Trim(), pCode = tCode.Text.Trim();
+            if (string.IsNullOrEmpty(pAddr) || string.IsNullOrEmpty(pCode)) return;
+            if (!await EnsureScrcpy()) return;
+            string adb = FindTool("adb.exe");
+            string outTxt = await RunCmdCapture(adb, "pair " + pAddr + " " + pCode);
+            MessageBox.Show(outTxt, "페어링 결과", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }
