@@ -86,7 +86,15 @@ namespace Class26Remote
 
         // Dashboard UI
         private Panel dashPanel;
-        private FlowLayoutPanel scrollBody;
+        private sealed class SectionEntry
+        {
+            public Panel Card;
+            public Label Header;
+            public FlowLayoutPanel Flow;
+        }
+        private readonly List<SectionEntry> sections = new List<SectionEntry>();
+        private Panel scrollBody;
+        private Button btnKillNow;
         private Label lblConn;
         private Label lblApk;
         private Label lblToast;
@@ -262,6 +270,7 @@ namespace Class26Remote
             dashPanel.Visible = logged;
             if (logged)
             {
+                LayoutCards();
                 pollTimer.Start();
                 RefreshState();
             }
@@ -350,20 +359,17 @@ namespace Class26Remote
             };
             bottomBar.Controls.AddRange(new Control[] { lblToast, lblHotkeys });
 
-            scrollBody = new FlowLayoutPanel
+            scrollBody = new Panel
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Padding = new Padding(16, 12, 16, 16),
                 BackColor = BgRoot
             };
 
             // Live game warning banner
-            warnBanner = new Panel { Width = 780, Height = 48, BackColor = Color.FromArgb(65, 22, 28), Margin = new Padding(0, 0, 0, 10), Visible = false };
+            warnBanner = new Panel { Width = 780, Height = 48, BackColor = Color.FromArgb(65, 22, 28), Visible = false };
             lblWarn = new Label { Text = "", Font = new Font("Malgun Gothic", 10f, FontStyle.Bold), ForeColor = Color.FromArgb(254, 202, 202), AutoSize = true, Left = 14, Top = 14 };
-            Button btnKillNow = MakeButton("🛑 즉시 강제 종료", AccentDanger, 150, 32);
+            btnKillNow = MakeButton("🛑 즉시 강제 종료", AccentDanger, 150, 32);
             btnKillNow.Top = 8;
             btnKillNow.Left = 616;
             btnKillNow.Click += delegate { SendCmd("exitall", null, "강제 종료"); };
@@ -571,35 +577,58 @@ namespace Class26Remote
             bVoteEnd.Click += delegate { PostVote(new Dictionary<string, object> { { "action", "clear" } }, "투표 종료"); };
             pExtra.Controls.AddRange(new Control[] { bT1, bT3, bT5, tbTimerMin, tbTimerLbl, bTGo, bTClr, tbVoteQ, tbVoteOpts, bOx, bVoteGo, bVoteEnd });
 
-            scrollBody.Resize += delegate
-            {
-                int cw = Math.Max(640, scrollBody.ClientSize.Width - 42);
-                foreach (Control c in scrollBody.Controls) c.Width = cw;
-                tbTts.Width = cw - 30;
-            };
+            scrollBody.Resize += delegate { LayoutCards(); };
 
             dashPanel.Controls.Add(scrollBody);
             dashPanel.Controls.Add(topBar);
             dashPanel.Controls.Add(bottomBar);
             Controls.Add(dashPanel);
+            LayoutCards();
         }
 
         private FlowLayoutPanel AddSection(string title)
         {
-            Panel card = new Panel
+            Panel card = new Panel { BackColor = BgCard };
+            card.Paint += delegate(object s, PaintEventArgs pe)
             {
-                Width = 780,
-                AutoSize = true,
-                BackColor = BgCard,
-                Padding = new Padding(12, 10, 12, 10),
-                Margin = new Padding(0, 0, 0, 10)
+                using (Pen p = new Pen(BorderSubtle, 1))
+                    pe.Graphics.DrawRectangle(p, 0, 0, card.Width - 1, card.Height - 1);
             };
-            Label hdr = new Label { Text = title, Font = new Font("Malgun Gothic", 9.5f, FontStyle.Bold), ForeColor = TextMuted, AutoSize = true, Dock = DockStyle.Top, Padding = new Padding(2, 0, 0, 6) };
-            FlowLayoutPanel flow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = BgCard };
-            card.Controls.Add(flow);
+            Label hdr = new Label { Text = title, Font = new Font("Malgun Gothic", 9.5f, FontStyle.Bold), ForeColor = TextMuted, AutoSize = true, Left = 14, Top = 10 };
+            FlowLayoutPanel flow = new FlowLayoutPanel { Left = 10, Top = 34, WrapContents = true, AutoSize = false, BackColor = BgCard };
             card.Controls.Add(hdr);
+            card.Controls.Add(flow);
             scrollBody.Controls.Add(card);
+            sections.Add(new SectionEntry { Card = card, Header = hdr, Flow = flow });
             return flow;
+        }
+
+        private void LayoutCards()
+        {
+            if (scrollBody == null || sections.Count == 0) return;
+            int cw = Math.Max(600, scrollBody.ClientSize.Width - 36);
+            int y = 12;
+            scrollBody.SuspendLayout();
+            if (warnBanner != null && warnBanner.Visible)
+            {
+                warnBanner.SetBounds(16, y, cw, 48);
+                if (btnKillNow != null) btnKillNow.Left = cw - btnKillNow.Width - 14;
+                y += 58;
+            }
+            if (tbTts != null) tbTts.Width = Math.Max(300, cw - 30);
+            foreach (SectionEntry s in sections)
+            {
+                int fw = Math.Max(200, cw - 20);
+                s.Flow.Width = fw;
+                Size pref = s.Flow.GetPreferredSize(new Size(fw, 0));
+                int fh = Math.Max(36, pref.Height);
+                s.Flow.SetBounds(10, 34, fw, fh);
+                int ch = s.Flow.Top + fh + 10;
+                s.Card.SetBounds(16, y, cw, ch);
+                y += ch + 10;
+            }
+            scrollBody.AutoScrollMinSize = new Size(0, y + 8);
+            scrollBody.ResumeLayout(true);
         }
 
         private TextBox MakeInput(int left, int top, int width)
@@ -781,6 +810,7 @@ namespace Class26Remote
                         tbAdbAddr.Text = ip + ":5555";
                 }
 
+                bool wasWarn = warnBanner.Visible;
                 Dictionary<string, object> st = online && j.ContainsKey("state") ? j["state"] as Dictionary<string, object> : null;
                 if (st != null)
                 {
@@ -812,6 +842,7 @@ namespace Class26Remote
                 {
                     warnBanner.Visible = false;
                 }
+                if (warnBanner.Visible != wasWarn) LayoutCards();
             }
             catch { }
         }
