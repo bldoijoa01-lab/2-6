@@ -40,15 +40,33 @@ import android.view.WindowManager;
 /** 앱 화면이 꺼져 있거나 다른 앱(유튜브·PPT 등)이 떠 있어도 서버를 계속 확인하다가,
  *  새 방송·학생 호출·교실 공지가 오면 다른 앱 맨 위에 2분간 오른쪽으로 흐르는 상단 공지 라인을 띄우고 소리로 알려 줌 */
 public class WatchService extends Service {
+    private static volatile WatchService inst = null;
     private volatile boolean run = false;
     private Thread th;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private View tickerView = null;
     private Runnable tickerHideRun = null;
+    private volatile String lastOverlayErr = "";
+    private String tickerKind = "";
+    private boolean tickerForceShow = false;
+
+    static void onForegroundChanged(final boolean fg) {
+        final WatchService s = inst;
+        if (s == null) return;
+        s.ui.post(() -> {
+            if (s.tickerView != null) s.tickerView.setVisibility((fg && !s.tickerForceShow) ? View.GONE : View.VISIBLE);
+        });
+    }
+
+    static void testOverlay(final String text) {
+        final WatchService s = inst;
+        if (s != null) s.showTopTickerOverlay(text, 12, "test", true);
+    }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
+        inst = this;
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("watch", "방송 대기", NotificationManager.IMPORTANCE_LOW));
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "watch") : new Notification.Builder(this);
@@ -76,7 +94,14 @@ public class WatchService extends Service {
         } catch (Exception e) { }
     }
 
-    @Override public void onDestroy() { run = false; if (th != null) th.interrupt(); ui.post(this::hideTopTicker); super.onDestroy(); }
+    @Override public void onDestroy() {
+        if (inst == this) inst = null;
+        run = false;
+        if (th != null) th.interrupt();
+        ui.post(this::hideTopTicker);
+        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception e) { } tts = null; ttsReady = false; }
+        super.onDestroy();
+    }
 
     private void loop() {
         while (run) {
@@ -116,6 +141,7 @@ public class WatchService extends Service {
         JSONObject pb = new JSONObject(); pb.put("since", lastCmd == Long.MIN_VALUE ? Math.max(-1, Cfg.lastCmd(this)) : lastCmd);
         JSONObject ap = new JSONObject(); ap.put("ov", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)); ap.put("fsi", fsiOk()); try { ap.put("v", getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { }
         ap.put("annSeen", Cfg.launched(this)); ap.put("ntcSeen", Cfg.launchedNtc(this));
+        ap.put("ovErr", lastOverlayErr); ap.put("ovOn", tickerView != null); ap.put("fg", MainActivity.fg);
         pb.put("apk", ap);
         OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
@@ -124,35 +150,45 @@ public class WatchService extends Service {
         // 원격 명령(앱 켜기 등): 처음엔 현재 번호만 기억하고(옛 명령은 무시), 이후 새 명령만 처리
         long lastNow = o.optLong("last", 0);
         if (lastCmd == Long.MIN_VALUE) { lastCmd = Cfg.lastCmd(this); if (lastCmd < 0) { lastCmd = lastNow; Cfg.setLastCmd(this, lastCmd); } }   // 꺼져 있던 동안(2분 이내) 온 명령도 처리
+        if (lastNow > 0 && lastNow < lastCmd) { lastCmd = 0; Cfg.setLastCmd(this, 0); }   // 서버 재시작으로 번호가 초기화된 경우 복구
         {
             org.json.JSONArray cmds = o.optJSONArray("cmds");
             if (cmds != null) for (int i = 0; i < cmds.length(); i++) {
                 JSONObject cm = cmds.optJSONObject(i); if (cm == null) continue;
                 long cid = cm.optLong("id"); if (cid <= lastCmd) continue;
-                if ("launch".equals(cm.optString("cmd"))) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
+                String cmdName = cm.optString("cmd");
+                if ("launch".equals(cmdName)) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
+                else if ("banner".equals(cmdName)) {
+                    JSONObject ar = cm.optJSONObject("args");
+                    String bt = ar == null ? "" : ar.optString("text", "").trim();
+                    if (!bt.isEmpty()) showTopTickerOverlay(bt, 120, "banner");
+                    else if ("banner".equals(tickerKind)) ui.post(this::hideTopTicker);
+                }
             }
             if (lastNow > lastCmd) { lastCmd = lastNow; Cfg.setLastCmd(this, lastCmd); }
         }
         JSONObject ann = o.optJSONObject("ann"), ntc = o.optJSONObject("ntc"), ca = o.optJSONObject("ca");
         if (ann != null) {
             long id = ann.optLong("id");
-            if (id > Cfg.launched(this)) {
+            if (id != 0 && id != Cfg.launched(this)) {
                 Cfg.setLaunched(this, id);
                 String tx = ann.optString("text");
-                showTopTickerOverlay(tx, Math.max(120, ann.optInt("secs", 120)));
+                showTopTickerOverlay(tx, Math.max(120, ann.optInt("secs", 120)), "ann");
                 wakeAndShow("📢 안내 방송", tx, ann.optBoolean("sound", true) ? "안내 방송입니다. " + tx : null);
             }
         }
         if (ntc != null) {
             long id = ntc.optLong("id");
-            if (id > Cfg.launchedNtc(this)) {
+            if (id != 0 && id != Cfg.launchedNtc(this)) {
                 Cfg.setLaunchedNtc(this, id);
                 String tx = ntc.optString("text");
                 int secs = Math.max(20, ntc.optInt("secs", 120));
-                showTopTickerOverlay(tx, secs);
+                showTopTickerOverlay(tx, secs, "ntc");
                 playChime();
                 notifyOnly("🔔 알림 방송", tx, ntc.optBoolean("tts", true) ? tx : null);
             }
+        } else if ("ntc".equals(tickerKind)) {
+            ui.post(this::hideTopTicker);
         }
         if (ca != null) {
             String sig = ca.optString("sig", "");
@@ -164,7 +200,7 @@ public class WatchService extends Service {
                 String tx = ca.optString("text", "");
                 String sp = ca.optString("speech", tx);
                 int secs = Math.max(60, ca.optInt("secs", 120));
-                showTopTickerOverlay(tx, secs);
+                showTopTickerOverlay(tx, secs, "ca");
                 if (sound) playChime();
                 if ("call".equals(kind) || urgent) {
                     wakeAndShow("call".equals(kind) ? "📣 학생 호출" : "🚨 긴급 공지", tx, sound ? sp : null);
@@ -177,13 +213,16 @@ public class WatchService extends Service {
 
     private void playChime() {
         try {
-            ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95);
+            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 95);
             tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 320);
+            ui.postDelayed(() -> { try { tg.release(); } catch (Exception e) { } }, 450);
         } catch (Exception e) { }
     }
 
     // ---- 다른 앱(PPT·유튜브 등) 화면을 가리지 않고 화면 맨 위에만 2분 동안 오른쪽으로 흐르는 OS 오버레이 띠 ----
     private void hideTopTicker() {
+        tickerKind = "";
+        tickerForceShow = false;
         if (tickerHideRun != null) { ui.removeCallbacks(tickerHideRun); tickerHideRun = null; }
         if (tickerView != null) {
             try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(tickerView); } catch (Exception e) { }
@@ -191,16 +230,24 @@ public class WatchService extends Service {
         }
     }
 
-    private void showTopTickerOverlay(final String text, final int secs) {
+    private void showTopTickerOverlay(final String text, final int secs, final String kind) {
+        showTopTickerOverlay(text, secs, kind, false);
+    }
+
+    private void showTopTickerOverlay(final String text, final int secs, final String kind, final boolean forceShow) {
         if (text == null || text.isEmpty()) return;
         ui.post(() -> {
             hideTopTicker();
-            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(WatchService.this)) return;
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(WatchService.this)) {
+                lastOverlayErr = "PermissionDenied: 다른 앱 위에 표시 권한 없음";
+                return;
+            }
             try {
                 final WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
                 DisplayMetrics dm = getResources().getDisplayMetrics();
                 final int barH = Math.max(56, Math.round(dm.heightPixels * 0.082f));
-                TickerBarView v = new TickerBarView(WatchService.this, text, barH, secs * 1000L);
+                TickerBarView v = new TickerBarView(WatchService.this, text, barH, secs * 1000L, kind, forceShow);
+                v.setVisibility((MainActivity.fg && !forceShow) ? View.GONE : View.VISIBLE);
                 int type = Build.VERSION.SDK_INT >= 26
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE;
@@ -212,45 +259,72 @@ public class WatchService extends Service {
                         | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
                     PixelFormat.TRANSLUCENT
                 );
+                if (Build.VERSION.SDK_INT >= 28) {
+                    lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                }
                 lp.gravity = Gravity.TOP | Gravity.FILL_HORIZONTAL;
                 lp.x = 0; lp.y = 0;
                 wm.addView(v, lp);
+                lastOverlayErr = "";
+                tickerKind = kind;
+                tickerForceShow = forceShow;
                 tickerView = v;
                 tickerHideRun = this::hideTopTicker;
                 ui.postDelayed(tickerHideRun, secs * 1000L);
-            } catch (Exception e) { /* 오버레이 제한 기기는 알림/TTS로 동작 */ }
+            } catch (Exception e) {
+                lastOverlayErr = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
+            }
         });
     }
 
     private final class TickerBarView extends View {
         private final String unit;
+        private final String badgeLabel;
+        private final boolean forceShow;
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint topHiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint progPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint badgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint badgeTxtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint closeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint closeTxtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int barH;
+        private final long durationMs;
         private final long endRealtime;
         private float unitW = 400f;
+        private float badgeW = 120f;
         private float offset = 0f;
         private long lastMs = 0L;
 
-        TickerBarView(Context ctx, String rawText, int h, long durationMs) {
+        TickerBarView(Context ctx, String rawText, int h, long durationMs, String kind, boolean forceShow) {
             super(ctx);
             this.barH = h;
-            this.endRealtime = SystemClock.elapsedRealtime() + durationMs;
-            this.unit = "🔔 " + rawText.replace('\n', ' ') + "     ●     ";
-            bgPaint.setShader(new LinearGradient(0, 0, 0, h, 0xFFFFE066, 0xFFFFC83D, Shader.TileMode.CLAMP));
-            borderPaint.setColor(0xFFE0A100);
+            this.durationMs = Math.max(1000L, durationMs);
+            this.endRealtime = SystemClock.elapsedRealtime() + this.durationMs;
+            this.forceShow = forceShow;
+            this.badgeLabel = "ann".equals(kind) ? "🚨 긴급" : "ca".equals(kind) ? "📌 공지" : "test".equals(kind) ? "🧪 테스트" : "🔔 알림";
+            this.unit = rawText.replace('\n', ' ') + "     ●     ";
+            bgPaint.setShader(new LinearGradient(0, 0, 0, h, 0xFFFFE570, 0xFFF4B62A, Shader.TileMode.CLAMP));
+            topHiPaint.setColor(0x66FFFFFF);
+            trackPaint.setColor(0x332B1F00);
+            progPaint.setColor(0xFF7A4E00);
+            badgeBgPaint.setColor(0xFF2B1F00);
+            badgeTxtPaint.setColor(0xFFFFE570);
+            badgeTxtPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+            badgeTxtPaint.setTextSize(h * 0.34f);
+            badgeTxtPaint.setTextAlign(Paint.Align.CENTER);
             textPaint.setColor(0xFF2B1F00);
             textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            textPaint.setTextSize(h * 0.50f);
-            closeBgPaint.setColor(0x33000000);
+            textPaint.setTextSize(h * 0.48f);
+            closeBgPaint.setColor(0x28000000);
             closeTxtPaint.setColor(0xFF2B1F00);
             closeTxtPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            closeTxtPaint.setTextSize(h * 0.36f);
+            closeTxtPaint.setTextSize(h * 0.35f);
             closeTxtPaint.setTextAlign(Paint.Align.CENTER);
             unitW = Math.max(240f, textPaint.measureText(this.unit));
+            badgeW = Math.max(h * 1.8f, badgeTxtPaint.measureText(this.badgeLabel) + h * 0.6f);
             offset = -unitW;
         }
 
@@ -264,31 +338,52 @@ public class WatchService extends Service {
             offset += speed * dt;
             if (offset >= 0f) offset -= unitW;
 
-            // 2-6 앱이 맨 앞에 켜져 있을 때는 웹 내부 상단 띠(.ks-ntc)가 보이므로 중복 표시를 피해 투명 처리, 다른 앱(PPT·유튜브)으로 나가면 즉시 표시
-            if (!MainActivity.fg) {
+            if (forceShow || !MainActivity.fg) {
+                float progH = Math.max(4f, h * 0.065f);
+                float bodyH = h - progH;
                 c.drawRect(0, 0, w, h, bgPaint);
-                float borderH = Math.max(3f, h * 0.06f);
-                c.drawRect(0, h - borderH, w, h, borderPaint);
+                c.drawRect(0, 0, w, Math.max(2f, h * 0.03f), topHiPaint);
+                c.drawRect(0, bodyH, w, h, trackPaint);
+                float frac = Math.max(0f, Math.min(1f, (float) (endRealtime - now) / (float) durationMs));
+                c.drawRect(0, bodyH, w * frac, h, progPaint);
+
+                float padX = h * 0.22f;
+                float btnW = h * 1.05f;
+                float badgeLeft = padX;
+                float badgeRight = badgeLeft + badgeW;
+
+                // 배지와 닫기 버튼 사이 영역으로 텍스트 클리핑
+                c.save();
+                c.clipRect(badgeRight + padX * 0.5f, 0, w - btnW, bodyH);
                 Paint.FontMetrics fm = textPaint.getFontMetrics();
-                float baseY = (h - borderH) / 2f - (fm.ascent + fm.descent) / 2f;
-                for (float x = offset; x < w + unitW; x += unitW) {
+                float baseY = bodyH / 2f - (fm.ascent + fm.descent) / 2f;
+                for (float x = badgeRight + offset; x < w - btnW + unitW; x += unitW) {
                     c.drawText(unit, x, baseY, textPaint);
                 }
-                // 오른쪽 끝 닫기(✕) 버튼 영역
-                float btnW = h * 1.15f;
-                c.drawRect(w - btnW, 0, w, h - borderH, closeBgPaint);
+                c.restore();
+
+                // 왼쪽 상태 배지
+                float bTop = bodyH * 0.16f, bBot = bodyH * 0.84f, r = (bBot - bTop) / 2f;
+                c.drawRoundRect(badgeLeft, bTop, badgeRight, bBot, r, r, badgeBgPaint);
+                Paint.FontMetrics bfm = badgeTxtPaint.getFontMetrics();
+                float bY = bodyH / 2f - (bfm.ascent + bfm.descent) / 2f;
+                c.drawText(badgeLabel, (badgeLeft + badgeRight) / 2f, bY, badgeTxtPaint);
+
+                // 오른쪽 끝 원형 닫기(✕) 버튼
+                float cx = w - btnW / 2f, cy = bodyH / 2f, cr = bodyH * 0.34f;
+                c.drawCircle(cx, cy, cr, closeBgPaint);
                 Paint.FontMetrics cfm = closeTxtPaint.getFontMetrics();
-                float cY = (h - borderH) / 2f - (cfm.ascent + cfm.descent) / 2f;
-                c.drawText("✕", w - btnW / 2f, cY, closeTxtPaint);
+                float cY = cy - (cfm.ascent + cfm.descent) / 2f;
+                c.drawText("✕", cx, cY, closeTxtPaint);
             }
             postInvalidateOnAnimation();
         }
 
         @Override public boolean onTouchEvent(MotionEvent ev) {
-            if (ev.getAction() == MotionEvent.ACTION_UP && !MainActivity.fg) {
-                if (ev.getX() >= getWidth() - barH * 1.25f) {
+            if (ev.getAction() == MotionEvent.ACTION_UP && (forceShow || !MainActivity.fg)) {
+                if (ev.getX() >= getWidth() - barH * 1.15f) {
                     hideTopTicker();
-                } else {
+                } else if (!forceShow) {
                     Intent i = new Intent(getContext(), MainActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     try { getContext().startActivity(i); } catch (Exception e) { }

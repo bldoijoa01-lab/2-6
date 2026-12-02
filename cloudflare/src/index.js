@@ -303,7 +303,7 @@ export class Board {
       if (b.op === 'kcmd') {
         if (!ctl) return out({ error: 'forbidden' }, 403);
         const cmd = String(b.cmd || '').slice(0, 20); if (!/^[a-z]+$/.test(cmd)) return out({ error: 'bad' }, 400);
-        k.id++; const ar = b.args && typeof b.args === 'object' ? b.args : {};
+        k.id = Math.max(Date.now(), (k.id || 0) + 1); const ar = b.args && typeof b.args === 'object' ? b.args : {};
         if (cmd === 'announce') {   // 긴급 방송: 칠판이 꺼져 있다 켜져도 놓치지 않게 따로 보관(기본 30분)해 두고 칠판이 켜지면 받아 감
           const text = String(ar.text || '').trim().slice(0, 300); if (!text) return out({ error: 'bad' }, 400);
           const secs = Math.max(0, Math.min(600, parseInt(ar.secs, 10) || 0)), ttl = Math.max(1, Math.min(180, parseInt(ar.ttl, 10) || 30));
@@ -327,7 +327,7 @@ export class Board {
       }
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
-        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
+        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, annSeen: Number(b.apk.annSeen) || 0, ntcSeen: Number(b.apk.ntcSeen) || 0, ovErr: typeof b.apk.ovErr === 'string' ? b.apk.ovErr.slice(0, 120) : '', ovOn: !!b.apk.ovOn, fg: !!b.apk.fg, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
         if (b.apk && typeof b.apk === 'object' && (b.apk.annSeen || b.apk.ntcSeen)) {   // 다른 앱이 떠 있어 칠판 웹 화면이 멈춰 있어도, 앱이 방송을 띄웠으면 '표시됨'으로 기록
           if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
           let hc2 = false; this.hist.forEach((h) => { if (!h.seenAt && ((h.type === 'ann' && Number(b.apk.annSeen) >= h.id) || (h.type === 'ntc' && Number(b.apk.ntcSeen) >= h.id))) { h.seenAt = Date.now(); hc2 = true; } });
