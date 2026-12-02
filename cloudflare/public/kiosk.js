@@ -1582,6 +1582,12 @@
     function annPhoto(id, cls) {   // 사진 공지: 로그인 정보가 필요해서 내려받아 보여 줌
       var im = el('img', cls || 'ks-ann-img'); fetch('/api/annimg?id=' + encodeURIComponent(id), { headers: { authorization: 'Bearer ' + tok() } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) im.src = URL.createObjectURL(b); else im.remove(); }).catch(function () { im.remove(); }); return im;
     }
+    function postPhoto(u, cls) {   // 게시 공지 첨부 사진: 우리 반 공지는 사진 자체, 선생님 서버 공지는 우리 서버 경유(로그인 필요)
+      var im = el('img', cls || 'ks-full-img'); im.alt = '공지 첨부 사진';
+      if (String(u).indexOf('/api/') === 0) fetch(u, { headers: { authorization: 'Bearer ' + tok() } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) im.src = URL.createObjectURL(b); else im.remove(); }).catch(function () { im.remove(); }); else im.src = u;
+      im.addEventListener('click', function () { var ov = el('div', 'ks-modal ks-fulltx'), big = el('img', 'ks-full-img'); big.style.maxHeight = '92vh'; big.style.maxWidth = '94vw'; ov.appendChild(big); ov.addEventListener('click', function () { ov.remove(); }); root.appendChild(ov); big.src = im.src; });
+      return im;
+    }
     function annShow(a) {
       annClose(0); annSeen = a.id; store('ks_ann', String(a.id)); annEl = el('div', 'ks-ann'); var bx = el('div', 'ks-ann-b');
       bx.appendChild(el('div', 'ks-ann-h', '📢 안내 방송')); bx.appendChild(el('div', 'ks-ann-t', a.text)); if (a.img) bx.appendChild(annPhoto(a.img)); var meta = el('div', 'ks-ann-m', (a.by ? a.by + ' · ' : '') + hm(a.at)); bx.appendChild(meta);
@@ -1632,7 +1638,7 @@
         var items = [], ca = res[1] || {}, now = Date.now();
         (res[0].list || []).forEach(function (h) { items.push({ key: 'h' + h.id + h.type, cat: 'bc', at: h.at, icon: h.type === 'ann' ? '🚨' : '🔔', kind: h.type === 'ann' ? '긴급 방송' : '알림 방송', title: h.text, body: '', img: h.img || '', by: h.by, st: h.seenAt ? '칠판 표시됨 ✓' : '칠판 미확인' }); });
         [].concat(ca.calls || [], ca.extCalls || []).forEach(function (c) { var tx = String(c.body || '').replace(/\s*\n\s*/g, ' '); items.push({ key: 'c' + c.id, cat: 'call', at: c.created, icon: '📣', kind: '학생 호출' + (c.ext ? ' (외부)' : ''), title: tx, body: '', by: c.teacher_name || '', st: c.cancelled ? '취소됨' : c.acked ? '확인 완료 ✓' : '확인 전', live: !c.cancelled && !c.acked }); });
-        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '' }); });
+        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '', photo: p.photo_url || '' }); });
         items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); }); cb(items.slice(0, 60), ca.ext || { connected: false }, (ca.extPosts || []).length);
       });
     }
@@ -1658,6 +1664,7 @@
           }
         }
         if (it.img) right.appendChild(annPhoto(it.img, 'ks-full-img'));
+        if (it.photo) right.appendChild(postPhoto(it.photo, 'ks-full-img'));
       }
       function paintList() {
         clear(listEl); var shown = items.filter(function (x) { return filt === 'all' || x.cat === filt; });
@@ -1666,7 +1673,7 @@
           var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : ''));
           var hd = el('b');
           if (it.live) hd.appendChild(el('span', 'ks-live-dot'));
-          hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind));
+          hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind + (it.photo || it.img ? ' 📷' : '')));
           r.appendChild(hd); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
           r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; paintList(); detail(); }); listEl.appendChild(r);
         });
