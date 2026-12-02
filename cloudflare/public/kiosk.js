@@ -79,7 +79,7 @@
     hl.appendChild(el('div', 'ks-hdiv'));
     hl.appendChild(hmeta);
     var hr = el('div', 'ks-hr'), prow = el('div', 'ks-prow');
-    var logBtnEl = el('button', 'ks-period ks-logbtn', '🔔 알림 기록'); logBtnEl.type = 'button'; logBtnEl.addEventListener('click', function () { openAlertLog(); });
+    var logBtnEl = el('button', 'ks-period ks-logbtn', '🔔 알림 기록'); logBtnEl.type = 'button'; logBtnEl.addEventListener('click', function () { setMode('alert'); });
     var updBtnEl = el('button', 'ks-period ks-updbtn'); updBtnEl.type = 'button'; updBtnEl.style.display = 'none';   // 앱 새 버전이 있으면 헤더에 '앱 업데이트' 표시
     (function () {
       var inWv = /; wv\)/.test(navigator.userAgent), bridge = !!window.AndroidApp;
@@ -1477,6 +1477,7 @@
       ['clean', 'clean', '청소'],
       ['jongrye', 'announce', '조회/종례'],
       ['study', 'study', '자습'],
+      ['alert', 'announce', '알림'],
       ['dday', 'clock', '디데이'],
       ['cheer', 'notice', '응원'],
       ['seat', 'seat', '자리'],
@@ -1554,7 +1555,7 @@
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
       if (m === 'today') { todayEl = null; paintToday(); sumBox = el('div', 'ks-sumbn'); main.appendChild(sumBox); paintSum(); main.appendChild(todayEl); lastIdx = -2; tick(); }
       else if (m === 'clean') { paintClean(); tick(); } else if (m === 'jongrye') { paintJongrye(); tick(); } else if (m === 'study') { paintStudy(); tick(); } else if (m === 'seat') paintSeat();
-      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer();
+      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer(); else if (m === 'alert') paintAlerts();
     }
 
     // ---------- 원격 제어 (관리자·교사 폰 → 전자칠판) ----------
@@ -1593,6 +1594,45 @@
     function ntcSync(n) { if (!n) { if (ntcEl && !ntcCa) ntcClose(ntcSeen); return; }   // 교실 알림 띠(ca-)는 서버 방송이 없어도 2분간 유지
       if (n.id !== ntcSeen) ntcShow(n); }
     // ---- 알림 기록: 최근 방송(긴급·알림)과 교실 알림(학생 호출·게시 공지)을 시간순으로 한 곳에서 봄 ----
+    // ---------- 🔔 알림 탭: 방송·학생 호출·게시 공지를 한 곳에서 (왼쪽 목록 → 오른쪽 상세) ----------
+    function fetchAlertItems(cb) {
+      var hdr = { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' };
+      Promise.all([
+        fetch('/api/kiosk/hist', { method: 'POST', headers: hdr, body: '{}', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { list: [] }; }).catch(function () { return { list: [] }; }),
+        fetch('/api/ca/state', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      ]).then(function (res) {
+        var items = [], ca = res[1] || {}, now = Date.now();
+        (res[0].list || []).forEach(function (h) { items.push({ key: 'h' + h.id + h.type, cat: 'bc', at: h.at, icon: h.type === 'ann' ? '🚨' : '🔔', kind: h.type === 'ann' ? '긴급 방송' : '알림 방송', title: h.text, body: '', by: h.by, st: h.seenAt ? '칠판 표시됨 ✓' : '칠판 미확인' }); });
+        [].concat(ca.calls || [], ca.extCalls || []).forEach(function (c) { var tx = String(c.body || '').replace(/\s*\n\s*/g, ' '); items.push({ key: 'c' + c.id, cat: 'call', at: c.created, icon: '📣', kind: '학생 호출' + (c.ext ? ' (외부)' : ''), title: tx, body: '', by: c.teacher_name || '', st: c.cancelled ? '취소됨' : c.acked ? '확인 완료 ✓' : '확인 전', live: !c.cancelled && !c.acked }); });
+        [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '' }); });
+        items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); }); cb(items.slice(0, 60));
+      });
+    }
+    function paintAlerts() {
+      var box = el('div', 'ks-al'), left = el('div', 'ks-all'), right = el('div', 'ks-alr'), chips = el('div', 'ks-alc'), listEl = el('div', 'ks-alist'), items = [], filt = 'all', sel = '';
+      left.appendChild(chips); left.appendChild(listEl); box.appendChild(left); box.appendChild(right); main.appendChild(box);
+      function stamp(at) { var d = new Date((at || 0) + 9 * 3600e3); return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+      function detail() {
+        clear(right); var it = items.filter(function (x) { return x.key === sel; })[0];
+        if (!it) { right.appendChild(el('div', 'ks-empty', '왼쪽에서 알림을 누르면 자세히 볼 수 있어요')); return; }
+        right.appendChild(el('div', 'ks-ald-k', it.icon + ' ' + it.kind + (it.live ? '  · 지금 게시 중' : '')));
+        right.appendChild(el('div', 'ks-ald-t', it.title)); if (it.body) right.appendChild(el('div', 'ks-ald-b', it.body));
+        right.appendChild(el('div', 'ks-ald-m', stamp(it.at) + (it.by ? ' · ' + it.by : '') + (it.st ? ' · ' + it.st : '')));
+        if (it.link) right.appendChild(el('div', 'ks-ald-m', '🔗 ' + it.link));
+      }
+      function paintList() {
+        clear(listEl); var shown = items.filter(function (x) { return filt === 'all' || x.cat === filt; });
+        if (!shown.length) listEl.appendChild(el('div', 'ks-note', '아직 받은 알림이 없어요'));
+        shown.forEach(function (it) {
+          var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : '')); r.appendChild(el('b', null, it.icon + ' ' + it.kind)); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
+          r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; paintList(); detail(); }); listEl.appendChild(r);
+        });
+      }
+      function paintChips() { clear(chips); [['all', '전체'], ['post', '📌 게시 공지'], ['call', '📣 호출'], ['bc', '📢 방송']].forEach(function (c) { var b = el('button', 'ks-chip' + (filt === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.addEventListener('click', function () { filt = c[0]; paintChips(); paintList(); }); chips.appendChild(b); }); }
+      function refresh() { fetchAlertItems(function (it) { items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintList(); detail(); }); }
+      paintChips(); listEl.appendChild(el('div', 'ks-note', '불러오는 중…')); detail(); refresh();
+      var iv = setInterval(refresh, 10000); cleanups.push(function () { clearInterval(iv); });
+    }
     function openAlertLog() {
       var ov = el('div', 'ks-modal'), card = el('div', 'ks-mcard ks-logm'); card.appendChild(el('h2', null, '🔔 알림 기록')); var body = el('div', 'ks-logl'); body.appendChild(el('div', 'ks-note', '불러오는 중…')); card.appendChild(body);
       var close = el('button', 'ks-btn', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
