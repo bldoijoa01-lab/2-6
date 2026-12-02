@@ -299,7 +299,7 @@ export class Board {
     if (b.op === 'kcmd' || b.op === 'kpoll' || b.op === 'kstate') {
       if (!this.k) this.k = { id: 0, q: [], st: null, ts: 0 };
       const k = this.k, ctl = !!(me.admin || me.role === 'teacher' || (me.role === 'board' && b.cmd === 'jongryesync'));
-      const logHist = async (type, id, text, by) => { if (!this.hist) this.hist = (await this.state.storage.get('khist')) || []; this.hist.push({ id, type, text, by, at: Date.now(), seenAt: 0 }); if (this.hist.length > 80) this.hist.splice(0, this.hist.length - 80); await this.state.storage.put('khist', this.hist); };
+      const logHist = async (type, id, text, by, img) => { if (!this.hist) this.hist = (await this.state.storage.get('khist')) || []; this.hist.push({ id, type, text, by, at: Date.now(), seenAt: 0, ...(img ? { img } : {}) }); if (this.hist.length > 80) this.hist.splice(0, this.hist.length - 80); await this.state.storage.put('khist', this.hist); };
       if (b.op === 'kcmd') {
         if (!ctl) return out({ error: 'forbidden' }, 403);
         const cmd = String(b.cmd || '').slice(0, 20); if (!/^[a-z]+$/.test(cmd)) return out({ error: 'bad' }, 400);
@@ -307,16 +307,18 @@ export class Board {
         if (cmd === 'announce') {   // 긴급 방송: 칠판이 꺼져 있다 켜져도 놓치지 않게 따로 보관(기본 30분)해 두고 칠판이 켜지면 받아 감
           const text = String(ar.text || '').trim().slice(0, 300); if (!text) return out({ error: 'bad' }, 400);
           const secs = Math.max(0, Math.min(600, parseInt(ar.secs, 10) || 0)), ttl = Math.max(1, Math.min(180, parseInt(ar.ttl, 10) || 30));
-          k.ann = { id: k.id, text, secs, sound: ar.sound !== false, by: me.name, at: Date.now(), exp: Date.now() + ttl * 60000 };
-          await logHist('ann', k.id, text, me.name);
+          const img = /^[a-z0-9]{6,24}$/.test(String(ar.img || '')) ? String(ar.img) : '';
+          k.ann = { id: k.id, text, secs, sound: ar.sound !== false, by: me.name, at: Date.now(), exp: Date.now() + ttl * 60000, ...(img ? { img } : {}) };
+          await logHist('ann', k.id, text, me.name, img);
           return out({ ok: true, id: k.id });
         }
         if (cmd === 'annclear') { k.ann = null; k.annClearAt = Date.now(); return out({ ok: true }); }
         if (cmd === 'notice') {   // 알림 방송: 위쪽 노란 띠로 흐르는 글 + 한 번 읽어 주기(기본 2분). 긴급 방송과 따로 보관
           const text = String(ar.text || '').trim().slice(0, 300); if (!text) return out({ error: 'bad' }, 400);
           const secs = Math.max(20, Math.min(600, parseInt(ar.secs, 10) || 120));
-          k.ntc = { id: k.id, text, secs, tts: ar.tts !== false, by: me.name, at: Date.now(), exp: Date.now() + Math.max(secs, 1800) * 1000 };
-          await logHist('ntc', k.id, text, me.name);
+          const img = /^[a-z0-9]{6,24}$/.test(String(ar.img || '')) ? String(ar.img) : '';
+          k.ntc = { id: k.id, text, secs, tts: ar.tts !== false, by: me.name, at: Date.now(), exp: Date.now() + Math.max(secs, 1800) * 1000, ...(img ? { img } : {}) };
+          await logHist('ntc', k.id, text, me.name, img);
           return out({ ok: true, id: k.id });
         }
         if (cmd === 'ntcclear') { k.ntc = null; return out({ ok: true }); }
@@ -884,6 +886,25 @@ export default {
         await env.CLASS_KV.put('cheer', JSON.stringify(list));
       }
       return json({ ok: true, list: list.map((x) => ({ id: x.id, text: x.text, from: x.from, at: x.at, hue: x.hue, teacher: !!x.teacher, mine: x.n === me0.n })), me: me0.name });
+    }
+    if (url.pathname === '/api/annimg' && (request.method === 'GET' || request.method === 'POST')) {   // 📷 사진 공지: 교사·관리자가 올린 사진(작게 줄인 JPEG)을 3일간 보관, 로그인한 사람(칠판 포함)이 볼 수 있음
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      if (request.method === 'GET') {
+        const id = url.searchParams.get('id') || ''; if (!/^[a-z0-9]{6,24}$/.test(id)) return json({ error: 'bad' }, 400);
+        const v = await env.CLASS_KV.get('annimg:' + id); if (!v) return json({ error: 'not_found' }, 404);
+        const bin = Uint8Array.from(atob(v), (c) => c.charCodeAt(0));
+        return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+      }
+      if (!(me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
+      const b = await request.json().catch(() => ({})), m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(b.data || ''));
+      if (!m || m[1].length > 900000) return json({ error: 'bad' }, 400);
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await env.CLASS_KV.put('annimg:' + id, m[1], { expirationTtl: 3 * 86400 });
+      return json({ ok: true, id });
     }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
