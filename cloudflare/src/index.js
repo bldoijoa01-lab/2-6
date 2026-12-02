@@ -326,6 +326,11 @@ export class Board {
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
         if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
+        if (b.apk && typeof b.apk === 'object' && (b.apk.annSeen || b.apk.ntcSeen)) {   // 다른 앱이 떠 있어 칠판 웹 화면이 멈춰 있어도, 앱이 방송을 띄웠으면 '표시됨'으로 기록
+          if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
+          let hc2 = false; this.hist.forEach((h) => { if (!h.seenAt && ((h.type === 'ann' && Number(b.apk.annSeen) >= h.id) || (h.type === 'ntc' && Number(b.apk.ntcSeen) >= h.id))) { h.seenAt = Date.now(); hc2 = true; } });
+          if (hc2) await this.state.storage.put('khist', this.hist);
+        }
         if (b.state && typeof b.state === 'object') {
           k.st = b.state; k.ts = Date.now();
           if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];

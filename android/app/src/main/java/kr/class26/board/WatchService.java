@@ -114,6 +114,7 @@ public class WatchService extends Service {
         c.setRequestProperty("authorization", "Bearer " + tok); c.setRequestProperty("content-type", "application/json");
         JSONObject pb = new JSONObject(); pb.put("since", lastCmd == Long.MIN_VALUE ? Math.max(-1, Cfg.lastCmd(this)) : lastCmd);
         JSONObject ap = new JSONObject(); ap.put("ov", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)); ap.put("fsi", fsiOk()); try { ap.put("v", getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { }
+        ap.put("annSeen", Cfg.launched(this)); ap.put("ntcSeen", Cfg.launchedNtc(this));
         pb.put("apk", ap);
         OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
