@@ -81,6 +81,7 @@ public class WatchService extends Service {
     private void loop() {
         while (run) {
             try { check(); } catch (Exception e) { /* 네트워크가 잠깐 끊겨도 계속 */ }
+            AutoUpdate.maybe(this);   // 수업 시간이 아닐 때 새 버전이 있으면 스스로 업데이트
             try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
         }
     }
