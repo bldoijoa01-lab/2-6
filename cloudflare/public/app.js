@@ -2809,7 +2809,7 @@
     }
     function refresh() {
       if (!document.body.contains(box)) { clearInterval(iv); return; }
-      kapi('state').then(function (j) { if (j.error) { status.textContent = '권한이 없어요'; return; } apkSt.textContent = !j.apk ? '📱 칠판 앱(APK): 연결 안 됨 (앱이 꺼졌거나 옛 버전이에요)' : '📱 칠판 앱(APK) 연결됨 · 다른 앱 위에 띄우기 ' + (j.apk.ov ? '✅' : '❌ (칠판에서 설정 필요 → 다른 앱이 떠 있을 땐 "앱 켜기"가 알림으로만 와요)') + (j.apk.fsi ? '' : ' · 전체화면 알림 ❌');
+      kapi('state').then(function (j) { if (j.error) { status.textContent = '권한이 없어요'; return; } apkSt.textContent = !j.apk ? '📱 칠판 앱(APK): 연결 안 됨 (앱이 꺼졌거나 옛 버전이에요)' : '📱 칠판 앱(APK) 연결됨 · 다른 앱 위에 띄우기 ' + (j.apk.ov ? '✅' : '❌ (칠판에서 설정 필요 → 다른 앱이 떠 있을 땐 "앱 켜기"가 알림으로만 와요)') + (j.apk.fsi ? '' : ' · 전체화면 알림 ❌') + (j.apk.ovErr ? ' · ⚠ 오버레이 오류: ' + j.apk.ovErr : '');
       annSt.textContent = j.ann ? ((j.state && j.state.annSeen === j.ann.id) ? '📢 최근 방송: 칠판에 표시됨 ✓ — ' : '📢 최근 방송: 아직 칠판이 받지 못했어요 (꺼져 있으면 켜질 때 표시돼요) — ') + j.ann.text.slice(0, 40) : ''; status.textContent = j.online ? '🟢 전자칠판 연결됨' : '🔴 전자칠판이 꺼져 있거나 연결이 없어요 (전자칠판 계정으로 로그인된 화면이 켜져 있어야 해요)'; status.classList.toggle('off', !j.online); paintLive(j.online ? j.state : null); if (j.online && j.state && j.state.clean) { done = {}; Object.keys(j.state.clean).forEach(function (n) { if (j.state.clean[n]) done[n] = 1; }); paintClean(); } }).catch(function () {});
     }
     var iv = setInterval(refresh, 3500); refresh(); loadClean(); loadOut();

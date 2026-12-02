@@ -70,8 +70,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (web != null) web.evaluateJavascript("try{window.dispatchEvent(new Event('focus'))}catch(e){}", null); }
-    @Override protected void onResume() { super.onResume(); fg = true; immersive(); askPermissions(); }
-    @Override protected void onPause() { fg = false; super.onPause(); }
+    @Override protected void onResume() { super.onResume(); fg = true; WatchService.onForegroundChanged(true); immersive(); askPermissions(); }
+    @Override protected void onPause() { fg = false; WatchService.onForegroundChanged(false); super.onPause(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
     private void immersive() { getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); }
