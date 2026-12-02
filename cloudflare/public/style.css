@@ -1756,3 +1756,10 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-rt-x{border:0; background:rgba(255,255,255,.16); color:#fff; width:2em; height:2em; border-radius:50%; font-weight:900; cursor:pointer}
 .rc-warn{display:flex; align-items:center; justify-content:space-between; gap:.6em; flex-wrap:wrap; padding:.65em .9em; border-radius:12px; background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.45); color:#dc2626; font-weight:800; margin:.4em 0}
 .rc-danger{background:#dc2626 !important; color:#fff !important; border-color:#dc2626 !important}
+.sw-dock{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:8px; padding:6px; border-radius:999px; background:rgba(15,19,30,.92); border:1px solid rgba(255,255,255,.14); box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.sw-dock[hidden]{display:none}
+.sw-dbtn{border:0; border-radius:999px; padding:10px 20px; background:rgba(255,255,255,.08); color:#F8FAFC; font:inherit; font-size:15px; font-weight:800; cursor:pointer; transition:background .15s, transform .12s}
+.sw-dbtn:active{transform:scale(.96)}
+.sw-dbtn.on{background:#4F46E5; color:#fff}
+.sw-dbtn.skip{background:rgba(251,113,133,.18); color:#FDA4AF}
+.sw-dbtn.skip:hover{background:rgba(251,113,133,.3)}
