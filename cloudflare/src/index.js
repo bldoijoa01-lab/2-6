@@ -920,8 +920,8 @@ export default {
         if (b.op === 'reset') { if (!(me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403); list = []; await env.CLASS_KV.put('rank:' + rk, '[]'); return json({ ok: true, list }); }
         const acc = rk === 'seq' || rk === 'brick' ? Math.round(Number(b.acc)) : Math.round(Number(b.acc) * 10) / 10, name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 10);
         if (!name || !(acc > 0 && acc <= rkMax)) return json({ error: 'bad' }, 400);
-        if (list.length >= 5 && acc <= list[4].acc) return json({ error: 'not_record', list }, 409);   // 5등 안에 드는 기록만 기록
-        list.unshift({ name, acc, at: Date.now() }); list.sort((a, b) => b.acc - a.acc || b.at - a.at); list = list.slice(0, 5);
+        if (list.length >= 20 && acc <= list[19].acc) return json({ error: 'not_record', list }, 409);   // 20등 안에 드는 기록까지 보관(5등에서 밀려도 아래 순위로 계속 보임)
+        list.unshift({ name, acc, at: Date.now() }); list.sort((a, b) => b.acc - a.acc || b.at - a.at); list = list.slice(0, 20);
         await env.CLASS_KV.put('rank:' + rk, JSON.stringify(list));
         return json({ ok: true, list });
       }

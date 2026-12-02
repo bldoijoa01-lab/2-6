@@ -220,12 +220,12 @@
       clear2(rankEl);
       if (!rank.length) { rankEl.appendChild(el('div', 'cg-rt', '🏆 랭킹')); rankEl.appendChild(el('div', 'cg-rn', '첫 기록의 주인공이 되어 보세요!')); return; }
       var top1 = el('div', 'cg-top1'); top1.appendChild(el('div', 'cg-t1l', '👑 1등')); top1.appendChild(el('b', 'cg-t1n', rank[0].name)); top1.appendChild(el('div', 'cg-t1a', rank[0].acc.toFixed(1) + '%')); rankEl.appendChild(top1);   // 1등은 오른쪽 위에 크게
-      rank.slice(1, 5).forEach(function (r, i) { var row = el('div', 'cg-rr'); row.appendChild(el('span', 'cg-rk', String(i + 2))); row.appendChild(el('b', null, r.name)); row.appendChild(el('span', 'cg-ra', r.acc.toFixed(1) + '%')); rankEl.appendChild(row); });
+      rank.slice(1, 10).forEach(function (r, i) { var row = el('div', 'cg-rr'); row.appendChild(el('span', 'cg-rk', String(i + 2))); row.appendChild(el('b', null, r.name)); row.appendChild(el('span', 'cg-ra', r.acc.toFixed(1) + '%')); rankEl.appendChild(row); });
     }
     function clear2(e) { while (e.firstChild) e.removeChild(e.firstChild); }
     function loadRank() { rapi().then(function (j) { if (j && j.list) { rank = j.list; paintBest(); } }).catch(function () {}); }
     paintBest(); loadRank();
-    function qualifies(acc) { return rank.length < 5 || acc > rank[4].acc; }   // 5등 안에 들면 이름을 써서 기록
+    function qualifies(acc) { return rank.length < 20 || acc > rank[19].acc; }   // 5등 안에 들면 이름을 써서 기록
     function placeOf(acc) { var n = 1; rank.forEach(function (r) { if (r.acc >= acc) n++; }); return n; }
     function askName(acc) {
       var pl = placeOf(acc), ov = el('div', 'cg-ask'), card = el('div', 'cg-askc'); card.appendChild(el('h2', null, pl === 1 ? '🏆 새 최고 기록 ' + acc.toFixed(1) + '%!' : '🏅 ' + pl + '등 기록 ' + acc.toFixed(1) + '%!')); card.appendChild(el('div', 'cg-asks', '이름을 써서 랭킹에 남겨요'));
@@ -236,7 +236,7 @@
       skip.addEventListener('click', function () { ov.remove(); });
       ok.addEventListener('click', function () {
         var nm = inp.value.trim(); if (!nm) { msg.textContent = '이름을 써 주세요'; return; } ok.disabled = true;
-        rapi({ name: nm, acc: acc }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('circle_name', nm); } catch (e) {} paintBest(); ov.remove(); say((pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!', 'best'); } else { ok.disabled = false; if (j && j.list === undefined && j._st === 409) { msg.textContent = '그 사이에 5등 안에서 밀려났어요'; loadRank(); } else msg.textContent = '기록하지 못했어요 (로그인이 필요해요)'; } }).catch(function () { ok.disabled = false; msg.textContent = '연결이 불안정해요'; });
+        rapi({ name: nm, acc: acc }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('circle_name', nm); } catch (e) {} paintBest(); ov.remove(); say((pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!', 'best'); } else { ok.disabled = false; if (j && j.list === undefined && j._st === 409) { msg.textContent = '그 사이에 순위 밖으로 밀려났어요'; loadRank(); } else msg.textContent = '기록하지 못했어요 (로그인이 필요해요)'; } }).catch(function () { ok.disabled = false; msg.textContent = '연결이 불안정해요'; });
       });
       row.appendChild(ok); row.appendChild(skip); card.appendChild(msg); card.appendChild(row); ov.appendChild(card); ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); root.appendChild(ov); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 100);
     }
@@ -1778,14 +1778,14 @@
       if (k === seq[idx]) { lit(k, 'ok', 180); idx++; if (idx === seq.length) { phase = 'wait'; msg.textContent = '✔ 정답!'; later(startLevel, 850); } }
       else gameOver(k);
     }
-    function qualifies(s) { return s > 0 && (rank.length < 5 || s > rank[4].acc); }
+    function qualifies(s) { return s > 0 && (rank.length < 20 || s > rank[19].acc); }
     function placeOf(s) { var n = 1; rank.forEach(function (r) { if (r.acc >= s) n++; }); return n; }
     function rapi(body) { return fetch('/api/rank/seq', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
     function paintRank() {
       while (rankEl.firstChild) rankEl.removeChild(rankEl.firstChild);
       if (!rank.length) { rankEl.appendChild(el('div', 'cg-rt', '🏆 랭킹')); rankEl.appendChild(el('div', 'cg-rn', '첫 기록의 주인공이 되어 보세요!')); return; }
       var top1 = el('div', 'cg-top1'); top1.appendChild(el('div', 'cg-t1l', '👑 1등')); top1.appendChild(el('b', 'cg-t1n', rank[0].name)); top1.appendChild(el('div', 'cg-t1a', '레벨 ' + rank[0].acc)); rankEl.appendChild(top1);
-      rank.slice(1, 5).forEach(function (r, i) { var row = el('div', 'cg-rr'); row.appendChild(el('span', 'cg-rk', String(i + 2))); row.appendChild(el('b', null, r.name)); row.appendChild(el('span', 'cg-ra', '레벨 ' + r.acc)); rankEl.appendChild(row); });
+      rank.slice(1, 10).forEach(function (r, i) { var row = el('div', 'cg-rr'); row.appendChild(el('span', 'cg-rk', String(i + 2))); row.appendChild(el('b', null, r.name)); row.appendChild(el('span', 'cg-ra', '레벨 ' + r.acc)); rankEl.appendChild(row); });
     }
     function loadRank() { rapi().then(function (j) { if (j && j.list) { rank = j.list; paintRank(); } }).catch(function () {}); }
     function askName(score) {
@@ -1797,7 +1797,7 @@
       skip.addEventListener('click', function () { ov.remove(); });
       ok.addEventListener('click', function () {
         var nm = inp.value.trim(); if (!nm) { m.textContent = '이름을 써 주세요'; return; } ok.disabled = true;
-        rapi({ name: nm, acc: score }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('seq_name', nm); } catch (e) {} paintRank(); ov.remove(); msg.textContent = (pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!'; } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 5등 안에서 밀려났어요' : '기록하지 못했어요. 다시 눌러 주세요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
+        rapi({ name: nm, acc: score }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('seq_name', nm); } catch (e) {} paintRank(); ov.remove(); msg.textContent = (pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!'; } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 순위 밖으로 밀려났어요' : '기록하지 못했어요. 다시 눌러 주세요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
       });
       row.appendChild(ok); row.appendChild(skip); card.appendChild(m); card.appendChild(row); ov.appendChild(card); ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); root.appendChild(ov); later(function () { try { inp.focus(); } catch (e) {} }, 100);
     }
@@ -1925,7 +1925,7 @@
     // ---- 랭킹 (5등까지 이름 기록) ----
     function rapi(body) { return fetch('/api/rank/brick', { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
     function loadRank() { rapi().then(function (j) { if (j && j.list) rank = j.list; }).catch(function () {}); }
-    function qualifies(sc) { return sc > 0 && (rank.length < 5 || sc > rank[4].acc); }
+    function qualifies(sc) { return sc > 0 && (rank.length < 20 || sc > rank[19].acc); }
     function placeOf(sc) { var n = 1; rank.forEach(function (r) { if (r.acc >= sc) n++; }); return n; }
     function askName(sc) {
       var pl = placeOf(sc), ov = el('div', 'cg-ask'), card = el('div', 'cg-askc'); card.appendChild(el('h2', null, pl === 1 ? '🏆 새 최고 기록 ' + sc + '점!' : '🏅 ' + pl + '등 기록 ' + sc + '점!')); card.appendChild(el('div', 'cg-asks', '이름을 써서 랭킹에 남겨요'));
@@ -1936,7 +1936,7 @@
       skip.addEventListener('click', function () { ov.remove(); st.askOpen = false; });
       ok.addEventListener('click', function () {
         var nm = inp.value.trim(); if (!nm) { m.textContent = '이름을 써 주세요'; return; } ok.disabled = true;
-        rapi({ name: nm, acc: sc }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('brick_name', nm); } catch (e) {} ov.remove(); st.askOpen = false; say((pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!', 6); } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 5등 안에서 밀려났어요' : '기록하지 못했어요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
+        rapi({ name: nm, acc: sc }).then(function (j) { if (j && j.list) { rank = j.list; try { localStorage.setItem('brick_name', nm); } catch (e) {} ov.remove(); st.askOpen = false; say((pl === 1 ? '👑 ' : '🏅 ') + nm + ' 님이 랭킹 ' + pl + '위!', 6); } else { ok.disabled = false; m.textContent = j && j._st === 409 ? '그 사이에 순위 밖으로 밀려났어요' : '기록하지 못했어요'; if (j && j._st === 409) loadRank(); } }).catch(function () { ok.disabled = false; m.textContent = '연결이 불안정해요'; });
       });
       row.appendChild(ok); row.appendChild(skip); card.appendChild(m); card.appendChild(row); ov.appendChild(card); ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); root.appendChild(ov); st.askOpen = true; later(function () { try { inp.focus(); } catch (e) {} }, 100);
     }

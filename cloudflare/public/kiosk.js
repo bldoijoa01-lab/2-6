@@ -1631,7 +1631,8 @@
       function paintChips() { clear(chips); [['all', '전체'], ['post', '📌 게시 공지'], ['call', '📣 호출'], ['bc', '📢 방송']].forEach(function (c) { var b = el('button', 'ks-chip' + (filt === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.addEventListener('click', function () { filt = c[0]; paintChips(); paintList(); }); chips.appendChild(b); }); }
       function paintExt(ext, n) {
         var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
-        extEl.className = 'ks-alext' + (ok ? ' ok' : ' bad'); extEl.textContent = t;
+        if (ok) { extEl.className = 'ks-alext'; extEl.textContent = ''; return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
+        extEl.className = 'ks-alext bad'; extEl.textContent = t;
       }
       function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintList(); detail(); }); }
       paintChips(); listEl.appendChild(el('div', 'ks-note', '불러오는 중…')); detail(); refresh();
