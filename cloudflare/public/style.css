@@ -1740,3 +1740,17 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .qv-fill{position:absolute; left:0; top:0; bottom:0; background:rgba(108,99,255,.18); transition:width .35s ease; pointer-events:none}
 .qv-opt.on .qv-fill{background:rgba(108,99,255,.32)}
 .qv-row{position:relative; z-index:1; display:flex; justify-content:space-between; gap:.6em; font-weight:700}
+
+/* ===== 🎛 원격 통제 (잠금·화면 가리기·원격 타이머·강제 종료 배너) ===== */
+.ks-lock-ov{position:fixed; inset:0; z-index:9800; background:rgba(5,7,14,.04); cursor:not-allowed; touch-action:none}
+.ks-lock-pill{position:fixed; right:1.2em; bottom:1.2em; padding:.55em 1.1em; border-radius:999px; background:rgba(15,18,34,.88); color:#ffd27a; border:1px solid rgba(255,210,122,.4); font-weight:800; font-size:1.1em; box-shadow:0 8px 24px rgba(0,0,0,.45); user-select:none}
+.ks-blackout{position:fixed; inset:0; z-index:9700; background:#05070e; color:#e9ecf8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6em; padding:2em; text-align:center}
+.ks-black-t{font-size:4.2vmin; font-weight:900; opacity:.85; word-break:keep-all}
+.ks-black-c{font-size:9vmin; font-weight:900; opacity:.35; font-variant-numeric:tabular-nums}
+.ks-rtimer{position:fixed; top:1.1em; right:1.2em; z-index:8800; display:flex; align-items:center; gap:.7em; padding:.55em 1em; border-radius:999px; background:rgba(18,22,42,.92); color:#fff; border:1px solid rgba(139,123,255,.55); box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.ks-rtimer.done{background:rgba(185,28,28,.94); border-color:#fca5a5; animation:ksHush .8s infinite alternate}
+.ks-rt-l{font-weight:700; color:#c7d2fe; font-size:1.05em}
+.ks-rt-t{font-size:1.9em; font-weight:900; font-variant-numeric:tabular-nums}
+.ks-rt-x{border:0; background:rgba(255,255,255,.16); color:#fff; width:2em; height:2em; border-radius:50%; font-weight:900; cursor:pointer}
+.rc-warn{display:flex; align-items:center; justify-content:space-between; gap:.6em; flex-wrap:wrap; padding:.65em .9em; border-radius:12px; background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.45); color:#dc2626; font-weight:800; margin:.4em 0}
+.rc-danger{background:#dc2626 !important; color:#fff !important; border-color:#dc2626 !important}

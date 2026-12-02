@@ -2101,5 +2101,18 @@
     var x = el('button', 'gm-btn', '✕ 닫기'); x.type = 'button'; x.addEventListener('click', function () { root.remove(); hubOpen = null; if (opts.onExit) opts.onExit(); });
     card.appendChild(row); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
   }
-  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, brick: brickGame, hub: hub };
+  function closeAll() {
+    [cur, curC, curF, curS, curB].forEach(function (g) { if (g && g.close) { try { g.close(); } catch (e) {} } });
+    if (hubOpen) { try { hubOpen.remove(); } catch (e) {} hubOpen = null; }
+  }
+  function active() {
+    if (cur) return '2인 대전';
+    if (curC) return '원 그리기';
+    if (curF) return '포트리스';
+    if (curS) return '기억력 테스트';
+    if (curB) return '벽돌깨기';
+    if (hubOpen) return '미니게임 메뉴';
+    return '';
+  }
+  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, brick: brickGame, hub: hub, closeAll: closeAll, active: active };
 })();

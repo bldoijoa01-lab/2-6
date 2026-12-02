@@ -492,5 +492,7 @@
     cur = { close: close };
     window.Board26._debug = { list: function () { return list; }, settle: settleNow, relayout: relayout };
   }
-  window.Board26 = { show: show, api: api };
+  function closeBoard() { if (cur && cur.close) { try { cur.close(); } catch (e) {} } }
+  function active() { return !!cur; }
+  window.Board26 = { show: show, api: api, close: closeBoard, active: active };
 })();

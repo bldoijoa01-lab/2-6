@@ -160,6 +160,15 @@ public class WatchService extends Service {
                 String cmdName = cm.optString("cmd");
                 if ("launch".equals(cmdName)) { JSONObject ar = cm.optJSONObject("args"); launchApp(ar == null ? "" : ar.optString("pkg", "")); }
                 else if ("vol".equals(cmdName)) { handleVol(cm.optJSONObject("args")); }
+                else if ("wake".equals(cmdName)) {
+                    Intent wi = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    try { startActivity(wi); } catch (Exception e) { }
+                }
+                else if ("tts".equals(cmdName) && !MainActivity.fg) {
+                    JSONObject ar = cm.optJSONObject("args");
+                    String tt = ar == null ? "" : ar.optString("text", "").trim();
+                    if (!tt.isEmpty()) { playChime(); speak(tt); }
+                }
                 else if ("banner".equals(cmdName)) {
                     JSONObject ar = cm.optJSONObject("args");
                     String bt = ar == null ? "" : ar.optString("text", "").trim();

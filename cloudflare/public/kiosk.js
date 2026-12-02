@@ -1820,12 +1820,66 @@
         });
       });
     }
+    var locked = false, lockEl = null, blackout = false, blackEl = null, rTimerEl = null, rTimerIv = 0;
+    function closeOverlays() {
+      if (window.Game26 && window.Game26.closeAll) window.Game26.closeAll();
+      if (window.Board26 && window.Board26.close) window.Board26.close();
+      [].forEach.call(root.querySelectorAll('.ks-modal,.ks-askov'), function (n) { try { n.remove(); } catch (e) {} });
+    }
+    function setLocked(on) {
+      locked = !!on;
+      if (lockEl) { lockEl.remove(); lockEl = null; }
+      if (!locked) return;
+      lockEl = el('div', 'ks-lock-ov');
+      var pill = el('div', 'ks-lock-pill', '🔒 화면 잠김 (리모컨으로 해제)'), holdT = 0;
+      pill.addEventListener('pointerdown', function () { holdT = setTimeout(function () { setLocked(false); }, 4000); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { pill.addEventListener(ev, function () { clearTimeout(holdT); }); });
+      lockEl.appendChild(pill); document.body.appendChild(lockEl);
+    }
+    function setBlackout(on, txt) {
+      blackout = !!on;
+      if (blackEl) { blackEl.remove(); blackEl = null; }
+      if (!blackout) return;
+      blackEl = el('div', 'ks-blackout');
+      blackEl.appendChild(el('div', 'ks-black-t', txt || '수업에 집중해 주세요'));
+      blackEl.appendChild(el('div', 'ks-black-c', clockEl.textContent));
+      document.body.appendChild(blackEl);
+    }
+    function setRemoteTimer(secs, label) {
+      clearInterval(rTimerIv);
+      if (rTimerEl) { rTimerEl.remove(); rTimerEl = null; }
+      if (!secs || secs <= 0) return;
+      var endAt = Date.now() + secs * 1000;
+      rTimerEl = el('div', 'ks-rtimer');
+      var lb = el('span', 'ks-rt-l', '⏱ ' + (label || '타이머')), tm = el('b', 'ks-rt-t', ''), xb = el('button', 'ks-rt-x', '✕');
+      xb.type = 'button'; xb.addEventListener('click', function () { setRemoteTimer(0); });
+      rTimerEl.appendChild(lb); rTimerEl.appendChild(tm); rTimerEl.appendChild(xb);
+      document.body.appendChild(rTimerEl);
+      function upd() {
+        var rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+        tm.textContent = pad(Math.floor(rem / 60)) + ':' + pad(rem % 60);
+        if (rem <= 0) { clearInterval(rTimerIv); rTimerEl.classList.add('done'); chime(); }
+      }
+      upd(); rTimerIv = setInterval(upd, 500);
+    }
     function runCmd(c) {
       var a = c.args || {};
-      if (c.cmd === 'mode' && a.m) { if (a.m === 'board') return; if (a.m === 'jongrye' && (a.view === 'jo' || a.view === 'jong')) { jView = a.view; setMode('jongrye'); } else if (a.m !== mode) setMode(a.m); }
-      else if (c.cmd === 'seat') { if (mode !== 'seat') setMode('seat'); var S = KAPI.seat; if (S && S[a.action]) S[a.action](); }
-      else if (c.cmd === 'pick') { if (mode !== 'pick') setMode('pick'); if (KAPI.pick) (a.action === 'reset' ? KAPI.pick.reset : KAPI.pick.go)(); }
-      else if (c.cmd === 'group') { if (mode !== 'group') setMode('group'); if (KAPI.group) KAPI.group.set(a.n); }
+      if (c.cmd === 'exitall') { closeOverlays(); setBlackout(false); showAlert(''); }
+      else if (c.cmd === 'mode' && a.m) {
+        closeOverlays();
+        if (a.m === 'board') { setMode('board', true); return; }
+        if (a.m === 'game') { if (a.g && window.Game26 && window.Game26[a.g]) window.Game26[a.g]({ onExit: function () { paintDock(); } }); else setMode('game', true); return; }
+        if (a.m === 'jongrye' && (a.view === 'jo' || a.view === 'jong')) { jView = a.view; setMode('jongrye', true); }
+        else if (a.m !== mode) setMode(a.m, true);
+      }
+      else if (c.cmd === 'seat') { closeOverlays(); if (mode !== 'seat') setMode('seat', true); var S = KAPI.seat; if (S && S[a.action]) S[a.action](); }
+      else if (c.cmd === 'pick') { closeOverlays(); if (mode !== 'pick') setMode('pick', true); if (KAPI.pick) (a.action === 'reset' ? KAPI.pick.reset : KAPI.pick.go)(); }
+      else if (c.cmd === 'group') { closeOverlays(); if (mode !== 'group') setMode('group', true); if (KAPI.group) KAPI.group.set(a.n); }
+      else if (c.cmd === 'lock') { if (a.on) closeOverlays(); setLocked(!!a.on); }
+      else if (c.cmd === 'blackout') { if (a.on) closeOverlays(); setBlackout(!!a.on, a.text); }
+      else if (c.cmd === 'timer') setRemoteTimer(parseInt(a.secs, 10) || 0, a.label || '');
+      else if (c.cmd === 'tts' && a.text) { chime(); try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(a.text).slice(0, 300)); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }
+      else if (c.cmd === 'theme' && a.theme) applyTheme(a.theme);
       else if (c.cmd === 'annclear') annClose(0);
       else if (c.cmd === 'banner') showAlert(a.text ? String(a.text).slice(0, 120) : '');
       else if (c.cmd === 'cleansync') { if (mode === 'clean') pullLog(); else api('GET').then(function (j) { if (j && j.logs) CL = j.logs[j.today] || {}; }).catch(function () {}); }
@@ -1967,7 +2021,12 @@
     setInterval(function () { caPull(false); }, 2500);
     var rSince = null, rBusy = false, bellSeen = load('ks_bell') || '';
     function remoteState() {
-      var st = { mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen };
+      var st = {
+        mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen,
+        activeGame: (window.Game26 && window.Game26.active) ? window.Game26.active() : '',
+        boardOpen: (window.Board26 && window.Board26.active) ? window.Board26.active() : false,
+        locked: locked, blackout: blackout, theme: theme
+      };
       try { Object.keys(KAPI).forEach(function (k) { st[k] = KAPI[k].state(); }); } catch (e) {}
       if (mode === 'clean') { var all = {}; chips.forEach(function (b) { all[b.dataset.name] = !!CL[b.dataset.name]; }); st.clean = all; }
       return st;
