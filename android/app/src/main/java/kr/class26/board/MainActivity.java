@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private android.webkit.PermissionRequest pendingPermReq = null;
     private NativeStt nstt = null;
+    private NativeBasic nbas = null;
     private final Handler h = new Handler();
     private final Runnable syncTok = new Runnable() {
         @Override public void run() {
@@ -91,7 +92,16 @@ public class MainActivity extends Activity {
                 nstt.start();
             });
         }
-        @JavascriptInterface public void sttStop() { runOnUiThread(() -> { if (nstt != null) nstt.stop(); }); }
+        @JavascriptInterface public void sttStop() { runOnUiThread(() -> { if (nstt != null) nstt.stop(); if (nbas != null) nbas.stop(); }); }
+        // ---- 앱 안 '기본 인식'(안드로이드 기본 음성 인식: 말하는 대로 바로 글자) ----
+        @JavascriptInterface public boolean sttBasicAvailable() { return NativeBasic.available(MainActivity.this); }
+        @JavascriptInterface public void sttBasicStart() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 3); web.evaluateJavascript("window.__sttEvent&&window.__sttEvent({type:'err',msg:'마이크 권한을 허용한 뒤 다시 눌러 주세요'})", null); return; }
+                if (nbas == null) nbas = new NativeBasic(MainActivity.this, web);
+                nbas.start();
+            });
+        }
         @JavascriptInterface public void testOverlay() {
             runOnUiThread(() -> WatchService.testOverlay("다른 앱 위 상단 공지 테스트입니다 · 정상 작동 중!"));
         }

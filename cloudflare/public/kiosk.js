@@ -467,18 +467,22 @@
     }
     // ---- 앱(APK) 안에서는 앱이 직접 끊김 없이 녹음해 서버 Whisper로 받아쓰기(고성능). 브라우저 음성 인식·MediaRecorder 방식보다 말이 빠지지 않음 ----
     function nativeOk() { try { return !!(window.AndroidApp && window.AndroidApp.sttAvailable && window.AndroidApp.sttAvailable()); } catch (e) { return false; } }
+    function basicOk() { try { return !!(window.AndroidApp && window.AndroidApp.sttBasicAvailable && window.AndroidApp.sttBasicAvailable()); } catch (e) { return false; } }
+    function nativeBasic() { return nativeOk() && basicOk() && engine() !== 'ai'; }   // 앱 안에서도 '기본 인식'(바로 글자) / '고성능 인식'(Whisper) 선택
     function nativeRun() {
       window.__sttEvent = function (e) {
         if (!e) return;
         if (e.type === 'on') { dictMsg = ''; paintJrNote(); return; }
         if (e.type === 'off') { if (dictOn) dictStop('받아쓰기가 멈췄어요 · 다시 눌러 주세요'); return; }
         if (!dictOn) return;
-        if (e.type === 'sp') { if (!aiQBusy) { dictInterim = '🎙 듣는 중 ●●●'; if (jrLive && jrLive.isConnected) jrLive.textContent = dictInterim; } }
+        if (e.type === 'partial') { dictInterim = e.text || ''; paintJrNoteSoon(); return; }
+        if (e.type === 'final') { dictInterim = ''; if (e.text && e.text.trim()) dictAppend(e.text.trim()); return; }
+        if (e.type === 'sp') { if (nativeBasic()) { if (jrLive && jrLive.isConnected && !dictInterim) jrLive.textContent = '🎙 듣는 중 ●●●'; } else if (!aiQBusy) { dictInterim = '🎙 듣는 중 ●●●'; if (jrLive && jrLive.isConnected) jrLive.textContent = dictInterim; } }
         else if (e.type === 'busy') { aiQBusy = e.n || 0; dictInterim = aiQBusy ? '🎧 인식 중 …' : ''; if (jrLive && jrLive.isConnected) jrLive.textContent = dictInterim; }
         else if (e.type === 'text') { dictMsg = ''; aiQ = aiQ.then(function () { return dictOn ? aiReveal(e.text) : null; }); }
         else if (e.type === 'err') { dictMsg = e.msg || '받아쓰기 오류'; paintJrNote(); }
       };
-      try { window.AndroidApp.sttStart(); } catch (e) { dictStop('받아쓰기를 시작하지 못했어요'); }
+      try { if (nativeBasic()) window.AndroidApp.sttBasicStart(); else window.AndroidApp.sttStart(); } catch (e) { dictStop('받아쓰기를 시작하지 못했어요'); }
     }
     function dictRun() {
       if (nativeOk()) { nativeRun(); return; }
@@ -565,7 +569,7 @@
       if (JR && JR.text) { var meta = (JR.by ? JR.by + ' · ' : '') + (JR.at ? hm(JR.at) : ''); if (meta) hdr.appendChild(el('small', 'ks-jnote-m', meta)); }
       var tools = el('span', 'ks-jtools');
       var mic = el('button', 'ks-chip' + (dictOn ? ' on rec' : ''), dictOn ? '듣는 중 · 끝내기' : '받아쓰기'); mic.type = 'button'; mic.addEventListener('click', dictToggle); tools.appendChild(mic);
-      var eng = el('button', 'ks-chip', nativeOk() ? '🎯 앱 고성능 인식' : engine() === 'ai' ? 'AI 인식' : '기본 인식'); eng.type = 'button'; eng.title = '받아쓰기 방식 바꾸기'; if (nativeOk()) eng.disabled = true; else eng.addEventListener('click', function () { store('ks_stt2', engine() === 'ai' ? 'chrome' : 'ai'); var was = dictOn; if (was) { dictStop(); dictToggle(); } else paintJrNote(); }); tools.appendChild(eng);
+      var eng = el('button', 'ks-chip', nativeOk() ? (nativeBasic() ? '기본 인식' : '🎯 고성능 인식') : engine() === 'ai' ? 'AI 인식' : '기본 인식'); eng.type = 'button'; eng.title = '받아쓰기 방식 바꾸기'; if (nativeOk() && !basicOk()) eng.disabled = true; else eng.addEventListener('click', function () { store('ks_stt2', engine() === 'ai' ? 'chrome' : 'ai'); var was = dictOn; if (was) { dictStop(); dictToggle(); } else paintJrNote(); }); tools.appendChild(eng);
       if (JR && JR.text) { var un = el('button', 'ks-chip', '마지막 줄 지우기'); un.type = 'button'; un.addEventListener('click', function () { if (dictSent.length) { dictSent.pop(); jrSet(dictText()); return; } var L = JR.text.split('\n'); L.pop(); dictBase = L.join('\n'); jrSet(dictBase); }); tools.appendChild(un);
         var all = el('button', 'ks-chip', '전체 지우기'), armed = null; all.type = 'button';
         all.addEventListener('click', function () { if (!armed) { all.textContent = '한 번 더 누르면 삭제'; all.classList.add('rec'); armed = setTimeout(function () { armed = null; all.textContent = '전체 지우기'; all.classList.remove('rec'); }, 3000); return; } clearTimeout(armed); armed = null; dictBase = ''; dictSent = []; jrSet(''); });   // 실수 방지: 3초 안에 한 번 더 누르면 삭제
