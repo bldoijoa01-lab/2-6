@@ -539,6 +539,7 @@
     p.appendChild(h('div', { class: 'greet' }, [h('div', { class: 'greet-hi', text: me.name + '님, 안녕 👋' }),
       h('div', { class: 'greet-s', text: PREVIEW && PREVIEW.guest ? '둘러보기 모드 · 모든 내용은 샘플이에요' : me.n + '번 · ' + DATA.className })]));
     var ss0 = selfStudyCard(); if (ss0) p.appendChild(ss0);   // 자습 중 내가 직접 나가요/돌아왔어요 체크
+    var qvc = quickVoteCard(); if (qvc) p.appendChild(qvc);   // 📊 실시간 1초 퀵 투표
     var mc0 = msgCard(); if (mc0) p.appendChild(mc0);   // 받은 쪽지
     var bd0 = boardSlot(); if (bd0) p.appendChild(bd0);   // 수업 의견 (의견 받는 중일 때만)
     var pn0 = pushNudge(); if (pn0) p.appendChild(pn0);   // 알림 켜기 안내
@@ -2756,7 +2757,7 @@
     function send(cmd, args, label) { return kapi('cmd', { cmd: cmd, args: args || {} }).then(function (j) { toast.textContent = j.ok ? '✅ ' + (label || '보냈어요') + ' (전자칠판에 2~3초 안에 반영)' : '⚠ 보내지 못했어요'; setTimeout(refresh, 3500); return j; }); }
     function btn(label, fn, cls) { var b = h('button', { class: 'btn out rc-b' + (cls ? ' ' + cls : ''), type: 'button', text: label }); b.addEventListener('click', fn); return b; }
     function sec(title, kids) { return h('div', { class: 'rc-sec' }, [h('b', { text: title }), h('div', { class: 'rc-row' }, kids)]); }
-    var MODES = [['today', '🏠 오늘'], ['clean', '🧹 청소'], ['jongrye', '🌅 조회', 'jo'], ['jongrye', '📣 종례', 'jong'], ['study', '📖 자습'], ['seat', '🪑 자리'], ['pick', '🎲 뽑기'], ['group', '👥 모둠']], modeBtns = {};
+    var MODES = [['today', '🏠 오늘'], ['clean', '🧹 청소'], ['jongrye', '🌅 조회', 'jo'], ['jongrye', '📣 종례', 'jong'], ['study', '📖 자습'], ['vote', '📊 투표'], ['seat', '🪑 자리'], ['pick', '🎲 뽑기'], ['group', '👥 모둠']], modeBtns = {};
     body.appendChild(status); body.appendChild(sec('화면 전환', MODES.map(function (m) { var b = btn(m[1], function () { send('mode', { m: m[0], view: m[2] }, m[1] + ' 화면'); }); modeBtns[m[0] + (m[2] || '')] = b; return b; })));
     body.appendChild(sec('자리 바꾸기', [btn('🔀 자리 섞기', function () { send('seat', { action: 'shuffle' }, '자리 섞기'); }), btn('↺ 처음 배치', function () { send('seat', { action: 'reset' }, '처음 배치'); }), btn('🔢 번호순', function () { send('seat', { action: 'num' }, '번호순'); })]));
     var gn = h('input', { type: 'number', class: 'rc-in', min: '2', max: '10', value: '6', inputmode: 'numeric' });
@@ -2795,6 +2796,22 @@
     function launchApp(pkg, label) { send('launch', { pkg: pkg }, label + ' 켜기 요청을 보냈어요 (칠판 앱이 켜져 있어야 해요)'); }
     body.appendChild(sec('📱 칠판에서 앱 켜기', [btn('🏠 칠판 화면(우리 앱)', function () { launchApp('kr.class26.board', '칠판 화면'); }), btn('▶ 유튜브', function () { launchApp('com.google.android.youtube', '유튜브'); }), btn('🌐 크롬', function () { launchApp('com.android.chrome', '크롬'); }), btn('⚙ 설정', function () { launchApp('com.android.settings', '설정'); }), pkgIn, btn('켜기', function () { var v = pkgIn.value.trim(); if (!/^[A-Za-z0-9_.]{3,100}$/.test(v)) { toast.textContent = '패키지 이름을 확인해 주세요'; return; } launchApp(v, v); })]));
     body.appendChild(h('div', { class: 'note-sm', text: '칠판에 우리 앱(APK) 최신 버전이 깔려 있어야 해요. 자동으로 안 열리면 칠판 화면에 뜬 "앱 열기" 알림을 눌러 주세요.' }));
+    var volLbl = h('span', { class: 'note-sm', text: '현재 볼륨: —' });
+    body.appendChild(sec('🔊 칠판 볼륨 조절', [btn('🔇 음소거/해제', function () { send('vol', { act: 'mute' }, '볼륨 음소거/해제'); }), btn('🔉 -', function () { send('vol', { act: 'down' }, '볼륨 내림'); }), btn('🔊 +', function () { send('vol', { act: 'up' }, '볼륨 올림'); }), btn('50%', function () { send('vol', { act: 'set', pct: 50 }, '볼륨 50%'); }), btn('100%', function () { send('vol', { act: 'set', pct: 100 }, '볼륨 100%'); }), volLbl]));
+    var vQ = h('input', { type: 'text', class: 'rc-in wide', maxlength: '120', placeholder: '투표 질문 (예: 오늘 간식은?)' }), vOpts = h('input', { type: 'text', class: 'rc-in wide', maxlength: '180', placeholder: '선택지 쉼표로 구분 (예: 피자, 치킨, 떡볶이)' });
+    function vApi(b) { return fetch('/api/vote', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
+    body.appendChild(sec('📊 실시간 퀵 투표', [
+      vQ, vOpts,
+      btn('⭕/❌ OX', function () { vOpts.value = 'O, X'; }),
+      btn('👍 찬성/반대', function () { vOpts.value = '찬성, 반대'; }),
+      btn('📊 투표 시작', function () {
+        var q = vQ.value.trim(), opts = vOpts.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!q || opts.length < 2) { toast.textContent = '질문과 선택지 2개 이상을 써 주세요'; return; }
+        vApi({ action: 'start', q: q, opts: opts }).then(function (j) { if (j.ok) { toast.textContent = '✅ 투표를 시작했어요!'; send('mode', { m: 'vote' }, '투표 화면'); } else toast.textContent = '⚠ 시작하지 못했어요'; });
+      }, 'rc-on'),
+      btn('🔒 마감', function () { vApi({ action: 'close' }).then(function (j) { if (j.ok) toast.textContent = '🔒 투표를 마감했어요'; }); }),
+      btn('✕ 종료', function () { vApi({ action: 'clear' }).then(function (j) { if (j.ok) toast.textContent = '투표를 종료했어요'; }); })
+    ]));
     body.appendChild(sec('기타', [btn('🔔 딩동', function () { send('chime', {}, '딩동'); }), btn('🔄 화면 새로고침', function () { if (confirm('전자칠판 화면을 새로고침할까요?')) send('reload', {}, '새로고침'); })]));
     var outBox = h('div', { class: 'rc-out' }), outSel = h('select', { class: 'rc-in wide' }), outWhy = h('input', { type: 'text', class: 'rc-in wide', maxlength: '25', placeholder: '자세한 내용 (선택)' }), outRs = h('select', { class: 'rc-in wide' }, [h('option', { value: '📖 밖에서 공부', text: '📖 밖에서 공부' }), h('option', { value: '기타', text: '기타' })]), outList = [];
     function oapi(b) { return fetch('/api/out', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json(); }); }
@@ -2820,6 +2837,7 @@
     function refresh() {
       if (!document.body.contains(box)) { clearInterval(iv); return; }
       kapi('state').then(function (j) { if (j.error) { status.textContent = '권한이 없어요'; return; } apkSt.textContent = !j.apk ? '📱 칠판 앱(APK): 연결 안 됨 (앱이 꺼졌거나 옛 버전이에요)' : '📱 칠판 앱(APK) 연결됨' + (j.apk.v ? ' (v' + j.apk.v + ')' : '') + ' · 다른 앱 위에 띄우기 ' + (j.apk.ov ? '✅' : '❌ (칠판에서 설정 필요 → 다른 앱이 떠 있을 땐 "앱 켜기"가 알림으로만 와요)') + (j.apk.fsi ? '' : ' · 전체화면 알림 ❌') + (j.apk.ovErr ? ' · ⚠ 오버레이 오류: ' + j.apk.ovErr : '');
+      volLbl.textContent = (j.apk && typeof j.apk.vol === 'number' && j.apk.vol >= 0) ? ('현재 볼륨: ' + j.apk.vol + '%') : '현재 볼륨: —';
       var annOk = j.ann && ((j.state && j.state.annSeen === j.ann.id) || (j.apk && j.apk.annSeen === j.ann.id));
       annSt.textContent = j.ann ? (annOk ? '📢 최근 방송: 칠판에 표시됨 ✓ — ' : '📢 최근 방송: 아직 칠판이 받지 못했어요 (꺼져 있으면 켜질 때 표시돼요) — ') + j.ann.text.slice(0, 40) : '';
       var ntcOk = j.ntc && ((j.state && j.state.ntcSeen === j.ntc.id) || (j.apk && j.apk.ntcSeen === j.ntc.id));
@@ -2827,6 +2845,45 @@
       status.textContent = j.online ? '🟢 전자칠판 연결됨' : '🔴 전자칠판이 꺼져 있거나 연결이 없어요 (전자칠판 계정으로 로그인된 화면이 켜져 있어야 해요)'; status.classList.toggle('off', !j.online); paintLive(j.online ? j.state : null); if (j.online && j.state && j.state.clean) { done = {}; Object.keys(j.state.clean).forEach(function (n) { if (j.state.clean[n]) done[n] = 1; }); paintClean(); } }).catch(function () {});
     }
     var iv = setInterval(refresh, 3500); refresh(); loadClean(); loadOut();
+    return box;
+  }
+
+  // ---------- 학생 홈: 실시간 1초 퀵 투표 ----------
+  function quickVoteCard() {
+    if (PREVIEW && PREVIEW.guest) return null;
+    var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
+    var box = h('div', { class: 'card qv-card' }), body = h('div', { class: 'card-b' });
+    box.style.display = 'none';
+    box.appendChild(head('QUICK VOTE', '📊 실시간 퀵 투표')); box.appendChild(body);
+    function paint(v) {
+      if (!v) { box.style.display = 'none'; return; }
+      box.style.display = '';
+      clear(body);
+      body.appendChild(h('div', { class: 'qv-q', text: v.q }));
+      body.appendChild(h('div', { class: 'note-sm', text: (v.open ? '🟢 투표 진행 중' : '🔒 마감됨') + ' · 총 ' + v.total + '명 참여' }));
+      var list = h('div', { class: 'qv-list' });
+      v.opts.forEach(function (opt, idx) {
+        var cnt = v.counts[idx] || 0, pct = v.total ? Math.round(cnt * 100 / v.total) : 0, mine = v.my === idx;
+        var b = h('button', { class: 'qv-opt' + (mine ? ' on' : ''), type: 'button', disabled: !v.open });
+        var fill = h('span', { class: 'qv-fill' }); fill.style.width = pct + '%';
+        var row = h('span', { class: 'qv-row' }, [h('span', { text: (mine ? '✓ ' : '') + opt }), h('b', { text: cnt + '표 (' + pct + '%)' })]);
+        b.appendChild(fill); b.appendChild(row);
+        b.addEventListener('click', function () {
+          if (!v.open) return;
+          fetch('/api/vote', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ action: 'cast', idx: idx }) })
+            .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) paint(j.vote); }).catch(function () {});
+        });
+        list.appendChild(b);
+      });
+      body.appendChild(list);
+    }
+    function pull() {
+      if (!document.body.contains(box)) { clearInterval(iv); return; }
+      fetch('/api/vote', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.ok) paint(j.vote); }).catch(function () {});
+    }
+    var iv = setInterval(pull, 5000);
+    setTimeout(pull, 50);
     return box;
   }
 

@@ -22,4 +22,6 @@ final class Cfg {
     static void setLaunchedCA(Context c, String sig) { p(c).edit().putString("caLaunched", sig == null ? "" : sig).apply(); }
     static long lastCmd(Context c) { return p(c).getLong("lastCmd", -1); }
     static void setLastCmd(Context c, long id) { p(c).edit().putLong("lastCmd", id).apply(); }
+    static String launchedBell(Context c) { return p(c).getString("bellLaunched", ""); }
+    static void setLaunchedBell(Context c, String sig) { p(c).edit().putString("bellLaunched", sig == null ? "" : sig).apply(); }
 }

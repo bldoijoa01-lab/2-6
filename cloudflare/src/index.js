@@ -257,7 +257,7 @@ async function saveOfficial(env, roster, rows) {
 // ---------- 수업 의견 보드 (Durable Object: 여러 학생이 동시에 올려도 순서·개수가 꼬이지 않게 한 곳에서 처리) ----------
 const BOARD_COLORS = 8;
 export class Board {
-  constructor(state) { this.state = state; this.s = null; this.last = {}; }
+  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; }
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
   async fetch(request) {
     const b = await request.json(), s = await this.load(), me = b.me || {}, power = !!(me.admin || me.role === 'teacher' || me.role === 'board');
@@ -327,7 +327,7 @@ export class Board {
       }
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
-        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, annSeen: Number(b.apk.annSeen) || 0, ntcSeen: Number(b.apk.ntcSeen) || 0, ovErr: typeof b.apk.ovErr === 'string' ? b.apk.ovErr.slice(0, 120) : '', ovOn: !!b.apk.ovOn, fg: !!b.apk.fg, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
+        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, annSeen: Number(b.apk.annSeen) || 0, ntcSeen: Number(b.apk.ntcSeen) || 0, ovErr: typeof b.apk.ovErr === 'string' ? b.apk.ovErr.slice(0, 120) : '', ovOn: !!b.apk.ovOn, fg: !!b.apk.fg, vol: typeof b.apk.vol === 'number' ? b.apk.vol : null, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
         if (b.apk && typeof b.apk === 'object' && (b.apk.annSeen || b.apk.ntcSeen)) {   // 다른 앱이 떠 있어 칠판 웹 화면이 멈춰 있어도, 앱이 방송을 띄웠으면 '표시됨'으로 기록
           if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
           let hc2 = false; this.hist.forEach((h) => { if (!h.seenAt && ((h.type === 'ann' && Number(b.apk.annSeen) >= h.id) || (h.type === 'ntc' && Number(b.apk.ntcSeen) >= h.id))) { h.seenAt = Date.now(); hc2 = true; } });
@@ -378,15 +378,75 @@ export class Board {
           const p = ringPosts[0], flat = (p.urgent ? '[긴급] ' : '') + p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ').trim() : '');
           caTop = { sig: 'post:' + p.id + ':' + (p.created || 0) + ':' + p.title, kind: 'post', urgent: !!p.urgent, text: flat, speech: (p.urgent ? '긴급 공지입니다. ' : '교실 공지입니다. ') + p.title + (p.body ? '. ' + p.body : ''), sound: p.sound !== false, secs: 120 };
         }
+        let bell = null;
+        try {
+          if (this.env && this.env.CLASS_KV && (!this.bellCache || now0 - this.bellCache.at > 600000)) {
+            const rawD = JSON.parse(await this.env.CLASS_KV.get('data') || '{}');
+            this.bellCache = { at: now0, weekly: rawD.weekly || null, events: rawD.events || [] };
+          }
+          if (this.bellCache && this.bellCache.weekly && Array.isArray(this.bellCache.weekly.rows)) {
+            const kstNow = new Date(now0 + 9 * 3600e3), isoBell = kstNow.toISOString().slice(0, 10), dowBell = kstNow.getUTCDay();
+            const noSch = this.bellCache.events.some((e) => e.noSchool && e.date <= isoBell && isoBell <= (e.end || e.date));
+            if (dowBell >= 1 && dowBell <= 5 && !noSch) {
+              const nowMin = kstNow.getUTCHours() * 60 + kstNow.getUTCMinutes();
+              for (const w of this.bellCache.weekly.rows) {
+                const p = String(w.time || '').split(':'); if (p.length !== 2) continue;
+                const sMin = (+p[0]) * 60 + (+p[1]);
+                if (nowMin >= sMin - 2 && nowMin < sMin) {
+                  const cell = w.cells && w.cells[dowBell - 1];
+                  const subj = cell ? (cell.k === 'block' ? cell.b + ' 선택' : (cell.t || '')) : '';
+                  bell = { sig: isoBell + ':' + w.n, text: '⏰ 2분 뒤 ' + w.n + '교시' + (subj ? '(' + subj + ')' : '') + ' 시작! 자리에 앉아 준비하세요', secs: 110 };
+                  break;
+                }
+              }
+            }
+          }
+        } catch { }
         const ann = k.ann && k.ann.exp > now0 ? k.ann : null, ntc = k.ntc && k.ntc.exp > now0 ? k.ntc : null;
-        if (b.since == null) return out({ last: k.id, cmds: [], ann, ntc, ca: caTop });
-        return out({ last: k.id, cmds: k.q.filter((c) => c.id > b.since && now0 - c.at < 120000), ann, ntc, ca: caTop });
+        if (b.since == null) return out({ last: k.id, cmds: [], ann, ntc, ca: caTop, bell });
+        return out({ last: k.id, cmds: k.q.filter((c) => c.id > b.since && now0 - c.at < 120000), ann, ntc, ca: caTop, bell });
       }
       if (!ctl) return out({ error: 'forbidden' }, 403);
       return out({ apk: k.apk && Date.now() - k.apk.at < 30000 ? k.apk : null, online: Date.now() - k.ts < 20000, state: k.st, age: k.ts ? Date.now() - k.ts : null, ann: k.ann && k.ann.exp > Date.now() ? k.ann : null, ntc: k.ntc && k.ntc.exp > Date.now() ? k.ntc : null });
     }
     if (b.op === 'out_get') { const l = await this.state.storage.get('out:' + b.date); return out({ list: Array.isArray(l) ? l : null }); }
     if (b.op === 'out_put') { await this.state.storage.put('out:' + b.date, Array.isArray(b.list) ? b.list : []); return out({ ok: true }); }
+    if (b.op === 'vote_get' || b.op === 'vote_ctl' || b.op === 'vote_cast') {
+      if (this.vote === undefined) this.vote = (await this.state.storage.get('vote')) || null;
+      const voteView = () => {
+        if (!this.vote) return { ok: true, vote: null };
+        const v = this.vote, counts = v.opts.map(() => 0);
+        Object.values(v.votes || {}).forEach((idx) => { if (Number.isInteger(idx) && idx >= 0 && idx < counts.length) counts[idx]++; });
+        const total = counts.reduce((a, c) => a + c, 0);
+        const my = Object.prototype.hasOwnProperty.call(v.votes || {}, String(me.n)) ? v.votes[String(me.n)] : -1;
+        return { ok: true, vote: { id: v.id, q: v.q, opts: v.opts, open: !!v.open, counts, total, my, by: v.by, at: v.at } };
+      };
+      if (b.op === 'vote_get') return out(voteView());
+      if (b.op === 'vote_ctl') {
+        if (!(me.admin || me.role === 'teacher' || me.role === 'board')) return out({ error: 'forbidden' }, 403);
+        if (b.action === 'clear') { this.vote = null; await this.state.storage.put('vote', null); return out(voteView()); }
+        if (b.action === 'close') { if (this.vote) { this.vote.open = false; await this.state.storage.put('vote', this.vote); } return out(voteView()); }
+        if (b.action === 'reopen') { if (this.vote) { this.vote.open = true; await this.state.storage.put('vote', this.vote); } return out(voteView()); }
+        if (b.action === 'start') {
+          const q = String(b.q || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+          const opts = (Array.isArray(b.opts) ? b.opts : []).map((x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 30)).filter(Boolean).slice(0, 6);
+          if (!q || opts.length < 2) return out({ error: 'bad' }, 400);
+          this.vote = { id: Date.now(), q, opts, open: true, votes: {}, by: me.name || '', at: Date.now() };
+          await this.state.storage.put('vote', this.vote);
+          return out(voteView());
+        }
+        return out({ error: 'bad' }, 400);
+      }
+      if (b.op === 'vote_cast') {
+        if (!this.vote || !this.vote.open) return out({ error: 'closed' }, 400);
+        const idx = parseInt(b.idx, 10);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= this.vote.opts.length) return out({ error: 'bad' }, 400);
+        this.vote.votes = this.vote.votes || {};
+        this.vote.votes[String(me.n)] = idx;
+        await this.state.storage.put('vote', this.vote);
+        return out(voteView());
+      }
+    }
     if (b.op === 'clean_post') {
       const key = 'clean:' + b.date;
       const log = (await this.state.storage.get(key)) || b.fallback || {};
@@ -850,6 +910,18 @@ export default {
         await env.CLASS_KV.put('dday', JSON.stringify(list));
       }
       return json({ ok: true, list });
+    }
+    if (url.pathname === '/api/vote' && (request.method === 'GET' || request.method === 'POST')) {   // 📊 실시간 1초 퀵 투표: 누구나 조회·투표, 교사·관리자·전자칠판이 시작·마감·종료
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const op = request.method === 'GET' ? 'vote_get' : (body.action === 'cast' ? 'vote_cast' : 'vote_ctl');
+      const stub = env.BOARD.get(env.BOARD.idFromName('class26'));
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ ...body, op, me: { n: me0.n, name: me0.name, role: me0.role, admin: !!me0.admin } }) });
+      return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/api/cheer/pub' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 로그인 없이 응원 쓰기/보기 (선생님께 링크만 드리면 됨). 지우기는 불가, 같은 기기는 10분에 5개까지
       let list = JSON.parse(await env.CLASS_KV.get('cheer') || '[]');

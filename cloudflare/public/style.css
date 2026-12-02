@@ -1705,3 +1705,38 @@ body.lite .gm-root *{backdrop-filter:none !important}
 .ks-alr{padding:1.5em 1.7em; border-radius:1.2em; background:var(--k-card); border:1px solid var(--k-line-strong); overflow:auto} .ks-ald-k{font-weight:800; color:var(--k-amber); margin-bottom:.6em} .ks-ald-t{font-size:2.3em; font-weight:900; line-height:1.35; word-break:keep-all; white-space:pre-wrap} .ks-ald-b{margin-top:.7em; font-size:1.5em; line-height:1.6; color:var(--k-sub); white-space:pre-wrap; word-break:keep-all} .ks-ald-m{margin-top:1em; color:var(--k-mute); font-weight:600; word-break:break-all} .ks-ald-link{display:inline-block; margin-top:1em; text-decoration:none}
 .ks-alext{padding:.55em .8em; border-radius:.8em; font-weight:700; font-size:.92em; line-height:1.4; background:var(--k-card); border:1px solid var(--k-line)} .ks-alext.ok{color:#7be0a4} .ks-alext.bad{color:#ffb4a8; border-color:rgba(255,120,100,.5)} .ks-alext:empty{display:none}
 .ks-ann-img{display:block; max-width:80vw; max-height:46vh; margin:.8em auto 0; border-radius:1em; box-shadow:0 10px 30px rgba(0,0,0,.4)} .ks-full-img{display:block; max-width:100%; max-height:62vh; margin:.6em auto; border-radius:1em}
+
+/* ===== 🎙 자습 소음 게이지 & 📊 퀵 투표 ===== */
+.ks-noise{display:flex; flex-direction:column; gap:.55em; transition:border-color .2s, background .2s}
+.ks-noise.warn{border-color:rgba(255,193,7,.65)}
+.ks-noise.loud{border-color:#ff6b6b; background:rgba(255,70,70,.16); animation:ksHush 1s ease-in-out infinite alternate}
+@keyframes ksHush{from{box-shadow:0 0 0 0 rgba(255,80,80,.25)}to{box-shadow:0 0 24px 2px rgba(255,80,80,.45)}}
+.ks-noise-top{display:flex; align-items:center; gap:.4em; flex-wrap:wrap} .ks-noise-top small{margin-right:auto}
+.ks-nbars{display:flex; align-items:flex-end; justify-content:space-between; gap:3px; height:3.4em; padding:.3em .4em; border-radius:.7em; background:rgba(0,0,0,.22)}
+.ks-nbars i{flex:1; height:12%; border-radius:99px; background:linear-gradient(180deg,#5eead4,#38bdf8); transition:height .07s ease, background .2s}
+.ks-noise.warn .ks-nbars i{background:linear-gradient(180deg,#fde047,#f59e0b)}
+.ks-noise.loud .ks-nbars i{background:linear-gradient(180deg,#fda4af,#ef4444)}
+.ks-nst{font-weight:800; font-size:.95em; color:var(--k-sub)} .ks-noise.loud .ks-nst{color:#ffb4a8}
+
+.ks-vote{display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; padding:.6em}
+.ks-vcard,.ks-vlive{width:min(68em,96%); padding:1.8em 2.2em; border-radius:1.4em; background:var(--k-card); border:1px solid var(--k-line-strong); display:flex; flex-direction:column; gap:1em}
+.ks-vin{width:100%; font-size:1.35em; padding:.65em .9em; border-radius:.8em}
+.ks-vtop{display:flex; align-items:center; justify-content:space-between; gap:1em; flex-wrap:wrap}
+.ks-vbadge{padding:.35em .9em; border-radius:999px; font-weight:800; background:rgba(255,255,255,.1); color:var(--k-sub)}
+.ks-vbadge.on{background:rgba(56,217,169,.18); color:#6ef0c8}
+.ks-vq{font-size:2.7em; font-weight:900; line-height:1.25; word-break:keep-all}
+.ks-vbars{display:flex; flex-direction:column; gap:.85em}
+.ks-vrow{display:flex; flex-direction:column; gap:.35em}
+.ks-vrh{display:flex; justify-content:space-between; font-size:1.45em}
+.ks-vrow.win .ks-vrh b{color:#FFE570}
+.ks-vtrack{height:1.8em; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden}
+.ks-vfill{height:100%; border-radius:999px; transition:width .45s cubic-bezier(.2,1,.3,1)}
+.ks-vfoot{text-align:center; color:var(--k-mute); font-weight:700; font-size:1.15em; margin-top:.4em}
+
+.qv-card .qv-q{font-size:1.12em; font-weight:800; margin-bottom:.3em; word-break:keep-all}
+.qv-list{display:flex; flex-direction:column; gap:.5em; margin-top:.6em}
+.qv-opt{position:relative; width:100%; text-align:left; border:1px solid var(--line,rgba(120,130,170,.25)); border-radius:12px; padding:.72em .9em; background:var(--card-2,rgba(120,130,170,.08)); color:inherit; font:inherit; cursor:pointer; overflow:hidden}
+.qv-opt.on{border-color:#6C63FF; box-shadow:0 0 0 2px rgba(108,99,255,.25)}
+.qv-fill{position:absolute; left:0; top:0; bottom:0; background:rgba(108,99,255,.18); transition:width .35s ease; pointer-events:none}
+.qv-opt.on .qv-fill{background:rgba(108,99,255,.32)}
+.qv-row{position:relative; z-index:1; display:flex; justify-content:space-between; gap:.6em; font-weight:700}
