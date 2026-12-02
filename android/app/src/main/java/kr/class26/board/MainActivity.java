@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     static volatile boolean fg = false;
     private WebView web;
     private android.webkit.PermissionRequest pendingPermReq = null;
+    private NativeStt nstt = null;
     private final Handler h = new Handler();
     private final Runnable syncTok = new Runnable() {
         @Override public void run() {
@@ -81,6 +82,16 @@ public class MainActivity extends Activity {
                 }
             });
         }
+        // ---- 앱 안 고성능 받아쓰기(끊김 없는 녹음 + 서버 Whisper) ----
+        @JavascriptInterface public boolean sttAvailable() { return NativeStt.available(); }
+        @JavascriptInterface public void sttStart() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 3); web.evaluateJavascript("window.__sttEvent&&window.__sttEvent({type:'err',msg:'마이크 권한을 허용한 뒤 다시 눌러 주세요'})", null); return; }
+                if (nstt == null) { NativeStt.init(MainActivity.this); nstt = new NativeStt(web); }
+                nstt.start();
+            });
+        }
+        @JavascriptInterface public void sttStop() { runOnUiThread(() -> { if (nstt != null) nstt.stop(); }); }
         @JavascriptInterface public void testOverlay() {
             runOnUiThread(() -> WatchService.testOverlay("다른 앱 위 상단 공지 테스트입니다 · 정상 작동 중!"));
         }

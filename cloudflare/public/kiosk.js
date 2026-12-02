@@ -411,7 +411,7 @@
       dictBadge = el('button', 'ks-recbadge', '🔴 받아쓰기 중 · 누르면 끝내기'); dictBadge.type = 'button'; dictBadge.addEventListener('click', function () { dictStop(); }); root.appendChild(dictBadge);
     }
     function dictStop(msg) {
-      dictOn = false; dictInterim = ''; dictMsg = msg || ''; aiStopAll(); if (dictRec) { try { dictRec.onend = null; dictRec.stop(); } catch (e) {} dictRec = null; } paintJrNote(); paintBadge();
+      dictOn = false; dictInterim = ''; dictMsg = msg || ''; try { if (nativeOk()) window.AndroidApp.sttStop(); } catch (e) {} aiStopAll(); if (dictRec) { try { dictRec.onend = null; dictRec.stop(); } catch (e) {} dictRec = null; } paintJrNote(); paintBadge();
     }
     // ---- 고정밀 받아쓰기(AI): 마이크 소리를 5~12초 조각으로 잘라 서버(Whisper)에 보내 글자로 받음. 무음 조각은 보내지 않음 ----
     var aiQBusy = 0, aiStream = null, aiRec = null, aiCtx = null, aiQ = Promise.resolve(), aiTimer = 0, aiSeg = null;
@@ -465,8 +465,25 @@
         startSeg();
       }).catch(function () { dictStop('마이크 사용을 허용해 주세요 (주소창 왼쪽 자물쇠)'); });
     }
+    // ---- 앱(APK) 안에서는 앱이 직접 끊김 없이 녹음해 서버 Whisper로 받아쓰기(고성능). 브라우저 음성 인식·MediaRecorder 방식보다 말이 빠지지 않음 ----
+    function nativeOk() { try { return !!(window.AndroidApp && window.AndroidApp.sttAvailable && window.AndroidApp.sttAvailable()); } catch (e) { return false; } }
+    function nativeRun() {
+      window.__sttEvent = function (e) {
+        if (!e) return;
+        if (e.type === 'on') { dictMsg = ''; paintJrNote(); return; }
+        if (e.type === 'off') { if (dictOn) dictStop('받아쓰기가 멈췄어요 · 다시 눌러 주세요'); return; }
+        if (!dictOn) return;
+        if (e.type === 'sp') { if (!aiQBusy) { dictInterim = '🎙 듣는 중 ●●●'; if (jrLive && jrLive.isConnected) jrLive.textContent = dictInterim; } }
+        else if (e.type === 'busy') { aiQBusy = e.n || 0; dictInterim = aiQBusy ? '🎧 인식 중 …' : ''; if (jrLive && jrLive.isConnected) jrLive.textContent = dictInterim; }
+        else if (e.type === 'text') { dictMsg = ''; aiQ = aiQ.then(function () { return dictOn ? aiReveal(e.text) : null; }); }
+        else if (e.type === 'err') { dictMsg = e.msg || '받아쓰기 오류'; paintJrNote(); }
+      };
+      try { window.AndroidApp.sttStart(); } catch (e) { dictStop('받아쓰기를 시작하지 못했어요'); }
+    }
     function dictRun() {
+      if (nativeOk()) { nativeRun(); return; }
       if (engine() === 'ai') { aiRun(); return; }
+      if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { aiRun(); return; }   // 브라우저 음성 인식이 없으면(앱 화면 등) AI 방식으로
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(); dictRec = r; r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; dictAt = Date.now();
       r.onresult = function (e) { var interim = ''; for (var i = e.resultIndex; i < e.results.length; i++) { var t = e.results[i][0].transcript; if (e.results[i].isFinal) { if (t.trim()) dictAppend(t.trim()); } else interim += t; } dictInterim = interim; paintJrNoteSoon(); };   // 말하는 대로 흐린 글자가 바로 문단 끝에 이어 보이고, 확정되면 진해짐
       r.onspeechstart = function () { if (jrLive && jrLive.isConnected && !dictInterim) jrLive.textContent = '🎙 듣는 중 ●●●'; };
@@ -480,7 +497,7 @@
     }
     function dictToggle() {
       if (dictOn) { dictStop(); return; }
-      if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { dictMsg = '이 브라우저는 받아쓰기를 지원하지 않아요 (크롬을 써 주세요)'; paintJrNote(); return; }
+      if (!(window.SpeechRecognition || window.webkitSpeechRecognition) && !nativeOk() && !(navigator.mediaDevices && window.MediaRecorder)) { dictMsg = '이 브라우저는 받아쓰기를 지원하지 않아요 (크롬을 써 주세요)'; paintJrNote(); return; }
       dictOn = true; dictFail = 0; dictMsg = ''; dictBase = (JR && JR.text) || ''; dictSent = []; dictRun(); paintJrNote(); paintBadge();
     }
     // ---- 지난 조회/종례: 가장 최근 기록 1개를 기본으로 보여 주고, 버튼으로 최근 45일을 더 봄 ----
@@ -548,7 +565,7 @@
       if (JR && JR.text) { var meta = (JR.by ? JR.by + ' · ' : '') + (JR.at ? hm(JR.at) : ''); if (meta) hdr.appendChild(el('small', 'ks-jnote-m', meta)); }
       var tools = el('span', 'ks-jtools');
       var mic = el('button', 'ks-chip' + (dictOn ? ' on rec' : ''), dictOn ? '듣는 중 · 끝내기' : '받아쓰기'); mic.type = 'button'; mic.addEventListener('click', dictToggle); tools.appendChild(mic);
-      var eng = el('button', 'ks-chip', engine() === 'ai' ? 'AI 인식' : '기본 인식'); eng.type = 'button'; eng.title = '받아쓰기 방식 바꾸기'; eng.addEventListener('click', function () { store('ks_stt2', engine() === 'ai' ? 'chrome' : 'ai'); var was = dictOn; if (was) { dictStop(); dictToggle(); } else paintJrNote(); }); tools.appendChild(eng);
+      var eng = el('button', 'ks-chip', nativeOk() ? '🎯 앱 고성능 인식' : engine() === 'ai' ? 'AI 인식' : '기본 인식'); eng.type = 'button'; eng.title = '받아쓰기 방식 바꾸기'; if (nativeOk()) eng.disabled = true; else eng.addEventListener('click', function () { store('ks_stt2', engine() === 'ai' ? 'chrome' : 'ai'); var was = dictOn; if (was) { dictStop(); dictToggle(); } else paintJrNote(); }); tools.appendChild(eng);
       if (JR && JR.text) { var un = el('button', 'ks-chip', '마지막 줄 지우기'); un.type = 'button'; un.addEventListener('click', function () { if (dictSent.length) { dictSent.pop(); jrSet(dictText()); return; } var L = JR.text.split('\n'); L.pop(); dictBase = L.join('\n'); jrSet(dictBase); }); tools.appendChild(un);
         var all = el('button', 'ks-chip', '전체 지우기'), armed = null; all.type = 'button';
         all.addEventListener('click', function () { if (!armed) { all.textContent = '한 번 더 누르면 삭제'; all.classList.add('rec'); armed = setTimeout(function () { armed = null; all.textContent = '전체 지우기'; all.classList.remove('rec'); }, 3000); return; } clearTimeout(armed); armed = null; dictBase = ''; dictSent = []; jrSet(''); });   // 실수 방지: 3초 안에 한 번 더 누르면 삭제
