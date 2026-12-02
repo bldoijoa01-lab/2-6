@@ -18,7 +18,7 @@ import java.util.Calendar;
 import java.util.Scanner;
 import java.util.TimeZone;
 
-/** 백그라운드 자동 업데이트: 수업 시간이 아닐 때(평일 16시~다음날 7시, 주말 종일) 새 버전이 있으면 스스로 내려받아 설치.
+/** 백그라운드 자동 업데이트: 언제든 새 버전이 있으면 스스로 내려받아 설치.
  *  안드로이드 12+ 에서는 '사용자 확인 불필요' 로 요청하므로 (이 앱이 설치 담당일 때) 화면을 만지지 않아도 설치됨.
  *  처음 한 번은 시스템이 확인을 요구할 수 있음 → 그때는 칠판에 '눌러서 설치' 알림을 띄움. */
 final class AutoUpdate {
@@ -33,7 +33,7 @@ final class AutoUpdate {
     }
 
     static void maybe(final Context c) {
-        if (busy || !idleTime() || System.currentTimeMillis() - lastTry < 25 * 60 * 1000L) return;
+        if (busy || System.currentTimeMillis() - lastTry < 10 * 60 * 1000L) return;   // 시간대 상관없이 항상: 10분마다 새 버전 확인
         if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) return;
         lastTry = System.currentTimeMillis(); busy = true;
         new Thread(new Runnable() { @Override public void run() { try { run1(c); } catch (Exception e) { } finally { busy = false; } } }, "autoupd").start();
