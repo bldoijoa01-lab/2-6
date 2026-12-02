@@ -81,7 +81,7 @@ public class WatchService extends Service {
     private void loop() {
         while (run) {
             try { check(); } catch (Exception e) { /* 네트워크가 잠깐 끊겨도 계속 */ }
-            try { Thread.sleep(4500); } catch (InterruptedException e) { return; }
+            try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
         }
     }
 

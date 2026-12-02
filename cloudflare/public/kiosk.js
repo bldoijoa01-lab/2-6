@@ -1802,7 +1802,7 @@
           else if (caOv && !caItems.length) closeCAOverlay();
         }).catch(function () { caBusy = false; });
     }
-    setInterval(function () { caPull(false); }, 4500);
+    setInterval(function () { caPull(false); }, 2500);
     var rSince = null, rBusy = false;
     function remoteState() {
       var st = { mode: mode, at: Date.now(), alert: alertText, annSeen: annSeen, annOpen: !!annEl, ntcSeen: ntcSeen };

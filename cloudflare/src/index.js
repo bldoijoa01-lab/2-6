@@ -86,6 +86,8 @@ async function savePrep(env, b, who) {
   return json({ ok: true });
 }
 
+// 선생님 교실 알림 서버 확인 간격: 낮(07~22시 KST)엔 2.5초(공지가 거의 바로 뜨게), 밤엔 8초
+const extGap = (t) => { const h = new Date(t + 9 * 3600e3).getUTCHours(); return h >= 7 && h < 22 ? 2500 : 8000; };
 // 오송고 급식(NEIS 오픈API). 하루치를 KV에 캐시해서 외부 호출을 최소화
 async function getMeals(env, iso) {
   if (MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));   // 학교 식단표를 직접 옮겨 둔 날은 그걸 우선
@@ -336,7 +338,7 @@ export class Board {
         if (!this.extPosts) this.extPosts = [];
         if (!this.extAcked) this.extAcked = {};
         const ca0 = this.ca;
-        if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= 6000) {
+        if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= extGap(now0)) {
           this.extLastFetch = now0;
           try {
             const er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
@@ -402,7 +404,7 @@ export class Board {
       };
       const extSync = async (force) => {
         if (!ca.ext || !ca.ext.cookie || !ca.ext.classId) return;
-        if (!force && now - (this.extLastFetch || 0) < 4000) return;
+        if (!force && now - (this.extLastFetch || 0) < extGap(now)) return;
         this.extLastFetch = now;
         try {
           const r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
