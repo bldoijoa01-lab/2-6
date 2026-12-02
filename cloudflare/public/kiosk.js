@@ -1599,18 +1599,18 @@
       var hdr = { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' };
       Promise.all([
         fetch('/api/kiosk/hist', { method: 'POST', headers: hdr, body: '{}', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { list: [] }; }).catch(function () { return { list: [] }; }),
-        fetch('/api/ca/state', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+        fetch('/api/ca/state?sync=1&force=1', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
       ]).then(function (res) {
         var items = [], ca = res[1] || {}, now = Date.now();
         (res[0].list || []).forEach(function (h) { items.push({ key: 'h' + h.id + h.type, cat: 'bc', at: h.at, icon: h.type === 'ann' ? '🚨' : '🔔', kind: h.type === 'ann' ? '긴급 방송' : '알림 방송', title: h.text, body: '', by: h.by, st: h.seenAt ? '칠판 표시됨 ✓' : '칠판 미확인' }); });
         [].concat(ca.calls || [], ca.extCalls || []).forEach(function (c) { var tx = String(c.body || '').replace(/\s*\n\s*/g, ' '); items.push({ key: 'c' + c.id, cat: 'call', at: c.created, icon: '📣', kind: '학생 호출' + (c.ext ? ' (외부)' : ''), title: tx, body: '', by: c.teacher_name || '', st: c.cancelled ? '취소됨' : c.acked ? '확인 완료 ✓' : '확인 전', live: !c.cancelled && !c.acked }); });
         [].concat(ca.posts || [], ca.extPosts || []).forEach(function (p) { items.push({ key: 'p' + p.id, cat: 'post', at: p.created, icon: p.urgent ? '🚨' : '📌', kind: (p.urgent ? '긴급 ' : '') + '게시 공지' + (p.ext ? ' (외부)' : ''), title: p.title, body: p.body || '', by: p.author || '', st: p.expires ? (p.expires > now ? hm(p.expires) + '까지 게시' : '게시 종료') : '', live: !p.expires || p.expires > now, link: p.link || '' }); });
-        items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); }); cb(items.slice(0, 60));
+        items.sort(function (p, q) { return (q.at || 0) - (p.at || 0); }); cb(items.slice(0, 60), ca.ext || { connected: false }, (ca.extPosts || []).length);
       });
     }
     function paintAlerts() {
-      var box = el('div', 'ks-al'), left = el('div', 'ks-all'), right = el('div', 'ks-alr'), chips = el('div', 'ks-alc'), listEl = el('div', 'ks-alist'), items = [], filt = 'all', sel = '';
-      left.appendChild(chips); left.appendChild(listEl); box.appendChild(left); box.appendChild(right); main.appendChild(box);
+      var box = el('div', 'ks-al'), extEl = el('div', 'ks-alext'), left = el('div', 'ks-all'), right = el('div', 'ks-alr'), chips = el('div', 'ks-alc'), listEl = el('div', 'ks-alist'), items = [], filt = 'all', sel = '';
+      left.appendChild(extEl); left.appendChild(chips); left.appendChild(listEl); box.appendChild(left); box.appendChild(right); main.appendChild(box);
       function stamp(at) { var d = new Date((at || 0) + 9 * 3600e3); return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
       function detail() {
         clear(right); var it = items.filter(function (x) { return x.key === sel; })[0];
@@ -1629,7 +1629,11 @@
         });
       }
       function paintChips() { clear(chips); [['all', '전체'], ['post', '📌 게시 공지'], ['call', '📣 호출'], ['bc', '📢 방송']].forEach(function (c) { var b = el('button', 'ks-chip' + (filt === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.addEventListener('click', function () { filt = c[0]; paintChips(); paintList(); }); chips.appendChild(b); }); }
-      function refresh() { fetchAlertItems(function (it) { items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintList(); detail(); }); }
+      function paintExt(ext, n) {
+        var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
+        extEl.className = 'ks-alext' + (ok ? ' ok' : ' bad'); extEl.textContent = t;
+      }
+      function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintList(); detail(); }); }
       paintChips(); listEl.appendChild(el('div', 'ks-note', '불러오는 중…')); detail(); refresh();
       var iv = setInterval(refresh, 10000); cleanups.push(function () { clearInterval(iv); });
     }
