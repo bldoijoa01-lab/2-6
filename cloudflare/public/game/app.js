@@ -2290,12 +2290,6 @@
     speedMul = speedMul === 1 ? 2 : 1;
     this.textContent = speedMul + 'x';
   });
-  document.getElementById('btnNew').addEventListener('click', function () {
-    showModal('🔁 새 게임 시작', '현재 진행 중인 판은 사라져요. 방 화면으로 나갈까요?', '새 방을 만들거나 친구 방에 참가할 수 있어요. 지금 방의 기록은 끝까지 해야 순위에 올라가요.', [
-      { label: '🏠 방 화면으로', pri: true, fn: function () { if (G && G.room) roomApi({ op: 'leave', code: G.room }); showStart(); } },
-      { label: '취소' }
-    ]);
-  });
   document.getElementById('seedBadge').addEventListener('click', function () {
     var url = location.origin + '/game/' + (G.room ? '?room=' + G.room : '?seed=' + G.seed);
     try { navigator.clipboard.writeText(url); } catch (e) {}
@@ -2317,7 +2311,7 @@
     SPEC = { code: code, rs: null, focus: 0, shownRound: -1, busy: false };
     document.getElementById('seedBadge').textContent = '📺 방 ' + code;
     document.getElementById('hudHp').parentNode.hidden = true; document.getElementById('hudPop').parentNode.hidden = true;
-    document.getElementById('btnNew').hidden = true; document.getElementById('btnPet').hidden = true;
+    document.getElementById('btnPet').hidden = true;
     document.getElementById('rankPanel').hidden = false;
     document.querySelector('#rankPanel .os-hint').textContent = '이름을 누르면 그 친구 전투·판을 크게 봐요!';
     document.getElementById('emoRow').hidden = true;
