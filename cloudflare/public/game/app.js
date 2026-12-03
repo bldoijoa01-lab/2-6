@@ -1032,13 +1032,37 @@
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
     drawIsland(L, m);
     drawGoldPiles(L);
+    // ── 판 테두리(돌 + 금 장식) + 바닥 흙 ──
+    (function () {
+      var yTop = GEO.y0 - 16, yBot = GEO.B[8] + 16;
+      function Wd(y) { return GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H); }
+      function ring(e, col) { var t = Wd(yTop) / 2 + e, b = Wd(yBot) / 2 + e; poly([{ x: GEO.cx - t, y: yTop - e * 0.55 }, { x: GEO.cx + t, y: yTop - e * 0.55 }, { x: GEO.cx + b, y: yBot + e * 0.55 }, { x: GEO.cx - b, y: yBot + e * 0.55 }], col); }
+      ring(30, '#1d1a14'); ring(27, '#6f6753'); ring(22, '#b9b19a'); ring(18, '#8a826e'); ring(14, '#d9b44a'); ring(12, '#8a6a1c'); ring(10, m.side2);
+      // 흙 질감
+      for (var q = 0; q < 320; q++) { var yy = yTop + hsh(q * 3 + 1) * (yBot - yTop), hw = Wd(yy) / 2, xx = GEO.cx + (hsh(q * 3 + 2) * 2 - 1) * hw; L.fillStyle = q % 3 === 0 ? 'rgba(255,255,255,.14)' : q % 3 === 1 ? 'rgba(0,0,0,.2)' : m.side; L.fillRect(Math.round(xx / PS) * PS, Math.round(yy / PS) * PS, PS * (1 + q % 2), PS); }
+      // 모서리 장식 + 옆면 돌기둥 표시
+      [[-1, yTop - 6], [1, yTop - 6], [-1, yBot + 6], [1, yBot + 6]].forEach(function (cn) { var x = GEO.cx + cn[0] * (Wd(cn[1]) / 2 + 20); L.fillStyle = '#1d1a14'; L.fillRect(x - 13, cn[1] - 13, 26, 26); L.fillStyle = '#d9b44a'; L.fillRect(x - 10, cn[1] - 10, 20, 20); L.fillStyle = '#fff0a8'; L.fillRect(x - 10, cn[1] - 10, 20, 5); L.fillStyle = '#8a6a1c'; L.fillRect(x - 10, cn[1] + 5, 20, 5); L.fillStyle = '#1d1a14'; L.fillRect(x - 3, cn[1] - 3, 6, 6); });
+      for (var rr = 1; rr < 8; rr++) { var ry = GEO.B[rr]; [-1, 1].forEach(function (sd) { var x = GEO.cx + sd * (Wd(ry) / 2 + 20); L.fillStyle = '#1d1a14'; L.fillRect(x - 6, ry - 5, 12, 10); L.fillStyle = '#d9b44a'; L.fillRect(x - 4, ry - 3, 8, 6); }); }
+      // 내 진영/상대 진영 구분선
+      var my = GEO.B[4]; L.fillStyle = 'rgba(255,255,255,.35)'; L.fillRect(Math.round((GEO.cx - Wd(my) / 2) / PS) * PS, Math.round(my / PS) * PS, Math.round(Wd(my) / PS) * PS, PS);
+    })();
     for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
-      var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
-      poly(g.p, alt ? m.a : m.b);
-      poly(g.p, r >= 4 ? 'rgba(60,140,255,.14)' : 'rgba(255,60,80,.2)');
-      if (!fight && hoverCell && hoverCell.loc === 'board' && hoverCell.r === r - 4 && hoverCell.c === c) poly(g.p, 'rgba(255,226,90,.6)');
-      poly(g.p, null, 'rgba(20,24,16,.5)', 3);
-      L.strokeStyle = 'rgba(30,20,50,.28)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[2].x, g.p[2].y); L.lineTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[4].x, g.p[4].y); L.stroke();
+      var g = cellGeo(r, c), alt = (r + c) % 2 === 0, hv = hsh(r * 13 + c * 7 + 1), P = g.p;
+      poly(P, mix(alt ? m.a : m.b, hv > 0.5 ? '#ffffff' : '#000000', 0.03 + hv * 0.05));
+      // 위쪽 밝게 / 아래쪽 어둡게 (입체감)
+      var ym = (P[1].y + P[2].y) / 2;
+      poly([P[5], P[0], P[1], { x: P[1].x, y: ym }, { x: P[5].x, y: ym }], 'rgba(255,255,255,.12)');
+      poly([{ x: P[5].x, y: ym }, { x: P[1].x, y: ym }, P[2], P[3], P[4]], 'rgba(0,0,0,.09)');
+      // 바닥 질감 점
+      for (var k = 0; k < 9; k++) { var u = (hsh(r * 97 + c * 31 + k) - 0.5) * 0.78, v = (hsh(r * 53 + c * 17 + k * 3) - 0.5) * 0.7; L.fillStyle = k % 3 === 0 ? 'rgba(255,255,255,.3)' : k % 3 === 1 ? 'rgba(0,0,0,.16)' : m.edge; L.fillRect(Math.round((g.cx + u * g.w * 2) / PS) * PS, Math.round((g.cy + v * g.h * 1.6) / PS) * PS, PS, PS); }
+      // 가끔 잔디/조약돌/금
+      if (hv > 0.84) { var tx = Math.round(g.cx / PS) * PS, ty = Math.round(g.cy / PS) * PS; L.fillStyle = 'rgba(40,110,40,.85)'; L.fillRect(tx, ty - PS * 2, PS, PS * 2); L.fillRect(tx + PS * 2, ty - PS, PS, PS); L.fillRect(tx - PS * 2, ty - PS, PS, PS); }
+      else if (hv < 0.1) { var px2 = Math.round(g.cx / PS) * PS, py2 = Math.round(g.cy / PS) * PS; L.fillStyle = 'rgba(0,0,0,.25)'; L.fillRect(px2, py2 + PS, PS * 3, PS); L.fillStyle = 'rgba(255,255,255,.5)'; L.fillRect(px2, py2, PS * 3, PS); }
+      poly(P, r >= 4 ? 'rgba(60,140,255,.1)' : 'rgba(255,60,80,.13)');
+      if (!fight && hoverCell && hoverCell.loc === 'board' && hoverCell.r === r - 4 && hoverCell.c === c) poly(P, 'rgba(255,226,90,.6)');
+      poly(P, null, 'rgba(20,24,16,.55)', 3);
+      L.strokeStyle = 'rgba(255,255,255,.38)'; L.lineWidth = PS; L.beginPath(); L.moveTo(P[4].x, P[4].y); L.lineTo(P[5].x, P[5].y); L.lineTo(P[0].x, P[0].y); L.stroke();
+      L.strokeStyle = 'rgba(30,20,50,.35)'; L.lineWidth = PS; L.beginPath(); L.moveTo(P[1].x, P[1].y); L.lineTo(P[2].x, P[2].y); L.lineTo(P[3].x, P[3].y); L.lineTo(P[4].x, P[4].y); L.stroke();
     }
     // 대기석: 맵 위에 놓인 육각 발판 9개
     for (var i = 0; i < 9; i++) {
