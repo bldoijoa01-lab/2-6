@@ -91,8 +91,25 @@ export function tftRoomOp(rooms, me, b, now) {
     const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now };
     rooms.set(code, room); return ok(room);
   }
+  if (b.op === 'list') {   // 전자칠판·선생님·관리자: 진행 중인 방 목록 (중계용)
+    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+    const list = [];
+    for (const r of rooms.values()) list.push({ code: r.code, status: r.status, round: r.round, phase: r.phase, total: r.players.length, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 6).map((x) => x.name) });
+    list.sort((a, b2) => (a.status === 'playing' ? 0 : 1) - (b2.status === 'playing' ? 0 : 1));
+    return { status: 200, body: { ok: true, rooms: list } };
+  }
   const code = String(b.code || '').replace(/\D/g, '').slice(0, 4), room = code.length === 4 ? rooms.get(code) : null;
   if (!room) return { status: 404, body: { error: 'no_room' } };
+  if (b.op === 'spec') {   // 관전(중계): 방 멤버가 아니어도 읽기 전용으로 상태·판·대진을 본다
+    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+    advance(room, now);
+    const fight = room.phase === 'fight';
+    return { status: 200, body: { ok: true, spec: {
+      code: room.code, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
+      players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
+      last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
+    } } };
+  }
   room.updatedAt = now;
   let p = room.players.find((x) => x.n === me.n);
   if (b.op === 'join') {

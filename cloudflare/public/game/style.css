@@ -220,3 +220,11 @@ html,body,button,input,select,textarea{font-family:"Galmuri11","Galmuri9","DungG
 @media (max-width:560px){
   .os-aug{grid-template-columns:1fr}
 }
+
+/* 중계(관전) 모드: 상점·벤치·내 정보 숨기고 판을 크게 */
+body.spec .os-left,body.spec .os-shop-wrap,body.spec .os-bench-wrap,body.spec #miniMap,body.spec #statBox,body.spec #unitInfo,body.spec .os-right > .os-panel-h,body.spec .hud-tools #btnGuide{display:none !important}
+body.spec .os-right{top:52px; bottom:12px; width:230px}
+body.spec .os-center{padding:0}
+body.spec #arena{height:min(calc(100dvh - 60px),calc((100vw - 300px)*690/1000)) !important}
+body.spec #rankPanel .os-rk-i{font-size:15px}
+body.spec #emoRow{display:none !important}

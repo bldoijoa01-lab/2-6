@@ -3276,7 +3276,7 @@
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
 
-    var bcList = el('div', 'gm-bc-list');
+    var bcList = el('div', 'gm-bc-list'), tftList = el('div', 'gm-bc-list gm-tft-list');
     function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
     function loadLive() {
       fetch('/api/tt/rooms', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' })
@@ -3308,20 +3308,40 @@
           });
         }).catch(function () {});
     }
+    function loadTft() {   // 수강신청 체스(롤토체스) 방 목록 — 선생님·관리자·칠판 계정만 응답
+      if (tftList.style.display === 'none') return;
+      fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: JSON.stringify({ op: 'list' }), cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!hubOpen || !j || !j.rooms) return;
+          tftList.innerHTML = '';
+          tftList.appendChild(el('div', 'gm-bc-sec', '♟️ 수강신청 체스 (롤토체스) 중계'));
+          if (!j.rooms.length) { tftList.appendChild(el('div', 'gm-pp-empty', '지금 열려 있는 체스 방이 없어요.')); return; }
+          j.rooms.forEach(function (rm) {
+            var c = el('div', 'gm-bc-card');
+            c.appendChild(el('div', 'gm-bc-top', (rm.status === 'playing' ? '🔴 LIVE · 라운드 ' + (rm.round + 1) + '/18' : rm.status === 'lobby' ? '🟡 대기실' : '🏁 종료') + ' · 방 ' + rm.code));
+            c.appendChild(el('div', 'gm-bc-score', rm.alive + '/' + rm.total + '명 생존'));
+            c.appendChild(el('div', 'gm-bc-meta', (rm.names || []).join(' · ')));
+            var wb = el('button', 'gm-big', '📺 전투 중계 보기'); wb.type = 'button';
+            wb.addEventListener('click', function () { location.href = '/game/?spec=' + rm.code; });
+            c.appendChild(wb); tftList.appendChild(c);
+          });
+        }).catch(function () {});
+    }
     function setTab(which) {
       tGames.classList.toggle('on', which === 'games');
       tLive.classList.toggle('on', which === 'broadcast');
       row.style.display = which === 'games' ? 'flex' : 'none';
-      bcList.style.display = which === 'broadcast' ? 'flex' : 'none';
-      if (which === 'broadcast') loadLive();
+      bcList.style.display = which === 'broadcast' ? 'flex' : 'none'; tftList.style.display = which === 'broadcast' ? 'flex' : 'none';
+      if (which === 'broadcast') { loadLive(); loadTft(); }
     }
     tGames.addEventListener('click', function () { setTab('games'); });
     tLive.addEventListener('click', function () { setTab('broadcast'); });
 
-    var poll = setInterval(loadLive, 2500);
+    var poll = setInterval(function () { loadLive(); loadTft(); }, 2500);
     function closeHub() { clearInterval(poll); root.remove(); hubOpen = null; }
     var x = el('button', 'gm-btn', '✕ 닫기'); x.type = 'button'; x.addEventListener('click', function () { closeHub(); if (opts.onExit) opts.onExit(); });
-    card.appendChild(row); card.appendChild(bcList); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
+    card.appendChild(row); card.appendChild(bcList); card.appendChild(tftList); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
     setTab(opts.tab === 'broadcast' ? 'broadcast' : 'games');
     loadLive();
   }

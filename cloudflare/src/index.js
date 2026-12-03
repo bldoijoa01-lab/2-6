@@ -1499,7 +1499,7 @@ export default {
       if (!me0) return json({ error: 'unauthorized' }, 401);
       const dispName = me0.role === 'other' && me0.cls ? me0.cls + ' ' + me0.name : me0.name;
       const body = await request.json().catch(() => ({})), stub = env.BOARD.get(env.BOARD.idFromName('main'));
-      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tft', me: { n: me0.n, name: dispName }, body }) });
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tft', me: { n: me0.n, name: dispName, power: !!(me0.admin || me0.role === 'teacher' || me0.role === 'board') }, body }) });
       return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json' } });
     }
     if (url.pathname === '/api/pins' && request.method === 'POST') {   // 일정을 내 알림장에 담기/빼기

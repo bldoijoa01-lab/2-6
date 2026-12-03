@@ -1802,3 +1802,5 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .gm-hub{align-items:flex-start; justify-content:center; -webkit-overflow-scrolling:touch}
 .gm-hubc{margin:auto 0; width:100%; padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 @media (max-width:600px){ .gm-hubrow{gap:10px} .gm-hubb{width:min(420px,92vw); padding:14px 16px; display:grid; grid-template-columns:52px 1fr; column-gap:12px; text-align:left; align-items:center} .gm-hubb .gm-hube{grid-row:1 / span 2; font-size:38px; text-align:center} .gm-hubb b{font-size:18px} .gm-hubb small{font-size:12.5px} }
+.gm-bc-sec{width:100%; text-align:center; font-weight:800; font-size:18px; color:#9BA8BC; margin:14px 0 4px}
+.gm-tft-list{flex-direction:column; align-items:center}

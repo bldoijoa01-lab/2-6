@@ -150,7 +150,7 @@
     rich('🏠 집으로 귀환!', LW / 2, 140, 22, '#ffffff', 'rgba(20,20,60,.9)', 6);
   }
   function awayPlaque() {
-    if (!fight) return; var nm = fight.oppName || (fight.oppN ? '친구' : '이웃 반');
+    if (!fight || fight.specNames) return; var nm = fight.oppName || (fight.oppN ? '친구' : '이웃 반');
     var txt = fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 ' + nm + '의 섬 (원정)') : '🌀 ' + nm + ' 님이 놀러왔어요!';
     ctx.font = '900 16px system-ui,sans-serif'; var w = ctx.measureText(txt).width + 60; ctx.fillStyle = 'rgba(20,16,40,.88)'; ctx.fillRect(LW / 2 - w / 2, 106, w, 26); ctx.strokeStyle = fight.away ? "#a855f7" : "#d9b44a"; ctx.lineWidth = 3; ctx.strokeRect(LW / 2 - w / 2, 106, w, 26);
     rich(txt, LW / 2, 120, 16, '#ffffff', 'rgba(0,0,0,.6)', 3);
@@ -290,6 +290,7 @@
 
   // ---- 상태 저장/복구 ----
   function saveState() {
+    if (G && G.spec) return;
     try {
       var copy = Object.assign({}, G);
       delete copy._rngFn;
@@ -849,7 +850,7 @@
     }
     ctx.restore();
     // 부제
-    var sa = ease((e - 0.6) / 0.35), sub = won ? '⭐ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요';
+    var sa = ease((e - 0.6) / 0.35), sub = f.sub ? f.sub : won ? '⭐ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요';
     ctx.globalAlpha = sa; ctx.font = '800 30px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = won ? '#78350f' : '#020617'; ctx.strokeText(sub, cx, cy + 82 - (1 - sa) * 10); ctx.fillStyle = won ? '#fff7d6' : '#cbd5e1'; ctx.fillText(sub, cx, cy + 82 - (1 - sa) * 10);
     ctx.globalAlpha = 1;
     // 파티클: 승리=색종이, 패배=회색 재/비
@@ -880,6 +881,7 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 > h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = RES_T; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    if (G.spec && fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
     if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
     if (window.Fx2D) { if (won) { Fx2D.victoryFx(); setTimeout(function () { if (Fx2D.victoryFx) Fx2D.victoryFx(); }, 700); setTimeout(function () { Fx2D.victoryFx(); }, 1400); } else Fx2D.defeatFx(); }
     fight.shake = won ? 0.3 : 0.55;
@@ -899,7 +901,7 @@
       if (f.k === 'sp') { f.x += f.vx * dtReal; f.y += f.vy * dtReal; f.vy += 4 * dtReal; } else if (f.k === 'ring') f.r = f.max * (1 - f.l / f.m);
       if (f.l <= 0) fight.fx.splice(i, 1);
     }
-    if (fight.done) { fight.bannerT -= dtReal; if (fight.bannerT <= 0) { var r = fight.result; endCombat(r.won, r.surv); } }
+    if (fight.done) { fight.bannerT -= dtReal; if (fight.bannerT <= 0) { if (G.spec) { specFightEnd(); return; } var r = fight.result; endCombat(r.won, r.surv); } }
   }
 
   function dropItem() {
@@ -2019,8 +2021,8 @@
     if (peekTimer) clearInterval(peekTimer);
     fetchPeek(); peekTimer = setInterval(fetchPeek, 1500);
   }
-  document.getElementById('fightOverlay').addEventListener('click', function () { if (G && G.peek) { stopPeek(); renderAll(); } });
-  document.getElementById('pvpRank').addEventListener('click', function (e) { var r = e.target.closest ? e.target.closest('.os-rk-i') : null; if (r && r.dataset.n) peekPlayer(Number(r.dataset.n)); });
+  document.getElementById('fightOverlay').addEventListener('click', function () { if (G && G.peek && !G.spec) { stopPeek(); renderAll(); } });
+  document.getElementById('pvpRank').addEventListener('click', function (e) { var r = e.target.closest ? e.target.closest('.os-rk-i') : null; if (r && r.dataset.n) { if (G && G.spec) specFocus(Number(r.dataset.n)); else peekPlayer(Number(r.dataset.n)); } });
   (function buildEmoRow() {
     var row = document.getElementById('emoRow'); if (!row) return;
     EMO_ICONS.forEach(function (ic, k) {
@@ -2086,6 +2088,86 @@
       [{ label: '확인', pri: true }]);
   });
 
+  // ---------- 관전(중계) 모드: /game/?spec=방코드 — 선생님·관리자·전자칠판 계정이 친구들의 전투를 큰 화면으로 본다 ----------
+  var SPEC = null;
+  function specMsg(t) { var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek'); document.getElementById('fightLabel').textContent = t; }
+  function startSpectate(code) {
+    document.body.classList.add('spec');
+    initNewGame(1); G.spec = true; G.me = 0; G.room = code; G.finished = false;
+    SPEC = { code: code, rs: null, focus: 0, shownRound: -1, busy: false };
+    document.getElementById('seedBadge').textContent = '📺 방 ' + code;
+    document.getElementById('hudHp').parentNode.hidden = true; document.getElementById('hudPop').parentNode.hidden = true;
+    document.getElementById('btnNew').hidden = true; document.getElementById('btnPet').hidden = true;
+    document.getElementById('rankPanel').hidden = false;
+    document.querySelector('#rankPanel .os-hint').textContent = '이름을 누르면 그 친구 전투·판을 크게 봐요!';
+    document.getElementById('emoRow').hidden = true;
+    specMsg('📺 중계 연결 중…');
+    SPEC.timer = setInterval(specPoll, 1200); SPEC.ui = setInterval(specUi, 300); specPoll();
+  }
+  function specPoll() {
+    if (!SPEC || SPEC.busy) return; SPEC.busy = true;
+    roomApi({ op: 'spec', code: SPEC.code }).then(function (j) {
+      SPEC.busy = false;
+      if (j && j.spec) specApply(j.spec);
+      else if (j && j.error === 'no_room') specMsg('방이 사라졌거나 아직 열리지 않았어요');
+      else if (j && (j.error === 'forbidden' || j.error === 'unauthorized')) specMsg('중계는 선생님·관리자·전자칠판 계정에서만 볼 수 있어요');
+    });
+  }
+  function specPlayer(n) { var P = SPEC.rs ? SPEC.rs.players : []; for (var i = 0; i < P.length; i++) if (P[i].n === n) return P[i]; return null; }
+  function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어
+    var f = specPlayer(SPEC.focus); if (f && f.alive) return;
+    var P = r.players.filter(function (p) { return p.alive; }); SPEC.focus = P.length ? P[0].n : 0;
+    var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; }); if (real.length) SPEC.focus = real[0].n;
+  }
+  function specApply(r) {
+    SPEC.rs = r; G.seed = r.seed; G.sem = Math.floor(r.round / 3); G.round = r.round % 3; SPEC.endLocal = r.phaseEnd - (r.now - Date.now());
+    renderRank(r); specAutoFocus(r);
+    document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === SPEC.focus); });
+    if (r.status === 'lobby') { specMsg('⏳ 대기실 — ' + r.players.length + '명 모였어요 (게임 시작을 기다리는 중)'); return; }
+    if (r.status === 'over') { if (!SPEC.over) { SPEC.over = true; if (fight) { fight = null; hideResultOverlay(); } var st = r.standings || []; showModal('🏁 게임 종료', st.length ? '🏆 우승: ' + esc(st[0].name) : '', standHtml(r), [{ label: '확인', pri: true }]); } return; }
+    if (r.phase === 'fight' && !fight && SPEC.shownRound !== r.round) { SPEC.shownRound = r.round; if (!specStartFight(SPEC.focus)) specShowBoard(); }
+    else if (r.phase === 'prep' || (!fight && r.phase === 'fight')) specShowBoard();
+  }
+  function specShowBoard() {
+    var p = specPlayer(SPEC.focus); if (!p || fight) return;
+    G.peek = { n: p.n, name: p.name, hp: p.hp, lg: p.lg | 0, board: p.board || [] };
+    var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
+    var r = SPEC.rs; document.getElementById('fightLabel').textContent = '📺 ' + p.name + ' 님의 판 · ' + (r.phase === 'prep' ? '준비 중 🛒' : '전투 대기 ⚔️');
+  }
+  function specStartFight(focusN) {
+    var r = SPEC.rs, me = specPlayer(focusN); if (!me || !me.alive || fight) return false;
+    var opN = r.pairs[focusN] || 0, op = opN ? specPlayer(opN) : null; if (opN && !op) return false;
+    var lo = Math.min(focusN, opN), hi = Math.max(focusN, opN), A, B, nA, nB;
+    if (opN) { var pl = specPlayer(lo), ph = specPlayer(hi); A = pl.board || []; B = ph.board || []; nA = pl.name; nB = ph.name; }
+    else { A = me.board || []; B = buildEnemyTeam(); nA = me.name; nB = 'AI'; }
+    if (!A.length && !B.length) return false;
+    var seed = hashSeed(r.seed, r.round, lo, hi), aSyn = calcSynergies(A), bSyn = calcSynergies(B), units = [];
+    A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, { x: u.c + 0.5 + hexOff(4 + u.r), y: 4.5 + u.r }, true, i)); });
+    B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, opN ? { x: 7.5 - (u.c + 0.5 + hexOff(4 + u.r)), y: 3.5 - u.r } : { x: u.c + 0.5 + hexOff(u.r), y: u.r + 0.5 }, false, i + 3)); });
+    G.peek = null;
+    fight = {
+      units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: false, myTeam: 0, oppN: opN, oppName: nB,
+      reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)], ai9: [aSyn.aiCount >= 9, bSyn.aiCount >= 9],
+      shake: 0, banner: null, bannerT: 0, done: false, away: false, rival: opN || 1, intro: 0, introMax: 0.01, specNames: [nA, nB]
+    };
+    var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek'); document.getElementById('fightLabel').textContent = '⚔️ ' + nA + '  VS  ' + nB;
+    if (window.Sfx26) { Sfx26.setMode('combat', false); Sfx26.play('portal'); }
+    return true;
+  }
+  function specFightEnd() { fight = null; hideResultOverlay(); if (window.Sfx26) Sfx26.setMode('prep', false); specShowBoard(); }
+  function specFocus(n) {
+    if (!SPEC || !SPEC.rs) return; SPEC.focus = n;
+    document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === n); });
+    if (fight) { fight = null; hideResultOverlay(); }
+    if (SPEC.rs.phase === 'fight') { if (!specStartFight(n)) specShowBoard(); } else specShowBoard();
+  }
+  function specUi() {
+    if (!SPEC || !SPEC.rs) return; var r = SPEC.rs, pill = document.getElementById('pillTimer'), left = Math.max(0, Math.ceil((SPEC.endLocal - Date.now()) / 1000));
+    pill.hidden = r.status !== 'playing'; document.getElementById('timerPh').textContent = r.phase === 'prep' ? '🛒' : '⚔️'; document.getElementById('hudTimer').textContent = left;
+    document.getElementById('hudSem').textContent = (Math.floor(r.round / 3) + 1) + '-' + (r.round % 3 + 1); document.getElementById('hudRound').textContent = '라운드 ' + (r.round + 1) + '/18';
+  }
+  var specCode = (new URLSearchParams(location.search).get('spec') || '').replace(/\D/g, '').slice(0, 4);
+
   function loop(now) {
     rafId = requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016); lastTime = now;
@@ -2106,6 +2188,7 @@
     });
     ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
+    if (specCode.length === 4) { startSpectate(specCode); rafId = requestAnimationFrame(loop); return; }
     var saved = loadState();
     if (saved) { var fixN = function (u) { if (u && NAME_ALIAS[u.name]) u.name = NAME_ALIAS[u.name]; }; (saved.board || []).forEach(fixN); (saved.bench || []).forEach(fixN); (saved.shop || []).forEach(function (x) { if (x && NAME_ALIAS[x.name]) x.name = NAME_ALIAS[x.name]; }); }
     var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
