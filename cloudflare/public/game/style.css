@@ -382,3 +382,18 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 @keyframes incIn{from{opacity:0; transform:translateY(14px)}to{opacity:1; transform:none}}
 @keyframes incOut{to{opacity:0; transform:translateX(-50%) translateY(-30px)}}
 .os-card{transition:transform .08s} .os-card:hover{transform:translateY(-4px); box-shadow:0 0 0 2px #000,0 0 12px 2px rgba(255,225,120,.5) !important}
+
+/* ═══ 양쪽 패널 (액자형) ═══ */
+.os-left,.os-right{position:fixed !important; top:52px !important; bottom:150px !important; width:188px !important; max-height:none !important; padding:8px !important; background:var(--d1) !important; border:3px solid #000 !important; box-shadow:0 0 0 3px #7a6a3a,0 5px 0 3px #000 !important; margin:0 !important; overflow-y:auto; display:flex !important; flex-direction:column; gap:6px; z-index:4}
+.os-left{left:10px !important} .os-right{right:10px !important}
+.os-left .os-panel-h,.os-right .os-panel-h{display:flex !important; color:var(--gd) !important; font-size:12px; margin:0 0 2px !important; padding-bottom:3px; border-bottom:2px solid #3a3560}
+.os-left .os-uinfo-empty,.os-right .os-uinfo-empty{display:block !important; color:#9a93b8 !important; font-size:11px; padding:4px 0; line-height:1.4}
+.os-left .os-hint{display:none}
+.os-syn-list{flex:1; overflow-y:auto}
+#itemTray{margin-top:0 !important; padding-top:4px; border-top:2px solid #3a3560; max-height:46%; overflow-y:auto}
+.os-stat{display:flex; flex-direction:column; gap:3px} .os-stat div{display:flex; justify-content:space-between; font-size:12px; padding:3px 6px; background:#25224a; border:2px solid #000} .os-stat span{color:#9a93b8} .os-stat b{color:var(--tx)} .os-stat b.w{color:#ff9a3a} .os-stat b.l{color:#7ac8ff}
+.os-right #unitInfo{display:block !important; position:static !important; width:auto !important}
+.os-right #unitInfo:has(.os-uinfo-empty){display:block !important}
+#rankPanel{margin-top:2px}
+@media (max-width:1100px){.os-left,.os-right{width:128px !important; padding:5px !important}}
+@media (max-width:760px){.os-left,.os-right{width:104px !important; bottom:210px !important}}

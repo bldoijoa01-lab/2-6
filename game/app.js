@@ -878,7 +878,7 @@
       for (var t = 0; t < nt; t++) tree(ix + (hsh(ix + t * 3) - 0.5) * rx * 1.1, iy + (hsh(iy + t * 5) - 0.3) * ry * 0.7, U, t + Math.floor(ix));
     }
     var placed = [], tries = 0;
-    while (placed.length < 11 && tries++ < 140) {
+    while (placed.length < 8 && tries++ < 140) {
       var qy = hz + P * 8 + hsh(tries * 3 + 1) * (H - hz - P * 30), sdq = hsh(tries * 3 + 2) < 0.5 ? -1 : 1, wq = P * (22 + hsh(tries * 3 + 3) * 40), room = Math.max(0, (sdq < 0 ? cxs - hwAt(qy) : W - cxs - hwAt(qy)) - P * 8);
       if (room < wq / 2 + P * 4) continue;
       var qx = sdq < 0 ? wq / 2 + hsh(tries) * Math.max(0, room - wq) : W - wq / 2 - hsh(tries) * Math.max(0, room - wq);
@@ -886,7 +886,12 @@
       placed.push([qx, qy, wq]);
     }
     placed.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (o) { islet(o[0], o[1], o[2]); });
-    seaBoats = []; for (var bi = 0; bi < 6; bi++) seaBoats.push({ x: hsh(bi + 200) * W, y: hz + P * 14 + hsh(bi + 210) * (H - hz - P * 40), v: (bi % 2 ? -1 : 1) * (8 + hsh(bi + 220) * 12), big: bi % 3 === 0, ph: hsh(bi) * 6 });
+    var lanes = [];   // 섬과 겹치지 않는 가로 항로만 사용
+    for (var ly = hz + P * 12; ly < H - P * 30; ly += P * 3) {
+      var clear = true; placed.forEach(function (o) { var ry2 = Math.max(P * 3, o[2] * 0.2), ch2 = Math.max(P * 4, o[2] * 0.22); if (ly > o[1] - ry2 - P * 8 && ly < o[1] + ry2 + ch2 + P * 5) clear = false; });
+      if (clear) lanes.push(ly);
+    }
+    seaBoats = []; for (var bi = 0; bi < 6 && lanes.length; bi++) { var ln = lanes.splice(Math.floor(hsh(bi + 210) * lanes.length), 1)[0]; lanes = lanes.filter(function (v) { return Math.abs(v - ln) > P * 12; }); seaBoats.push({ x: hsh(bi + 200) * W, y: ln, v: (bi % 2 ? -1 : 1) * (8 + hsh(bi + 220) * 12), big: bi % 3 === 0, ph: hsh(bi) * 6 }); }
     seaFxMeta = { P: P, S: S, W: W, H: H, si: si };
     // 섬 아래 물 그림자
     x.fillStyle = 'rgba(0,10,30,.3)'; x.fillRect(Math.round((r.left + 10 * sc) / P) * P, Math.round((r.top + (ISL.yB + ISL.front + 4) * sc) / P) * P, Math.round((r.width - 20 * sc) / P) * P, P * 3);
@@ -969,6 +974,23 @@
   var ISL = { cx: 360, yT: 58, yB: 640, hwT: 232, hwB: 356, front: 46 };
   function ihw(y) { return ISL.hwT + (ISL.hwB - ISL.hwT) * (y - ISL.yT) / (ISL.yB - ISL.yT); }
   function hsh(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---- 이자: 판 양쪽 가장자리에 쌓인 금화 더미 (10골드 = 1더미, 이자를 받는 만큼 반짝) ----
+  function drawGoldPiles(L) {
+    if (!G) return;
+    var cap = Math.min(8, G.interestCap || 5), on = interestOf(), P = PS, y0 = 470, y1 = 175, t = performance.now() / 400;
+    function sn(v) { return Math.round(v / P) * P; }
+    for (var i = 0; i < cap; i++) {
+      var yy = sn(y0 - (cap > 1 ? i * (y0 - y1) / (cap - 1) : 0)), lit = i < on;
+      [-1, 1].forEach(function (sd) {
+        var x = sn(ISL.cx + sd * (ihw(yy) - 2)); L.save(); L.translate(x, yy); L.scale(1.7, 1.7); var c1 = lit ? '#8a5a10' : '#2a2620', c2 = lit ? '#e8a31c' : '#5a5240', c3 = lit ? '#f7c93a' : '#6e6550', c4 = lit ? '#ffe680' : '#857b62';
+        L.fillStyle = 'rgba(0,0,0,.35)'; L.fillRect(-15, 6, 30, 5);
+        L.fillStyle = c1; L.fillRect(-15, -3, 30, 10); L.fillStyle = c2; L.fillRect(-12, -6, 24, 9); L.fillStyle = c3; L.fillRect(-9, -12, 18, 8); L.fillStyle = c4; L.fillRect(-6, -15, 12, 4); L.fillRect(-9, -12, 6, 3);
+        if (lit) { L.fillStyle = '#fff6c0'; var k = Math.floor((t + i * 1.3) % 6); if (k < 2) L.fillRect(-3 + k * 6, -12, 3, 3); }
+        L.restore();
+      });
+    }
+  }
   function drawIsland(L, m) {
     var cx = ISL.cx, yT = ISL.yT, yB = ISL.yB, P = PS;
     function sn(v) { return Math.round(v / P) * P; }
@@ -1007,6 +1029,7 @@
     function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = lw || 3; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
     drawIsland(L, m);
+    drawGoldPiles(L);
     for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
       var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
       poly(g.p, alt ? m.a : m.b);
@@ -1206,6 +1229,7 @@
     document.getElementById('hudGold').textContent = G.gold;
     document.getElementById('hudInt').textContent = '+' + interestOf();
     var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' class="on"' : '') + '></i>'; ip.innerHTML = hh; }
+    var stb = document.getElementById('statBox'); if (stb) { var svv = G.streak || 0; stb.innerHTML = '<div><span>전적</span><b>' + (G.wins || 0) + '승 ' + (G.losses || 0) + '패</b></div><div><span>연속</span><b class="' + (svv > 0 ? 'w' : svv < 0 ? 'l' : '') + '">' + (svv > 0 ? '🔥 ' + svv + '연승' : svv < 0 ? '💧 ' + (-svv) + '연패' : '-') + '</b></div><div><span>체력</span><b>❤ ' + G.hp + '</b></div><div><span>이자</span><b>💰 +' + interestOf() + ' / ' + Math.min(8, G.interestCap || 5) + '</b></div>'; }
     var gp = document.querySelector('.sh-gold'); if (gp) gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + interestOf() + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold();
     var sk = document.getElementById('hudStreak'); if (sk) { var sv = G.streak || 0; sk.hidden = Math.abs(sv) < 2; sk.className = 'sh-streak ' + (sv > 0 ? 'win' : 'lose'); sk.textContent = sv > 0 ? '🔥 ' + sv + '연승 +' + streakGold() : '💧 ' + (-sv) + '연패 +' + streakGold(); sk.title = '연승/연패 보너스: 2~3 +1 · 4 +2 · 5이상 +3 골드'; }
     document.getElementById('hudPop').textContent = 'Lv' + lvOf() + ' · ' + G.board.length + '/' + popCap();
