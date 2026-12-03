@@ -794,8 +794,6 @@
   function drawArena() {
     var W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
-    var bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#d9efff'); bg.addColorStop(1, '#fde8f3');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false;
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
       var cr = cellRect(r, c), isPlayer = r >= 3, alt = (r + c) % 2 === 0;

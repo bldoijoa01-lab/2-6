@@ -136,3 +136,18 @@ html,body{margin:0; padding:0; min-height:100%; background:linear-gradient(160de
 .os-it.combo{border-color:#a855f7; background:#f7f0ff}
 .os-hint{font-size:11px; color:var(--muted); margin-top:6px; line-height:1.4}
 @media (max-width:560px){.os-aug{grid-template-columns:1fr}}
+
+/* ── 한 장의 무대: 배경 위에 인터페이스가 떠 있는 형태 ── */
+html,body{background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#e3f2ff 38%,#f9e6f3 75%,#fff3d9 100%) fixed}
+.os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:rgba(255,255,255,.38); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); border:0; box-shadow:none}
+.os-top{border-radius:14px}
+.os-arena-wrap{background:transparent; border:0; padding:0}
+#arena{border-radius:0; max-width:760px}
+.os-card{background:rgba(255,255,255,.72)}
+.os-slot.filled,.os-it,.os-sbtn,.os-abtn,.os-tbtn{background:rgba(255,255,255,.75)}
+.os-abtn.pri{background:linear-gradient(135deg,#38bdf8,#6366f1)}
+.os-pill,.os-back{background:rgba(255,255,255,.6)}
+.os-syn{background:rgba(255,255,255,.5)}
+.os-uinfo-card,.os-rk-i{background:rgba(255,255,255,.7)}
+.os-app{padding:6px; gap:6px}
+.os-pill[hidden],#rankPanel[hidden]{display:none}
