@@ -824,17 +824,60 @@
     key += ':' + innerWidth + 'x' + innerHeight + ':' + Math.round(r.left) + ':' + Math.round(r.height);
     if (key === lastMapBg) return; lastMapBg = key;
     document.documentElement.style.background = Scenes.css(si, hz);
-    // 화면 전체를 덮는 무한 배경: 장면을 좌우로 거울 반복
-    var bg = document.getElementById('bgScene'), sc = r.height / cv.height, sw = Scenes.W * PS * sc, sh = Scenes.H * PS * sc;
-    if (bg && sw > 0) {
-      bg.width = innerWidth; bg.height = innerHeight; var bx = bg.getContext('2d'); bx.imageSmoothingEnabled = false;
-      var img = Scenes.canvas(si), n0 = -Math.ceil(r.left / sw) - 1, n1 = Math.ceil((innerWidth - r.left) / sw) + 1;
-      for (var n = n0; n <= n1; n++) {
-        var x = r.left + n * sw; bx.save();
-        if (n % 2) { bx.translate(x + sw, r.top); bx.scale(-1, 1); bx.drawImage(img, 0, 0, sw + 1, sh); } else bx.drawImage(img, x, r.top, sw + 1, sh);
-        bx.restore();
+    // 화면 전체를 덮는 배경: 하늘 + 바다 + 먼 섬
+    var bgc = document.getElementById('bgScene'); if (bgc) drawSeaBg(bgc, si, r, r.height / cv.height);
+  }
+
+
+  // ---- 섬 바깥 풍경: 지평선 위 하늘, 아래로 끝없는 바다, 먼 섬들 ----
+  var SEAS = [
+    { sky: ['#ffcf8a', '#fff0c4'], sea: ['#2fb5c4', '#27a0b4', '#7fe3e8'], isl: ['#e8c47e', '#a8733a'], tree: 'cactus' },
+    { sky: ['#7cc8ff', '#e2f6ff'], sea: ['#3b97e0', '#2f82cb', '#8cc8f5'], isl: ['#6fd04f', '#8a5d30'], tree: 'tree' },
+    { sky: ['#b5defa', '#f4fbff'], sea: ['#8fcbea', '#7ab8dc', '#e4f6ff'], isl: ['#f4fcff', '#7aa3cc'], tree: 'pine' },
+    { sky: ['#5ccaff', '#c8f1ff'], sea: ['#22c0da', '#19a6c4', '#8af0f5'], isl: ['#f0d28c', '#a77240'], tree: 'palm' },
+    { sky: ['#2c1624', '#a8402a'], sea: ['#e8480f', '#c9360a', '#ffb23a'], isl: ['#4a3340', '#241620'], tree: 'rock' },
+    { sky: ['#070a2e', '#262c78'], sea: ['#0d1050', '#141862', '#8ff0ff'], isl: ['#7b86d6', '#363d86'], tree: 'crystal' }
+  ];
+  function drawSeaBg(bgEl, si, r, sc) {
+    var W = innerWidth, H = innerHeight, S = SEAS[si], P = Math.max(2, Math.round(PS * sc));
+    bgEl.width = W; bgEl.height = H; var x = bgEl.getContext('2d'); x.imageSmoothingEnabled = false;
+    var hz = Math.round((r.top + 44 * sc) / P) * P;
+    function R(px, py, pw, ph, col) { x.fillStyle = col; x.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, Math.max(P, Math.round(pw / P) * P), Math.max(P, Math.round(ph / P) * P)); }
+    // 하늘 (도트 띠 그라디언트)
+    var bands = 8; for (var i = 0; i < bands; i++) { var t = i / (bands - 1), c1 = S.sky[0], c2 = S.sky[1]; x.fillStyle = mix(c1, c2, t); x.fillRect(0, Math.round(hz * i / bands), W, Math.ceil(hz / bands) + 1); }
+    if (si === 5) for (var st = 0; st < 120; st++) R(hsh(st) * W, hsh(st + 99) * hz, P, P, st % 5 ? '#ffffff' : '#8ff0ff');
+    // 구름
+    if (si !== 5) for (var cl = 0; cl < 9; cl++) { var cxp = hsh(cl + 5) * W, cyp = hz * (0.15 + 0.6 * hsh(cl + 17)), w = P * (10 + Math.floor(hsh(cl) * 8)); R(cxp, cyp, w, P * 2, 'rgba(255,255,255,.85)'); R(cxp + P * 2, cyp - P * 2, w - P * 4, P * 2, 'rgba(255,255,255,.85)'); }
+    // 바다
+    var sh = H - hz, rows = 10;
+    for (var j = 0; j < rows; j++) { x.fillStyle = mix(S.sea[0], S.sea[1], j / (rows - 1)); x.fillRect(0, hz + Math.round(sh * j / rows), W, Math.ceil(sh / rows) + 1); }
+    // 물결 / 별빛 반짝임
+    for (var w2 = 0; w2 < Math.ceil(W * H / (P * P * 70)); w2++) { var wx = hsh(w2 * 3) * W, wy = hz + hsh(w2 * 3 + 1) * sh; R(wx, wy, P * (2 + Math.floor(hsh(w2) * 3)), P, S.sea[2] + (si === 4 || si === 5 ? '' : '')); }
+    // 먼 섬 (지평선 근처 + 바다 위에 둥둥)
+    var isl = [], n = Math.ceil(W / (P * 38)) + 3;
+    for (var m = 0; m < n; m++) { var iw = P * (14 + Math.floor(hsh(m + 40) * 16)), ix = (m + hsh(m + 7) * 0.8) * W / (n - 2) - P * 10, iy = hz + P * (3 + hsh(m + 60) * 10) + (m % 3) * P * 6; isl.push([ix, iy, iw]); }
+    // 섬은 중앙 판 뒤쪽에 가려지므로 화면 좌우 바깥쪽 위주로 그린다
+    var pl = r.left + 40 * sc * PS * 0.9, pr = r.left + r.width - 40 * sc * PS * 0.9;
+    isl.forEach(function (o) {
+      var ix = o[0], iy = o[1], iw = o[2], inside = ix + iw > pl && ix < pr && iy > hz + P * 14; if (inside) return;
+      R(ix + P, iy + P * 3, iw - P * 2, P * 3, S.isl[1]); R(ix + P * 3, iy + P * 5, iw - P * 6, P * 2, S.isl[1]); R(ix, iy, iw, P * 3, S.isl[0]);
+      R(ix + P * 2, iy - P, iw - P * 4, P, S.isl[0]); R(ix, iy + P * 7, iw, P, 'rgba(0,0,0,.14)');
+      var tx = ix + iw / 2; switch (S.tree) {
+        case 'cactus': R(tx, iy - P * 6, P * 2, P * 6, '#3f9d4e'); R(tx - P * 2, iy - P * 4, P * 2, P, '#3f9d4e'); R(tx - P * 2, iy - P * 5, P, P * 2, '#3f9d4e'); break;
+        case 'tree': R(tx, iy - P * 3, P, P * 3, '#6b4423'); R(tx - P * 2, iy - P * 7, P * 5, P * 4, '#2f9e44'); R(tx - P, iy - P * 8, P * 3, P, '#2f9e44'); break;
+        case 'pine': R(tx, iy - P * 2, P, P * 2, '#6b4423'); R(tx - P, iy - P * 5, P * 3, P * 3, '#2b7a55'); R(tx, iy - P * 8, P, P * 3, '#2b7a55'); break;
+        case 'palm': R(tx, iy - P * 6, P, P * 6, '#8a5d30'); R(tx - P * 3, iy - P * 7, P * 7, P, '#2f9e44'); R(tx - P * 2, iy - P * 6, P * 5, P, '#2f9e44'); break;
+        case 'rock': R(tx - P * 2, iy - P * 4, P * 4, P * 4, '#6b4a58'); R(tx - P, iy - P * 5, P * 2, P, '#ff7a1a'); break;
+        default: R(tx, iy - P * 6, P * 2, P * 6, '#8ff0ff'); R(tx - P * 2, iy - P * 3, P * 2, P * 3, '#d7a8ff');
       }
-    }
+    });
+    // 섬 그림자(물 위)
+    R(r.left + 20 * sc * PS, r.top + (ISL.yB + ISL.front + 8) * sc, r.width - 40 * sc * PS, P * 3, 'rgba(0,30,60,.22)');
+  }
+  function mix(a, b, t) {
+    var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+    function ch(sft) { return Math.round(((A >> sft) & 255) * (1 - t) + ((B >> sft) & 255) * t); }
+    return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
   }
 
   // 이모지 대신 도트 아이콘을 섞어 쓰는 캔버스 텍스트
@@ -866,12 +909,49 @@
   function fxy(x, y) { return fight.flip ? { x: 7.5 - x, y: 8 - y } : { x: x, y: y }; }
 
   var lowCv = null, lowCtx = null, PS = 3;
+
+  // ---- 롤체 같은 떠 있는 섬 ----
+  var ISL = { cx: 360, yT: 58, yB: 640, hwT: 232, hwB: 356, front: 46 };
+  function ihw(y) { return ISL.hwT + (ISL.hwB - ISL.hwT) * (y - ISL.yT) / (ISL.yB - ISL.yT); }
+  function hsh(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function drawIsland(L, m) {
+    var cx = ISL.cx, yT = ISL.yT, yB = ISL.yB, P = PS;
+    function sn(v) { return Math.round(v / P) * P; }
+    function trap(y0, y1, inset, fill) { var h0 = ihw(y0) - inset, h1 = ihw(y1) - inset; L.fillStyle = fill; L.beginPath(); L.moveTo(sn(cx - h0), sn(y0)); L.lineTo(sn(cx + h0), sn(y0)); L.lineTo(sn(cx + h1), sn(y1)); L.lineTo(sn(cx - h1), sn(y1)); L.closePath(); L.fill(); }
+    // 앞쪽 절벽(바위층 + 삐죽한 아래쪽)
+    var N = 14; L.fillStyle = m.side; L.beginPath(); L.moveTo(sn(cx - ISL.hwB), yB); L.lineTo(sn(cx + ISL.hwB), yB);
+    for (var i = 0; i <= N; i++) { var t = i / N, x = cx + ISL.hwB * (1 - 2 * t) * (0.97 - 0.34 * Math.sin(Math.PI * t) * 0 - 0.5 * Math.pow(Math.abs(1 - 2 * t), 0.2) * 0.0); var depth = ISL.front * (0.45 + 0.55 * hsh(i + 3)) * (0.55 + 0.45 * Math.sin(Math.PI * t)); L.lineTo(sn(x), sn(yB + depth)); }
+    L.closePath(); L.fill();
+    L.fillStyle = m.side2; for (var j = 0; j < 4; j++) L.fillRect(sn(cx - ISL.hwB + 10 + j * 40), sn(yB + 12 + (j % 2) * 12), 3 * P * (3 + j), P);
+    L.fillStyle = 'rgba(0,0,0,.18)'; L.fillRect(sn(cx - ISL.hwB), yB, ISL.hwB * 2, P * 3);
+    // 돌 테두리 + 안쪽 땅
+    trap(yT, yB, 0, '#6f6753'); trap(yT, yB, 5, '#b9b19a'); trap(yT + 8, yB - 6, 15, m.a);
+    // 땅 질감
+    for (var k = 0; k < 220; k++) { var yy = yT + 28 + hsh(k * 2) * (yB - yT - 40), hw = ihw(yy) - 22, xx = cx + (hsh(k * 2 + 1) * 2 - 1) * hw; L.fillStyle = k % 3 ? m.b : m.edge; L.fillRect(sn(xx), sn(yy), P, P * (k % 2 + 1)); }
+    // 뒤쪽 성벽 (벽돌)
+    trap(yT, yT + 26, 0, '#a39b85'); trap(yT, yT + 8, 0, '#d9d2bd');
+    L.strokeStyle = 'rgba(70,60,45,.45)'; L.lineWidth = P * 0.7;
+    for (var b = 0; b < 2; b++) { var yy2 = sn(yT + 10 + b * 8); L.beginPath(); L.moveTo(cx - ihw(yy2), yy2); L.lineTo(cx + ihw(yy2), yy2); L.stroke(); }
+    for (var q = -9; q <= 9; q++) { var xx2 = cx + q * 26 + (q % 2 ? 13 : 0); L.beginPath(); L.moveTo(sn(xx2), yT + 10); L.lineTo(sn(xx2), yT + 18); L.stroke(); }
+    trap(yT + 26, yT + 32, 8, 'rgba(0,0,0,.14)');
+    // 앞쪽 돌 대기 구역
+    trap(560, yB - 6, 15, 'rgba(160,150,125,.85)'); trap(560, 566, 15, 'rgba(235,228,205,.9)');
+    // 횃불 기둥 4개
+    var fl = performance.now() / 110;
+    [[cx - ihw(yT + 14) + 14, yT + 10], [cx + ihw(yT + 14) - 14, yT + 10], [cx - ihw(yB - 18) + 14, yB - 20], [cx + ihw(yB - 18) - 14, yB - 20]].forEach(function (pt, n) {
+      var x = sn(pt[0]), y = sn(pt[1]);
+      L.fillStyle = '#6f6753'; L.fillRect(x - 15, y - 3, 30, 30); L.fillStyle = '#c9c1a8'; L.fillRect(x - 12, y - 3, 24, 24); L.fillStyle = '#e7e0c8'; L.fillRect(x - 12, y - 3, 24, 6); L.fillStyle = '#4a4333'; L.fillRect(x - 6, y - 12, 12, 9);
+      var f1 = 15 + Math.sin(fl + n) * 3, f2 = 9 + Math.sin(fl * 1.7 + n * 2) * 3;
+      L.fillStyle = '#ff7a1a'; L.fillRect(x - 6, sn(y - 12 - f1), 12, f1); L.fillStyle = '#ffd23a'; L.fillRect(x - 3, sn(y - 12 - f2), 6, f2); L.fillStyle = 'rgba(255,170,40,.18)'; L.fillRect(x - 28, y - 44, 56, 56);
+    });
+  }
   function drawBoardLayer() {
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCv.width = cv.width / PS; lowCv.height = cv.height / PS; lowCtx = lowCv.getContext('2d'); }
     var L = lowCtx, m = curMap().mat;
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, cv.width, cv.height);
     function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = lw || 3; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
+    drawIsland(L, m);
     for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
       var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
       poly(g.p, alt ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)');
