@@ -51,40 +51,75 @@
     ['과학탐구실험1', '과학탐구실험2'], ['체육1', '체육2'], ['스포츠 생활1', '스포츠 생활2']
   ];
 
-  // 기본 5종(재료) + 합성 15종 + 특수 2종. 재료 둘을 합치면 상위 아이템이 됩니다.
+  // 기본 재료 8종 + 합성 36종(롤체처럼 재료 둘을 포개면 완성) + 특수 2종 + 유물 6종. m=스탯, ps=전투 중 발동하는 특수 효과
   var ITEMS = {
     pencil: { name: '연필', ico: '✏️', base: 1, desc: '공격 +25%', m: { atk: 0.25 } },
     pen: { name: '컴퓨터용 사인펜', ico: '🖊️', base: 1, desc: '치명타 +25%', m: { crit: 0.25 } },
     tape: { name: '수정테이프', ico: '🩹', base: 1, desc: '체력 +12% · 사망 시 35%로 부활', m: { hp: 0.12, revive: 0.35 } },
     eraser: { name: '지우개', ico: '🧽', base: 1, desc: '방어 +35 · 보호막 +160', m: { def: 35, shield: 160 } },
     ruler: { name: '자', ico: '📐', base: 1, desc: '공격속도 +25%', m: { aspd: 0.25 } },
+    sharp: { name: '샤프심', ico: '🎯', base: 1, desc: '마나 +5 (공격마다 더 빨리 스킬)', m: { mana: 5 } },
+    marker: { name: '형광펜', ico: '💡', base: 1, desc: '스킬 피해 +30%', m: { skill: 0.3 } },
+    tumbler: { name: '텀블러', ico: '🥛', base: 1, desc: '체력 +8% · 초당 회복 1.5%', m: { hp: 0.08, regen: 0.015 } },
     sharpener: { name: '연필깎이', ico: '⚙️', desc: '전투 공격 +45% (전투 후 압수!)', m: { atk: 0.45 } },
     watch: { name: '스마트워치', ico: '⌚', desc: '올스탯 +60% (부정행위 체력 -12)', m: { atk: 0.6, hp: 0.6, aspd: 0.3 } },
-    c_pp: { name: '샤프심 장전', ico: '🎯', combo: 1, desc: '공격 +60%', m: { atk: 0.6 } },
-    c_pe: { name: '형광펜', ico: '🖍️', combo: 1, desc: '공격 +25% · 치명 +30% · 치명피해 +35%', m: { atk: 0.25, crit: 0.3, cd: 0.35 } },
-    c_pt: { name: '필통', ico: '🎒', combo: 1, desc: '공격 +25% · 흡혈 18%', m: { atk: 0.25, ls: 0.18 } },
-    c_pr: { name: '노트 필기', ico: '📝', combo: 1, desc: '공격 +25% · 방어 +30 · 보호막 +150', m: { atk: 0.25, def: 30, shield: 150 } },
-    c_ps: { name: '정밀 도면', ico: '📏', combo: 1, desc: '공격 +25% · 공속 +30% · 사거리 +1', m: { atk: 0.25, aspd: 0.3, range: 1 } },
-    c_ee: { name: '채점 펜', ico: '✅', combo: 1, desc: '치명 +55% · 치명피해 +70%', m: { crit: 0.55, cd: 0.7 } },
-    c_et: { name: '정정 서명', ico: '✍️', combo: 1, desc: '치명 +25% · 부활 40%', m: { crit: 0.25, revive: 0.4 } },
-    c_er: { name: '방어 펜', ico: '🛡️', combo: 1, desc: '치명 +25% · 방어 +30', m: { crit: 0.25, def: 30 } },
-    c_es: { name: '레이저 포인터', ico: '🔴', combo: 1, desc: '치명 +25% · 공속 +35%', m: { crit: 0.25, aspd: 0.35 } },
-    c_tt: { name: '응급 처치', ico: '🚑', combo: 1, desc: '체력 +25% · 부활 70%', m: { hp: 0.25, revive: 0.7 } },
-    c_tr: { name: '보건실 침대', ico: '🛏️', combo: 1, desc: '체력 +35% · 초당 2% 회복', m: { hp: 0.35, regen: 0.02 } },
-    c_ts: { name: '구급 자', ico: '🩻', combo: 1, desc: '체력 +25% · 공속 +20%', m: { hp: 0.25, aspd: 0.2 } },
-    c_rr: { name: '철벽 가방', ico: '🧳', combo: 1, desc: '방어 +90 · 보호막 +420', m: { def: 90, shield: 420 } },
-    c_rs: { name: '방패 자', ico: '🔰', combo: 1, desc: '방어 +45 · 공속 +25% · 사거리 +1', m: { def: 45, aspd: 0.25, range: 1 } },
-    c_ss: { name: '광속 눈금자', ico: '⚡', combo: 1, desc: '공격속도 +75%', m: { aspd: 0.75 } }
+    c_pp: { name: '연필 한 다스', ico: '🎁', combo: 1, desc: '공격 +60% · 체력 30%↓ 적에게 +30% 피해', m: { atk: 0.6 }, ps: { exec: 0.3 } },
+    c_pe: { name: '밑줄 쫙', ico: '🌈', combo: 1, desc: '공격 +25% · 치명 +30% · 치피 +35% · 공격마다 적 방어 -6 (5중첩)', m: { atk: 0.25, crit: 0.3, cd: 0.35 }, ps: { shred: 6 } },
+    c_pt: { name: '필통', ico: '🎒', combo: 1, desc: '공격 +25% · 흡혈 18% · 체력 35%↓ 시 보호막 25% (1회)', m: { atk: 0.25, ls: 0.18 }, ps: { lowShield: 0.25 } },
+    c_pr: { name: '노트 필기', ico: '📜', combo: 1, desc: '공격 +25% · 방어 +30 · 보호막 · 받은 피해 20% 반사', m: { atk: 0.25, def: 30, shield: 150 }, ps: { thorns: 0.2 } },
+    c_ps: { name: '정밀 도면', ico: '🔭', combo: 1, desc: '공격 +25% · 공속 +30% · 사거리 +1 · 공격이 옆 적에게 50% 튐', m: { atk: 0.25, aspd: 0.3, range: 1 }, ps: { chain: 0.5 } },
+    c_ph: { name: '샤프 연필', ico: '🔥', combo: 1, desc: '공격 +25% · 마나 · 스킬 후 마나 30 환급', m: { atk: 0.25, mana: 5 }, ps: { castRefund: 30 } },
+    c_pm: { name: '형광 필기', ico: '📖', combo: 1, desc: '공격 +25% · 스킬 +30% · 공격이 3초간 화상', m: { atk: 0.25, skill: 0.3 }, ps: { burn: 0.3 } },
+    c_pu: { name: '보온 도시락', ico: '🍱', combo: 1, desc: '공격 +25% · 체력 · 회복 · 처치할 때마다 공격 +10%', m: { atk: 0.25, hp: 0.08, regen: 0.015 }, ps: { killAtk: 0.1 } },
+    c_ee: { name: '채점 펜', ico: '✅', combo: 1, desc: '치명 +55% · 치피 +70% · 체력 30%↓ 적에게 +35% 피해', m: { crit: 0.55, cd: 0.7 }, ps: { exec: 0.35 } },
+    c_et: { name: '정정 서명', ico: '🪶', combo: 1, desc: '치명 +25% · 부활 40% · 회피 15%', m: { crit: 0.25, revive: 0.4 }, ps: { dodge: 0.15 } },
+    c_er: { name: '방어 펜', ico: '🛡️', combo: 1, desc: '치명 +25% · 방어 +30 · 받는 피해 -10%', m: { crit: 0.25, def: 30 }, ps: { dr: 0.1 } },
+    c_es: { name: '레이저 포인터', ico: '🔴', combo: 1, desc: '치명 +25% · 공속 +35% · 공격마다 공속 +4% (8중첩)', m: { crit: 0.25, aspd: 0.35 }, ps: { ramp: 0.04 } },
+    c_eh: { name: '마킹 펜', ico: '📍', combo: 1, desc: '치명 +25% · 마나 · 공격 20% 확률로 기절 0.8초', m: { crit: 0.25, mana: 5 }, ps: { stun: 0.2 } },
+    c_em: { name: '스포트라이트', ico: '⭐', combo: 1, desc: '치명 +25% · 스킬 +30% · 스킬 후 3초간 공속 증가', m: { crit: 0.25, skill: 0.3 }, ps: { castHaste: 3 } },
+    c_eu: { name: '커피 한 잔', ico: '🍎', combo: 1, desc: '치명 +25% · 체력 · 회복 · 공격마다 마나 +4', m: { crit: 0.25, hp: 0.08, regen: 0.015 }, ps: { manaHit: 4 } },
+    c_tt: { name: '응급 처치', ico: '💚', combo: 1, desc: '체력 +25% · 부활 70% · 3초마다 가장 아픈 아군 3% 회복', m: { hp: 0.25, revive: 0.7 }, ps: { aura: 0.03 } },
+    c_tr: { name: '보건실 침대', ico: '🪑', combo: 1, desc: '체력 +35% · 회복 2% · 받는 피해 -8%', m: { hp: 0.35, regen: 0.02 }, ps: { dr: 0.08 } },
+    c_ts: { name: '구급 자', ico: '🌼', combo: 1, desc: '체력 +25% · 공속 +20% · 스킬 후 가장 아픈 아군 12% 회복', m: { hp: 0.25, aspd: 0.2 }, ps: { castHeal: 0.12 } },
+    c_th: { name: '명상 타이머', ico: '⏳', combo: 1, desc: '체력 +25% · 마나 · 전투 시작 마나 40', m: { hp: 0.25, mana: 5 }, ps: { startMana: 40 } },
+    c_tm: { name: '보건 교과서', ico: '🕯️', combo: 1, desc: '체력 +25% · 스킬 +30% · 스킬 후 최대체력 12% 보호막', m: { hp: 0.25, skill: 0.3 }, ps: { castShield: 0.12 } },
+    c_tu: { name: '따뜻한 차', ico: '🍙', combo: 1, desc: '체력 +30% · 회복 3% · 전투 시작 시 보호막 20%', m: { hp: 0.3, regen: 0.03 }, ps: { startShield: 0.2 } },
+    c_rr: { name: '철벽 금고', ico: '🏦', combo: 1, desc: '방어 +90 · 보호막 +420 · 받는 피해 -12%', m: { def: 90, shield: 420 }, ps: { dr: 0.12 } },
+    c_rs: { name: '방패 열쇠', ico: '🔑', combo: 1, desc: '방어 +45 · 공속 +25% · 사거리 +1 · 받은 피해 15% 반사', m: { def: 45, aspd: 0.25, range: 1 }, ps: { thorns: 0.15 } },
+    c_rh: { name: '안전 가방', ico: '🏠', combo: 1, desc: '방어 · 보호막 · 마나 · 스킬 후 최대체력 10% 보호막', m: { def: 35, shield: 160, mana: 5 }, ps: { castShield: 0.1 } },
+    c_rm: { name: '수정 마커', ico: '🌙', combo: 1, desc: '방어 · 보호막 · 스킬 +30% · 공격 25% 확률로 침묵 2초', m: { def: 35, shield: 160, skill: 0.3 }, ps: { sil: 0.25 } },
+    c_ru: { name: '보온 가방', ico: '🌳', combo: 1, desc: '방어 · 보호막 · 회복 · 체력 35%↓ 시 보호막 30% (1회)', m: { def: 35, shield: 160, hp: 0.08, regen: 0.015 }, ps: { lowShield: 0.3 } },
+    c_ss: { name: '광속 눈금자', ico: '⚡', combo: 1, desc: '공속 +75% · 공격마다 공속 +3% (8중첩)', m: { aspd: 0.75 }, ps: { ramp: 0.03 } },
+    c_sh: { name: '스톱워치', ico: '🔔', combo: 1, desc: '공속 +25% · 마나 · 스킬 후 4초간 공속 급증', m: { aspd: 0.25, mana: 5 }, ps: { castHaste: 4 } },
+    c_sm: { name: '가이드라인', ico: '🚩', combo: 1, desc: '공속 +25% · 스킬 +30% · 4초마다 가까운 적에게 번개 (공격력 100%)', m: { aspd: 0.25, skill: 0.3 }, ps: { pulse: 1.0 } },
+    c_su: { name: '조깅 물병', ico: '⚽', combo: 1, desc: '공속 +25% · 체력 · 회복 · 회피 12%', m: { aspd: 0.25, hp: 0.08, regen: 0.015 }, ps: { dodge: 0.12 } },
+    c_hh: { name: '샤프심 한 통', ico: '🧪', combo: 1, desc: '마나 +12 · 전투 시작 마나 50', m: { mana: 12 }, ps: { startMana: 50 } },
+    c_hm: { name: '암기 노트', ico: '💬', combo: 1, desc: '스킬 +60% · 마나 · 스킬 후 마나 50 환급', m: { mana: 5, skill: 0.6 }, ps: { castRefund: 50 } },
+    c_hu: { name: '에너지 드링크', ico: '🍀', combo: 1, desc: '마나 · 체력 · 회복 · 처치 시 마나 +50', m: { mana: 5, hp: 0.08, regen: 0.015 }, ps: { killMana: 50 } },
+    c_mm: { name: '형광펜 세트', ico: '🎨', combo: 1, desc: '스킬 +70% · 체력 50%↓ 시 공격 +35%', m: { skill: 0.7 }, ps: { berserk: 0.35 } },
+    c_mu: { name: '허브차', ico: '🌱', combo: 1, desc: '스킬 +30% · 체력 · 회복 · 3초마다 가장 아픈 아군 5% 회복', m: { skill: 0.3, hp: 0.1, regen: 0.02 }, ps: { aura: 0.05 } },
+    c_uu: { name: '보온병', ico: '☁️', combo: 1, desc: '체력 +40% · 회복 3% · 쓰러질 때 폭발 (최대체력 50%)', m: { hp: 0.4, regen: 0.03 }, ps: { deathBlast: 0.5 } },
+    art_trophy: { name: '전교 1등 트로피', ico: '🏆', art: 1, desc: '공격·체력 +35% · 처치할 때마다 공격 +15%', m: { atk: 0.35, hp: 0.35 }, ps: { killAtk: 0.15 } },
+    art_cap: { name: '합격 목걸이', ico: '🎓', art: 1, desc: '방어 +60 · 보호막 +300 · 체력 +20% · 받는 피해 -15%', m: { def: 60, shield: 300, hp: 0.2 }, ps: { dr: 0.15 } },
+    art_note: { name: '시험 족보', ico: '👑', art: 1, desc: '스킬 +80% · 마나 · 스킬 후 마나 50 환급', m: { skill: 0.8, mana: 8 }, ps: { castRefund: 50 } },
+    art_coffee: { name: '야자 에너지', ico: '💥', art: 1, desc: '공속 +50% · 공격 +20% · 공격마다 공속 +5% (8중첩)', m: { aspd: 0.5, atk: 0.2 }, ps: { ramp: 0.05 } },
+    art_perfect: { name: '만점 답안지', ico: '👀', art: 1, desc: '치명 +40% · 치피 +60% · 공격 +20% · 체력 30%↓ 적에게 +50% 피해', m: { crit: 0.4, cd: 0.6, atk: 0.2 }, ps: { exec: 0.5 } },
+    art_letter: { name: '학부모 확인서', ico: '💰', art: 1, desc: '체력 +50% · 부활 60% · 3초마다 가장 아픈 아군 5% 회복', m: { hp: 0.5, revive: 0.6 }, ps: { aura: 0.05 } }
   };
-  var COMBOS = { 'pencil+pencil': 'c_pp', 'pen+pencil': 'c_pe', 'pencil+tape': 'c_pt', 'eraser+pencil': 'c_pr', 'pencil+ruler': 'c_ps', 'pen+pen': 'c_ee', 'pen+tape': 'c_et', 'eraser+pen': 'c_er', 'pen+ruler': 'c_es', 'tape+tape': 'c_tt', 'eraser+tape': 'c_tr', 'ruler+tape': 'c_ts', 'eraser+eraser': 'c_rr', 'eraser+ruler': 'c_rs', 'ruler+ruler': 'c_ss' };
-  function showItemDex() {
-    var h = '<div class="idx"><h4>기본 재료</h4>' + BASE_ITEMS.map(function (k) { var it = ITEMS[k]; return '<div class="idx-r"><span class="ic">' + it.ico + '</span><b>' + it.name + '</b><small>' + it.desc + '</small></div>'; }).join('') +
-      '<h4>합성 (재료 두 개를 포개면 합성!)</h4>' + Object.keys(COMBOS).map(function (k) { var p = k.split('+'), it = ITEMS[COMBOS[k]]; return '<div class="idx-r"><span class="ic">' + ITEMS[p[0]].ico + '+' + ITEMS[p[1]].ico + '</span><b>' + it.ico + ' ' + it.name + '</b><small>' + it.desc + '</small></div>'; }).join('') +
-      '<h4>특수</h4>' + ['sharpener', 'watch'].map(function (k) { var it = ITEMS[k]; return '<div class="idx-r"><span class="ic">' + it.ico + '</span><b>' + it.name + '</b><small>' + it.desc + '</small></div>'; }).join('') + '</div>';
-    showModal('📖 아이템 도감', '몬스터를 잡으면 아이템이 나와요 · 유닛 하나에 최대 3개', h, [{ label: '닫기', pri: true }]);
-  }
+  var BASE_ORDER = ['pencil', 'pen', 'tape', 'eraser', 'ruler', 'sharp', 'marker', 'tumbler'], BASE_LTR = 'petrshmu'.split('');
+  var COMBOS = {}; (function () { for (var i = 0; i < 8; i++) for (var j = i; j < 8; j++) COMBOS[[BASE_ORDER[i], BASE_ORDER[j]].sort().join('+')] = 'c_' + BASE_LTR[i] + BASE_LTR[j]; })();
+  window.__tftG = function () { return G; };   // 점검용
+  var ARTIFACTS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].art; });
   function combineItems(a, b) { var A = ITEMS[a], B = ITEMS[b]; if (!A || !B || !A.base || !B.base) return null; return COMBOS[[a, b].sort().join('+')] || null; }
   var BASE_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].base; });
+  function showItemDex() {
+    function row(ic, nm, ds) { return '<div class="idx-r"><span class="ic">' + ic + '</span><b>' + nm + '</b><small>' + ds + '</small></div>'; }
+    var h = '<div class="idx"><h4>기본 재료 8종</h4>' + BASE_ITEMS.map(function (k) { var it = ITEMS[k]; return row(it.ico, it.name, it.desc); }).join('') +
+      '<h4>합성 36종 (재료 두 개를 포개면 완성!)</h4>' + Object.keys(COMBOS).map(function (k) { var p = k.split('+'), it = ITEMS[COMBOS[k]]; return row(ITEMS[p[0]].ico + '+' + ITEMS[p[1]].ico, it.ico + ' ' + it.name, it.desc); }).join('') +
+      '<h4>특수 · 유물 (몬스터 보스가 떨어뜨려요)</h4>' + ['sharpener', 'watch'].concat(ARTIFACTS).map(function (k) { var it = ITEMS[k]; return row(it.ico, it.name, it.desc); }).join('') + '</div>';
+    showModal('📖 아이템 도감', '몬스터를 잡으면 아이템이 나와요 · 유닛 하나에 최대 3개', h, [{ label: '닫기', pri: true }]);
+  }
+
 
   var ALL_SUBJECTS = [];
   var SUB_MAP = {}, NAME_ALIAS = {};
@@ -625,7 +660,7 @@
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
     if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
     if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.sub || s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
-    var tagItem = 0;
+    var tagItem = 0, ps = {}, dr = 0;
     Object.keys(gc).forEach(function (tg) {
       var gm0 = GROUP_META[tg]; if (!gm0 || !(gm0.tag || gm0.fxg)) return;
       if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0) && (s.teacher ? s.grp : (s.sub || s.group)) !== tg) return;
@@ -656,15 +691,20 @@
       if (m.revive) revive = Math.max(revive, m.revive);
       if (m.ls) lifesteal += m.ls * itemBoost;
       if (m.regen) regen += m.regen * itemBoost;
+      if (m.skill) skillMul += m.skill * itemBoost;
+      if (m.mana) manaRate += m.mana * itemBoost;
+      if (it.ps) Object.keys(it.ps).forEach(function (pk) { ps[pk] = (ps[pk] || 0) + it.ps[pk]; });
     });
+    if (ps.dr) dr = Math.min(0.5, ps.dr);
 
     return {
       uid: u.id, name: u.name, star: u.star, group: s.group, cost: c, team: team, mine: !!mine, foe: !mine,
       x: pos.x, y: pos.y, px: pos.x, py: pos.y,
-      hp: Math.round(hp), maxHp: Math.round(hp), shield: Math.round(shield),
+      hp: Math.round(hp), maxHp: Math.round(hp), shield: Math.round(shield + (ps.startShield || 0) * hp),
       atk: Math.round(atk), aspd: aspd, range: range, def: def,
       crit: Math.min(0.95, crit), critDmg: critDmg, skillMul: skillMul, manaRate: manaRate, lifesteal: lifesteal, regen: regen,
-      mana: 0, cd: 0.35 + col * 0.05, revive: revive, alive: true, flash: 0,
+      ps: ps, dr: dr, rampN: 0, shredN: 0, bers: 0, lowDone: 0, auraT: 3, pulseT: 3,
+      mana: ps.startMana || 0, cd: 0.35 + col * 0.05, revive: revive, alive: true, flash: 0,
       stun: 0, silence: 0, buffAsp: 0, buffAtk: 0, burnT: 0, burnDps: 0, burnSrc: null, atkT: 0, adx: 0, ady: 0, hitT: 0, dieT: 0, castT: 0, spawnT: 0.45, dash: 0
     };
   }
@@ -717,14 +757,29 @@
 
   function damageUnit(src, tgt, raw, kind) {
     if (!tgt.alive) return 0;
+    var sp = src.ps || {}, tp = tgt.ps || {}, isAtk = kind === 'melee' || kind === 'ranged';
+    if (isAtk && tp.dodge && frand() < tp.dodge) { pop(tgt, 'MISS', '#cbd5e1', false); return 0; }
+    if (sp.exec && tgt.hp < tgt.maxHp * 0.3) raw *= 1 + sp.exec;
     var isCrit = frand() < src.crit;
     var dmg = raw * (isCrit ? src.critDmg : 1) * (100 / (100 + tgt.def));
+    if (tgt.dr) dmg *= 1 - tgt.dr;
     dmg = Math.max(5, Math.round(dmg));
     var rem = dmg;
     if (tgt.shield > 0) { var ab = Math.min(tgt.shield, rem); tgt.shield -= ab; rem -= ab; }
     tgt.hp -= rem;
     tgt.flash = 0.14; tgt.hitT = 0.18;
     tgt.mana = Math.min(100, tgt.mana + 8);
+    if (isAtk) {   // 아이템 특수 효과 (공격 적중 시)
+      if (sp.shred && tgt.shredN < 5) { tgt.shredN++; tgt.def = Math.max(0, tgt.def - sp.shred); }
+      if (sp.stun && frand() < sp.stun) { tgt.stun = Math.max(tgt.stun, 0.8); pop(tgt, '💫', '#fde047', false); }
+      if (sp.sil && frand() < sp.sil) { tgt.silence = Math.max(tgt.silence, 2); pop(tgt, '🤐', '#c7d2fe', false); }
+      if (sp.burn) { tgt.burnT = 3; tgt.burnDps = src.atk * sp.burn; tgt.burnSrc = src; }
+      if (sp.manaHit) src.mana = Math.min(100, src.mana + sp.manaHit);
+      if (sp.ramp && src.rampN < 8) { src.rampN++; src.aspd *= 1 + sp.ramp; }
+      if (sp.chain) { var cs = null, cd0 = 2.4; fight.units.forEach(function (e) { if (e.alive && e.team !== src.team && e !== tgt) { var dd = dist2(e, tgt); if (dd < cd0) { cd0 = dd; cs = e; } } }); if (cs) damageUnit(src, cs, raw * sp.chain, 'splash'); }
+      if (tp.thorns && src.alive) { src.hp -= dmg * tp.thorns; if (src.hp <= 0) { src.hp = 0; src.alive = false; src.dieT = 0.55; } }
+    }
+    if (tp.lowShield && !tgt.lowDone && tgt.hp > 0 && tgt.hp < tgt.maxHp * 0.35) { tgt.lowDone = 1; tgt.shield += tgt.maxHp * tp.lowShield; ring(tgt.x, tgt.y, 0.9, '#7dd3fc', 0.4); pop(tgt, '🛡️', '#7dd3fc', false); }
     if (src.lifesteal > 0) src.hp = Math.min(src.maxHp, src.hp + Math.round(dmg * src.lifesteal));
     var col = GROUP_META[src.group] ? GROUP_META[src.group].col : '#fff';
     sparks(tgt.x, tgt.y, isCrit ? '#fde047' : col, isCrit ? 9 : 4, isCrit ? 4 : 2.5);
@@ -742,6 +797,9 @@
         pop(tgt, '🗣️ 부활!', '#818cf8', true); ring(tgt.x, tgt.y, 1.2, '#818cf8', 0.5);
       } else {
         tgt.hp = 0; tgt.alive = false; tgt.dieT = 0.55;
+        if (sp.killAtk) src.atk = Math.round(src.atk * (1 + sp.killAtk));
+        if (sp.killMana) src.mana = Math.min(100, src.mana + sp.killMana);
+        if (tp.deathBlast) { ring(tgt.x, tgt.y, 1.6, '#fb923c', 0.5); fight.units.forEach(function (e) { if (e.alive && e.team !== tgt.team && dist2(e, tgt) <= 1.6) damageUnit(tgt, e, tgt.maxHp * tp.deathBlast, 'skill'); }); }
         sparks(tgt.x, tgt.y, '#ffffff', 12, 3.5); ring(tgt.x, tgt.y, 0.9, '#ffffff', 0.35);
         if (window.Sfx26) Sfx26.play('ko');
         if (window.Fx2D && fight) { var qk = fxPt(tgt.x, tgt.y); Fx2D.ko(qk.x, qk.y, col); }
@@ -794,6 +852,17 @@
     }
   }
 
+  function healLowest(allies, amt) {
+    var low = null, lr = 2; allies.forEach(function (a) { if (!a.alive) return; var r = a.hp / a.maxHp; if (r < lr) { lr = r; low = a; } });
+    if (low) { low.hp = Math.min(low.maxHp, low.hp + Math.round(amt)); ring(low.x, low.y, 0.7, '#86efac', 0.4); pop(low, '💚', '#86efac', false); }
+  }
+  function afterCast(u, allies) {   // 스킬 시전 후 아이템 효과
+    var pz = u.ps; if (!pz) return;
+    if (pz.castShield) u.shield += u.maxHp * pz.castShield;
+    if (pz.castHeal) healLowest(allies, u.maxHp * pz.castHeal);
+    if (pz.castHaste) u.buffAsp = Math.max(u.buffAsp, pz.castHaste);
+    if (pz.castRefund) u.mana = Math.min(99, u.mana + pz.castRefund);
+  }
   function stepCombat(dt) {
     fight.t += dt; fight.aiLearnT += dt;
     if (fight.aiLearnT >= 2) {
@@ -815,6 +884,12 @@
       var enemies = (u.team === 0 ? t1 : t0).filter(function (e) { return e.alive; });
       var tgt = nearestTo(u, enemies);
       if (!tgt) return;
+      if (u.ps) {   // 아이템 특수 효과 (주기·조건)
+        var pz = u.ps, al0 = u.team === 0 ? t0 : t1;
+        if (pz.berserk && !u.bers && u.hp < u.maxHp * 0.5) { u.bers = 1; u.atk = Math.round(u.atk * (1 + pz.berserk)); pop(u, '😤', '#f87171', false); }
+        if (pz.aura) { u.auraT -= dt; if (u.auraT <= 0) { u.auraT = 3; healLowest(al0, u.maxHp * pz.aura); } }
+        if (pz.pulse) { u.pulseT -= dt; if (u.pulseT <= 0) { u.pulseT = 4; beam(u, tgt, '#fde047'); damageUnit(u, tgt, u.atk * pz.pulse, 'skill'); } }
+      }
       var dist = dist2(u, tgt);
       if (dist > u.range + 0.25) {
         var spd = u.group === '체육' ? 2.1 : 1.5;
@@ -826,7 +901,7 @@
           u.cd = 1 / Math.max(0.4, asp);
           u.adx = (tgt.x - u.x) / (dist || 1); u.ady = (tgt.y - u.y) / (dist || 1); u.atkT = 0.2;
           u.mana += u.manaRate;
-          if (u.mana >= 100 && u.silence <= 0) { u.mana = 0; castSkill(u, enemies, u.team === 0 ? t0 : t1); }
+          if (u.mana >= 100 && u.silence <= 0) { u.mana = 0; castSkill(u, enemies, u.team === 0 ? t0 : t1); afterCast(u, u.team === 0 ? t0 : t1); }
           else if (u.mana >= 100) { u.mana = 90; }
           else if (u.range >= 2) fight.projs.push({ x: u.x, y: u.y, tgt: tgt, src: u, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff', mul: 1, delay: 0 });
           else damageUnit(u, tgt, u.atk * (u.buffAtk > 0 ? 1.2 : 1), 'melee');
@@ -943,7 +1018,7 @@
   function dropItem() {
     if (G.items.length >= 10) { G.gold += 2; return; }
     var r = rng();
-    G.items.push(r < 0.06 && G.sem >= 2 ? 'watch' : r < 0.14 && G.sem >= 1 ? 'sharpener' : BASE_ITEMS[randInt(BASE_ITEMS.length)]);
+    G.items.push(r < 0.04 && G.sem >= 2 ? 'watch' : r < 0.1 && G.sem >= 1 ? 'sharpener' : r < 0.13 && G.sem >= 2 ? ARTIFACTS[randInt(ARTIFACTS.length)] : BASE_ITEMS[randInt(BASE_ITEMS.length)]);
   }
 
   function endCombat(won, survivors) {
@@ -971,7 +1046,8 @@
     if (won) {
       G.wins++;
       G.streak = G.streak >= 0 ? G.streak + 1 : 1;
-      if (isPveRd(G.sem, G.round) || Math.random() < 0.3) dropItem();   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
+      if (isPveRd(G.sem, G.round) || Math.random() < 0.3) dropItem();
+      if (G.sem >= 1 && G.round === 5 && G.items.length < 10) G.items.push(ARTIFACTS[randInt(ARTIFACTS.length)]);   // 스테이지 몬스터(보스) 처치 보상: 유물   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
     } else {
       G.losses++;
       G.streak = G.streak <= 0 ? G.streak - 1 : -1;

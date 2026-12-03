@@ -373,3 +373,5 @@ body.spec #rankStrip{display:none}
   body.side-open .os-right{display:flex; left:calc(50vw + 3px); right:6px; width:auto; top:50px; bottom:206px; z-index:30}
   #rankStrip{width:104px; font-size:10px}
 }
+
+.os-it,.os-it>span:last-child,.os-it small{overflow:visible !important; text-overflow:clip !important; white-space:normal !important; height:auto}
