@@ -2496,10 +2496,10 @@
     var lobEl = null, driveBtn = null, overEl = null, lobRoomsEl = null;
     var p3d = null, p3dTried = false;   // 3D 뷰 (three.js를 처음 쓸 때 내려받고, WebGL을 못 쓰면 기존 2D 그대로)
     function load3D() {
-      if (p3dTried || specMode || LITE) return; p3dTried = true;
+      if (p3dTried) return; p3dTried = true;
       function add(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = function () {}; document.head.appendChild(s); }
       function go() { if (!alive) return; try { p3d = window.PP3D && window.PP3D.create(root, { lite: LITE }); } catch (e) { p3d = null; } if (p3d) { cv.style.background = 'transparent'; resize(); } }
-      if (window.PP3D && window.THREE) go(); else add('three.min.js?v=149', function () { add('pp3d.js?v=2', go); });
+      if (window.PP3D && window.THREE) go(); else add('three.min.js?v=149', function () { add('pp3d.js?v=3', go); });
     }
     var lastSend = 0, dragStartY = 0, dragSwung = false, keys = {};
     var trail = [], sparks = [], rings = [], callout = { txt: '', t: 0, col: '#FFE066' }, lastFx = '', lastSnd = '';
@@ -2749,7 +2749,7 @@
 
     // ---- 좌표 변환 (플레이어 2.5D 원근 / 칠판 16:9 중계) ----
     function lerp(a, b, t) { return a + (b - a) * t; }
-    function use3D() { return !!p3d && (mode === 'online' || mode === 'ai'); }
+    function use3D() { return !!p3d && (mode === 'online' || mode === 'ai' || mode === 'spec'); }
     function courtToScreen(cx, cy, cz) {
       if (use3D()) { var q = p3d.project(cx, cy, cz); return { x: (q.x - OX) / SC, y: (q.y - OY) / SC, sc: q.sc }; }
       if (mode === 'spec') {
@@ -2933,7 +2933,7 @@
     }
 
     function drawPlayerView() {
-      if (use3D()) { p3d.render(gs, myRole, 1 / 60); drawPlayerHud(); return; }
+      if (use3D()) { p3d.render(gs, myRole, 1 / 60, 'play'); drawPlayerHud(); return; }
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#070b1f'); g.addColorStop(1, '#10183a');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -2995,6 +2995,7 @@
     }
 
     function drawSpecView() {
+      if (use3D()) { p3d.render(gs, 1, 1 / 60, 'spec'); drawSpecHud(); return; }
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#060919'); g.addColorStop(1, '#111635');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -3027,6 +3028,10 @@
       ctx.beginPath(); ctx.arc(bp.x, bp.y, 11, 0, 6.283); ctx.fill();
       ctx.shadowBlur = 0;
 
+      drawSpecHud();
+    }
+
+    function drawSpecHud() {
       // 상단 방송 스코어보드
       ctx.fillStyle = 'rgba(10,14,34,.88)'; ctx.fillRect(40, 58, W - 80, 74);
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1.5; ctx.strokeRect(40, 58, W - 80, 74);
