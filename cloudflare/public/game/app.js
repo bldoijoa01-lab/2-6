@@ -155,10 +155,11 @@
     return 1000 + Math.floor(Math.random() * 9000);
   }
 
-  function initNewGame(customSeed) {
+  function initNewGame(customSeed, room) {
     var seed = customSeed || newSeedFromUrl();
     G = {
       seed: seed,
+      room: room || null,
       rngState: seed,
       hp: 100,
       gold: 10,
@@ -759,7 +760,7 @@
 
   // ---- UI 렌더링 ----
   function renderAll() {
-    document.getElementById('seedBadge').textContent = '시드 #' + G.seed;
+    document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
     document.getElementById('hudSem').textContent = SEM_NAMES[G.sem];
     document.getElementById('hudRound').textContent = ROUND_NAMES[G.round] + ' (' + (G.sem * 3 + G.round + 1) + '/18)';
@@ -881,15 +882,116 @@
     var syn = calcSynergies(G.board);
     var score = G.hp + (G.sem + 1) * 15 + syn.activeCount * 10 + G.wins * 5;
     var summary = '[오송고 수강신청 체스] ' + (grad ? '🎓 졸업 성공!' : '💥 내신 탈락') + ' | 시드 #' + G.seed + ' | ' + SEM_NAMES[G.sem] + ' | 잔여체력 ' + G.hp + ' | 점수 ' + score + '점';
+    var base = '<div>최종 점수: <b>' + score + '점</b></div><div>전적: <b>' + G.wins + '승 ' + G.losses + '패</b> · ' + (G.room ? '방 <b>' + G.room + '</b>' : '시드 <b>#' + G.seed + '</b>') + '</div>';
     showModal(
       grad ? '🎓 오송고 졸업 축하!' : '💥 내신 점수 바닥...',
       grad ? '6학기를 모두 버텨 무사히 졸업했어요!' : SEM_NAMES[G.sem] + '에서 아쉽게 탈락했어요.',
-      '<div>최종 점수: <b>' + score + '점</b></div><div>전적: <b>' + G.wins + '승 ' + G.losses + '패</b> · 시드 <b>#' + G.seed + '</b></div>',
+      base + (G.room ? '<div id="roomRank" style="margin-top:10px">🏆 방 순위 불러오는 중…</div>' : ''),
       [
         { label: '📋 결과 공유 복사', pri: true, fn: function () { try { navigator.clipboard.writeText(summary); } catch (e) {} } },
-        { label: '🔁 새 판 시작', fn: function () { initNewGame(); } }
+        { label: '🏠 방 화면으로', fn: function () { showStart(); } }
       ]
     );
+    if (G.room) {
+      var code = G.room;
+      roomApi({ op: 'result', code: code, score: score, grad: grad, sem: G.sem }).then(function (j) {
+        var el = document.getElementById('roomRank'); if (!el) return;
+        if (!j || !j.room) { el.textContent = '순위를 불러오지 못했어요'; return; }
+        el.innerHTML = rankHtml(j.room, j.me);
+        var tm = setInterval(function () {
+          var e2 = document.getElementById('roomRank'); if (!e2 || document.getElementById('modal').hidden) { clearInterval(tm); return; }
+          roomApi({ op: 'get', code: code }).then(function (k) { if (k && k.room && document.getElementById('roomRank')) document.getElementById('roomRank').innerHTML = rankHtml(k.room, k.me); });
+        }, 4000);
+      });
+    }
+  }
+
+  // ---- 방 (만들기 / 참가 / 대기실) ----
+  function tok() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
+  function roomApi(body) {
+    return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); })
+      .catch(function () { return { error: 'net', _st: 0 }; });
+  }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rankHtml(room, me) {
+    var res = room.results || [];
+    if (!res.length) return '🏆 아직 끝낸 사람이 없어요';
+    var h = '<div style="font-weight:800;margin-bottom:4px">🏆 방 ' + room.code + ' 순위 <small style="font-weight:400;opacity:.7">(' + res.length + '/' + room.players.length + '명 완료)</small></div>';
+    res.forEach(function (r, i) {
+      h += '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;' + (r.n === me ? 'color:#67e8f9;font-weight:800' : '') + '"><span>' + (i === 0 ? '👑' : (i + 1) + '.') + ' ' + esc(r.name) + (r.grad ? ' 🎓' : '') + '</span><b>' + r.score + '점</b></div>';
+    });
+    return h;
+  }
+  var lobbyEl = null, lobbyTimer = null;
+  function closeLobby() { if (lobbyTimer) { clearInterval(lobbyTimer); lobbyTimer = null; } if (lobbyEl) { lobbyEl.remove(); lobbyEl = null; } }
+  function lobbyShell(title, sub) {
+    closeLobby();
+    var ov = document.createElement('div'); ov.className = 'os-modal os-lobby';
+    var c = document.createElement('div'); c.className = 'os-mcard';
+    var h2 = document.createElement('h2'); h2.textContent = title; var p = document.createElement('p'); p.textContent = sub || '';
+    var body = document.createElement('div'); body.className = 'os-lbody'; var bt = document.createElement('div'); bt.className = 'os-mbtns';
+    c.appendChild(h2); c.appendChild(p); c.appendChild(body); c.appendChild(bt); ov.appendChild(c); document.body.appendChild(ov); lobbyEl = ov;
+    return { body: body, btns: bt, sub: p, title: h2 };
+  }
+  function lbtn(parent, label, pri, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'os-abtn' + (pri ? ' pri' : ''); b.textContent = label; b.addEventListener('click', fn); parent.appendChild(b); return b;
+  }
+  function errText(j) {
+    if (j && j._st === 401) return '로그인이 필요해요. 반 홈에서 로그인한 뒤 다시 열어 주세요.';
+    if (j && j.error === 'no_room') return '그 방을 찾을 수 없어요. 코드를 확인해 주세요.';
+    if (j && j.error === 'full') return '방이 가득 찼어요.';
+    return '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.';
+  }
+  function showStart() {
+    var sh = lobbyShell('♟️ 수강신청 체스', '먼저 방을 만들고 친구들과 같은 판으로 시작해요');
+    sh.body.innerHTML = '<input id="rmCode" class="os-lin" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리 입력" autocomplete="off"><div id="rmMsg" class="os-lmsg"></div>';
+    var msg = sh.body.querySelector('#rmMsg'), inp = sh.body.querySelector('#rmCode');
+    var mk = lbtn(sh.btns, '🏠 방 만들기', true, function () {
+      mk.disabled = true; msg.textContent = '방을 만드는 중…';
+      roomApi({ op: 'create' }).then(function (j) { mk.disabled = false; if (j && j.room) lobby(j.room, j.me); else msg.textContent = errText(j); });
+    });
+    lbtn(sh.btns, '🔑 방 참가', false, function () {
+      var c = inp.value.replace(/\D/g, ''); if (c.length !== 4) { msg.textContent = '4자리 코드를 입력해 주세요.'; return; }
+      joinAndLobby(c, msg);
+    });
+    lbtn(sh.btns, '🙋 혼자 연습', false, function () { closeLobby(); initNewGame(1000 + Math.floor(Math.random() * 9000)); });
+  }
+  function joinAndLobby(code, msgEl) {
+    if (!lobbyEl) showStartBg();
+    roomApi({ op: 'join', code: code }).then(function (j) {
+      if (j && j.room) { lobby(j.room, j.me); return; }
+      if (msgEl) msgEl.textContent = errText(j);
+      else { showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = errText(j); }
+    });
+  }
+  function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
+  function lobby(room, me) {
+    var code = room.code, started = false;
+    var sh = lobbyShell('🏠 방 ' + code, '친구들에게 코드를 알려 주세요');
+    sh.body.innerHTML = '<div class="os-bigcode">' + code + '</div><div id="rmPl" class="os-plist"></div><div id="rmMsg" class="os-lmsg"></div>';
+    var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
+    lbtn(sh.btns, '🔗 초대 링크 복사', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
+    var go = lbtn(sh.btns, '▶ 게임 시작', true, function () {
+      go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
+    });
+    lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
+    function begin(r) { if (started) return; started = true; closeLobby(); initNewGame(r.seed, r.code); }
+    function paint(r) {
+      room = r; var isHost = r.host === me;
+      sh.sub.textContent = r.players.length + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
+      pl.innerHTML = r.players.map(function (p) { return '<span class="os-chip' + (p.n === r.host ? ' host' : '') + '">' + (p.n === r.host ? '👑 ' : '') + esc(p.name) + '</span>'; }).join('');
+      go.style.display = isHost ? '' : 'none';
+      if (r.status === 'playing') begin(r);
+    }
+    paint(room);
+    lobbyTimer = setInterval(function () {
+      roomApi({ op: 'get', code: code }).then(function (j) {
+        if (started) return;
+        if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }); }
+        else if (j && j.error === 'no_room') { showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = '방이 사라졌어요.'; }
+      });
+    }, 2000);
   }
 
   // ---- 버튼 이벤트 ----
@@ -907,17 +1009,16 @@
     this.textContent = speedMul + 'x';
   });
   document.getElementById('btnNew').addEventListener('click', function () {
-    showModal('🔁 새 게임 시작', '현재 진행 중인 판을 초기화할까요?', '시드 #' + G.seed + '로 새 판을 시작하거나 랜덤 시드로 시작할 수 있어요.', [
-      { label: '랜덤 새 판', pri: true, fn: function () { initNewGame(1000 + Math.floor(Math.random() * 9000)); } },
-      { label: '같은 시드 다시', fn: function () { initNewGame(G.seed); } },
+    showModal('🔁 새 게임 시작', '현재 진행 중인 판은 사라져요. 방 화면으로 나갈까요?', '새 방을 만들거나 친구 방에 참가할 수 있어요. 지금 방의 기록은 끝까지 해야 순위에 올라가요.', [
+      { label: '🏠 방 화면으로', pri: true, fn: function () { if (G && G.room) roomApi({ op: 'leave', code: G.room }); showStart(); } },
       { label: '취소' }
     ]);
   });
   document.getElementById('seedBadge').addEventListener('click', function () {
-    var url = location.origin + '/game/?seed=' + G.seed;
+    var url = location.origin + '/game/' + (G.room ? '?room=' + G.room : '?seed=' + G.seed);
     try { navigator.clipboard.writeText(url); } catch (e) {}
-    this.textContent = '복사됨! #' + G.seed;
-    var self = this; setTimeout(function () { self.textContent = '시드 #' + G.seed; }, 1200);
+    var self = this, back = G.room ? '방 ' + G.room : '시드 #' + G.seed;
+    this.textContent = '링크 복사됨!'; setTimeout(function () { self.textContent = back; }, 1200);
   });
   document.getElementById('btnGuide').addEventListener('click', function () {
     showModal('📖 수강신청 체스 가이드', '오송고 110개 과목으로 즐기는 오토배틀러',
@@ -936,13 +1037,14 @@
     ALL_SUBJECTS = data.subjects || [];
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     var saved = loadState();
-    var urlSeed = new URLSearchParams(location.search).get('seed');
-    if (saved && (!urlSeed || Number(urlSeed) === saved.seed)) {
+    var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
+    if (saved && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed)) {
       G = saved;
       G._rngFn = makeRng(G.rngState || G.seed);
       renderAll();
     } else {
-      initNewGame();
+      initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방에서 시작하면 새로 만들어짐)
+      if (urlRoom) joinAndLobby(urlRoom); else showStart();
     }
     rafId = requestAnimationFrame(loop);
   });

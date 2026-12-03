@@ -102,3 +102,13 @@ html,body{margin:0; padding:0; min-height:100%; background:radial-gradient(circl
   .os-bench{grid-template-columns:repeat(5,minmax(0,1fr))}
   .os-shop{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* 방 만들기 / 대기실 */
+.os-lobby{z-index:60}
+.os-lbody{margin-bottom:16px}
+.os-lin{width:100%; box-sizing:border-box; min-height:46px; border-radius:12px; border:1px solid var(--border); background:var(--card); color:var(--txt); font:inherit; font-size:18px; text-align:center; letter-spacing:.2em}
+.os-lmsg{min-height:20px; margin-top:8px; color:#fbbf24; font-size:13px}
+.os-bigcode{font-size:56px; font-weight:900; letter-spacing:.18em; margin:4px 0 10px; color:#67e8f9}
+.os-plist{display:flex; flex-wrap:wrap; gap:6px; justify-content:center}
+.os-chip{padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.08); font-size:13px; font-weight:700}
+.os-chip.host{background:rgba(251,191,36,.2); color:#fde68a}

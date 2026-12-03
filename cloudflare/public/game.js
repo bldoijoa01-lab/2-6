@@ -3074,9 +3074,9 @@
     raf = requestAnimationFrame(frame);
   }
 
-  var hubOpen = null;
+  var hubOpen = null, hubLite = false;   // 학생(교사·관리자 제외)에게는 맞드라이브·수강신청 체스 두 가지만 보여줌
   function hub(opts) {
-    if (hubOpen) return; opts = opts || {};
+    if (hubOpen) return; opts = opts || {}; if (opts.lite !== undefined) hubLite = !!opts.lite;
     var root = el('div', 'gm-hub'), card = el('div', 'gm-hubc'); card.appendChild(el('h2', null, '🎮 미니게임'));
     var tabs = el('div', 'gm-tabs');
     var tGames = el('button', 'gm-tab' + (opts.tab === 'broadcast' ? '' : ' on'), '🎮 게임 목록');
@@ -3086,14 +3086,14 @@
     card.appendChild(tabs);
 
     var row = el('div', 'gm-hubrow');
-    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 시너지 맞추고 6학기 졸업 도전', function () { location.href = '/game/'; }],
+    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { location.href = '/game/'; }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].forEach(function (g) {
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 2; }).forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
 

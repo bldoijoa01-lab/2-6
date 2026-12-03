@@ -1431,6 +1431,55 @@ export default {
       }
       return json({ ok: true, list });
     }
+    if (url.pathname === '/api/tft/room' && request.method === 'POST') {   // 수강신청 체스 방: 만들기·참가·시작·결과 (KV 6시간 보관, 같은 시드로 겨루기)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const b = await request.json().catch(() => ({})), nm = String(me0.name || me0.n).slice(0, 10), TTL = 21600;
+      const pub = (r) => ({ code: r.code, seed: r.seed, host: r.host, status: r.status, players: r.players, results: r.results });
+      const save = (r) => env.CLASS_KV.put('tft:' + r.code, JSON.stringify(r), { expirationTtl: TTL });
+      if (b.op === 'create') {
+        let code = '';
+        for (let i = 0; i < 10 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!(await env.CLASS_KV.get('tft:' + c))) code = c; }
+        if (!code) return json({ error: 'busy' }, 503);
+        const r = { code, seed: Number(code), host: me0.n, status: 'lobby', players: [{ n: me0.n, name: nm }], results: [], at: Date.now() };
+        await save(r);
+        return json({ ok: true, room: pub(r), me: me0.n });
+      }
+      const code = String(b.code || '').replace(/\D/g, '').slice(0, 4);
+      const r = code.length === 4 ? JSON.parse(await env.CLASS_KV.get('tft:' + code) || 'null') : null;
+      if (!r) return json({ error: 'no_room' }, 404);
+      if (b.op === 'get') return json({ ok: true, room: pub(r), me: me0.n });
+      if (b.op === 'join') {
+        if (!r.players.some((p) => p.n === me0.n)) { if (r.players.length >= 30) return json({ error: 'full' }, 409); r.players.push({ n: me0.n, name: nm }); await save(r); }
+        return json({ ok: true, room: pub(r), me: me0.n });
+      }
+      if (b.op === 'start') {
+        if (r.host !== me0.n && me0.role !== 'teacher' && !me0.admin) return json({ error: 'forbidden' }, 403);
+        if (r.status === 'lobby') { r.status = 'playing'; r.startedAt = Date.now(); await save(r); }
+        return json({ ok: true, room: pub(r), me: me0.n });
+      }
+      if (b.op === 'leave') {
+        r.players = r.players.filter((p) => p.n !== me0.n);
+        if (!r.players.length) { await env.CLASS_KV.delete('tft:' + r.code); return json({ ok: true }); }
+        if (r.host === me0.n) r.host = r.players[0].n;
+        await save(r);
+        return json({ ok: true });
+      }
+      if (b.op === 'result') {
+        const score = Math.round(Number(b.score));
+        if (!(score >= 0 && score < 10000)) return json({ error: 'bad' }, 400);
+        const old = r.results.find((x) => x.n === me0.n);
+        if (!old) r.results.push({ n: me0.n, name: nm, score, grad: !!b.grad, sem: Math.max(0, Math.min(5, Math.round(Number(b.sem)) || 0)) });
+        else if (score > old.score) { old.score = score; old.grad = !!b.grad; old.sem = Math.max(0, Math.min(5, Math.round(Number(b.sem)) || 0)); }
+        r.results.sort((a, c) => c.score - a.score);
+        await save(r);
+        return json({ ok: true, room: pub(r), me: me0.n });
+      }
+      return json({ error: 'bad' }, 400);
+    }
     if (url.pathname === '/api/pins' && request.method === 'POST') {   // 일정을 내 알림장에 담기/빼기
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
