@@ -295,6 +295,7 @@
         if (r <= acc) { want = c + 1; break; }
       }
       var list = byCost[want];
+      if (G.secret && window.SECRET && rng() < 0.5) { var tl = window.SECRET.TEACHERS.filter(function (t) { return subjectCost(t) === want; }); if (tl.length) list = tl; }   // 비밀모드: 상점의 절반은 쌤
       if (!list.length) list = pool;
       var pick = list[randInt(list.length)];
       slots.push({ name: pick.name, bought: false });
@@ -327,11 +328,12 @@
     return 1000 + Math.floor(Math.random() * 9000);
   }
 
-  function initNewGame(customSeed, room) {
+  function initNewGame(customSeed, room, secret) {
     var seed = customSeed || newSeedFromUrl();
     G = {
       seed: seed,
       room: room || null,
+      secret: !!secret,
       rngState: seed,
       hp: 100,
       gold: 10,
@@ -360,16 +362,20 @@
 
   // ---- 시너지 계산 ----
   function calcSynergies(boardUnits) {
-    var seen = {}, grpCounts = {}, aiCount = 0;
+    var seen = {}, grpCounts = {}, aiCount = 0, teachG = {};
     boardUnits.forEach(function (u) {
       if (seen[u.name]) return;
       seen[u.name] = true;
       var s = SUB_MAP[u.name];
       if (!s) return;
+      if (s.teacher) { if (s.grp) { grpCounts[s.grp] = (grpCounts[s.grp] || 0) + 1; teachG[s.grp] = true; } (s.tags || []).forEach(function (tg) { grpCounts[tg] = (grpCounts[tg] || 0) + 1; }); return; }
       grpCounts[s.group] = (grpCounts[s.group] || 0) + 1;
       if (s.ai) aiCount++;
     });
     var active = [], maxCount = 0;
+    if (grpCounts['부장'] >= 5) grpCounts['교무실회의'] = 1;
+    if (grpCounts['1학년부'] && grpCounts['2학년부'] && grpCounts['3학년부']) grpCounts['학년협의'] = 1;
+    if (grpCounts['담임'] >= 4) grpCounts['담임어벤저스'] = 1;
     Object.keys(GROUP_META).forEach(function (g) {
       var n = grpCounts[g] || 0;
       if (n === 0) return;
@@ -388,8 +394,9 @@
     if (grpCounts['국어'] && grpCounts['수학'] && grpCounts['영어']) {
       active.push({ key: 'TRIO', name: '수능 트리오', ico: '👑', n: 3, tiers: [3], tier: 1, desc: '전 유닛 공/체 +15%' });
     }
-    if (gks.length >= 7) {
-      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: gks.length, tiers: [7], tier: 1, desc: '전 유닛 올스탯 +20%' });
+    var subjGks = gks.filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; });
+    if (subjGks.length >= 7) {
+      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: subjGks.length, tiers: [7], tier: 1, desc: '전 유닛 올스탯 +20%' });
     }
     var seriesActive = [];
     SERIES_PAIRS.forEach(function (pr) {
@@ -399,7 +406,7 @@
       active.push({ key: 'SERIES', name: '시리즈 (' + seriesActive.join('·') + ')', ico: '🔗', n: seriesActive.length, tiers: [1], tier: 1, desc: '해당 쌍 체력 +25%' });
     }
     active.sort(function (a, b) { return (b.tier - a.tier) || (b.n - a.n); });
-    return { list: active, grpCounts: grpCounts, aiCount: aiCount, seriesActive: seriesActive, activeCount: active.filter(function (x) { return x.tier > 0; }).length };
+    return { list: active, grpCounts: grpCounts, teachG: teachG, aiCount: aiCount, seriesActive: seriesActive, activeCount: active.filter(function (x) { return x.tier > 0; }).length };
   }
 
   // ---- 자동 3성 합성 ----
@@ -615,13 +622,25 @@
     if (gc['교양'] && c <= 2) { var ky = gc['교양'] >= 5 ? 0.75 : gc['교양'] >= 4 ? 0.5 : gc['교양'] >= 3 ? 0.32 : gc['교양'] >= 2 ? 0.2 : 0; hp *= (1 + ky); atk *= (1 + ky); }
     if (syn.aiCount >= 3) { var ab = syn.aiCount >= 9 ? 0.45 : syn.aiCount >= 7 ? 0.3 : syn.aiCount >= 5 ? 0.2 : 0.12; hp *= (1 + ab); atk *= (1 + ab); }
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
-    if (Object.keys(gc).length >= 7) { hp *= 1.2; atk *= 1.2; }
+    if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 7) { hp *= 1.2; atk *= 1.2; }
+    if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
+    var tagItem = 0;
+    Object.keys(gc).forEach(function (tg) {
+      var gm0 = GROUP_META[tg]; if (!gm0 || !gm0.tag) return;
+      if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0)) return;
+      var tr = 0; for (var q = 0; q < gm0.tiers.length; q++) if (gc[tg] >= gm0.tiers[q]) tr = q + 1;
+      var fx = tr > 0 ? gm0.fx[tr - 1] : null; if (!fx) return;
+      if (fx.atk) atk *= (1 + fx.atk); if (fx.hp) hp *= (1 + fx.hp); if (fx.aspd) aspd *= (1 + fx.aspd);
+      if (fx.crit) crit += fx.crit; if (fx.cd) critDmg += fx.cd; if (fx.def) def += fx.def; if (fx.shield) shield += fx.shield;
+      if (fx.range) range += fx.range; if (fx.regen) regen += fx.regen; if (fx.revive) revive = Math.max(revive, fx.revive);
+      if (fx.ls) lifesteal += fx.ls; if (fx.skill) skillMul += fx.skill; if (fx.mana) manaRate += fx.mana; if (fx.item) tagItem += fx.item;
+    });
     if (syn.seriesActive.some(function (sn) { return u.name.indexOf(sn) === 0; })) hp *= 1.25;
     // 증강(영구 보너스)
     var ag = u.ag || {};
     if (ag.atk) atk *= (1 + ag.atk); if (ag.hp) hp *= (1 + ag.hp);
 
-    var itemBoost = (gc['기술가정정보'] >= 4 ? 2.3 : gc['기술가정정보'] >= 3 ? 1.75 : gc['기술가정정보'] >= 2 ? 1.35 : 1);
+    var itemBoost = (gc['기술가정정보'] >= 4 ? 2.3 : gc['기술가정정보'] >= 3 ? 1.75 : gc['기술가정정보'] >= 2 ? 1.35 : 1) + tagItem;
     (u.items || []).forEach(function (ik) {
       var it = ITEMS[ik]; if (!it) return; var m = it.m || {};
       if (m.atk) atk *= (1 + m.atk * itemBoost);
@@ -1679,7 +1698,7 @@
       card.innerHTML = '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
-        '<div class="os-card-tags"><span>' + (GROUP_META[s.group] ? GROUP_META[s.group].ico : '') + ' ' + s.group + '</span>' + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
+        '<div class="os-card-tags"><span>' + (GROUP_META[s.group] ? GROUP_META[s.group].ico : '') + ' ' + s.group + '</span>' + (s.teacher ? '<span>🧑‍🏫 쌤</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
       if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
       card.addEventListener('click', function () { buySlot(i); });
       shEl.appendChild(card);
@@ -1694,7 +1713,8 @@
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
       var gm = GROUP_META[ss.group] || {};
       uiEl.innerHTML = '<div class="os-uinfo-card">' +
-        '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>' + (gm.ico || '') + ' ' + ss.group + '</span></div>' +
+        '<div class="os-uinfo-top"><b>' + su.name + (ss.teacher ? ' 쌤' : '') + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>' + (gm.ico || '') + ' ' + ss.group + '</span></div>' +
+        (ss.teacher ? '<div style="font-size:12px">🧑‍🏫 ' + ss.pos + (ss.cls ? ' · ' + ss.cls + ' 담임' : '') + (ss.sub ? ' · ' + ss.sub : '') + '<br>태그: ' + [ss.grp].concat(ss.tags || []).filter(Boolean).map(function (t) { return (GROUP_META[t] ? GROUP_META[t].ico : '') + t; }).join(' · ') + '</div>' : '') +
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
         '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div style="font-size:12px">장착: ' + su.items.map(function (k) { return ITEMS[k].ico + ' ' + ITEMS[k].name; }).join(', ') + '</div>' : '') +
@@ -1898,6 +1918,7 @@
     if (j && j._st === 401) return '로그인이 필요해요. 반 홈에서 로그인한 뒤 다시 열어 주세요.';
     if (j && j.error === 'no_room') return '그 방을 찾을 수 없어요. 코드를 확인해 주세요.';
     if (j && j.error === 'full') return '방이 가득 찼어요.';
+    if (j && j.error === 'bad_pw') return '비밀번호가 맞지 않아요.';
     return '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.';
   }
   // ---- 메인 화면 ----
@@ -1949,7 +1970,7 @@
         var row = document.createElement('div'); row.className = 'hm-room ' + r.status;
         var st = r.status === 'lobby' ? '🟡 대기중' : r.status === 'playing' ? '🔴 진행 ' + (r.round + 1) + '/' + TOTAL_RDS : '🏁 종료';
         var info = document.createElement('div'); info.className = 'hm-rinfo';
-        info.innerHTML = '<b>' + esc(r.title || (r.host + '의 방')) + (r.pub ? '' : ' 🔒') + '</b><small>' + st + ' · ' + (r.status === 'playing' ? r.alive + '/' + r.total + '명 생존' : r.total + '/' + r.max + '명') + ' · #' + r.code + '</small><small class="hm-rn">' + esc((r.names || []).join(' · ')) + '</small>';
+        info.innerHTML = '<b>' + esc(r.title || (r.host + '의 방')) + (r.pub ? '' : ' 🔒') + (r.secret ? ' 🤫' : '') + '</b><small>' + st + ' · ' + (r.status === 'playing' ? r.alive + '/' + r.total + '명 생존' : r.total + '/' + r.max + '명') + ' · #' + r.code + '</small><small class="hm-rn">' + esc((r.names || []).join(' · ')) + '</small>';
         var act = document.createElement('button'); act.type = 'button'; act.className = 'hm-b sm';
         if (r.mine && r.status !== 'over') { act.textContent = r.status === 'lobby' ? '입장' : '↩ 재입장'; act.classList.add('pri'); act.addEventListener('click', function () { homeMsg('들어가는 중…'); joinAndLobby(r.code, true); }); }
         else if (r.status === 'lobby') {
@@ -1965,12 +1986,15 @@
     document.getElementById('hmCreate').addEventListener('click', function () {
       showModal('🏠 방 만들기', '이름과 인원을 정해요', '<div class="cr-f"><label>방 이름 <small>(선택)</small></label><input id="crTitle" class="hm-in cr-in" maxlength="14" placeholder="예: 점심시간 한판" autocomplete="off"></div>' +
         '<div class="cr-f"><label>최대 인원</label><select id="crMax" class="hm-in cr-in">' + [2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return '<option value="' + n + '"' + (n === 8 ? ' selected' : '') + '>' + n + '명</option>'; }).join('') + '</select></div>' +
-        '<label class="cr-chk"><input id="crPub" type="checkbox" checked> 목록에 공개 <small>(끄면 코드를 아는 친구만 들어와요)</small></label>',
+        '<label class="cr-chk"><input id="crPub" type="checkbox" checked> 목록에 공개 <small>(끄면 코드를 아는 친구만 들어와요)</small></label>' +
+        '<label class="cr-chk"><input id="crSec" type="checkbox"> 🔒 비밀모드 <small>(비밀번호 필요)</small></label><div class="cr-f" id="crPwBox" hidden><input id="crPw" class="hm-in cr-in" type="password" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off"></div>',
         [{ label: '만들기', pri: true, fn: function () {
           var body = { op: 'create', title: document.getElementById('crTitle').value, max: Number(document.getElementById('crMax').value), pub: document.getElementById('crPub').checked };
+          if (document.getElementById('crSec').checked) { body.secret = true; body.pw = document.getElementById('crPw').value; }
           homeMsg('방을 만드는 중…'); roomApi(body).then(function (j) { if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
         } }, { label: '취소' }]);
     });
+    document.addEventListener('change', function (e) { if (e.target && e.target.id === 'crSec') { var bx = document.getElementById('crPwBox'); bx.hidden = !e.target.checked; if (e.target.checked) document.getElementById('crPw').focus(); } });
     document.getElementById('hmQuick').addEventListener('click', function () {
       homeMsg('빠른 참가 중…'); roomApi({ op: 'quick' }).then(function (j) { if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
     });
@@ -2004,7 +2028,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
+    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
@@ -2365,6 +2389,11 @@
     });
     ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
+    if (window.SECRET) {   // 비밀모드: 쌤 유닛 + 태그 시너지
+      var SE = window.SECRET;
+      Object.keys(SE.TAGS).forEach(function (k) { var t = SE.TAGS[k]; GROUP_META[k] = { ico: t.ico, col: t.col, tiers: t.tiers, skill: '인성 격려', desc: t.desc, tag: true, fx: t.fx, all: !!t.all }; });
+      SE.TEACHERS.forEach(function (t) { SUB_MAP[t.name] = t; });
+    }
     Sprites.MOBS.forEach(function (m) { SUB_MAP[m.name] = { name: m.name, group: '잡몹', type: '잡몹', ai: false, mob: m }; });   // PvE 잡몹 (상점 풀에는 안 들어감)
     if (specCode.length === 4) { startSpectate(specCode); rafId = requestAnimationFrame(loop); return; }
     var saved = loadState();

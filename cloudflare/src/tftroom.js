@@ -69,7 +69,7 @@ function standings(room) {
 }
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
-    code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
+    code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
     me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [],
@@ -94,13 +94,14 @@ export function tftRoomOp(rooms, me, b, now) {
   }
   const nm = String(me.name || me.n).slice(0, 10), ok = (room) => ({ status: 200, body: { ok: true, room: view(room, me, now), me: me.n } });
   if (b.op === 'create') {
+    const secret = !!b.secret; if (secret && String(b.pw || '') !== '0411') return { status: 200, body: { error: 'bad_pw' } };
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
-    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(12, Number(b.max) | 0 || 8)), pub: b.pub !== false };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(12, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
     rooms.set(code, room); return ok(room);
   }
-  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
   if (b.op === 'list') {   // 방 목록: 공개방은 누구나, 비공개방은 선생님·관리자·칠판만 (탁구처럼 코드 없이 목록에서 바로 참가·구경)
     const list = [];
     for (const r of rooms.values()) if (r.pub !== false || me.power) list.push(listRoom(r));
@@ -122,7 +123,7 @@ export function tftRoomOp(rooms, me, b, now) {
     advance(room, now);
     const fight = room.phase === 'fight';
     return { status: 200, body: { ok: true, spec: {
-      code: room.code, title: room.title || '', seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
+      code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
       players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
       last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
     } } };
