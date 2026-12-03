@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="./style.css?v=43">
+<link rel="stylesheet" href="./style.css?v=44">
 </head>
 <body>
 <canvas id="bgScene" aria-hidden="true"></canvas>
@@ -21,6 +21,7 @@
     </div>
     <div class="hud-tools">
       <button id="btnPet" class="os-tbtn" type="button" title="리틀 레전드"><img id="petImg" class="px-pet" alt=""></button>
+      <button id="btnSide" class="os-tbtn" type="button" title="미니맵·순위·정보">🗺</button>
       <button id="btnMute" class="os-tbtn" type="button" title="배경음/효과음 켜기·끄기">🔊</button>
       <button id="btnSpeed" class="os-tbtn" type="button">1x</button>
       <button id="btnGuide" class="os-tbtn" type="button">❓</button>
@@ -97,13 +98,19 @@
   <div class="hm-box">
     <h1 id="hmTitle" class="hm-title">수강신청<br>체스</h1>
     <p class="hm-sub">오송고 2-6 오토배틀러 · 과목으로 싸운다!</p>
-    <div class="hm-btns">
-      <button id="hmCont" class="hm-b" type="button" hidden>▶ 이어하기</button>
-      <button id="hmCreate" class="hm-b pri" type="button">🏠 방 만들기</button>
-      <div class="hm-join"><input id="hmCode" class="hm-in" inputmode="numeric" maxlength="4" placeholder="방 코드" autocomplete="off"><button id="hmJoin" class="hm-b" type="button">🔑 참가</button></div>
-      <button id="hmSolo" class="hm-b" type="button">🙋 혼자 연습</button>
-      <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><a class="hm-b sm" href="/">← 반 홈</a></div>
-      <div id="hmMsg" class="hm-msg"></div>
+    <div class="hm-cols">
+      <div class="hm-btns">
+        <button id="hmCont" class="hm-b" type="button" hidden>▶ 이어하기</button>
+        <button id="hmCreate" class="hm-b pri" type="button">🏠 방 만들기</button>
+        <div class="hm-row"><button id="hmQuick" class="hm-b" type="button">⚡ 빠른 참가</button><button id="hmSolo" class="hm-b" type="button">🙋 혼자 연습</button></div>
+        <div class="hm-join"><input id="hmCode" class="hm-in" inputmode="numeric" maxlength="4" placeholder="방 코드" autocomplete="off"><button id="hmJoin" class="hm-b" type="button">🔑 참가</button></div>
+        <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><a class="hm-b sm" href="/">← 반 홈</a></div>
+        <div id="hmMsg" class="hm-msg"></div>
+      </div>
+      <div class="hm-rwrap">
+        <div class="hm-rh"><b>🏠 열린 방</b><button id="hmRef" class="hm-b sm" type="button">⟳</button></div>
+        <div id="hmRooms" class="hm-rooms"><div class="hm-rempty">방 목록을 불러오는 중…</div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -122,6 +129,6 @@
 <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"></script>
 <script src="./fx2d.js?v=2"></script>
 <script src="./sfx.js?v=1"></script>
-<script src="./app.js?v=45"></script>
+<script src="./app.js?v=46"></script>
 </body>
 </html>

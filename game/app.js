@@ -1827,13 +1827,14 @@
   // ---- 메인 화면 ----
   var hm = { raf: 0, last: 0, map: 0, walkers: [], pets: [], clouds: [], saved: null };
   function homeMsg(t) { var m = document.getElementById('hmMsg'); if (m) m.textContent = t || ''; }
-  function hideHome() { document.getElementById('home').hidden = true; if (hm.raf) { cancelAnimationFrame(hm.raf); hm.raf = 0; } }
+  function hideHome() { document.getElementById('home').hidden = true; if (hmRoomsTimer) { clearInterval(hmRoomsTimer); hmRoomsTimer = null; } if (hm.raf) { cancelAnimationFrame(hm.raf); hm.raf = 0; } }
   function showStart() { showHome(); }
   function showHome() {
     if (window.Sfx26) Sfx26.setMode('off', false);
     if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); } catch (e) {} }
     closeLobby(); homeMsg('');
     var home = document.getElementById('home'); home.hidden = false;
+    loadHomeRooms(); if (hmRoomsTimer) clearInterval(hmRoomsTimer); hmRoomsTimer = setInterval(function () { if (!lobbyEl) loadHomeRooms(); }, 3000);
     document.getElementById('hmCont').hidden = !hm.saved;
     if (!hm.walkers.length) {
       var names = ALL_SUBJECTS.map(function (x) { return x.name; }), r = makeRng(Date.now() % 100000);
@@ -1859,12 +1860,45 @@
     hm.pets.forEach(function (p) { p.x += p.v * dt; if (p.x > lw + 20) p.x = -20; if (p.x < -20) p.x = lw + 20; list.push({ y: p.y, draw: function () { var b = Math.round(Math.sin(now / 130 + p.ph) * 1.5); c.save(); c.translate(Math.round(p.x), Math.round(p.y * lh)); if (p.v < 0) c.scale(-1, 1); c.fillStyle = 'rgba(20,20,50,.25)'; c.fillRect(-9, 0, 18, 2); c.drawImage(Icons.pet(p.i), -12, -24 + b, 24, 24); c.restore(); } }); });
     list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.draw(); });
   }
+  // ---- 방 목록 (탁구처럼 코드 없이 목록에서 바로 참가·구경) ----
+  var hmRoomsTimer = null;
+  function loadHomeRooms() {
+    var box = document.getElementById('hmRooms'); if (!box || document.getElementById('home').hidden) return;
+    roomApi({ op: 'list' }).then(function (j) {
+      if (document.getElementById('home').hidden) return;
+      if (!j || !j.rooms) { box.innerHTML = '<div class="hm-rempty">' + (j && j._st === 401 ? '로그인이 필요해요' : '방 목록을 불러오지 못했어요') + '</div>'; return; }
+      box.innerHTML = '';
+      if (!j.rooms.length) { box.innerHTML = '<div class="hm-rempty">열린 방이 없어요.<br>방을 만들어 친구를 불러 보세요!</div>'; return; }
+      j.rooms.forEach(function (r) {
+        var row = document.createElement('div'); row.className = 'hm-room ' + r.status;
+        var st = r.status === 'lobby' ? '🟡 대기중' : r.status === 'playing' ? '🔴 진행 ' + (r.round + 1) + '/18' : '🏁 종료';
+        var info = document.createElement('div'); info.className = 'hm-rinfo';
+        info.innerHTML = '<b>' + esc(r.title || (r.host + '의 방')) + (r.pub ? '' : ' 🔒') + '</b><small>' + st + ' · ' + (r.status === 'playing' ? r.alive + '/' + r.total + '명 생존' : r.total + '/' + r.max + '명') + ' · #' + r.code + '</small><small class="hm-rn">' + esc((r.names || []).join(' · ')) + '</small>';
+        var act = document.createElement('button'); act.type = 'button'; act.className = 'hm-b sm';
+        if (r.mine && r.status !== 'over') { act.textContent = r.status === 'lobby' ? '입장' : '↩ 재입장'; act.classList.add('pri'); act.addEventListener('click', function () { homeMsg('들어가는 중…'); joinAndLobby(r.code, true); }); }
+        else if (r.status === 'lobby') {
+          if (r.total >= r.max) { act.textContent = '꽉 참'; act.disabled = true; }
+          else { act.textContent = '⚡ 참가'; act.classList.add('pri'); act.addEventListener('click', function () { homeMsg('들어가는 중…'); joinAndLobby(r.code, true); }); }
+        } else { act.textContent = '📺 구경'; act.addEventListener('click', function () { location.href = '/game/?spec=' + r.code; }); }
+        row.appendChild(info); row.appendChild(act); box.appendChild(row);
+      });
+    });
+  }
   (function wireHome() {
     document.getElementById('hmTitle').addEventListener('click', function () { hm.map = (hm.map + 1) % 6; });
     document.getElementById('hmCreate').addEventListener('click', function () {
-      var b = this; b.disabled = true; homeMsg('방을 만드는 중…');
-      roomApi({ op: 'create' }).then(function (j) { b.disabled = false; if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
+      showModal('🏠 방 만들기', '이름과 인원을 정해요', '<div class="cr-f"><label>방 이름 <small>(선택)</small></label><input id="crTitle" class="hm-in cr-in" maxlength="14" placeholder="예: 점심시간 한판" autocomplete="off"></div>' +
+        '<div class="cr-f"><label>최대 인원</label><select id="crMax" class="hm-in cr-in">' + [2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return '<option value="' + n + '"' + (n === 8 ? ' selected' : '') + '>' + n + '명</option>'; }).join('') + '</select></div>' +
+        '<label class="cr-chk"><input id="crPub" type="checkbox" checked> 목록에 공개 <small>(끄면 코드를 아는 친구만 들어와요)</small></label>',
+        [{ label: '만들기', pri: true, fn: function () {
+          var body = { op: 'create', title: document.getElementById('crTitle').value, max: Number(document.getElementById('crMax').value), pub: document.getElementById('crPub').checked };
+          homeMsg('방을 만드는 중…'); roomApi(body).then(function (j) { if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
+        } }, { label: '취소' }]);
     });
+    document.getElementById('hmQuick').addEventListener('click', function () {
+      homeMsg('빠른 참가 중…'); roomApi({ op: 'quick' }).then(function (j) { if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
+    });
+    document.getElementById('hmRef').addEventListener('click', function () { loadHomeRooms(); });
     document.getElementById('hmJoin').addEventListener('click', function () {
       var c = document.getElementById('hmCode').value.replace(/\D/g, ''); if (c.length !== 4) { homeMsg('4자리 코드를 입력해 주세요.'); return; }
       homeMsg('들어가는 중…'); joinAndLobby(c, true);
@@ -1886,7 +1920,7 @@
   function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
   function lobby(room, me) {
     var code = room.code, started = false;
-    var sh = lobbyShell('🏠 방 ' + code, '친구들에게 코드를 알려 주세요');
+    var sh = lobbyShell('🏠 ' + (room.title || '방') + ' #' + code, room.pub === false ? '🔒 비공개 — 코드를 알려 주세요' : '목록에 공개된 방이에요 · 코드로도 들어올 수 있어요');
     sh.body.innerHTML = '<div class="os-bigcode">' + code + '</div><div id="rmPl" class="os-plist"></div><div id="rmMsg" class="os-lmsg"></div>';
     var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
     lbtn(sh.btns, '🔗 초대 링크 복사', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
@@ -1897,7 +1931,7 @@
     function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
-      sh.sub.textContent = r.players.length + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
+      sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
       pl.innerHTML = r.players.map(function (p) { return '<span class="os-chip' + (p.n === r.host ? ' host' : '') + '">' + (p.n === r.host ? '👑 ' : '') + esc(p.name) + '</span>'; }).join('');
       go.style.display = isHost ? '' : 'none';
       if (r.status === 'playing') begin(r);
@@ -2066,6 +2100,7 @@
     if (G && G.pvp) { if (G.ready || fight || G.finished) return; if (!G.board.length) autoDeploy(); G.ready = true; this.disabled = true; pvpPoll(); renderAll(); return; }
     startCombat();
   });
+  document.getElementById('btnSide').addEventListener('click', function () { document.body.classList.toggle('side-open'); });
   document.getElementById('btnSpeed').addEventListener('click', function () {
     speedMul = speedMul === 1 ? 2 : 1;
     this.textContent = speedMul + 'x';

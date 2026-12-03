@@ -67,7 +67,7 @@ function standings(room) {
 }
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
-    code: room.code, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
+    code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
     me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [],
@@ -82,30 +82,45 @@ function view(room, me, now) {
 }
 
 export function tftRoomOp(rooms, me, b, now) {
-  for (const [k, r] of rooms) if (now - r.updatedAt > 3 * 3600 * 1000) rooms.delete(k);
+  for (const [k, r] of rooms) {
+    if (now - r.updatedAt > 3 * 3600 * 1000) { rooms.delete(k); continue; }
+    if (r.status === 'lobby') {   // 대기실: 20초 이상 응답 없는 사람은 자동 퇴장, 빈 방은 삭제 (방 목록에 유령 방이 안 남게)
+      r.players = r.players.filter((p) => now - p.seen < 20000);
+      if (!r.players.length) { rooms.delete(k); continue; }
+      if (!r.players.some((p) => p.n === r.host)) r.host = r.players[0].n;
+    }
+  }
   const nm = String(me.name || me.n).slice(0, 10), ok = (room) => ({ status: 200, body: { ok: true, room: view(room, me, now), me: me.n } });
   if (b.op === 'create') {
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
-    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(12, Number(b.max) | 0 || 8)), pub: b.pub !== false };
     rooms.set(code, room); return ok(room);
   }
-  if (b.op === 'list') {   // 전자칠판·선생님·관리자: 진행 중인 방 목록 (중계용)
-    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  if (b.op === 'list') {   // 방 목록: 공개방은 누구나, 비공개방은 선생님·관리자·칠판만 (탁구처럼 코드 없이 목록에서 바로 참가·구경)
     const list = [];
-    for (const r of rooms.values()) list.push({ code: r.code, status: r.status, round: r.round, phase: r.phase, total: r.players.length, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 6).map((x) => x.name) });
-    list.sort((a, b2) => (a.status === 'playing' ? 0 : 1) - (b2.status === 'playing' ? 0 : 1));
-    return { status: 200, body: { ok: true, rooms: list } };
+    for (const r of rooms.values()) if (r.pub !== false || me.power) list.push(listRoom(r));
+    list.sort((a2, b2) => (a2.status === 'lobby' ? 0 : a2.status === 'playing' ? 1 : 2) - (b2.status === 'lobby' ? 0 : b2.status === 'playing' ? 1 : 2));
+    return { status: 200, body: { ok: true, rooms: list, me: me.n } };
+  }
+  if (b.op === 'quick') {   // 빠른 참가: 자리 있는 공개 대기실 중 가장 사람이 많은 방, 없으면 새로 만듦
+    let best = null;
+    for (const r of rooms.values()) if (r.status === 'lobby' && r.pub !== false && r.players.length < (r.max || 12) && (!best || r.players.length > best.players.length)) best = r;
+    if (!best) return tftRoomOp(rooms, me, { op: 'create' }, now);
+    const ex = best.players.find((x) => x.n === me.n);
+    if (!ex) best.players.push({ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 });
+    best.updatedAt = now; return ok(best);
   }
   const code = String(b.code || '').replace(/\D/g, '').slice(0, 4), room = code.length === 4 ? rooms.get(code) : null;
   if (!room) return { status: 404, body: { error: 'no_room' } };
-  if (b.op === 'spec') {   // 관전(중계): 방 멤버가 아니어도 읽기 전용으로 상태·판·대진을 본다
-    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+  if (b.op === 'spec') {   // 관전(중계): 방 멤버가 아니어도 읽기 전용으로 상태·판·대진을 본다 (비공개방은 선생님·관리자·칠판만)
+    if (room.pub === false && !me.power && !room.players.some((x) => x.n === me.n)) return { status: 403, body: { error: 'forbidden' } };
     advance(room, now);
     const fight = room.phase === 'fight';
     return { status: 200, body: { ok: true, spec: {
-      code: room.code, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
+      code: room.code, title: room.title || '', seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
       players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
       last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
     } } };
@@ -115,7 +130,7 @@ export function tftRoomOp(rooms, me, b, now) {
   if (b.op === 'join') {
     if (!p) {
       if (room.status !== 'lobby') return { status: 409, body: { error: 'started' } };
-      if (room.players.length >= 12) return { status: 409, body: { error: 'full' } };
+      if (room.players.length >= (room.max || 12)) return { status: 409, body: { error: 'full' } };
       room.players.push({ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 });
     }
     return ok(room);

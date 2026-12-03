@@ -228,3 +228,81 @@ body.spec .os-center{padding:0}
 body.spec #arena{height:min(calc(100dvh - 60px),calc((100vw - 300px)*690/1000)) !important}
 body.spec #rankPanel .os-rk-i{font-size:15px}
 body.spec #emoRow{display:none !important}
+
+/* ===== 홈: 버튼 + 열린 방 목록 (탁구처럼 코드 없이 목록에서 참가) ===== */
+.hm-box{overflow-y:auto; -webkit-overflow-scrolling:touch}
+.hm-cols{display:flex; gap:16px; align-items:flex-start; justify-content:center; width:min(900px,96vw); padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.hm-btns{width:min(380px,92vw); flex:none}
+.hm-rwrap{flex:1; min-width:0; max-width:480px; display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(23,21,43,.9); border:3px solid #000; box-shadow:0 0 0 3px #7a6a3a}
+.hm-rh{display:flex; justify-content:space-between; align-items:center; color:#ffe14d; font-size:16px}
+.hm-rh .hm-b{flex:none; min-height:32px; padding:0 12px}
+.hm-rooms{display:flex; flex-direction:column; gap:6px; max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch}
+.hm-rempty{color:#9a93b8; text-align:center; padding:18px 8px; font-size:14px; line-height:1.5}
+.hm-room{display:flex; align-items:center; gap:8px; padding:8px 10px; background:#241f45; border:2px solid #000; box-shadow:0 0 0 2px #4a4268; color:#e9e6ff}
+.hm-room.lobby{box-shadow:0 0 0 2px #3ed49a}
+.hm-rinfo{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
+.hm-rinfo b{font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hm-rinfo small{font-size:11.5px; color:#b9b3d6} .hm-rn{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hm-room .hm-b{flex:none; min-width:84px; min-height:40px; font-size:14px}
+.cr-f{display:flex; flex-direction:column; gap:4px; margin:8px 0; text-align:left} .cr-f label{font-weight:800; font-size:14px}
+.cr-in{min-height:44px !important; font-size:17px !important; letter-spacing:0 !important; text-align:left !important; padding:0 10px; width:100%; box-sizing:border-box}
+.cr-chk{display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; margin-top:6px} .cr-chk small{font-weight:400; opacity:.75}
+@media (max-width:760px) and (orientation:portrait){ .hm-cols{flex-direction:column; align-items:center} .hm-rwrap{width:92vw; max-width:none} .hm-rooms{max-height:32vh} }
+
+/* ===== 폰 가로 화면: 판은 왼쪽·가운데, 상점은 오른쪽 세로 단으로 (세로 높이가 낮아도 판을 크게) ===== */
+#btnSide{display:none}
+@media (orientation:landscape) and (max-height:560px){
+  #btnSide{display:inline-flex}
+  .os-top{top:2px; height:28px}
+  .os-top .os-pill,.os-top .os-tbtn,.os-top .os-back{min-height:24px; font-size:11px; padding:0 6px}
+  .os-top .os-tbtn{min-width:28px}
+  .os-seed{display:none}
+  .hud-round{padding:2px 10px; gap:6px} .hud-stage{font-size:11px}
+  .hud-tools{gap:4px}
+  #btnPet,#btnGuide,#btnMute{display:none}
+  /* 판 */
+  #arena{left:calc(112px + (100vw - 112px - 232px) / 2) !important; top:30px !important; height:min(calc(100dvh - 32px),calc((100vw - 352px) * 690 / 1000)) !important}
+  #fxCanvas{left:calc(112px + (100vw - 112px - 232px) / 2); top:30px; transform:translateX(-50%); height:min(calc(100dvh - 32px),calc((100vw - 352px) * 690 / 1000)); width:auto}
+  /* 왼쪽: 시너지·아이템 */
+  .os-left{top:30px; bottom:4px; left:4px; width:104px; padding:4px; gap:3px; box-shadow:0 0 0 2px #7a6a3a}
+  .os-left .os-panel-h{font-size:10px; flex-wrap:wrap} .os-left .os-panel-h small{display:none}
+  .os-syn{padding:2px 4px; font-size:10px}
+  /* 오른쪽 세로 단: 상점 */
+  .os-shop-wrap{left:auto; right:4px; top:30px; bottom:44px; transform:none; width:232px; display:flex; flex-direction:column; gap:4px}
+  .sh-bar{flex-wrap:wrap; gap:4px; margin:0; padding:0}
+  .sh-lv{padding:1px 5px; font-size:10px} .sh-xp{width:44px; height:7px}
+  .sh-gold{font-size:12px !important} .sh-gold b{font-size:13px} .sh-pips{display:none}
+  .sh-streak{padding:1px 5px; font-size:10px} .sh-bar .os-odds,.sh-bar #oddsBar{display:none}
+  .sh-lock{min-height:24px !important; min-width:28px !important; margin-left:auto}
+  .sh-main{flex-direction:column; gap:4px; padding:4px; flex:1; min-height:0; box-shadow:0 0 0 2px #7a6a3a}
+  .os-shop-ctl{flex-direction:row; width:auto; gap:4px} .os-shop-ctl .os-sbtn{min-height:24px; font-size:11px; padding:0 4px; flex:1} .os-shop-ctl small{display:none}
+  .os-shop{grid-template-columns:repeat(2,1fr); gap:4px; flex:1; min-height:0; overflow-y:auto; align-content:start}
+  .os-card{height:62px; min-height:62px; flex-direction:row; align-items:center; padding:2px 3px; gap:4px; border-width:2px}
+  .os-card .os-spr-card{width:30px; height:30px; margin:0; flex:none}
+  .os-card-name{font-size:10px; text-align:left; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .os-card-top{top:1px; right:3px; font-size:10px} .os-card-cost{font-size:11px}
+  .os-card-tags{display:none}
+  /* 자동 배치 / 전투 시작 */
+  .os-bench-wrap{right:4px; bottom:4px; left:auto; width:232px}
+  .os-actions{flex-direction:row; gap:4px} .os-abtn{min-height:34px; min-width:0; flex:1; font-size:12px; padding:0 4px}
+  /* 미니맵·순위·정보는 🗺 버튼으로 여닫는 서랍 */
+  .os-right{display:none}
+  body.side-open .os-right{display:flex; right:240px; top:30px; bottom:4px; width:200px; z-index:30}
+  body.spec .os-right{display:flex; right:4px; width:170px; z-index:6}
+  body.spec #arena{left:calc((100vw - 178px) / 2) !important; height:min(calc(100dvh - 32px),calc((100vw - 190px) * 690 / 1000)) !important}
+  body.spec #fxCanvas{left:calc((100vw - 178px) / 2); height:min(calc(100dvh - 32px),calc((100vw - 190px) * 690 / 1000))}
+  body.spec #btnSide{display:none}
+  /* 홈 */
+  .hm-box{padding:10px 10px 0; gap:2px}
+  .hm-title{font-size:26px !important; line-height:1.2; margin:0 0 4px}
+  .hm-title br{display:none}
+  .hm-sub{display:none}
+  .hm-cols{gap:10px; width:96vw}
+  .hm-btns{width:300px; gap:6px}
+  .hm-b{min-height:38px; font-size:15px} .hm-b.pri{min-height:44px; font-size:17px} .hm-b.sm{min-height:34px; font-size:12px}
+  .hm-in{min-height:38px; font-size:17px}
+  .hm-rwrap{max-width:none; padding:6px} .hm-rooms{max-height:calc(100dvh - 120px)}
+  /* 모달·로비 */
+  .os-mcard{max-height:92dvh; overflow-y:auto; padding:10px 14px}
+  .os-bigcode{font-size:34px}
+}
