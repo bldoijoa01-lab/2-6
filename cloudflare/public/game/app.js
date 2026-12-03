@@ -989,7 +989,7 @@
   }
 
   // ---------- 승리 / 패배 연출 ----------
-  var RES_T = 2.6;
+  var RES_T = 4.0;
   function drawResultBanner(f, ctx, LW, LH) {
     var e = RES_T - f.bannerT, won = f.bannerWon;
     var ease = function (x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); };
@@ -1036,10 +1036,45 @@
       if (won) { var py = ((e * (160 + r2 * 160) + r1 * LH * 2) % (LH + 40)) - 20, px = r3 * LW + Math.sin(e * 3 + k) * 26; ctx.save(); ctx.translate(px, py); ctx.rotate(e * 4 + k); ctx.fillStyle = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#fff'][k % 5]; ctx.globalAlpha = Math.min(1, e * 2); ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
       else { var qy = ((e * (120 + r2 * 140) + r1 * LH * 2) % (LH + 40)) - 20, qx = r3 * LW; ctx.globalAlpha = 0.5 * Math.min(1, e * 2); ctx.fillStyle = k % 3 ? '#94a3b8' : '#64748b'; ctx.fillRect(qx, qy, 2, 12 + r2 * 10); }
     }
+    drawDuel(f, ctx, LW, cy, e, ease);
     ctx.restore(); ctx.globalAlpha = 1;
   }
 
+  function drawDuel(f, ctx, LW, cy, e, ease) {   // 승패 뒤 "상대를 때려 체력이 깎이는" 연출
+    var d = f.duel; if (!d || !d.show) return;
+    var a = ease((e - 0.7) / 0.35); if (a <= 0) return;
+    var y = cy + 168, bw = d.oppHp != null ? 300 : 360, bh = 20, gap = 70, hit = ease((e - 1.55) / 0.12), drain = ease((e - 1.7) / 0.7);
+    var meX = d.oppHp != null ? LW / 2 - gap / 2 - bw : LW / 2 - bw / 2, oppX = LW / 2 + gap / 2;
+    ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = 'middle';
+    function bar(x, name, hp0, lose, isMe) {
+      var hp1 = Math.max(0, hp0 - d.dmg), cur = lose ? hp0 + (hp1 - hp0) * drain : hp0, shake = lose && e > 1.55 && e < 2.0 ? Math.sin(e * 90) * 5 * (2.0 - e) / 0.45 : 0, bx = x + shake;
+      ctx.font = '800 20px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 5; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#f8fafc';
+      ctx.strokeText(name, bx, y - 22); ctx.fillText(name, bx, y - 22);
+      ctx.fillStyle = '#020617'; ctx.fillRect(bx - 3, y - 3, bw + 6, bh + 6); ctx.fillStyle = '#334155'; ctx.fillRect(bx, y, bw, bh);
+      if (lose && drain > 0 && drain < 1) { ctx.fillStyle = '#fca5a5'; ctx.fillRect(bx, y, bw * Math.min(1, hp0 / 100), bh); }   // 깎인 만큼 잠깐 남는 붉은 잔상
+      ctx.fillStyle = cur > 50 ? '#4ade80' : cur > 25 ? '#fbbf24' : '#ef4444'; ctx.fillRect(bx, y, bw * Math.max(0, Math.min(1, cur / 100)), bh);
+      ctx.font = '900 16px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#fff';
+      ctx.strokeText('❤ ' + Math.round(cur), bx + bw - 6, y + bh / 2 + 1); ctx.fillText('❤ ' + Math.round(cur), bx + bw - 6, y + bh / 2 + 1);
+      if (lose && e > 1.55) {
+        var fl = Math.max(0, 1 - (e - 1.55) / 0.25); if (fl > 0) { ctx.globalAlpha = a * fl * 0.8; ctx.fillStyle = '#fff'; ctx.fillRect(bx, y, bw, bh); ctx.globalAlpha = a; }
+        var py = y - 30 - Math.min(1, (e - 1.55) / 0.9) * 34, pa = Math.max(0, 1 - Math.max(0, e - 2.3) / 0.6);
+        ctx.globalAlpha = a * pa; ctx.font = '900 34px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#450a0a'; ctx.fillStyle = '#f87171';
+        ctx.strokeText('-' + d.dmg, bx + bw / 2, py); ctx.fillText('-' + d.dmg, bx + bw / 2, py); ctx.globalAlpha = a;
+      }
+    }
+    bar(meX, '나', d.meHp, d.meIsLoser, true);
+    if (d.oppHp != null) bar(oppX, d.oppName, d.oppHp, !d.meIsLoser, false);
+    // 공격 이펙트: 이긴 쪽에서 진 쪽으로 베기가 날아가 맞는다
+    var t = (e - 1.25) / 0.3;
+    if (t > 0 && t < 1) {
+      var loseX = d.meIsLoser ? meX + bw / 2 : oppX + bw / 2, fromX = d.meIsLoser ? (d.oppHp != null ? oppX + bw / 2 : LW / 2 + 260) : meX + bw / 2;
+      var px = fromX + (loseX - fromX) * ease(t), pyy = y + bh / 2;
+      ctx.globalAlpha = a; ctx.font = '900 40px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 18; ctx.fillText('⚔️', px, pyy); ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
   var resCv = null;
+  window.__tftDuel = function (e, won, oppHp) { drawResultOverlay({ bannerT: RES_T - e, bannerWon: won, result: { surv: 2 }, duel: { dmg: 11, meHp: 80, meIsLoser: !won, oppName: '나래', oppHp: oppHp, show: true } }); };   // 점검용
   function drawResultOverlay(f) {   // 승패 연출은 화면 전체(HUD 위)를 덮는 고정 캔버스에 그린다
     if (!resCv) { resCv = document.createElement('canvas'); resCv.id = 'resCv'; resCv.setAttribute('aria-hidden', 'true'); resCv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:60;pointer-events:none'; document.body.appendChild(resCv); }
     var dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
@@ -1057,6 +1092,8 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 >= h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = RES_T; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    (function () { var sm = G.sem < 2, dmg = (sm ? 4 : 7) + surv * (sm ? 2 : 3), op = G.pvp && fight.oppN && G.rs && G.rs.players ? G.rs.players.filter(function (p) { return p.n === fight.oppN; })[0] : null;
+      fight.duel = { dmg: dmg, meHp: Math.max(0, G.hp), meIsLoser: !won, oppName: fight.oppName || '상대', oppHp: op ? op.hp : null, show: !fight.specNames && !G.spec && (!won || !!op) }; })();
     if (fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
     if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
     if (window.Fx2D) { if (won) { Fx2D.victoryFx(); setTimeout(function () { if (Fx2D.victoryFx) Fx2D.victoryFx(); }, 700); setTimeout(function () { Fx2D.victoryFx(); }, 1400); } else Fx2D.defeatFx(); }
@@ -1146,7 +1183,7 @@
     }
     startRoundEconomy();
     saveState(); renderAll();
-    maybeAugment();
+    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
   }
 
   function startRoundEconomy() {
@@ -1898,7 +1935,7 @@
   // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
   var car = null;
   function carCands(n) {
-    var rf = makeRng((G.seed || 1) * 31 + 7), pool = getPoolForSem(0).filter(function (x) { return subjectCost(x) <= 3; }), out = [], used = {};
+    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 2 + G.sem) : 3, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
     while (out.length < (n || 8)) {
       var sp = pool[Math.floor(rf() * pool.length)];
       if (used[sp.name]) continue; used[sp.name] = 1;
@@ -1920,6 +1957,7 @@
     car.el.remove();
     var mine = (car.me && car.me.got) || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0] || carCands(1)[0];
     car = null; carGive(mine);
+    if (G.carRd > 0) maybeAugment();
   }
   function startCarousel() {
     if (!G || G.carDone || G.finished || car) return;
@@ -2341,7 +2379,8 @@
     if (r.round > G.pvpApplied) {   // 새 라운드 시작: 수입·상점·증강
       G.pvpApplied = r.round; var dd = decIdx(r.round); G.sem = dd.sem; G.round = dd.k;
       G.ready = false; G.fres = null; G.fightRound = -1;
-      startRoundEconomy(); saveState(); renderAll(); maybeAugment();
+      startRoundEconomy(); saveState(); renderAll();
+      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();
@@ -2350,7 +2389,15 @@
       startCombat(o.n ? { n: o.n, name: o.name, board: o.board, myBoard: r.myBoard } : { n: 0 });
     }
     if (r.phase === 'prep') { var b = document.getElementById('btnFight'); b.disabled = !!G.ready || !!fight; b.textContent = G.ready ? '⏳ 다른 친구 기다리는 중' : '✅ 준비 완료'; }
-    else if (!fight) { document.getElementById('btnFight').textContent = '⚔️ 전투 중'; }
+    else if (!fight) { document.getElementById('btnFight').textContent = (G.fres && r.fw != null) ? '⏳ ' + r.fw + '명 전투 중' : '⚔️ 전투 중'; }
+    waitBanner(r);
+  }
+  function waitBanner(r) {   // 내 전투가 먼저 끝났을 때: 아직 진행 중인 친구가 있다고 알려줌
+    var el = document.getElementById('waitBanner');
+    var on = G && G.pvp && !fight && !G.out && !G.finished && r && r.phase === 'fight' && G.fres && G.fres.round === r.round && r.fw > 0;
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'waitBanner'; el.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:55;padding:8px 14px;background:rgba(15,23,42,.92);border:2px solid #fbbf24;border-radius:10px;color:#fde68a;font:800 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:92vw'; document.body.appendChild(el); }
+    el.hidden = false; el.innerHTML = '⏳ 아직 전투가 진행 중이에요<br><small style="font-weight:600;color:#e5e7eb">' + r.fw + '명이 싸우는 중 · 끝나면 바로 다음 라운드예요 (순위의 이름을 누르면 구경해요)</small>';
   }
   function pvpUi() {
     if (!G || !G.pvp || !G.rs) return;

@@ -2,6 +2,7 @@
 // 각 클라이언트가 자기 전투를 같은 시드·같은 보드로 돌려 결과를 보고하고, 서버는 라운드 타이머·상대 배정·체력만 관리한다.
 export const ROUNDS = 33;   // 1스테이지 3판(몬스터) + 5스테이지×6판 (x-7 은 몬스터)
 const stageOf = (r) => (r < 3 ? { sem: 0, k: r } : { sem: 1 + Math.floor((r - 3) / 6), k: (r - 3) % 6 });
+const isCarRound = (r) => { const s = stageOf(r); return s.sem >= 1 && s.k === 3; };   // 롤체처럼 스테이지마다 4번째 판(x-4)에 둥글게 둥글게
 const isPve = (r) => { const s = stageOf(r); return s.sem === 0 || s.k === 5; };
 const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 5000, IDLE = 28000;
 
@@ -30,7 +31,7 @@ function carSpawn(car, i) { const a = Math.PI / 2 + i / car.N * 2 * Math.PI; ret
 function carChamp(car, i, t) { const a = i / car.N * 2 * Math.PI + (t - car.t0) / 1000 * CAR_ROT - Math.PI / 2; return { x: Math.cos(a) * CAR_RING, y: Math.sin(a) * CAR_RING }; }
 function carInit(room, now) {
   const al = room.players.filter((p) => p.alive), N = Math.max(2, Math.min(12, al.length));
-  room.car = { t0: now, goAt: now + CAR_HOLD, endAt: now + CAR_HOLD + CAR_RUN, N, by: new Array(N).fill(0), order: al.map((p) => p.n), pos: {}, done: false };
+  room.car = { t0: now, goAt: now + CAR_HOLD, endAt: now + CAR_HOLD + CAR_RUN, N, by: new Array(N).fill(0), order: al.map((p) => p.n), pos: {}, done: false, rd: room.round | 0 };
   al.forEach((p, i) => { const sp = carSpawn(room.car, i); room.car.pos[p.n] = { x: sp.x, y: sp.y, tx: null, ty: null, got: -1, t: now }; });
 }
 function carFinish(room) {   // 끝났는데 못 고른 사람은 남은 챔피언 중에서 자동 배정
@@ -76,6 +77,7 @@ function resolve(room, now) {
   room.last = last;
   if (alive(room).length <= 1 || room.round >= ROUNDS - 1) { room.status = 'over'; room.phase = 'over'; return; }
   room.round++; startPrep(room, now);
+  if (isCarRound(room.round) && alive(room).length >= 2) { carInit(room, now); room.phaseEnd += CAR_HOLD + CAR_RUN + CAR_TAIL; }   // 중간 캐러셀: 준비 시간을 그만큼 늘림
 }
 function advance(room, now) {
   if (room.status !== 'playing') return;
@@ -99,7 +101,7 @@ function view(room, me, now) {
     code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
-    me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
+    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];
