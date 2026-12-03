@@ -2102,11 +2102,47 @@
 
   // ---- 방 (만들기 / 참가 / 대기실) ----
   function tok() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
-  function roomApi(body) {
+  // 실시간 연결(WebSocket): 요청마다 HTTP를 새로 열지 않고 한 줄로 주고받음. 안 되면 HTTP로 자동 대체.
+  var WS = { s: null, ready: false, pend: {}, seq: 0, fails: 0, openAt: 0, connecting: false };
+  function wsConnect() {
+    if (WS.connecting || (WS.s && WS.s.readyState <= 1) || WS.fails >= 3 || typeof WebSocket === 'undefined') return;
+    WS.connecting = true;
+    var s;
+    try { s = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/tft/ws?t=' + encodeURIComponent(tok())); } catch (e) { WS.connecting = false; WS.fails++; return; }
+    WS.s = s; WS.openAt = Date.now();
+    s.onopen = function () { WS.ready = true; WS.connecting = false; WS.fails = 0; };
+    s.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m || m.id == null) return;
+      var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
+      var j = m.body || {}; j._st = m.status; p.res(j);
+    };
+    var dead = function () {
+      if (WS.s !== s) return;
+      if (!WS.ready) WS.fails++;
+      WS.ready = false; WS.connecting = false; WS.s = null;
+      var ps = WS.pend; WS.pend = {};
+      Object.keys(ps).forEach(function (k) { clearTimeout(ps[k].t); httpRoom(ps[k].body).then(ps[k].res); });
+      setTimeout(wsConnect, 1000);
+    };
+    s.onclose = dead; s.onerror = dead;
+  }
+  function httpRoom(body) {
     return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
       .then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); })
       .catch(function () { return { error: 'net', _st: 0 }; });
   }
+  function roomApi(body) {
+    wsConnect();
+    if (!(WS.ready && WS.s && WS.s.readyState === 1)) return httpRoom(body);
+    return new Promise(function (res) {
+      var id = ++WS.seq;
+      var t = setTimeout(function () { if (WS.pend[id]) { delete WS.pend[id]; httpRoom(body).then(res); } }, 6000);
+      WS.pend[id] = { res: res, t: t, body: body };
+      try { WS.s.send(JSON.stringify({ id: id, body: body })); } catch (e) { delete WS.pend[id]; clearTimeout(t); httpRoom(body).then(res); }
+    });
+  }
+  setInterval(function () { if (WS.ready && WS.s && WS.s.readyState === 1 && !document.hidden) { try { WS.s.send('{"ping":1}'); } catch (e) {} } }, 30000);
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rankHtml(room, me) {
     var res = room.results || [];
