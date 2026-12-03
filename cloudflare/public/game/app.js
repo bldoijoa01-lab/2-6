@@ -132,8 +132,25 @@
     return Math.max(4, c * 7);
   }
 
-  // ---- 2D 도트 전술 타일 보드 (6x6 픽셀 그리드) ----
-  var TILE_W = 104, TILE_H = 78, BOARD_OX = (cv.width - TILE_W * 6) / 2, BOARD_OY = (cv.height - TILE_H * 6) / 2;
+  // ---- 2D 도트 전술 타일 보드 (전체화면 반응형 6x6 픽셀 그리드) ----
+  var TILE_W = 104, TILE_H = 78, BOARD_OX = 0, BOARD_OY = 0;
+  function resizeArena() {
+    var w = Math.max(320, window.innerWidth || 800);
+    var h = Math.max(360, window.innerHeight || 600);
+    cv.width = w;
+    cv.height = h;
+    var sidePad = w > 900 ? 440 : (w > 640 ? 290 : 16);
+    var topPad = 58;
+    var botPad = fight ? 76 : 168;
+    var availW = Math.max(240, w - sidePad);
+    var availH = Math.max(220, h - topPad - botPad);
+    TILE_H = Math.max(34, Math.floor(Math.min(availH / 6, availW / (6 * 1.25))));
+    TILE_W = Math.max(42, Math.floor(TILE_H * 1.28));
+    BOARD_OX = Math.floor((w - TILE_W * 6) / 2);
+    BOARD_OY = Math.floor(topPad + (availH - TILE_H * 6) / 2);
+  }
+  window.addEventListener('resize', resizeArena);
+  document.addEventListener('fullscreenchange', resizeArena);
   function hexCenter(r, c) {
     return { x: Math.round(BOARD_OX + c * TILE_W + TILE_W / 2), y: Math.round(BOARD_OY + r * TILE_H + TILE_H / 2) };
   }
@@ -566,6 +583,8 @@
       eAi9: eSyn.aiCount >= 9
     };
     sfx(540, 0.1, 0.05);
+    document.getElementById('app').classList.add('fighting');
+    resizeArena();
     document.getElementById('fightOverlay').hidden = false;
     document.getElementById('btnFight').disabled = true;
     document.getElementById('btnAuto').disabled = true;
@@ -723,6 +742,8 @@
     }).sort(function (a, b) { return b.dmg - a.dmg; });
 
     fight = null;
+    document.getElementById('app').classList.remove('fighting');
+    resizeArena();
     document.getElementById('fightOverlay').hidden = true;
     document.getElementById('btnFight').disabled = false;
     document.getElementById('btnAuto').disabled = false;
@@ -796,13 +817,26 @@
 
   function drawArena() {
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#090d1c';
+    ctx.fillStyle = '#070a16';
     ctx.fillRect(0, 0, cv.width, cv.height);
+    // 전체화면 배경 도트 타일 패턴
+    ctx.fillStyle = '#0b1024';
+    for (var bx = 0; bx < cv.width; bx += 32) {
+      for (var by = 0; by < cv.height; by += 32) {
+        if (((bx + by) / 32) % 2 === 0) ctx.fillRect(bx, by, 32, 32);
+      }
+    }
 
     ctx.save();
     if (fight && fight.shake > 0.2) {
       ctx.translate(Math.round((Math.random() - 0.5) * fight.shake), Math.round((Math.random() - 0.5) * fight.shake));
     }
+
+    // 보드 외곽 픽셀 프레임
+    ctx.fillStyle = '#04060e';
+    ctx.fillRect(BOARD_OX - 6, BOARD_OY - 6, TILE_W * 6 + 12, TILE_H * 6 + 12);
+    ctx.strokeStyle = '#3b4b80'; ctx.lineWidth = 3;
+    ctx.strokeRect(BOARD_OX - 5, BOARD_OY - 5, TILE_W * 6 + 10, TILE_H * 6 + 10);
 
     // 6x6 도트 타일 바닥
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
@@ -823,7 +857,7 @@
     // 도트 중앙 경계선
     for (var dx = BOARD_OX; dx < BOARD_OX + TILE_W * 6; dx += 16) {
       ctx.fillStyle = '#475569';
-      ctx.fillRect(Math.round(dx), Math.round(cv.height / 2 - 2), 10, 4);
+      ctx.fillRect(Math.round(dx), Math.round(BOARD_OY + TILE_H * 3 - 2), 10, 4);
     }
 
     if (fight) {
@@ -886,7 +920,8 @@
   function draw2DSprite(u, px, py, inCombat, isSel, step) {
     var s = SUB_MAP[u.name] || { group: '교양' };
     var cost = subjectCost(s), cCol = COST_COLS[cost] || '#64748b';
-    var sc = (u.star === 3 ? 4 : u.star === 2 ? 3.5 : 3) * (u.boss ? 1.15 : 1.0);
+    var baseSc = Math.max(2, Math.floor(TILE_H / 22));
+    var sc = (u.star === 3 ? baseSc + 1 : u.star === 2 ? baseSc + 0.5 : baseSc) * (u.boss ? 1.15 : 1.0);
     var sprSize = Math.round(12 * sc);
 
     ctx.save();
@@ -1198,6 +1233,12 @@
     this.textContent = soundOn ? '🔊' : '🔇';
     if (soundOn) sfx(520, 0.06, 0.04);
   });
+  document.getElementById('btnFull').addEventListener('click', function () {
+    try {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    } catch (e) {}
+  });
   document.getElementById('btnNew').addEventListener('click', function () {
     showModal('🔁 새 게임 시작', '현재 진행 중인 판을 초기화할까요?', '시드 #' + G.seed + '로 새 판을 시작하거나 랜덤 시드로 시작할 수 있어요.', [
       { label: '랜덤 새 판', pri: true, fn: function () { initNewGame(1000 + Math.floor(Math.random() * 9000)); } },
@@ -1225,6 +1266,7 @@
     if (G) drawArena();
   }
 
+  resizeArena();
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
     ALL_SUBJECTS = data.subjects || [];
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
