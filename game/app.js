@@ -120,7 +120,7 @@
   }
   function buyXp() {
     if (G.finished || G.gold < 4 || lvOf() >= 9) return;
-    G.gold -= 4; addXp(4); saveState(); renderAll();
+    G.gold -= 4; addXp(4); if (window.Sfx26) Sfx26.play('xp'); saveState(); renderAll();
   }
 
 
@@ -225,6 +225,7 @@
     var total = base + intr + stk;
     el.innerHTML = rows.map(function (r, i) { return '<div class="inc-r" style="animation-delay:' + (i * 0.35) + 's"><span>' + r[0] + '</span><b>💰 +' + r[1] + '</b></div>'; }).join('') + '<div class="inc-t" style="animation-delay:' + (rows.length * 0.35) + 's">합계 💰 +' + total + '</div>';
     document.body.appendChild(el);
+    if (window.Sfx26) Sfx26.play('income');
     setTimeout(function () { el.remove(); }, 3200 + rows.length * 350);
   }
   function streakGold() { var n = Math.abs(G.streak || 0); return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0; }
@@ -337,6 +338,7 @@
     enemyCacheKey = ''; enemyCache = null;
     rollShopSlots();
     selUnit = null; selItemIdx = -1; fight = null;
+    if (window.Sfx26) Sfx26.setMode('prep', false);
     saveState();
     renderAll();
   }
@@ -409,6 +411,7 @@
           var keep = arr[0], rm1 = arr[1], rm2 = arr[2];
           var items = [].concat(keep.u.items || [], rm1.u.items || [], rm2.u.items || []);
           keep.u.star++;
+          if (window.Sfx26) Sfx26.play(keep.u.star >= 3 ? 'merge3' : 'merge2');
           if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
           keep.u.items = items.slice(0, 3);
           if (items.length > 3) G.items = G.items.concat(items.slice(3));
@@ -445,6 +448,7 @@
     if (emptyBench < 0 && !canAutoMerge(sl.name, benchOnly)) return;
     G.gold -= cost;
     sl.bought = true;
+    if (window.Sfx26) Sfx26.play('buy');
     var u = { id: G.nextId++, name: sl.name, star: 1, items: [] };
     if (emptyBench >= 0) {
       G.bench[emptyBench] = u;
@@ -455,6 +459,7 @@
       var keep = G.bench[idxs[0]], rm = G.bench[idxs[1]];
       var items = [].concat(keep.items || [], rm.items || []);
       keep.star++; keep.items = items.slice(0, 3);
+      if (window.Sfx26) Sfx26.play(keep.star >= 3 ? 'merge3' : 'merge2');
       if (window.Fx2D) { var mp2 = benchPos(idxs[0]); Fx2D.mergeFx(mp2.x, mp2.y, keep.star); }
       if (items.length > 3) G.items = G.items.concat(items.slice(3));
       G.bench[idxs[1]] = null;
@@ -475,6 +480,7 @@
     if (selUnit.loc === 'board') G.board.splice(selUnit.idx, 1);
     else G.bench[selUnit.idx] = null;
     selUnit = null;
+    if (window.Sfx26) Sfx26.play('sell');
     saveState(); renderAll();
   }
 
@@ -519,6 +525,7 @@
       }
     }
     selUnit = null;
+    if (window.Sfx26) Sfx26.play('place');
     saveState(); renderAll();
   }
 
@@ -656,6 +663,7 @@
     fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
     fight.rival = oppN || (1 + hashSeed(G.seed, G.sem * 3 + G.round, 5, 9) % 7);
     fight.intro = fight.introMax = 1.5;
+    if (window.Sfx26) { Sfx26.setMode('combat', G.round === 2); Sfx26.play('portal'); }
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     renderAll();
@@ -683,6 +691,7 @@
     if (src.lifesteal > 0) src.hp = Math.min(src.maxHp, src.hp + Math.round(dmg * src.lifesteal));
     var col = GROUP_META[src.group] ? GROUP_META[src.group].col : '#fff';
     sparks(tgt.x, tgt.y, isCrit ? '#fde047' : col, isCrit ? 9 : 4, isCrit ? 4 : 2.5);
+    if (window.Sfx26) Sfx26.play(isCrit ? 'crit' : 'hit');
     if (window.Fx2D && fight) { var qh = fxPt(tgt.x, tgt.y); Fx2D.hit(qh.x, qh.y, isCrit ? '#fde047' : col, isCrit, kind === 'skill'); }
     if (isCrit) { fight.shake = Math.max(fight.shake, 0.12); fight.hitStop = Math.max(fight.hitStop || 0, 0.03); }
     fight.pops.push({ x: tgt.x, y: tgt.y - 0.35, txt: (isCrit ? '💥' : '') + dmg, col: kind === 'skill' ? '#c084fc' : isCrit ? '#fbbf24' : '#ffffff', life: isCrit ? 0.9 : 0.65, big: isCrit });
@@ -697,6 +706,7 @@
       } else {
         tgt.hp = 0; tgt.alive = false; tgt.dieT = 0.55;
         sparks(tgt.x, tgt.y, '#ffffff', 12, 3.5); ring(tgt.x, tgt.y, 0.9, '#ffffff', 0.35);
+        if (window.Sfx26) Sfx26.play('ko');
         if (window.Fx2D && fight) { var qk = fxPt(tgt.x, tgt.y); Fx2D.ko(qk.x, qk.y, col); }
         fight.shake = Math.max(fight.shake, 0.18);
       }
@@ -713,6 +723,7 @@
   function castSkill(u, enemies, allies) {
     var meta = GROUP_META[u.group] || { skill: '집중', col: '#fff' }, col = meta.col, mul = u.skillMul;
     pop(u, '✨ ' + meta.skill, col, true);
+    if (window.Sfx26) Sfx26.play('skill');
     u.castT = 0.4; ring(u.x, u.y, 0.8, col, 0.35);
     var dmg = u.atk * 2.1 * mul, tgt = nearestTo(u, enemies);
     if (u.group === '국어') {   // 서술형 폭탄: 대상 주변 범위 피해
@@ -807,6 +818,7 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 > h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = 1.4; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
     if (won && window.Fx2D) Fx2D.victoryFx();
     fight.shake = 0.3;
   }
@@ -837,6 +849,7 @@
   function endCombat(won, survivors) {
     var wasFightRound = G.fightRound;
     if (fight && fight.away) retFx = { t: 0 };
+    if (window.Sfx26) { Sfx26.setMode('prep', false); if (retFx) Sfx26.play('portal'); }
     fight = null;
     checkMerges(false);
     document.getElementById('fightOverlay').hidden = true;
@@ -1433,6 +1446,7 @@
     var ik = G.items.splice(selItemIdx, 1)[0];
     if (!merged) u.items.push(ik);
     selItemIdx = -1;
+    if (window.Sfx26) Sfx26.play('equip');
     saveState(); renderAll();
   }
 
@@ -1758,6 +1772,7 @@
   function hideHome() { document.getElementById('home').hidden = true; if (hm.raf) { cancelAnimationFrame(hm.raf); hm.raf = 0; } }
   function showStart() { showHome(); }
   function showHome() {
+    if (window.Sfx26) Sfx26.setMode('off', false);
     if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); } catch (e) {} }
     closeLobby(); homeMsg('');
     var home = document.getElementById('home'); home.hidden = false;
@@ -1972,9 +1987,18 @@
   document.getElementById('btnXp').addEventListener('click', buyXp);
 
   // ---- 버튼 이벤트 ----
+  var btnMute = document.getElementById('btnMute');
+  if (btnMute && window.Sfx26) {
+    btnMute.textContent = Sfx26.isMuted() ? '🔇' : '🔊';
+    btnMute.addEventListener('click', function () {
+      var m = Sfx26.toggle();
+      this.textContent = m ? '🔇' : '🔊';
+      if (!m) Sfx26.play('buy');
+    });
+  }
   document.getElementById('btnReroll').addEventListener('click', function () {
     if (G.finished || G.gold < 2) return;
-    G.gold -= 2; rollShopSlots(); saveState(); renderAll();
+    G.gold -= 2; rollShopSlots(); if (window.Sfx26) Sfx26.play('reroll'); saveState(); renderAll();
   });
   document.getElementById('btnLock').addEventListener('click', function () {
     G.locked = !G.locked; saveState(); renderAll();
