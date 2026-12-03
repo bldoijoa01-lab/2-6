@@ -1917,29 +1917,43 @@
   function startCarousel() {
     if (!G || G.carDone || G.finished || car) return;
     var el = document.createElement('div'); el.className = 'os-car-ov';
-    el.innerHTML = '<canvas id="carCv"></canvas><div class="os-car-hud"><b>둥글게 둥글게!</b><span id="carMsg">화면을 눌러 달려가서 챔피언을 잡아요</span><i id="carT">20</i></div>';
+    el.innerHTML = '<canvas id="carCv"></canvas><div class="os-car-hud"><b>🎠 둥글게 둥글게!</b><span id="carMsg">모두 같은 줄에 서서 기다려요 · 곧 동시에 출발!</span><i id="carT">20</i></div><div id="carBig" class="os-car-big"></div><div id="carHint" class="os-car-hint">📍 화면을 누르면 그곳으로 달려가요 (키보드는 WASD·방향키)</div>';
     document.body.appendChild(el);
-    var cvc = el.querySelector('canvas'), PSz = 3, cs = carCands().map(function (c, i) { c.i = i; c.by = null; return c; });
+    var small = innerWidth < 600, cvc = el.querySelector('canvas'), PSz = small ? 2 : 3, cs = carCands().map(function (c, i) { c.i = i; c.by = null; return c; });
     var rf = makeRng((G.seed || 1) * 17 + 3), names = ALL_SUBJECTS.map(function (x) { return x.name; });
-    var st = { raf: 0, el: el, cs: cs, t: 0, last: performance.now(), left: 20, over: 0, lw: 0, lh: 0, keys: {}, fx: [], sprites: [] };
-    function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * 0.6; st.rx = Math.min(st.lw * 0.33, 150); st.ry = st.rx * 0.5; cvc.width = st.lw; cvc.height = st.lh; }
+    var st = { raf: 0, el: el, cs: cs, t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, lw: 0, lh: 0, keys: {}, fx: [], sprites: [] };
+    function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * (small ? 0.56 : 0.6); st.rx = small ? Math.min(st.lw * 0.33, 80) : Math.min(st.lw * 0.33, 150); st.ry = small ? st.rx * 0.95 : st.rx * 0.5; st.sc = small ? 1.1 : 1.5; cvc.width = st.lw; cvc.height = st.lh; }
     geom();
     var ps = [];   // 참가자: 0 = 나
-    for (var i = 0; i < 8; i++) {
-      var a = i / 8 * 2 * Math.PI;
-      ps.push({ me: i === 0, name: i === 0 ? '나' : names[Math.floor(rf() * names.length)], x: st.cx + Math.cos(a) * st.rx * 0.45, y: st.cy + Math.sin(a) * st.ry * 0.45, tx: null, ty: null, sp: i === 0 ? 92 : 52 + rf() * 22, delay: 0.5 + rf() * 1.4, tgt: -1, re: 0, got: null, face: 1 });
+    var NP = G.carNames && G.carNames.length ? Math.max(2, Math.min(8, G.carNames.length + 1)) : 8;   // 방 인원만큼이 같은 무대에 선다 (혼자 연습은 8명)
+    for (var i = 0; i < NP; i++) {
+      var a = Math.PI / 2 + i / NP * 2 * Math.PI;   // 나(0번)는 화면 아래쪽, 나머지는 빙 둘러서 (바깥 링 = 잠금 위치)
+      ps.push({ me: i === 0, name: i === 0 ? '나' : (G.carNames && G.carNames[i - 1]) || names[Math.floor(rf() * names.length)], x: st.cx + Math.cos(a) * (st.rx + 17), y: st.cy + Math.sin(a) * (st.ry + 9), tx: null, ty: null, sp: i === 0 ? 92 : 40 + rf() * 20, delay: 0.35 + rf() * 0.9, tgt: -1, re: 0, got: null, face: Math.cos(a) > 0 ? -1 : 1, home: { x: st.cx + Math.cos(a) * (st.rx + 17), y: st.cy + Math.sin(a) * (st.ry + 9) } });
     }
     st.ps = ps; st.me = ps[0];
-    function cpos(c) { var a = c.i / 8 * 2 * Math.PI + st.t * 0.5 - Math.PI / 2; return { x: st.cx + Math.cos(a) * st.rx, y: st.cy + Math.sin(a) * st.ry }; }
+    function cpos(c) { var a = c.i / 8 * 2 * Math.PI + st.t * 0.5 - Math.PI / 2; return { x: st.cx + Math.cos(a) * st.rx * 0.5, y: st.cy + Math.sin(a) * st.ry * 0.5 }; }   // 챔피언은 안쪽 링에서 빙글빙글, 사람은 바깥 링에 서 있다
     function take(p, c) {
       if (c.by || p.got) return; c.by = p; p.got = c; var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0 });
       if (p.me) { st.over = st.over || 1.6; document.getElementById('carMsg').textContent = c.name + ' + ' + ITEMS[c.item].name + ' 획득!'; }
       else if (!st.me.got && !cs.some(function (z) { return !z.by; })) st.over = st.over || 0.9;
     }
     function step(dt) {
-      st.t += dt; st.left -= dt;
+      st.t += dt;
+      if (st.hold > 0) {   // 🔒 출발 전: 전원이 잠긴 채 대기 → 3·2·1 후 모두 동시에 풀려난다
+        st.hold -= dt; var big = document.getElementById('carBig');
+        if (st.hold > 0) {
+          var n = Math.ceil(st.hold);
+          if (n !== st.shown) { st.shown = n; big.textContent = n; big.classList.remove('pop', 'go'); void big.offsetWidth; big.classList.add('pop'); if (window.Sfx26) Sfx26.play('reroll'); }
+          return;
+        }
+        st.shown = 0; big.textContent = '출발!'; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop', 'go'); st.goT = 0.9;
+        st.ps.forEach(function (p) { st.fx.push({ x: p.x, y: p.y, t: 0 }); }); st.el.classList.add('flash');
+        if (window.Sfx26) Sfx26.play('portal'); document.getElementById('carMsg').textContent = '달려가서 챔피언을 잡아요!';
+      }
+      if (st.goT > 0) { st.goT -= dt; if (st.goT <= 0) { var bg = document.getElementById('carBig'); bg.textContent = ''; bg.classList.remove('pop', 'go'); } }
+      st.left -= dt;
       var me = st.me;
-      if (!me.got) {   // 키보드 이동
+      if (!me.got && st.hold <= 0) {   // 키보드 이동
         var kx = (st.keys.ArrowRight || st.keys.d ? 1 : 0) - (st.keys.ArrowLeft || st.keys.a ? 1 : 0), ky = (st.keys.ArrowDown || st.keys.s ? 1 : 0) - (st.keys.ArrowUp || st.keys.w ? 1 : 0);
         if (kx || ky) { me.tx = me.x + kx * 40; me.ty = me.y + ky * 40; }
       }
@@ -1957,7 +1971,7 @@
           var dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
           if (d > 1.5) { var m = Math.min(d, p.sp * dt); p.x += dx / d * m; p.y += dy / d * m; if (Math.abs(dx) > 1) p.face = dx > 0 ? 1 : -1; } else if (p.me) { p.tx = null; }
         }
-        if (!p.got) cs.forEach(function (c) { if (c.by) return; var q = cpos(c); if (Math.hypot(q.x - p.x, q.y - p.y) < 9) take(p, c); });
+        if (!p.got) cs.forEach(function (c) { if (c.by) return; var q = cpos(c); if (Math.hypot(q.x - p.x, q.y - p.y) < 11) take(p, c); });
         if (p.got) { var h = st.ps.indexOf(p); p.x += (st.cx + (h - 3.5) * 22 - p.x) * dt * 0.8; p.y += (st.cy + st.ry + 34 - p.y) * dt * 0.8; }
       });
       st.fx.forEach(function (f) { f.t += dt; }); st.fx = st.fx.filter(function (f) { return f.t < 0.5; });
@@ -1979,23 +1993,27 @@
       var list = [];
       cs.forEach(function (cc) { if (cc.by) return; var q = cpos(cc); list.push({ y: q.y, d: function () {
         var s = SUB_MAP[cc.name] || { group: '교양' };
-        c.fillStyle = '#2b2347'; c.fillRect(Math.round(q.x - 9), Math.round(q.y + 6), 18, 4); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(q.x - 8), Math.round(q.y + 6), 16, 3);
-        Sprites.draw(c, cc.name, s.group, Math.round(q.x), Math.round(q.y - 2), 1.2, { bob: now / 150 + cc.i });
-        var ic = itemIc(cc.item); if (ic) c.drawImage(ic, Math.round(q.x - 5), Math.round(q.y - 22 + Math.sin(now / 200 + cc.i) * 1.5), 10, 10);
+        var cc0 = COST_COLS[subjectCost(SUB_MAP[cc.name] || { type: '' })] || '#ffe14d';
+        c.fillStyle = '#2b2347'; c.fillRect(Math.round(q.x - 12), Math.round(q.y + 6), 24, 5); c.fillStyle = cc0; c.fillRect(Math.round(q.x - 11), Math.round(q.y + 6), 22, 3);
+        Sprites.draw(c, cc.name, s.group, Math.round(q.x), Math.round(q.y - 3), st.sc, { bob: now / 150 + cc.i });
+        var ic = itemIc(cc.item); if (ic) { c.fillStyle = 'rgba(43,35,71,.75)'; c.fillRect(Math.round(q.x - 7), Math.round(q.y - 33 + Math.sin(now / 200 + cc.i) * 1.5), 14, 14); c.drawImage(ic, Math.round(q.x - 5), Math.round(q.y - 31 + Math.sin(now / 200 + cc.i) * 1.5), 10, 10); }
+        c.font = '6px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(cc.name, Math.round(q.x) + 1, Math.round(q.y + 17)); c.fillStyle = '#2b2347'; c.fillText(cc.name, Math.round(q.x), Math.round(q.y + 16));
       } }); });
       st.ps.forEach(function (p) { list.push({ y: p.y, d: function () {
         var s = SUB_MAP[p.name] || { group: '교양' };
         c.save(); c.translate(Math.round(p.x), 0); if (p.face < 0) c.scale(-1, 1);
-        Sprites.draw(c, p.me ? '공통국어' : p.name, s.group, 0, Math.round(p.y - 2), 1.2, { team: p.me ? 0 : 1, bob: (p.tx != null ? now / 70 : 0) });
+        Sprites.draw(c, p.me ? '공통국어' : p.name, s.group, 0, Math.round(p.y - 3), st.sc, { team: p.me ? 0 : 1, bob: (p.tx != null ? now / 70 : 0) });
         c.restore();
-        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(p.x - 6), Math.round(p.y - 21), 12, 7); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(p.x - 5), Math.round(p.y - 20), 10, 5); c.fillStyle = '#2b2347'; c.font = '5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(p.x), Math.round(p.y - 16)); }
-        if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(p.x - 5), Math.round(p.y - 30), 10, 10); }
+        if (st.hold > 0) { var bx = Math.round(p.x), by = Math.round(p.y); c.fillStyle = 'rgba(70,60,110,.92)'; [-9, -4, 1, 6].forEach(function (k) { c.fillRect(bx + k, by - 20, 2, 25); }); c.fillRect(bx - 10, by - 21, 21, 2); c.fillRect(bx - 10, by + 3, 21, 2); c.fillStyle = '#ffe14d'; c.fillRect(bx - 2, by - 8, 5, 5); }
+        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(p.x - 8), Math.round(p.y - 28), 16, 8); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(p.x - 7), Math.round(p.y - 27), 14, 6); c.fillStyle = '#2b2347'; c.font = '6px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(p.x), Math.round(p.y - 22)); }
+        else { c.font = '5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(p.name.slice(0, 6), Math.round(p.x) + 1, Math.round(p.y + 13)); c.fillStyle = '#4a2f8a'; c.fillText(p.name.slice(0, 6), Math.round(p.x), Math.round(p.y + 12)); }
+        if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(p.x - 5), Math.round(p.y - 38), 10, 10); }
       } }); });
       list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
       st.fx.forEach(function (f) { c.fillStyle = 'rgba(255,255,255,' + (1 - f.t * 2) + ')'; var r = 4 + f.t * 26; for (var i = 0; i < 8; i++) { var a = i / 8 * 2 * Math.PI; c.fillRect(Math.round(f.x + Math.cos(a) * r), Math.round(f.y + Math.sin(a) * r * 0.6), 2, 2); } });
     }
     function loop(now) { st.raf = requestAnimationFrame(loop); var dt = Math.min(0.05, (now - st.last) / 1000); st.last = now; if (step(dt)) return; draw(now); }
-    cvc.addEventListener('pointerdown', function (e) { var r = cvc.getBoundingClientRect(); st.me.tx = (e.clientX - r.left) / r.width * st.lw; st.me.ty = (e.clientY - r.top) / r.height * st.lh; });
+    cvc.addEventListener('pointerdown', function (e) { if (st.hold > 0) { document.getElementById('carMsg').textContent = '🔒 아직 잠겨 있어요! 곧 출발해요'; return; } var r = cvc.getBoundingClientRect(); st.me.tx = (e.clientX - r.left) / r.width * st.lw; st.me.ty = (e.clientY - r.top) / r.height * st.lh; });
     st.kd = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 1; }; st.ku = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 0; };
     window.addEventListener('keydown', st.kd); window.addEventListener('keyup', st.ku);
     car = st; st.raf = requestAnimationFrame(loop);
@@ -2190,7 +2208,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
+    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
