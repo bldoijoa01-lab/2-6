@@ -2380,7 +2380,7 @@
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
     var merged = [], seenC = {};
     (data.subjects || []).forEach(function (s) {   // 공통과목은 1·2 학기 구분 없이 하나로 통합 (공통영어1·2 → 공통영어)
-      if (s.type === '공통') {
+      if (s.type === '공통' || /\d+$/.test(s.name)) {   // 숫자 붙은 과목은 모두 통합 (체육1·2 → 체육, 스포츠 생활1·2 → 스포츠 생활)
         var base = s.name.replace(/\d+$/, ''); NAME_ALIAS[s.name] = base;
         if (seenC[base]) return; seenC[base] = 1;
         s = Object.assign({}, s, { name: base });
