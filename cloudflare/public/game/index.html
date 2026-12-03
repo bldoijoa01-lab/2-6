@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
-<link rel="stylesheet" href="./style.css?v=9">
+<link rel="stylesheet" href="./style.css?v=11">
 </head>
 <body>
 <canvas id="bgScene" aria-hidden="true"></canvas>
@@ -38,7 +38,7 @@
 
     <section class="os-center">
       <div class="os-arena-wrap">
-        <canvas id="arena" width="720" height="540"></canvas>
+        <canvas id="arena" width="720" height="690"></canvas>
         <div id="fightOverlay" class="os-fight-ov" hidden>
           <span id="fightLabel">⚔️ 전투 중...</span>
         </div>
@@ -81,6 +81,21 @@
   </footer>
 </div>
 
+<div id="home" class="hm" hidden>
+  <canvas id="hmCv"></canvas>
+  <div class="hm-box">
+    <h1 id="hmTitle" class="hm-title">수강신청<br>체스</h1>
+    <p class="hm-sub">오송고 2-6 오토배틀러 · 과목으로 싸운다!</p>
+    <div class="hm-btns">
+      <button id="hmCont" class="hm-b" type="button" hidden>▶ 이어하기</button>
+      <button id="hmCreate" class="hm-b pri" type="button">🏠 방 만들기</button>
+      <div class="hm-join"><input id="hmCode" class="hm-in" inputmode="numeric" maxlength="4" placeholder="방 코드" autocomplete="off"><button id="hmJoin" class="hm-b" type="button">🔑 참가</button></div>
+      <button id="hmSolo" class="hm-b" type="button">🙋 혼자 연습</button>
+      <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><a class="hm-b sm" href="/">← 반 홈</a></div>
+      <div id="hmMsg" class="hm-msg"></div>
+    </div>
+  </div>
+</div>
 <div id="modal" class="os-modal" hidden>
   <div class="os-mcard">
     <h2 id="mTitle"></h2>
@@ -92,7 +107,7 @@
 
 <script src="./sprites.js?v=2"></script>
 <script src="./icons.js?v=1"></script>
-<script src="./scenes.js?v=4"></script>
-<script src="./app.js?v=12"></script>
+<script src="./scenes.js?v=6"></script>
+<script src="./app.js?v=14"></script>
 </body>
 </html>

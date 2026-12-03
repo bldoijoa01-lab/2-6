@@ -1,7 +1,7 @@
 /* 도트 맵 6종 — 게임판이 놓인 "땅" 자체를 그린다 (240x180 저해상도 → 720x540으로 확대).
    수평선(HZ) 위는 하늘·원경, 아래는 전부 지면. 판은 이 지면 위에 칠해지는 전장이다. */
 (function () {
-  var W = 240, H = 180, HZ = 26;
+  var W = 240, H = 230, HZ = 26;
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   var c;
   function px(x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); }
@@ -94,7 +94,7 @@
   var BG = [['#ffe9a8', '#ffcf80', '#ecc884'], ['#7fcfff', '#bde8ff', '#74d34f'], ['#a6d4ff', '#dcf1ff', '#f4fbff'], ['#6fd0ff', '#b6ecff', '#f6dfa0'], ['#2a0c1c', '#74222a', '#4a3642'], ['#070a24', '#1a1c5a', '#3a3f8a']];
   var cache = {};
   window.Scenes = {
-    count: SCENES.length, W: W, H: H, HZ: HZ,
+    bg: function (i) { return BG[i]; }, count: SCENES.length, W: W, H: H, HZ: HZ,
     css: function (i, hz) { var b = BG[i]; hz = Math.round(hz || 140); return 'linear-gradient(180deg,' + b[0] + ' 0px,' + b[1] + ' ' + Math.round(hz * 0.8) + 'px,' + b[2] + ' ' + hz + 'px,' + b[2] + ' 100%) fixed'; },
     canvas: function (idx) {
       if (!cache[idx]) { var off = document.createElement('canvas'); off.width = W; off.height = H; c = off.getContext('2d'); SCENES[idx](); cache[idx] = off; }

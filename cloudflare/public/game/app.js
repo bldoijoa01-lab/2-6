@@ -407,10 +407,10 @@
     for (var i = 0; i < G.bench.length && G.board.length < cap; i++) {
       if (!G.bench[i]) continue;
       var s = SUB_MAP[G.bench[i].name];
-      var rows = isRangedGroup(s.group) ? [2, 1, 0] : [0, 1, 2];
+      var rows = isRangedGroup(s.group) ? [3, 2, 1, 0] : [0, 1, 2, 3];
       var placed = false;
       for (var ri = 0; ri < rows.length && !placed; ri++) {
-        for (var c = 0; c < 6 && !placed; c++) {
+        for (var c = 0; c < 7 && !placed; c++) {
           if (!occupied[rows[ri] + ',' + c]) {
             var u = G.bench[i]; G.bench[i] = null;
             u.r = rows[ri]; u.c = c; G.board.push(u);
@@ -434,9 +434,9 @@
     for (var i = 0; i < count; i++) {
       var pick = pool[(G.sem * 7 + G.round * 3 + i * 5) % pool.length];
       var star = (G.sem >= 2 && isBoss && i < 2) ? 2 : (G.sem >= 4 && i < 3 ? 2 : 1);
-      var row = isRangedGroup(pick.group) ? 0 : 2;
-      var col = (i * 2 + Math.floor(i / 3)) % 6;
-      while (enemies.some(function (e) { return e.r === row && e.c === col; })) col = (col + 1) % 6;
+      var row = isRangedGroup(pick.group) ? 0 : 3;
+      var col = (i * 2 + Math.floor(i / 3)) % 7;
+      while (enemies.some(function (e) { return e.r === row && e.c === col; })) col = (col + 1) % 7;
       enemies.push({ id: 900 + i, name: pick.name, star: star, items: [], r: row, c: col });
     }
     return enemies;
@@ -447,7 +447,8 @@
   function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
   function frand() { return fight.rng(); }
 
-  function makeCombatUnit(u, team, syn, gridR, mine, col) {
+  function hexOff(r) { return r % 2 ? 0.5 : 0; }
+  function makeCombatUnit(u, team, syn, pos, mine, col) {
     var st = unitStats(u.name, u.star);
     var s = SUB_MAP[u.name] || { group: '교양', ai: false };
     var c = st.cost;
@@ -488,7 +489,7 @@
 
     return {
       uid: u.id, name: u.name, star: u.star, group: s.group, cost: c, team: team, mine: !!mine, foe: !mine,
-      x: u.c + 0.5, y: gridR + 0.5, px: u.c + 0.5, py: gridR + 0.5,
+      x: pos.x, y: pos.y, px: pos.x, py: pos.y,
       hp: Math.round(hp), maxHp: Math.round(hp), shield: Math.round(shield),
       atk: Math.round(atk), aspd: aspd, range: range, def: def,
       crit: Math.min(0.95, crit), critDmg: critDmg, skillMul: skillMul, manaRate: manaRate, lifesteal: lifesteal, regen: regen,
@@ -515,9 +516,8 @@
     var seed = hashSeed(G.seed, G.sem * 3 + G.round, Math.min(myN, oppN), Math.max(myN, oppN));
     var aSyn = calcSynergies(A), bSyn = calcSynergies(B);
     var aMine = meFirst, units = [];
-    A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, 3 + u.r, aMine, i)); });
-    B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, oppN ? 2 - u.r : u.r, !aMine, i + 3)); });
-    if (oppN) units.forEach(function (u) { if (u.team === 1) { u.x = 6 - u.x; u.px = u.x; } });   // 실제 상대는 좌우도 뒤집어 마주 보게
+    A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, { x: u.c + 0.5 + hexOff(4 + u.r), y: 4.5 + u.r }, aMine, i)); });
+    B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, oppN ? { x: 7.5 - (u.c + 0.5 + hexOff(4 + u.r)), y: 3.5 - u.r } : { x: u.c + 0.5 + hexOff(u.r), y: u.r + 0.5 }, !aMine, i + 3)); });   // 실제 상대는 180° 돌려 마주 보게
     var flip = !meFirst;
     fight = {
       units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: flip, myTeam: meFirst ? 0 : 1, oppN: oppN, oppName: opp && opp.name || '',
@@ -790,20 +790,23 @@
   // ---- 캔버스 그리기 & 포인터 입력 ----
   // 원근감 있는 3D 느낌 판: 위쪽(상대)은 좁고 아래쪽(내 쪽)은 넓다
   var GEO = (function () {
-    var cx = 360, y0 = 98, H = 366, topW = 340, botW = 560, B = [y0], wsum = 0, ws = [];
-    for (var i = 0; i < 6; i++) { var w = 0.6 + 0.4 * (i + 0.5) / 6; ws.push(w); wsum += w; }
-    for (var j = 0; j < 6; j++) B.push(B[j] + H * ws[j] / wsum);
+    var cx = 360, y0 = 84, H = 436, topW = 380, botW = 620, B = [y0], wsum = 0, ws = [];
+    for (var i = 0; i < 8; i++) { var w = 0.6 + 0.4 * (i + 0.5) / 8; ws.push(w); wsum += w; }
+    for (var j = 0; j < 8; j++) B.push(B[j] + H * ws[j] / wsum);
     return { cx: cx, y0: y0, H: H, topW: topW, botW: botW, B: B, T: 30 };
   })();
   function proj(gx, gy) {   // 격자좌표(0~6) → 화면
-    var B = GEO.B, i = Math.max(0, Math.min(5, Math.floor(gy))), fr = gy - i;
+    var B = GEO.B, i = Math.max(0, Math.min(7, Math.floor(gy))), fr = gy - i;
     var y = B[i] + (B[i + 1] - B[i]) * fr, Wy = GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H);
-    return { x: GEO.cx - Wy / 2 + gx / 6 * Wy, y: y, s: Wy / GEO.botW, w: Wy / 6, h: B[i + 1] - B[i] };
+    return { x: GEO.cx - Wy / 2 + gx / 7.5 * Wy, y: y, s: Wy / GEO.botW, w: Wy / 7.5, h: B[i + 1] - B[i] };
   }
-  function cellGeo(r, c) {
-    var a = proj(c, r), b = proj(c + 1, r), d = proj(c + 1, r + 1), e = proj(c, r + 1), m = proj(c + 0.5, r + 0.5);
-    return { p: [a, b, d, e], cx: m.x, cy: m.y, w: m.w, h: m.h, s: m.s };
+  var HEXV = [[0, -0.667], [0.5, -0.333], [0.5, 0.333], [0, 0.667], [-0.5, 0.333], [-0.5, -0.333]];
+  function cellGeo(r, c) {   // 육각 칸 (r: 전체 행 0~5)
+    var gx = c + 0.5 + hexOff(r), gy = r + 0.5, m = proj(gx, gy);
+    return { p: HEXV.map(function (v) { return proj(gx + v[0] * 0.94, gy + v[1] * 0.94); }), cx: m.x, cy: m.y, w: m.w, h: m.h, s: m.s };
   }
+  var BENCH_Y = 590, BENCH_DX = 70;
+  function benchPos(i) { return { x: 360 + (i - 4) * BENCH_DX, y: BENCH_Y }; }
 
   // 학기마다 맵이 바뀜 (포트리스처럼 스테이지 느낌)
   var MAPS = [
@@ -845,41 +848,49 @@
   function scr(x, y) { return proj(x, y); }
   function fpos(u) {
     var al = Math.min(1, fight.acc / STEP), x = lerp(u.px, u.x, al), y = lerp(u.py, u.y, al);
-    if (fight.flip) { x = 6 - x; y = 6 - y; }
+    if (fight.flip) { x = 7.5 - x; y = 8 - y; }
     return { x: x, y: y };
   }
-  function fxy(x, y) { return fight.flip ? { x: 6 - x, y: 6 - y } : { x: x, y: y }; }
+  function fxy(x, y) { return fight.flip ? { x: 7.5 - x, y: 8 - y } : { x: x, y: y }; }
 
   var lowCv = null, lowCtx = null, PS = 3;
   function drawBoardLayer() {
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCv.width = cv.width / PS; lowCv.height = cv.height / PS; lowCtx = lowCv.getContext('2d'); }
-    var L = lowCtx, mp = curMap(), m = mp.mat, T = GEO.T, B = GEO.B;
+    var L = lowCtx, m = curMap().mat;
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, cv.width, cv.height);
-    var tl = proj(0, 0), tr = proj(6, 0), bl = proj(0, 6), br = proj(6, 6);
-    function poly(pts, col) { L.fillStyle = col; L.beginPath(); L.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) L.lineTo(pts[i][0], pts[i][1]); L.closePath(); L.fill(); }
-    // 지면(풍경) 위에 전장을 칠한다
+    function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = lw || 3; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
     L.drawImage(Scenes.canvas(si), 0, 0, Scenes.W * PS, Scenes.H * PS);
-    var pat = [['rgba(255,255,255,.2)', 'rgba(0,0,0,.05)'], ['rgba(255,255,255,.16)', 'rgba(0,0,0,.1)']];
-    for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var g = cellGeo(r, c), alt = (r + c) % 2 === 0, P = g.p.map(function (q) { return [q.x, q.y]; });
-      poly(P, alt ? pat[0][0] : pat[0][1]);
-      poly(P, r >= 3 ? 'rgba(70,150,255,.16)' : 'rgba(255,70,90,.2)');
-      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) poly(P, 'rgba(255,226,90,.6)');
-      L.strokeStyle = 'rgba(255,255,255,.35)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[0].x, g.p[0].y); L.lineTo(g.p[1].x, g.p[1].y); L.stroke();
-      L.strokeStyle = 'rgba(30,20,50,.22)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[1].x, g.p[1].y); L.lineTo(g.p[2].x, g.p[2].y); L.lineTo(g.p[3].x, g.p[3].y); L.stroke();
+    for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
+      var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
+      poly(g.p, alt ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)');
+      poly(g.p, r >= 4 ? 'rgba(70,150,255,.17)' : 'rgba(255,70,90,.21)');
+      if (!fight && hoverCell && hoverCell.loc === 'board' && hoverCell.r === r - 4 && hoverCell.c === c) poly(g.p, 'rgba(255,226,90,.6)');
+      poly(g.p, null, 'rgba(255,255,255,.55)', 3);
+      L.strokeStyle = 'rgba(30,20,50,.28)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[2].x, g.p[2].y); L.lineTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[4].x, g.p[4].y); L.stroke();
     }
-    L.strokeStyle = 'rgba(255,255,255,.9)'; L.lineWidth = 3; L.setLineDash([10, 8]); var m3a = proj(0, 3), m3b = proj(6, 3); L.beginPath(); L.moveTo(m3a.x, m3a.y); L.lineTo(m3b.x, m3b.y); L.stroke(); L.setLineDash([]);
-    L.strokeStyle = m.edge; L.lineWidth = 3; L.globalAlpha = 0.8; L.beginPath(); L.moveTo(bl.x, bl.y); L.lineTo(tl.x, tl.y); L.lineTo(tr.x, tr.y); L.lineTo(br.x, br.y); L.closePath(); L.stroke(); L.globalAlpha = 1;
+    // 대기석: 맵 위에 놓인 육각 발판 9개
+    for (var i = 0; i < 9; i++) {
+      var bp = benchPos(i), P = HEXV.map(function (v) { return { x: bp.x + v[0] * 56, y: bp.y + 6 + v[1] * 30 }; });
+      poly(P, 'rgba(255,255,255,.28)'); poly(P, 'rgba(40,50,100,.16)');
+      if (!fight && hoverCell && hoverCell.loc === 'bench' && hoverCell.idx === i) poly(P, 'rgba(255,226,90,.55)');
+      poly(P, null, 'rgba(255,255,255,.6)', 3);
+    }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(lowCv, 0, 0, cv.width, cv.height);
+  }
+  function drawBenchUnits() {
+    G.bench.forEach(function (u, i) {
+      if (!u) return; var bp = benchPos(i), isSel = selUnit && selUnit.loc === 'bench' && selUnit.idx === i;
+      drawUnitToken(u, bp.x, bp.y - 4, 24, false, isSel);
+    });
   }
 
   function drawArena() {
     var W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false; applyMapBg();
-    ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 28, H - 32, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
-    drawBoardLayer();
+    ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 26, 18, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
+    drawBoardLayer(); drawBenchUnits();
     if (fight) {
       var f = fight, shx = 0, shy = 0;
       if (f.shake > 0) { var k = Math.min(1, f.shake * 4) * 5; shx = (Math.random() - 0.5) * k; shy = (Math.random() - 0.5) * k; }
@@ -924,14 +935,14 @@
         ctx.fillStyle = f.bannerWon ? '#fde047' : '#e2e8f0'; ctx.fillText(f.banner, 0, 0); ctx.restore();
       }
     } else if (G.peek) {   // 친구 판 구경
-      (G.peek.board || []).forEach(function (u, i) { var cr = cellGeo(3 + u.r, u.c); drawUnitToken({ name: u.name, star: u.star, id: i + 1, items: u.items }, cr.cx, cr.cy, cr.w * 0.36, false); });
-      var pp = proj(6.45, 5.7); drawPet(G.peek.lg | 0, pp.x, pp.y, 38, G.peek.name);
-      var mp2 = proj(-0.45, 3.4); drawPet(myLegend(), mp2.x, mp2.y, 38, '방문 중!');
+      (G.peek.board || []).forEach(function (u, i) { var cr = cellGeo(4 + u.r, u.c); drawUnitToken({ name: u.name, star: u.star, id: i + 1, items: u.items }, cr.cx, cr.cy, cr.w * 0.36, false); });
+      var pp = proj(8.0, 7.5); drawPet(G.peek.lg | 0, pp.x, pp.y, 38, G.peek.name);
+      var mp2 = proj(-0.5, 4.6); drawPet(myLegend(), mp2.x, mp2.y, 38, '방문 중!');
     } else {
-      var pm = proj(-0.5, 5.7); drawPet(myLegend(), pm.x, pm.y, 40, '');
-      ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) { var vp = proj(6.5, 4.8 - vi * 1.0); drawPet(vv.lg | 0, vp.x, vp.y, 34, vv.name + ' 놀러옴'); });
+      var pm = proj(-0.5, 7.5); drawPet(myLegend(), pm.x, pm.y, 40, '');
+      ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) { var vp = proj(8.0, 6.3 - vi * 1.0); drawPet(vv.lg | 0, vp.x, vp.y, 34, vv.name + ' 놀러옴'); });
       G.board.forEach(function (u, idx) {
-        var cr = cellGeo(3 + u.r, u.c);
+        var cr = cellGeo(4 + u.r, u.c);
         var isSel = selUnit && selUnit.loc === 'board' && selUnit.idx === idx;
         drawUnitToken(u, cr.cx, cr.cy, cr.w * 0.36, false, isSel);
       });
@@ -989,49 +1000,42 @@
     ctx.restore();
   }
 
-  function pointerToBoard(e) {
+  function targetAt(e) {
     var rect = cv.getBoundingClientRect();
-    var x = (e.clientX - rect.left) * (cv.width / rect.width);
-    var y = (e.clientY - rect.top) * (cv.height / rect.height);
-    var B = GEO.B, row = -1;
-    for (var i = 0; i < 6; i++) if (y >= B[i] && y < B[i + 1]) row = i;
-    if (row < 3) return null;
-    var Wy = GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H), c = Math.floor((x - (GEO.cx - Wy / 2)) / Wy * 6);
-    if (c < 0 || c > 5) return null;
-    return { r: row - 3, c: c };
+    var x = (e.clientX - rect.left) * (cv.width / rect.width), y = (e.clientY - rect.top) * (cv.height / rect.height);
+    for (var i = 0; i < 9; i++) { var bp = benchPos(i); if (Math.abs(x - bp.x) < 34 && y > bp.y - 44 && y < bp.y + 34) return { loc: 'bench', idx: i }; }
+    var B = GEO.B, gy = -1;
+    if (y < B[0] || y >= B[8]) return null;
+    for (var k = 0; k < 8; k++) if (y >= B[k] && y < B[k + 1]) gy = k + (y - B[k]) / (B[k + 1] - B[k]);
+    var Wy = GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H), gx = (x - (GEO.cx - Wy / 2)) / Wy * 7.5;
+    var best = null, bd = 9;
+    for (var r = Math.max(4, Math.floor(gy) - 1); r <= Math.min(7, Math.floor(gy) + 1); r++) {
+      var c = Math.round(gx - 0.5 - hexOff(r)); if (c < 0 || c > 6) continue;
+      var dx = gx - (c + 0.5 + hexOff(r)), dy = (gy - (r + 0.5)) * 0.75, d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = { loc: 'board', r: r - 4, c: c }; }
+    }
+    return bd < 0.36 ? best : null;
   }
+  function sameT(a, t) { return a && t && a.loc === t.loc && (a.loc === 'board' ? a.r === t.r && a.c === t.c : a.idx === t.idx); }
+  function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
   cv.addEventListener('pointerdown', function (e) {
     if (fight || G.finished || G.peek) return;
-    var cell = pointerToBoard(e);
-    if (!cell) return;
-    var bIdx = G.board.findIndex(function (u) { return u.r === cell.r && u.c === cell.c; });
-    if (selItemIdx >= 0 && bIdx >= 0) {
-      equipItem(G.board[bIdx]);
-      return;
-    }
-    if (bIdx >= 0) {
-      if (selUnit && !(selUnit.loc === 'board' && selUnit.idx === bIdx)) {
-        moveUnit(selUnit, { loc: 'board', r: cell.r, c: cell.c });
-      } else {
-        selUnit = { loc: 'board', idx: bIdx, r: cell.r, c: cell.c };
-        dragInfo = selUnit;
-        renderAll();
-      }
-    } else if (selUnit) {
-      moveUnit(selUnit, { loc: 'board', r: cell.r, c: cell.c });
-    }
+    var t = targetAt(e); if (!t) return;
+    var u = unitAt(t);
+    if (selItemIdx >= 0 && u) { equipItem(u); return; }
+    if (u) {
+      if (selUnit && !sameT(selUnit, t)) moveUnit(selUnit, t);
+      else { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragInfo = selUnit; renderAll(); }
+    } else if (selUnit) moveUnit(selUnit, t);
   });
   cv.addEventListener('pointermove', function (e) {
-    if (!dragInfo || fight) return;
-    hoverCell = pointerToBoard(e);
+    if (fight) return; hoverCell = dragInfo ? targetAt(e) : null;
   });
   window.addEventListener('pointerup', function (e) {
     if (!dragInfo) return;
-    var cell = pointerToBoard(e);
-    if (cell && !(dragInfo.loc === 'board' && dragInfo.r === cell.r && dragInfo.c === cell.c)) {
-      moveUnit(dragInfo, { loc: 'board', r: cell.r, c: cell.c });
-    }
+    var t = targetAt(e);
+    if (t && !sameT(dragInfo, t)) moveUnit(dragInfo, t);
     dragInfo = null; hoverCell = null;
   });
 
@@ -1244,27 +1248,62 @@
     if (j && j.error === 'full') return '방이 가득 찼어요.';
     return '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.';
   }
-  function showStart() {
+  // ---- 메인 화면 ----
+  var hm = { raf: 0, last: 0, map: 0, walkers: [], pets: [], clouds: [], saved: null };
+  function homeMsg(t) { var m = document.getElementById('hmMsg'); if (m) m.textContent = t || ''; }
+  function hideHome() { document.getElementById('home').hidden = true; if (hm.raf) { cancelAnimationFrame(hm.raf); hm.raf = 0; } }
+  function showStart() { showHome(); }
+  function showHome() {
     if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); } catch (e) {} }
-    var sh = lobbyShell('♟️ 수강신청 체스', '먼저 방을 만들고 친구들과 같은 판으로 시작해요');
-    sh.body.innerHTML = '<input id="rmCode" class="os-lin" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리 입력" autocomplete="off"><div id="rmMsg" class="os-lmsg"></div>';
-    var msg = sh.body.querySelector('#rmMsg'), inp = sh.body.querySelector('#rmCode');
-    var mk = lbtn(sh.btns, '🏠 방 만들기', true, function () {
-      mk.disabled = true; msg.textContent = '방을 만드는 중…';
-      roomApi({ op: 'create' }).then(function (j) { mk.disabled = false; if (j && j.room) lobby(j.room, j.me); else msg.textContent = errText(j); });
-    });
-    lbtn(sh.btns, '🔑 방 참가', false, function () {
-      var c = inp.value.replace(/\D/g, ''); if (c.length !== 4) { msg.textContent = '4자리 코드를 입력해 주세요.'; return; }
-      joinAndLobby(c, msg);
-    });
-    lbtn(sh.btns, '🙋 혼자 연습', false, function () { closeLobby(); initNewGame(1000 + Math.floor(Math.random() * 9000)); });
+    closeLobby(); homeMsg('');
+    var home = document.getElementById('home'); home.hidden = false;
+    document.getElementById('hmCont').hidden = !hm.saved;
+    if (!hm.walkers.length) {
+      var names = ALL_SUBJECTS.map(function (x) { return x.name; }), r = makeRng(Date.now() % 100000);
+      for (var i = 0; i < 9; i++) hm.walkers.push({ name: names[Math.floor(r() * names.length)], x: r() * 400, y: 0.7 + r() * 0.22, v: (r() < 0.5 ? -1 : 1) * (10 + r() * 14), ph: r() * 6 });
+      for (var j = 0; j < 4; j++) hm.pets.push({ i: Math.floor(r() * 6), x: r() * 400, y: 0.74 + r() * 0.2, v: (r() < 0.5 ? -1 : 1) * (14 + r() * 10), ph: r() * 6 });
+      for (var k = 0; k < 5; k++) hm.clouds.push({ x: r() * 400, y: 0.05 + r() * 0.2, v: 2 + r() * 4 });
+      hm.map = Math.floor(r() * 6);
+    }
+    hm.last = performance.now(); if (!hm.raf) hm.raf = requestAnimationFrame(homeLoop);
   }
-  function joinAndLobby(code, msgEl) {
-    if (!lobbyEl) showStartBg();
+  function homeLoop(now) {
+    hm.raf = requestAnimationFrame(homeLoop);
+    var hcv = document.getElementById('hmCv'), PSz = 3, lw = Math.ceil(innerWidth / PSz), lh = Math.ceil(innerHeight / PSz), dt = Math.min(0.05, (now - hm.last) / 1000); hm.last = now;
+    if (hcv.width !== lw || hcv.height !== lh) { hcv.width = lw; hcv.height = lh; }
+    var c = hcv.getContext('2d'); c.imageSmoothingEnabled = false;
+    var bgc = Scenes.bg(hm.map), g = c.createLinearGradient(0, 0, 0, lh * 0.4); g.addColorStop(0, bgc[0]); g.addColorStop(1, bgc[1]); c.fillStyle = g; c.fillRect(0, 0, lw, lh);
+    var k = Math.max(lw / Scenes.W, (lh * 0.6) / (Scenes.H - Scenes.HZ)), offY = lh * 0.4 - Scenes.HZ * k, sw = Scenes.W * k, offX = (lw - sw) / 2;
+    c.fillStyle = bgc[2]; c.fillRect(0, lh * 0.4, lw, lh);
+    c.drawImage(Scenes.canvas(hm.map), offX, offY, sw, Scenes.H * k);
+    hm.clouds.forEach(function (cl) { cl.x += cl.v * dt; if (cl.x > lw + 30) cl.x = -40; c.fillStyle = 'rgba(255,255,255,.85)'; var x = Math.round(cl.x), y = Math.round(cl.y * lh); c.fillRect(x + 4, y, 16, 4); c.fillRect(x, y + 4, 28, 4); c.fillRect(x + 8, y - 3, 12, 4); });
+    var list = [];
+    hm.walkers.forEach(function (w) { w.x += w.v * dt; if (w.x > lw + 20) w.x = -20; if (w.x < -20) w.x = lw + 20; list.push({ y: w.y, draw: function () { var s = SUB_MAP[w.name] || { group: '교양' }; c.save(); c.translate(Math.round(w.x), Math.round(w.y * lh)); if (w.v < 0) c.scale(-1, 1); Sprites.draw(c, w.name, s.group, 0, 0, 2, { bob: now / 120 + w.ph }); c.restore(); } }); });
+    hm.pets.forEach(function (p) { p.x += p.v * dt; if (p.x > lw + 20) p.x = -20; if (p.x < -20) p.x = lw + 20; list.push({ y: p.y, draw: function () { var b = Math.round(Math.sin(now / 130 + p.ph) * 1.5); c.save(); c.translate(Math.round(p.x), Math.round(p.y * lh)); if (p.v < 0) c.scale(-1, 1); c.fillStyle = 'rgba(20,20,50,.25)'; c.fillRect(-9, 0, 18, 2); c.drawImage(Icons.pet(p.i), -12, -24 + b, 24, 24); c.restore(); } }); });
+    list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.draw(); });
+  }
+  (function wireHome() {
+    document.getElementById('hmTitle').addEventListener('click', function () { hm.map = (hm.map + 1) % 6; });
+    document.getElementById('hmCreate').addEventListener('click', function () {
+      var b = this; b.disabled = true; homeMsg('방을 만드는 중…');
+      roomApi({ op: 'create' }).then(function (j) { b.disabled = false; if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
+    });
+    document.getElementById('hmJoin').addEventListener('click', function () {
+      var c = document.getElementById('hmCode').value.replace(/\D/g, ''); if (c.length !== 4) { homeMsg('4자리 코드를 입력해 주세요.'); return; }
+      homeMsg('들어가는 중…'); joinAndLobby(c, true);
+    });
+    document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); });
+    document.getElementById('hmCont').addEventListener('click', function () {
+      if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
+    });
+    document.getElementById('hmPet').addEventListener('click', function () { document.getElementById('btnPet').click(); });
+    document.getElementById('hmGuide').addEventListener('click', function () { document.getElementById('btnGuide').click(); });
+  })();
+  function joinAndLobby(code, fromHome) {
+    if (!lobbyEl && !fromHome) showStartBg();
     roomApi({ op: 'join', code: code }).then(function (j) {
-      if (j && j.room) { lobby(j.room, j.me); return; }
-      if (msgEl) msgEl.textContent = errText(j);
-      else { showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = errText(j); }
+      if (j && j.room) { homeMsg(''); lobby(j.room, j.me); return; }
+      closeLobby(); showHome(); homeMsg(errText(j));
     });
   }
   function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
@@ -1278,7 +1317,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); }
+    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
@@ -1291,7 +1330,7 @@
       roomApi({ op: 'get', code: code }).then(function (j) {
         if (started) return;
         if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }); }
-        else if (j && j.error === 'no_room') { showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = '방이 사라졌어요.'; }
+        else if (j && j.error === 'no_room') { showHome(); homeMsg('방이 사라졌어요.'); }
       });
     }, 2000);
   }
@@ -1316,7 +1355,7 @@
       pvp.busy = false;
       if (!G || !G.pvp) return;
       if (j && j.room) pvpApply(j.room);
-      else if (j && (j.error === 'no_room' || j.error === 'not_member')) { pvpStop(); G.pvpOver = true; showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = '방이 사라졌어요.'; }
+      else if (j && (j.error === 'no_room' || j.error === 'not_member')) { pvpStop(); G.pvpOver = true; showHome(); homeMsg('방이 사라졌어요.'); }
     });
   }
   function pvpSendRes() { pvpPoll(); }
@@ -1475,14 +1514,14 @@
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     var saved = loadState();
     var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
-    if (saved && !saved.finished && !saved.pvpOver && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed)) {
-      G = saved;
-      G._rngFn = makeRng(G.rngState || G.seed);
-      renderAll();
-      if (G.pvp && !G.pvpOver && !G.finished && G.room) { G.rs = null; G.fightRound = -1; pvpStart(); }
+    if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
+      G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();
+      G.rs = null; G.fightRound = -1; pvpStart();
     } else {
-      initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방에서 시작하면 새로 만들어짐)
-      if (urlRoom) joinAndLobby(urlRoom); else showStart();
+      var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
+      initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
+      hm.saved = keep; showHome();
+      if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
     }
     rafId = requestAnimationFrame(loop);
   });
