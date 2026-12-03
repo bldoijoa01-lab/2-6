@@ -1798,3 +1798,7 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-appqr img{width:5.2em; height:5.2em; border-radius:.5em; background:#fff; padding:.2em; flex:none}
 .ks-appqr b{display:block; font-size:1.05em} .ks-appqr small{color:var(--k-sub); font-weight:600}
 .ks-qrbig{text-align:center} .ks-qrbig-img{width:min(60vh,70vw); height:min(60vh,70vw); background:#fff; border-radius:.8em; padding:.4em; margin:.4em auto}
+/* 허브: 카드가 많아 화면보다 길 때 위쪽(체스·탁구)이 잘려 스크롤도 안 되던 문제 — 가운데 정렬 대신 margin:auto */
+.gm-hub{align-items:flex-start; justify-content:center; -webkit-overflow-scrolling:touch}
+.gm-hubc{margin:auto 0; width:100%; padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+@media (max-width:600px){ .gm-hubrow{gap:10px} .gm-hubb{width:min(420px,92vw); padding:14px 16px; display:grid; grid-template-columns:52px 1fr; column-gap:12px; text-align:left; align-items:center} .gm-hubb .gm-hube{grid-row:1 / span 2; font-size:38px; text-align:center} .gm-hubb b{font-size:18px} .gm-hubb small{font-size:12.5px} }
