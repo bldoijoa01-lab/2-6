@@ -77,6 +77,7 @@
 
   var cv = document.getElementById('arena');
   var ctx = cv.getContext('2d');
+  if (window.Fx2D) Fx2D.init(document.getElementById('fxCanvas'));
 
   // ---- Seeded PRNG (mulberry32) ----
   function makeRng(seed) {
@@ -408,6 +409,7 @@
           var keep = arr[0], rm1 = arr[1], rm2 = arr[2];
           var items = [].concat(keep.u.items || [], rm1.u.items || [], rm2.u.items || []);
           keep.u.star++;
+          if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
           keep.u.items = items.slice(0, 3);
           if (items.length > 3) G.items = G.items.concat(items.slice(3));
           [rm1, rm2].forEach(function (rm) {
@@ -453,6 +455,7 @@
       var keep = G.bench[idxs[0]], rm = G.bench[idxs[1]];
       var items = [].concat(keep.items || [], rm.items || []);
       keep.star++; keep.items = items.slice(0, 3);
+      if (window.Fx2D) { var mp2 = benchPos(idxs[0]); Fx2D.mergeFx(mp2.x, mp2.y, keep.star); }
       if (items.length > 3) G.items = G.items.concat(items.slice(3));
       G.bench[idxs[1]] = null;
       checkMerges(true);
@@ -662,8 +665,9 @@
   function sparks(x, y, col, n, spd) {
     for (var i = 0; i < n; i++) { var a = (i / n) * 6.283 + frand() * 0.6, v = (spd || 3) * (0.5 + frand()); addFx({ k: 'sp', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, l: 0.4 + frand() * 0.3, m: 0.7, col: col, sz: 3 + frand() * 3 }); }
   }
-  function ring(x, y, r, col, l) { addFx({ k: 'ring', x: x, y: y, r: 0.1, max: r, l: l || 0.4, m: l || 0.4, col: col }); }
-  function beam(a, b, col) { addFx({ k: 'beam', x: a.x, y: a.y, x2: b.x, y2: b.y, l: 0.18, m: 0.18, col: col }); }
+  function fxPt(gx, gy) { var p0 = fxy(gx, gy); return scr(p0.x, p0.y); }
+  function ring(x, y, r, col, l) { addFx({ k: 'ring', x: x, y: y, r: 0.1, max: r, l: l || 0.4, m: l || 0.4, col: col }); if (window.Fx2D && fight) { var q = fxPt(x, y); Fx2D.ring(q.x, q.y, r * q.w, col, l || 0.4); } }
+  function beam(a, b, col) { addFx({ k: 'beam', x: a.x, y: a.y, x2: b.x, y2: b.y, l: 0.18, m: 0.18, col: col }); if (window.Fx2D && fight) { var q1 = fxPt(a.x, a.y), q2 = fxPt(b.x, b.y); Fx2D.beam(q1.x, q1.y, q2.x, q2.y, col); } }
   function pop(u, txt, col, big) { fight.pops.push({ x: u.x, y: u.y - 0.55, txt: txt, col: col, life: big ? 1.1 : 0.7, big: !!big }); }
 
   function damageUnit(src, tgt, raw, kind) {
@@ -679,7 +683,8 @@
     if (src.lifesteal > 0) src.hp = Math.min(src.maxHp, src.hp + Math.round(dmg * src.lifesteal));
     var col = GROUP_META[src.group] ? GROUP_META[src.group].col : '#fff';
     sparks(tgt.x, tgt.y, isCrit ? '#fde047' : col, isCrit ? 9 : 4, isCrit ? 4 : 2.5);
-    if (isCrit) fight.shake = Math.max(fight.shake, 0.12);
+    if (window.Fx2D && fight) { var qh = fxPt(tgt.x, tgt.y); Fx2D.hit(qh.x, qh.y, isCrit ? '#fde047' : col, isCrit, kind === 'skill'); }
+    if (isCrit) { fight.shake = Math.max(fight.shake, 0.12); fight.hitStop = Math.max(fight.hitStop || 0, 0.03); }
     fight.pops.push({ x: tgt.x, y: tgt.y - 0.35, txt: (isCrit ? '💥' : '') + dmg, col: kind === 'skill' ? '#c084fc' : isCrit ? '#fbbf24' : '#ffffff', life: isCrit ? 0.9 : 0.65, big: isCrit });
     if (tgt.hp <= 0) {
       var tm = tgt.team;
@@ -692,6 +697,7 @@
       } else {
         tgt.hp = 0; tgt.alive = false; tgt.dieT = 0.55;
         sparks(tgt.x, tgt.y, '#ffffff', 12, 3.5); ring(tgt.x, tgt.y, 0.9, '#ffffff', 0.35);
+        if (window.Fx2D && fight) { var qk = fxPt(tgt.x, tgt.y); Fx2D.ko(qk.x, qk.y, col); }
         fight.shake = Math.max(fight.shake, 0.18);
       }
     }
@@ -801,12 +807,14 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 > h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = 1.4; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    if (won && window.Fx2D) Fx2D.victoryFx();
     fight.shake = 0.3;
   }
 
   function tickCombat(dtReal) {
     if (!fight) return;
     if (fight.intro > 0) { fight.intro -= dtReal; return; }
+    if (fight.hitStop > 0) { fight.hitStop = Math.max(0, fight.hitStop - dtReal); return; }
     // 효과(파티클) 시간은 화면 시간으로, 전투는 고정 스텝으로
     fight.acc += dtReal * speedMul;
     var guard = 0;
@@ -1209,6 +1217,7 @@
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
     AK = k; PD = Math.max(2, Math.round(2 * k)); PS = PD / k;
     cv.style.setProperty('width', (w / dpr) + 'px', 'important'); cv.style.setProperty('height', (h / dpr) + 'px', 'important');
+    if (window.Fx2D) Fx2D.sync(cv);
   }
   function drawArena(dt) {
     fitArena();
@@ -1288,6 +1297,47 @@
         ctx.font = '900 20px system-ui,sans-serif'; rich('❓ 상대는 전투 시작 때 공개!', LW / 2, 150, 20, '#ffffff', 'rgba(150,30,70,.9)', 5);
       }
     }    drawRetFx(dt || 0.016);
+    if (window.Fx2D) {
+      var auras = [], fxProjs = [], fxPortal = null;
+      if (fight && fight.intro > 0) {
+        var pp0 = fight.away ? proj(3.5, 6.2) : proj(3.5, 1.8);
+        fxPortal = { x: pp0.x, y: pp0.y, p: 1 - fight.intro / fight.introMax, away: !!fight.away };
+      } else if (retFx) {
+        var rp0 = proj(3.5, 6.2);
+        fxPortal = { x: rp0.x, y: rp0.y, p: retFx.t, away: false };
+      }
+      if (fight) {
+        fight.units.forEach(function (u) {
+          if (!u.alive) return;
+          if (u.star >= 2 || u.castT > 0) {
+            var p0 = fpos(u), q = scr(p0.x, p0.y), gm = GROUP_META[u.group];
+            auras.push({ x: q.x, y: q.y, star: u.star, castT: u.castT || 0, col: gm ? gm.col : '#ffffff' });
+          }
+        });
+        fight.projs.forEach(function (p) {
+          if (p.delay > 0) return;
+          var qp = fxPt(p.x, p.y);
+          fxProjs.push({ x: qp.x, y: qp.y, col: p.col || '#ffffff' });
+        });
+      } else {
+        G.board.forEach(function (u) {
+          if (u.star >= 2) { var cr = cellGeo(4 + u.r, u.c); auras.push({ x: cr.cx, y: cr.cy, star: u.star, castT: 0, col: '#ffd23a' }); }
+        });
+        G.bench.forEach(function (u, idx) {
+          if (u && u.star >= 2) { var bp = benchPos(idx); auras.push({ x: bp.x, y: bp.y - 4, star: u.star, castT: 0, col: '#ffd23a' }); }
+        });
+      }
+      Fx2D.update(dt || 0.016, {
+        sem: Math.min(5, G.sem),
+        away: !!(fight && fight.away && fight.intro <= fight.introMax * 0.5),
+        interest: interestOf(),
+        interestCap: Math.min(8, G.interestCap || 5),
+        shake: fight ? fight.shake : 0,
+        portal: fxPortal,
+        auras: auras,
+        projs: fxProjs
+      });
+    }
   }
 
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {

@@ -15,6 +15,7 @@ html,body,button,input,select,textarea{font-family:"Galmuri11","Galmuri9","DungG
 .os-app{position:fixed; inset:0; max-width:none; padding:0; gap:0; margin:0; display:block; min-height:0; overflow:hidden}
 .os-main,.os-center,.os-arena-wrap{position:static; display:block; padding:0; margin:0; overflow:visible; background:transparent; border:0}
 #arena{position:absolute; left:50%; top:0; transform:translateX(-50%); width:auto !important; max-width:none !important; height:min(calc(100dvh - 112px),calc(100vw * 690 / 1000)) !important; aspect-ratio:1000/690 !important; display:block; touch-action:none; cursor:pointer; image-rendering:pixelated; -webkit-mask-image:none !important; mask-image:none !important}
+#fxCanvas{position:absolute; left:50%; top:0; transform:translateX(-50%); pointer-events:none; z-index:2; display:block}
 
 /* Dark pixel HUD controls */
 .os-top .os-pill,.os-top .os-tbtn,.os-top .os-back,.os-shop-wrap .os-pill,.os-shop-wrap .os-sbtn,.os-abtn,.os-it,.os-syn,.os-rk-i,.os-uinfo-card{
