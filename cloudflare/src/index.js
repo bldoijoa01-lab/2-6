@@ -292,7 +292,15 @@ export class Board {
       return new Response(null, { status: 101, webSocket: client });
     }
     const b = await request.json(), s = await this.load(), me = b.me || {}, power = !!(me.admin || me.role === 'teacher' || me.role === 'board');
-    if (b.op === 'tft') { const r = tftRoomOp(this.tftRooms, me, b.body || {}, Date.now()); return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
+    if (b.op === 'tft') {
+      if (!this.tftLoaded) { this.tftLoaded = true; try { const saved = await this.state.storage.get('tftrooms'); if (Array.isArray(saved)) for (const [k, v] of saved) if (!this.tftRooms.has(k)) this.tftRooms.set(k, v); } catch (e) {} }   // 배포·재시작·메모리 정리 뒤에도 방이 유지되도록 저장소에서 복구
+      const r = tftRoomOp(this.tftRooms, me, b.body || {}, Date.now());
+      try {   // 방 상태가 바뀌었거나 5초가 지나면 저장 (폴링마다 쓰지 않도록)
+        let sig = ''; for (const [k, v] of this.tftRooms) sig += k + v.status + v.round + v.phase + v.players.length + ',';
+        const nowT = Date.now();
+        if (sig !== this.tftSig || nowT - (this.tftSaved || 0) > 5000) { this.tftSig = sig; this.tftSaved = nowT; await this.state.storage.put('tftrooms', Array.from(this.tftRooms.entries())); }
+      } catch (e) {}
+      return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
     if (b.op === 'tt_rooms') {
       return new Response(JSON.stringify({ ok: true, rooms: this.ttRoomList() }), { status: 200, headers: { 'content-type': 'application/json' } });
     }

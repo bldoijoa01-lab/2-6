@@ -84,8 +84,8 @@ function view(room, me, now) {
 export function tftRoomOp(rooms, me, b, now) {
   for (const [k, r] of rooms) {
     if (now - r.updatedAt > 3 * 3600 * 1000) { rooms.delete(k); continue; }
-    if (r.status === 'lobby') {   // 대기실: 20초 이상 응답 없는 사람은 자동 퇴장, 빈 방은 삭제 (방 목록에 유령 방이 안 남게)
-      r.players = r.players.filter((p) => now - p.seen < 20000);
+    if (r.status === 'lobby') {   // 대기실: 60초 이상 응답 없는 사람은 자동 퇴장, 빈 방은 삭제 (방 목록에 유령 방이 안 남게)
+      r.players = r.players.filter((p) => now - p.seen < 60000);
       if (!r.players.length) { rooms.delete(k); continue; }
       if (!r.players.some((p) => p.n === r.host)) r.host = r.players[0].n;
     }
