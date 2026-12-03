@@ -672,8 +672,8 @@ export class Board {
       mk: Math.round(r.maxKmh),
       p1x: +((r.p1 ? r.p1.x : 0).toFixed(3)),
       p2x: +((r.p2 ? r.p2.x : 0).toFixed(3)),
-      p1s: r.p1 && r.p1.swingT > 0 ? 1 : 0,
-      p2s: r.p2 && r.p2.swingT > 0 ? 1 : 0,
+      p1s: +(r.p1 && r.p1.swingT > 0 ? r.p1.swingT : 0).toFixed(3),
+      p2s: +(r.p2 && r.p2.swingT > 0 ? r.p2.swingT : 0).toFixed(3),
       sh: [
         +(sh.fx.toFixed(3)), +(sh.fy.toFixed(3)),
         +(sh.tx.toFixed(3)), +(sh.ty.toFixed(3)),
