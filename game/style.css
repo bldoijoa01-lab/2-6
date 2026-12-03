@@ -375,3 +375,34 @@ body.spec #rankStrip{display:none}
 }
 
 .os-it,.os-it>span:last-child,.os-it small{overflow:visible !important; text-overflow:clip !important; white-space:normal !important; height:auto}
+
+/* ===== v58: 모달 ✕, 시너지 구성원, 유닛 정보 칩/역할, 🧲 아이템 빼기 ===== */
+.os-mcard{position:relative}
+.os-mx{position:absolute; top:6px; right:6px; width:40px; height:40px; z-index:3; font:900 20px/1 system-ui,sans-serif; color:#fff; background:#e11d48; border:3px solid var(--ink); box-shadow:0 3px 0 var(--ink); cursor:pointer; padding:0}
+.os-syn{flex-wrap:wrap}
+.os-syn-m{flex-basis:100%; font-size:10.5px; line-height:1.25; color:#b9b3d6 !important; white-space:normal; word-break:keep-all}
+.os-chips{display:flex; flex-wrap:wrap; gap:3px; margin:3px 0}
+.os-chip{background:#2a2250; color:#fff !important; border:2px solid #7a6a3a; font-size:11px; padding:0 5px; line-height:1.5}
+.os-role{font-size:12px; margin:2px 0; color:#fde68a !important} .os-role *{color:#fde68a !important}
+.os-uinfo-sub{font-size:11.5px; color:#c9c2a8; margin-bottom:2px}
+.os-eq{display:flex; flex-direction:column; gap:3px; margin:5px 0}
+.os-eqb{min-height:30px; font:inherit; font-size:11.5px; text-align:left; border:2px solid #000; background:#fde68a; color:#1b1b2f !important; cursor:pointer; padding:2px 6px; box-shadow:0 2px 0 #000}
+.os-card-tags .rl{color:#fde68a}
+/* 패널은 상점 바 위에 (겹침 방지) */
+@media not all and (orientation:landscape) and (max-height:560px){
+  .os-left,.os-right{bottom:calc(var(--shopH,150px) + 16px)}
+}
+/* 폰 세로: 판 아래 빈 바다에 시너지·아이템 / 선택 유닛 정보를 항상 보여준다 */
+@media (max-width:1100px) and (orientation:portrait) and (min-height:700px){
+  #arena,#fxCanvas{top:40px !important}
+  #btnSide{display:none}
+  .os-left,.os-right{display:flex !important; top:calc(var(--arenaB,330px) + 6px); bottom:calc(var(--shopH,150px) + 58px); width:auto; z-index:5; padding:5px; background:rgba(23,21,43,.88)}
+  .os-left{left:6px; right:calc(50vw + 2px)} .os-right{left:calc(50vw + 2px); right:6px}
+  .os-right .ph-mini,.os-right #miniMap,.os-right .ph-stat,.os-right #statBox{display:none}
+  .os-left .os-panel-h{font-size:11px} .os-left .os-hint{display:none}
+  .os-bench-wrap{bottom:calc(var(--shopH,150px) + 12px); right:6px; left:6px; width:auto}
+  .os-bench-h{flex-direction:row} .os-actions{flex-direction:row; flex:1; gap:6px} .os-actions .os-abtn{flex:1; min-width:0}
+  #rankStrip{top:44px}
+}
+.os-card-tags{flex-wrap:wrap; gap:1px 4px; padding:1px 0}
+@media (max-width:760px){ .os-card-tags{display:flex; font-size:9px; min-height:13px} .os-card-tags span:first-child{display:none} .os-card{height:108px; min-height:108px} }

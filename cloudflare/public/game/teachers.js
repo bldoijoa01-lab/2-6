@@ -46,7 +46,7 @@
     '부장': { ico: '🎖️', col: '#f59e0b', tiers: [3,5,7,9], desc: '스킬피해 +20/45/80/130% · 마나+', fx: [{ skill: 0.2, mana: 2 }, { skill: 0.45, mana: 3 }, { skill: 0.8, mana: 4 }, { skill: 1.3, mana: 6 }] },
     '담임': { ico: '📒', col: '#fb923c', tiers: [3,6,9,12], desc: '체력 +15/30/50/80%', fx: [{ hp: 0.15 }, { hp: 0.3 }, { hp: 0.5 }, { hp: 0.8 }] },
     '비담임': { ico: '🕶️', col: '#94a3b8', tiers: [2,4,6], desc: '초당 체력 회복 1.5/3/5%', fx: [{ regen: 0.015 }, { regen: 0.03 }, { regen: 0.05 }] },
-    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2], desc: '전원 공격·체력 +10/25%', all: true, fx: [{ atk: .1, hp: .1 }, { atk: .25, hp: .25 }] },
+    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +18/40/70% · 보호막 +150/300/500', all: true, fx: [{ atk: .18, hp: .18, shield: 150 }, { atk: .4, hp: .4, shield: 300 }, { atk: .7, hp: .7, shield: 500, aspd: .1 }] },
     '생활안전': { ico: '🦺', col: '#38bdf8', tiers: [2, 3], desc: '보호막 +120/260', fx: [{ shield: 120 }, { shield: 260 }] },
     '진로진학': { ico: '🎓', col: '#c084fc', tiers: [2, 3], desc: '공격 +10/20% · 흡혈', fx: [{ atk: .1, ls: .08 }, { atk: .2, ls: .15 }] },
     '상담보건': { ico: '🩺', col: '#f472b6', tiers: [2], desc: '초당 회복 2%', fx: [{ regen: 0.02 }] },

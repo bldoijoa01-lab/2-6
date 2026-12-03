@@ -14,7 +14,7 @@ function cleanBoard(b) {
     name: String(u && u.name || '').slice(0, 20), star: Math.max(1, Math.min(3, Number(u && u.star) | 0 || 1)),
     items: Array.isArray(u && u.items) ? u.items.slice(0, 3).map((x) => String(x).slice(0, 16)) : [],
     r: Math.max(0, Math.min(3, Number(u && u.r) | 0)), c: Math.max(0, Math.min(6, Number(u && u.c) | 0)),
-    ag: { atk: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.atk) || 0)), hp: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.hp) || 0)) },
+    ag: { atk: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.atk) || 0)), hp: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.hp) || 0)), aspd: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.aspd) || 0)) },
   })).filter((u) => u.name);
 }
 function alive(room) { return room.players.filter((p) => p.alive); }
