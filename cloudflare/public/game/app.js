@@ -109,6 +109,7 @@
   var BASE_ORDER = ['pencil', 'pen', 'tape', 'eraser', 'ruler', 'sharp', 'marker', 'tumbler'], BASE_LTR = 'petrshmu'.split('');
   var COMBOS = {}; (function () { for (var i = 0; i < 8; i++) for (var j = i; j < 8; j++) COMBOS[[BASE_ORDER[i], BASE_ORDER[j]].sort().join('+')] = 'c_' + BASE_LTR[i] + BASE_LTR[j]; })();
   window.__tftG = function () { return G; };   // 점검용
+  window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
   window.__tftSel = function (loc, idx) { selUnit = { loc: loc, idx: idx }; renderAll(); };
   var ARTIFACTS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].art; });
   function combineItems(a, b) { var A = ITEMS[a], B = ITEMS[b]; if (!A || !B || !A.base || !B.base) return null; return COMBOS[[a, b].sort().join('+')] || null; }
@@ -624,7 +625,7 @@
     saveState(); renderAll();
   }
 
-  function snapshotBoard() { var ag = { atk: G.augStats.atk || 0, hp: G.augStats.hp || 0, aspd: G.augStats.aspd || 0 }; return G.board.map(function (u) { return { name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
+  function snapshotBoard() { var ag = { atk: G.augStats.atk || 0, hp: G.augStats.hp || 0, aspd: G.augStats.aspd || 0 }; return G.board.map(function (u) { return { id: u.id, name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
 
   // ---- AI 상대 생성 (학기·라운드별 난이도 + 중간/기말 보스) ----
   var enemyCacheKey = '', enemyCache = null;
@@ -1708,8 +1709,26 @@
     var ik = G.items.splice(selItemIdx, 1)[0];
     if (!merged) u.items.push(ik);
     selItemIdx = -1;
+    if (fight) liveEquip(u, ik, merged);
     if (window.Sfx26) Sfx26.play('equip');
     saveState(); renderAll();
+  }
+  // 전투 중 장착: 몬스터/AI 전투는 바로 적용. 사람과 맞붙는 전투(락스텝)는 결과가 어긋나므로 다음 라운드부터. (🧲 빼기는 전투 중 불가)
+  function liveEquip(u, ik, merged) {
+    if (!fight || fight.specNames) return;
+    var cu = fight.units.filter(function (c) { return c.team === fight.myTeam && c.alive && (c.uid === u.id || (c.uid == null && c.name === u.name)); })[0];
+    if (!cu) return;
+    if (fight.oppN || merged) { pop(cu, '다음 라운드부터', '#fde68a', false); return; }
+    var it = ITEMS[ik], m = it && it.m || {};
+    if (m.atk) cu.atk = Math.round(cu.atk * (1 + m.atk));
+    if (m.hp) { var f = 1 + m.hp; cu.maxHp = Math.round(cu.maxHp * f); cu.hp = Math.round(cu.hp * f); }
+    if (m.aspd) cu.aspd *= 1 + m.aspd; if (m.crit) cu.crit = Math.min(0.95, cu.crit + m.crit); if (m.cd) cu.critDmg += m.cd;
+    if (m.def) cu.def += m.def; if (m.shield) cu.shield += m.shield; if (m.range) cu.range += m.range; if (m.ls) cu.lifesteal += m.ls;
+    if (m.regen) cu.regen += m.regen; if (m.skill) cu.skillMul += m.skill; if (m.mana) cu.manaRate += m.mana;
+    if (it.ps) Object.keys(it.ps).forEach(function (pk) { cu.ps[pk] = (cu.ps[pk] || 0) + it.ps[pk]; });
+    if (cu.ps.dr) cu.dr = Math.min(0.35, cu.ps.dr);
+    cu.items = (cu.items || []).concat(ik);
+    pop(cu, '🎒 ' + it.name + '!', '#fbbf24', true); ring(cu.x, cu.y, 0.9, '#fbbf24', 0.4);
   }
 
   // ---- UI 렌더링 ----
