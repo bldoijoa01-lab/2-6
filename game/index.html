@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="./style.css?v=19">
+<link rel="stylesheet" href="./style.css?v=20">
 </head>
 <body>
 <canvas id="bgScene" aria-hidden="true"></canvas>
+<canvas id="seaFx" aria-hidden="true"></canvas>
 <div id="app" class="os-app">
   <header class="os-top">
     <div class="os-brand"><a class="os-back" href="/" title="2-6 알림장으로">← 나가기</a><span id="seedBadge" class="os-seed"></span></div>
@@ -70,7 +71,8 @@
   <footer class="os-shop-wrap">
     <div class="sh-bar">
       <div class="sh-lv"><b id="hudLv">Lv3</b><span class="sh-xp"><i id="xpFill"></i></span><small id="xpTxt">0/4</small></div>
-      <div class="os-pill gold sh-gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small></div>
+      <div class="os-pill gold sh-gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small><span id="intPips" class="sh-pips"></span></div>
+      <span id="hudStreak" class="sh-streak" hidden></span>
       <div id="oddsBar" class="os-odds"></div>
       <button id="btnLock" class="os-sbtn sh-lock" type="button">🔓</button>
     </div>
@@ -111,6 +113,6 @@
 <script src="./sprites.js?v=2"></script>
 <script src="./icons.js?v=1"></script>
 <script src="./scenes.js?v=6"></script>
-<script src="./app.js?v=23"></script>
+<script src="./app.js?v=24"></script>
 </body>
 </html>

@@ -369,3 +369,9 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 }
 .sh-bar #oddsBar{position:static !important; left:auto !important; bottom:auto !important; max-width:none !important; flex-wrap:nowrap}
 .sh-bar .os-odd{background:var(--d1) !important; border:2px solid #000 !important}
+
+#seaFx{position:fixed; inset:0; width:100vw; height:100dvh; z-index:-1; pointer-events:none; image-rendering:pixelated}
+
+.sh-pips{display:inline-flex; gap:2px; margin-left:6px} .sh-pips i{width:6px; height:10px; background:#000; border:1px solid #5a4a22; display:block} .sh-pips i.on{background:var(--gd); border-color:#fff3b0}
+.sh-gold{margin:0 !important} .sh-streak{padding:3px 8px; font-size:12px; font-weight:700; background:var(--d1); border:2px solid #000; box-shadow:0 0 0 2px #7a6a3a; color:var(--tx)} .sh-streak.win{color:#ff9a3a} .sh-streak.lose{color:#7ac8ff} .sh-streak[hidden]{display:none}
+.sh-bar .os-odds{margin-left:auto}

@@ -121,6 +121,7 @@
     if (fight || G.finished || G.gold < 4 || lvOf() >= 9) return;
     G.gold -= 4; addXp(4); saveState(); renderAll();
   }
+  function streakGold() { var n = Math.abs(G.streak || 0); return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0; }
   function interestOf() { return Math.min(G.interestCap || 5, Math.floor(G.gold / 10)); }
   function curOdds() {
     var o = ODDS[Math.max(0, Math.min(5, lvOf() - 3))].slice();
@@ -758,7 +759,7 @@
   }
 
   function startRoundEconomy() {
-    var streakBonus = Math.min(3, Math.floor(Math.abs(G.streak) / 2));
+    var streakBonus = streakGold();
     G.gold += 5 + interestOf() + streakBonus; addXp(3);
     if (!G.locked) rollShopSlots(); else G.locked = false;
   }
@@ -853,32 +854,28 @@
     for (var j = 0; j < rows; j++) { x.fillStyle = mix(S.sea[0], S.sea[1], j / (rows - 1)); x.fillRect(0, hz + Math.round(sh * j / rows), W, Math.ceil(sh / rows) + 1); }
     for (var w2 = 0; w2 < Math.ceil(W * H / (P * P * 55)); w2++) { var wx = hsh(w2 * 3) * W, wy = hz + hsh(w2 * 3 + 1) * sh, ww = P * (2 + Math.floor(hsh(w2) * 4)); R(wx, wy, ww, P, S.sea[2]); if (w2 % 4 === 0) R(wx + P, wy - P, ww - P, P, 'rgba(255,255,255,.35)'); }
     // 판 둘레 물거품 / 그림자
-    // 양옆 육지: 층층 절벽
-    [-1, 1].forEach(function (sd) {
-      var yTop = hz + P * 8, tier = P * 22, shoreJ = function (y) { return (hsh(Math.floor(y / P / 4) + (sd > 0 ? 50 : 0)) * 20 + 30) * sc; };
-      for (var y = yTop; y < H; y += P) {
-        var edge = cxs + sd * (hwAt(y) + shoreJ(y)), x0 = sd < 0 ? 0 : edge, x1 = sd < 0 ? edge : W;
-        if (sd < 0 ? edge <= 0 : edge >= W) continue;
-        var tn = Math.floor((y - yTop) / tier), inT = (y - yTop) - tn * tier, face = inT < P * 5 && tn > 0, top0 = y < yTop + P * 3;
-        x.fillStyle = top0 ? S.land[2] : face ? S.land[2] : (tn % 2 && hsh(y) > 2 ? S.land[1] : S.land[0]); x.fillRect(Math.round(x0 / P) * P, y, Math.ceil((x1 - x0) / P) * P + P, P);
-        if (face && inT < P) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(Math.round(x0 / P) * P, y, Math.ceil((x1 - x0) / P) * P, P); }
-        // 해안 절벽 + 물거품
-        var ex = Math.round(edge / P) * P; x.fillStyle = S.land[2]; x.fillRect(sd < 0 ? ex - P * 5 : ex, y, P * 5, P); x.fillStyle = S.land[1]; x.fillRect(sd < 0 ? ex - P * 5 : ex + P * 4, y, P, P);
-        x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(sd < 0 ? ex : ex - P, y, P, P); if (hsh(Math.floor(y / P) * 7 + sd) > 0.7) { x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(sd < 0 ? ex + P : ex - P * 3, y, P * 2, P); }
-      }
-      // 질감
-      for (var k = 0; k < 420; k++) { var ty = yTop + P * 6 + hsh(k * 5 + sd) * (H - yTop - P * 6), lim = cxs + sd * (hwAt(ty) + 36 * sc), tx = sd < 0 ? hsh(k * 5 + 1 + sd) * lim : lim + hsh(k * 5 + 1 + sd) * (W - lim); if (sd < 0 ? tx > lim - P * 6 : tx < lim + P * 6) continue; R(tx, ty, P * 2, P, k % 3 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.16)'); }
-      // 숲: 안쪽(해안)엔 드문드문, 바깥쪽엔 빽빽하게. y 순서대로 그려 겹침 처리
-      var list = [], nT = Math.ceil(H / (P * 5));
-      for (var t = 0; t < nT * 0.95; t++) {
-        var ty2 = yTop + P * 12 + hsh(t * 13 + 3 + sd) * (H - yTop - P * 16), lim2 = cxs + sd * (hwAt(ty2) + 36 * sc), span = sd < 0 ? lim2 : W - lim2; if (span < P * 14) continue;
-        var u = Math.pow(hsh(t * 13 + 4 + sd), 0.6), tx2 = sd < 0 ? lim2 - P * 8 - u * (span - P * 10) : lim2 + P * 8 + u * (span - P * 10);
-        list.push({ x: tx2, y: ty2, U: P * (1.5 + (ty2 - yTop) / (H - yTop) * 0.8), n: t });
-      }
-      list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { tree(o.x, o.y, o.U, o.n); });
-    });
-    // 먼 섬 몇 개 (지평선 근처)
-    for (var m = 0; m < 6; m++) { var ix = hsh(m + 40) * W, iy = hz + P * (2 + hsh(m + 60) * 6), iw = P * (10 + Math.floor(hsh(m + 70) * 12)); if (Math.abs(ix - cxs) < hwAt(iy + 40) + 20 * sc) continue; R(ix, iy + P * 2, iw, P * 2, S.land[2]); R(ix, iy, iw, P * 2, S.land[0]); tree(ix + iw / 2, iy, P * 0.9, m); }
+    // 바다에 떠 있는 섬들 (양옆)
+    function islet(ix, iy, w) {
+      var rx = w / 2, ry = Math.max(P * 3, w * 0.2), ch = Math.max(P * 4, w * 0.22), y, hwv;
+      for (y = -ry - P; y <= ry + ch + P * 2; y += P) { var f = Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(Math.abs(y) / (ry + P), 1), 2))); hwv = (rx + P * 2) * (y > ry ? Math.max(0.55, 1 - (y - ry) / (ch * 2.2)) : f); if (hwv > 0) { x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + y) / P) * P, Math.round(hwv * 2 / P) * P, P); } }
+      x.fillStyle = 'rgba(0,10,30,.28)'; x.fillRect(Math.round((ix - rx * 0.7) / P) * P, Math.round((iy + ry + ch + P * 2) / P) * P, Math.round(rx * 1.4 / P) * P, P * 2);
+      for (y = 0; y <= ch; y += P) { hwv = rx * (1 - 0.35 * (y / ch)); x.fillStyle = (Math.floor(y / P) % 3 === 2) ? S.land[1] : S.land[2]; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + ry + y) / P) * P, Math.round(hwv * 2 / P) * P, P); }
+      for (y = -ry; y <= ry; y += P) { hwv = rx * Math.sqrt(Math.max(0, 1 - Math.pow(y / ry, 2))); x.fillStyle = y < -ry * 0.5 ? S.land[0] : S.land[1]; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + y) / P) * P, Math.max(P, Math.round(hwv * 2 / P) * P), P); }
+      x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(Math.round((ix - rx * 0.6) / P) * P, Math.round((iy - ry + P) / P) * P, Math.round(rx * 0.8 / P) * P, P);
+      var nt = Math.max(1, Math.round(w / (P * 14))), U = P * Math.min(1.8, 0.9 + w / (P * 60));
+      for (var t = 0; t < nt; t++) tree(ix + (hsh(ix + t * 3) - 0.5) * rx * 1.1, iy + (hsh(iy + t * 5) - 0.3) * ry * 0.7, U, t + Math.floor(ix));
+    }
+    var placed = [], tries = 0;
+    while (placed.length < 11 && tries++ < 140) {
+      var qy = hz + P * 8 + hsh(tries * 3 + 1) * (H - hz - P * 30), sdq = hsh(tries * 3 + 2) < 0.5 ? -1 : 1, wq = P * (22 + hsh(tries * 3 + 3) * 40), room = Math.max(0, (sdq < 0 ? cxs - hwAt(qy) : W - cxs - hwAt(qy)) - P * 8);
+      if (room < wq / 2 + P * 4) continue;
+      var qx = sdq < 0 ? wq / 2 + hsh(tries) * Math.max(0, room - wq) : W - wq / 2 - hsh(tries) * Math.max(0, room - wq);
+      if (placed.some(function (o) { return Math.hypot(o[0] - qx, (o[1] - qy) * 2) < (o[2] + wq) * 0.55; })) continue;
+      placed.push([qx, qy, wq]);
+    }
+    placed.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (o) { islet(o[0], o[1], o[2]); });
+    seaBoats = []; for (var bi = 0; bi < 6; bi++) seaBoats.push({ x: hsh(bi + 200) * W, y: hz + P * 14 + hsh(bi + 210) * (H - hz - P * 40), v: (bi % 2 ? -1 : 1) * (8 + hsh(bi + 220) * 12), big: bi % 3 === 0, ph: hsh(bi) * 6 });
+    seaFxMeta = { P: P, S: S, W: W, H: H, si: si };
     // 섬 아래 물 그림자
     x.fillStyle = 'rgba(0,10,30,.3)'; x.fillRect(Math.round((r.left + 10 * sc) / P) * P, Math.round((r.top + (ISL.yB + ISL.front + 4) * sc) / P) * P, Math.round((r.width - 20 * sc) / P) * P, P * 3);
     // 비네트(가장자리를 어둡게 → 분위기)
@@ -899,6 +896,27 @@
       }
     }
   }
+
+  // ---- 바다 위를 지나다니는 배 (움직이는 레이어) ----
+  var seaBoats = [], seaFxMeta = null;
+  function drawSeaFx(now) {
+    var fc = document.getElementById('seaFx'); if (!fc || !seaFxMeta) return;
+    var M = seaFxMeta, P = M.P;
+    if (fc.width !== M.W || fc.height !== M.H) { fc.width = M.W; fc.height = M.H; }
+    var c = fc.getContext('2d'); c.clearRect(0, 0, M.W, M.H); c.imageSmoothingEnabled = false;
+    function R(px, py, pw, ph, col) { c.fillStyle = col; c.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, Math.max(P, Math.round(pw / P) * P), Math.max(P, Math.round(ph / P) * P)); }
+    var t = now / 1000, sailC = M.si === 4 ? '#ff7a1a' : M.si === 5 ? '#8ff0ff' : '#ffffff';
+    seaBoats.forEach(function (b) {
+      b.x += b.v * 0.016 * (P / 3); if (b.x > M.W + P * 30) b.x = -P * 30; if (b.x < -P * 30) b.x = M.W + P * 30;
+      var bob = Math.round(Math.sin(t * 1.6 + b.ph)) * P, u = P * (b.big ? 1.5 : 1), x0 = b.x, y0 = b.y + bob, d = b.v < 0 ? -1 : 1;
+      for (var k = 1; k < 7; k++) R(x0 - d * (u * 4 + k * u * 1.6), b.y + u * 1.3 + (k % 2) * u * 0.4, u * (2 - k * 0.2), u * 0.6, 'rgba(255,255,255,' + (0.6 - k * 0.08) + ')');
+      R(x0 - u * 4, y0 + u * 2, u * 9, u, 'rgba(0,10,30,.25)');
+      R(x0 - u * 4, y0, u * 9, u, '#7a4a22'); R(x0 - u * 3, y0 + u, u * 7, u, '#5a3418');
+      R(x0, y0 - u * 7, u * 0.8, u * 7, '#3b2410');
+      R(d > 0 ? x0 + u : x0 - u * 4, y0 - u * 6, u * 3.4, u * 5, sailC); R(d > 0 ? x0 - u * 3 : x0 + u, y0 - u * 4, u * 2.2, u * 3, sailC);
+    });
+  }
+
   function mix(a, b, t) {
     var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
     function ch(sft) { return Math.round(((A >> sft) & 255) * (1 - t) + ((B >> sft) & 255) * t); }
@@ -1175,6 +1193,9 @@
     document.getElementById('hudRound').textContent = ROUND_NAMES[G.round] + ' (' + (G.sem * 3 + G.round + 1) + '/18)';
     document.getElementById('hudGold').textContent = G.gold;
     document.getElementById('hudInt').textContent = '+' + interestOf();
+    var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' on' : '') + '></i>'; ip.innerHTML = hh; }
+    var gp = document.querySelector('.sh-gold'); if (gp) gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + interestOf() + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold();
+    var sk = document.getElementById('hudStreak'); if (sk) { var sv = G.streak || 0; sk.hidden = Math.abs(sv) < 2; sk.className = 'sh-streak ' + (sv > 0 ? 'win' : 'lose'); sk.textContent = sv > 0 ? '🔥 ' + sv + '연승 +' + streakGold() : '💧 ' + (-sv) + '연패 +' + streakGold(); sk.title = '연승/연패 보너스: 2~3 +1 · 4 +2 · 5이상 +3 골드'; }
     document.getElementById('hudPop').textContent = 'Lv' + lvOf() + ' · ' + G.board.length + '/' + popCap();
     if (!G.pvp) { var bf = document.getElementById('btnFight'); bf.textContent = '⚔️ 전투 시작'; bf.disabled = !!fight || G.finished; }
     var xl = document.getElementById('hudLv'); if (xl) { xl.textContent = 'Lv' + lvOf(); var need = XP_NEED[lvOf()] || 1; document.getElementById('xpFill').style.width = (lvOf() >= 9 ? 100 : Math.min(100, (G.xp || 0) / need * 100)) + '%'; document.getElementById('xpTxt').textContent = lvOf() >= 9 ? 'MAX' : (G.xp || 0) + '/' + need; }
@@ -1736,6 +1757,7 @@
     var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016); lastTime = now;
     if (fight) tickCombat(dt);
     if (G) drawArena();
+    drawSeaFx(now);
   }
 
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
