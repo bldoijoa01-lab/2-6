@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var COST_MAP = { '공통': 1, '일반': 2, '진로': 3, '융합': 4, '진로(고시외)': 5 };
+  var COST_MAP = { '잡몹': 1, '공통': 1, '일반': 2, '진로': 3, '융합': 4, '진로(고시외)': 5 };
   var COST_COLS = { 1: '#64748b', 2: '#10b981', 3: '#3b82f6', 4: '#a855f7', 5: '#f59e0b' };
   var SEM_NAMES = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
   var ROUND_NAMES = ['수업', '중간고사', '기말고사'];
@@ -16,6 +16,7 @@
   ];
 
   var GROUP_META = {
+    '잡몹': { ico: '👾', col: '#7dd3fc', tiers: [99], skill: '몸통박치기', desc: '' },
     '국어': { ico: '📖', col: '#fb7185', tiers: [2, 4, 6], skill: '서술형 폭탄', desc: '공속 +18/40/75%' },
     '수학': { ico: '📐', col: '#60a5fa', tiers: [2, 4, 6], skill: '정답 처리', desc: '치명타 +20/40/65%' },
     '영어': { ico: '🔤', col: '#34d399', tiers: [2, 4, 6], skill: '원어민 속독', desc: '사거리+1, 공격 +15/35/65%' },
@@ -150,7 +151,7 @@
   }
   function awayPlaque() {
     if (!fight || fight.specNames) return; var nm = fight.oppName || (fight.oppN ? '친구' : '이웃 반');
-    var txt = fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 ' + nm + '의 섬 (원정)') : '🌀 ' + nm + ' 님이 놀러왔어요!';
+    var txt = !fight.oppN ? (fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 몬스터 섬 (원정)') : '👾 몬스터가 쳐들어왔어요!') : fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 ' + nm + '의 섬 (원정)') : '🌀 ' + nm + ' 님이 놀러왔어요!';
     ctx.font = '900 16px system-ui,sans-serif'; var w = ctx.measureText(txt).width + 60; ctx.fillStyle = 'rgba(20,16,40,.88)'; ctx.fillRect(LW / 2 - w / 2, 106, w, 26); ctx.strokeStyle = fight.away ? "#a855f7" : "#d9b44a"; ctx.lineWidth = 3; ctx.strokeRect(LW / 2 - w / 2, 106, w, 26);
     rich(txt, LW / 2, 120, 16, '#ffffff', 'rgba(0,0,0,.6)', 3);
   }
@@ -240,6 +241,7 @@
     var s = SUB_MAP[subName];
     var c = s ? subjectCost(s) : 1;
     var mult = (star || 1) >= 3 ? 3.24 : (star || 1) === 2 ? 1.8 : 1;
+    if (s && s.mob) return { cost: 1, hp: Math.round(300 * mult * s.mob.hpm), atk: Math.round(30 * mult * s.mob.atkm), aspd: s.mob.aspd, range: s.mob.ranged ? 3 : 1, def: s.mob.def };
     return {
       cost: c,
       hp: Math.round((300 + 150 * (c - 1)) * mult),
@@ -557,20 +559,21 @@
 
   // ---- AI 상대 생성 (학기·라운드별 난이도 + 중간/기말 보스) ----
   var enemyCacheKey = '', enemyCache = null;
-  function buildEnemyTeam() {
+  function buildEnemyTeam() {   // PvE: 학생이 아니라 잡몹(슬라임·늑대·박쥐·귀신·폭탄, 학기말엔 골렘 보스)
     var key = G.sem + ':' + G.round;
     if (enemyCacheKey === key && enemyCache) return enemyCache;
-    var pool = getPoolForSem(G.sem);
-    var isBoss = G.round > 0;
+    var isBoss = G.round === 2;
     var count = Math.min(8, POP_CAPS[G.sem] + (G.round === 2 ? 1 : 0));
-    var enemies = [];
+    var seq = ['졸음슬라임', '지각늑대', '야자박쥐', '졸음슬라임', '시험지귀신', '과제폭탄', '지각늑대', '야자박쥐'], off = (G.sem * 2 + G.round) % seq.length, enemies = [];
     for (var i = 0; i < count; i++) {
-      var pick = pool[(G.sem * 7 + G.round * 3 + i * 5) % pool.length];
+      var nm = seq[(i + off) % seq.length];
+      if (G.sem < 2 && (nm === '과제폭탄' || nm === '시험지귀신')) nm = '졸음슬라임';   // 초반엔 순한 몹만
+      if (isBoss && i === 0) nm = '월요일골렘';
       var star = (G.sem >= 2 && isBoss && i < 2) ? 2 : (G.sem >= 4 && i < 3 ? 2 : 1);
-      var row = isRangedGroup(pick.group) ? 0 : 3;
+      var m = SUB_MAP[nm], row = m && m.mob && m.mob.ranged ? 0 : 3;
       var col = (i * 2 + Math.floor(i / 3)) % 7;
       while (enemies.some(function (e) { return e.r === row && e.c === col; })) col = (col + 1) % 7;
-      enemies.push({ id: 900 + i, name: pick.name, star: star, items: [], r: row, c: col });
+      enemies.push({ id: 900 + i, name: nm, star: star, items: [], r: row, c: col });
     }
     enemyCacheKey = key; enemyCache = enemies;
     return enemies;
@@ -2227,7 +2230,7 @@
     var opN = r.pairs[focusN] || 0, op = opN ? specPlayer(opN) : null; if (opN && !op) return false;
     var lo = Math.min(focusN, opN), hi = Math.max(focusN, opN), A, B, nA, nB;
     if (opN) { var pl = specPlayer(lo), ph = specPlayer(hi); A = pl.board || []; B = ph.board || []; nA = pl.name; nB = ph.name; }
-    else { A = me.board || []; SPEC.ai = SPEC.ai || {}; var ak = r.round + ':' + focusN; B = SPEC.ai[ak] || (SPEC.ai[ak] = buildEnemyTeam()); nA = me.name; nB = 'AI'; }   // AI 적 팀은 라운드·플레이어별로 고정(보는 사람 바꿔도 같은 상대)
+    else { A = me.board || []; SPEC.ai = SPEC.ai || {}; var ak = r.round + ':' + focusN; B = SPEC.ai[ak] || (SPEC.ai[ak] = buildEnemyTeam()); nA = me.name; nB = '몬스터'; }   // AI 적 팀은 라운드·플레이어별로 고정(보는 사람 바꿔도 같은 상대)
     if (!A.length && !B.length) return false;
     var seed = hashSeed(r.seed, r.round, lo, hi), aSyn = calcSynergies(A), bSyn = calcSynergies(B), units = [];
     A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, { x: u.c + 0.5 + hexOff(4 + u.r), y: 4.5 + u.r }, true, i)); });
@@ -2319,6 +2322,7 @@
     });
     ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
+    Sprites.MOBS.forEach(function (m) { SUB_MAP[m.name] = { name: m.name, group: '잡몹', type: '잡몹', ai: false, mob: m }; });   // PvE 잡몹 (상점 풀에는 안 들어감)
     if (specCode.length === 4) { startSpectate(specCode); rafId = requestAnimationFrame(loop); return; }
     var saved = loadState();
     if (saved) { var fixN = function (u) { if (u && NAME_ALIAS[u.name]) u.name = NAME_ALIAS[u.name]; }; (saved.board || []).forEach(fixN); (saved.bench || []).forEach(fixN); (saved.shop || []).forEach(function (x) { if (x && NAME_ALIAS[x.name]) x.name = NAME_ALIAS[x.name]; }); }

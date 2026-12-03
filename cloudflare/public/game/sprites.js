@@ -53,9 +53,91 @@
 
   // ---- 32x32 고해상도 도트 (셰이딩 + 자동 외곽선) ----
   var STY = ['short', 'bob', 'spiky', 'long'];
+  // ---- 잡몹(PvE 몬스터) 32x32 ----
+  var MOBS = [
+    { name: '졸음슬라임', kind: 'slime', hpm: 1.0, atkm: 0.85, aspd: 0.75, ranged: false, def: 8 },
+    { name: '지각늑대', kind: 'wolf', hpm: 0.9, atkm: 1.1, aspd: 0.95, ranged: false, def: 8 },
+    { name: '야자박쥐', kind: 'bat', hpm: 0.7, atkm: 1.0, aspd: 0.9, ranged: true, def: 6 },
+    { name: '시험지귀신', kind: 'ghost', hpm: 0.8, atkm: 1.0, aspd: 0.8, ranged: true, def: 6 },
+    { name: '과제폭탄', kind: 'bomb', hpm: 1.1, atkm: 1.2, aspd: 0.7, ranged: false, def: 14 },
+    { name: '월요일골렘', kind: 'golem', hpm: 2.4, atkm: 1.3, aspd: 0.6, ranged: false, def: 26 }
+  ];
+  var MOB_KIND = {}; MOBS.forEach(function (m) { MOB_KIND[m.name] = m.kind; });
+  function mobBuild(name, flash) {
+    var kind = MOB_KIND[name] || 'slime', N = 32, A = []; for (var yy = 0; yy < N; yy++) A.push(new Array(N).fill(null));
+    function P(x, y, col) { if (x >= 0 && x < N && y >= 0 && y < N) A[y][x] = col; }
+    function R(x, y, w, hh, col) { for (var j = 0; j < hh; j++) for (var i = 0; i < w; i++) P(x + i, y + j, col); }
+    function spans(y0, list, col) { list.forEach(function (sp, j) { for (var x = sp[0]; x <= sp[1]; x++) P(x, y0 + j, col); }); }
+    var E = '#1b1626', W = '#ffffff';
+    if (kind === 'slime') {
+      var base = '#5ec8ff', hi = '#c4ecff', dk = '#2f8fd1';
+      spans(12, [[12, 19], [10, 21], [8, 23]], base); for (var y = 15; y <= 26; y++) spans(y, [[7, 24]], base);
+      spans(27, [[8, 23]], base); spans(28, [[10, 21]], dk); R(8, 24, 16, 3, dk); R(21, 15, 3, 9, dk);
+      R(11, 14, 4, 2, hi); R(9, 16, 2, 2, hi);
+      R(11, 19, 4, 2, E); R(18, 19, 4, 2, E); R(11, 18, 4, 1, base); R(18, 18, 4, 1, base);   // 졸린 눈
+      R(14, 24, 4, 1, '#1e5f94');
+      R(22, 8, 4, 1, W); R(24, 9, 1, 1, W); R(22, 10, 4, 1, W); R(26, 4, 3, 1, W); R(27, 5, 1, 1, W); R(26, 6, 3, 1, W);   // zZ
+    } else if (kind === 'ghost') {
+      var sh = '#f8fafc', sd = '#cbd5e1';
+      R(8, 5, 16, 22, sh); R(8, 5, 2, 22, sd); R(22, 5, 2, 22, sd);
+      for (var x = 8; x < 24; x++) { var wv = (x % 4 < 2) ? 3 : 0; R(x, 27, 1, wv, sh); }
+      R(10, 5, 12, 1, W); P(8, 5, null); P(23, 5, null);
+      R(10, 10, 4, 4, E); R(18, 10, 4, 4, E); R(11, 10, 1, 1, '#ef4444'); R(13, 13, 1, 1, '#ef4444'); R(19, 10, 1, 1, '#ef4444'); R(21, 13, 1, 1, '#ef4444');
+      R(14, 17, 4, 1, E);
+      R(12, 19, 8, 1, '#ef4444'); R(12, 19, 2, 6, '#ef4444'); R(12, 21, 6, 1, '#ef4444'); R(12, 23, 2, 1, '#ef4444');   // 'F' 도장
+      R(5, 14, 3, 7, sh); R(24, 14, 3, 7, sh); R(5, 14, 3, 1, sd); R(24, 14, 3, 1, sd);
+    } else if (kind === 'bomb') {
+      var bb = '#3b4660', bh = '#6b7a99', bd = '#1e2538';
+      var rows = [[12, 19], [10, 21], [8, 23], [7, 24], [6, 25], [6, 25], [6, 25], [6, 25], [6, 25], [6, 25], [7, 24], [8, 23], [10, 21], [12, 19]];
+      rows.forEach(function (r, i) { for (var x = r[0]; x <= r[1]; x++) P(x, 11 + i, bb); });
+      R(7, 19, 18, 5, bd); R(11, 24, 10, 1, bd); R(9, 13, 4, 2, bh); R(8, 15, 2, 3, bh);
+      R(15, 6, 3, 5, '#a16207'); R(15, 6, 3, 1, '#fde68a'); P(18, 5, '#f97316'); P(19, 4, '#fde047'); P(17, 4, '#ef4444'); P(20, 5, '#fde047');
+      R(10, 16, 5, 3, W); R(17, 16, 5, 3, W); R(12, 17, 3, 2, '#dc2626'); R(17, 17, 3, 2, '#dc2626'); R(10, 15, 5, 1, E); R(17, 14, 5, 2, E);   // 화난 눈
+      R(13, 21, 6, 1, W); R(14, 22, 1, 1, W); R(17, 22, 1, 1, W);
+      R(9, 26, 4, 3, bd); R(19, 26, 4, 3, bd);
+    } else if (kind === 'bat') {
+      var bp = '#7c3aed', bpd = '#4c1d95', bpl = '#a78bfa';
+      spans(8, [[3, 9], [2, 10], [1, 11], [1, 12], [2, 13]], bp); spans(8, [[22, 28], [21, 29], [20, 30], [19, 30], [18, 29]], bp);
+      spans(13, [[3, 6], [4, 7]], bp); for (var wx = 0; wx < 3; wx++) { P(3 + wx * 3, 14, bp); P(23 + wx * 3, 14, bp); }
+      R(2, 8, 10, 1, bpl); R(20, 8, 10, 1, bpl); R(3, 12, 8, 1, bpd); R(21, 12, 8, 1, bpd);
+      R(12, 11, 8, 11, bp); R(12, 11, 8, 1, bpl); R(12, 20, 8, 2, bpd);
+      R(12, 7, 2, 4, bp); R(18, 7, 2, 4, bp); P(12, 7, bpl); P(19, 7, bpl);
+      R(13, 14, 2, 2, '#ef4444'); R(17, 14, 2, 2, '#ef4444'); P(13, 14, '#fecaca'); P(17, 14, '#fecaca');
+      R(14, 18, 1, 2, W); R(17, 18, 1, 2, W);
+      R(13, 22, 2, 3, bpd); R(17, 22, 2, 3, bpd);
+    } else if (kind === 'golem') {
+      var g = '#94a3b8', gd = '#64748b', gl = '#cbd5e1', mo = '#4ade80';
+      R(9, 22, 5, 7, gd); R(18, 22, 5, 7, gd); R(8, 28, 6, 2, '#475569'); R(18, 28, 6, 2, '#475569');
+      R(7, 10, 18, 13, g); R(7, 10, 18, 2, gl); R(21, 12, 4, 11, gd); R(7, 20, 18, 3, gd);
+      R(11, 3, 10, 8, g); R(11, 3, 10, 1, gl); R(19, 5, 2, 6, gd);
+      R(13, 6, 2, 2, '#fde047'); R(18, 6, 2, 2, '#fde047'); R(14, 9, 5, 1, E);
+      R(3, 12, 4, 11, g); R(25, 12, 4, 11, g); R(3, 12, 4, 1, gl); R(25, 12, 4, 1, gl); R(2, 22, 5, 4, gd); R(25, 22, 5, 4, gd);
+      R(9, 13, 3, 1, E); P(11, 14, E); P(12, 15, E); R(16, 16, 4, 1, E); P(18, 17, E);   // 균열
+      R(8, 10, 4, 2, mo); R(21, 3, 3, 1, mo); R(4, 12, 3, 1, mo); R(12, 3, 3, 1, mo);   // 이끼
+    } else {   // wolf (왼쪽을 봄)
+      var wf = '#9ca3af', wd = '#6b7280', wl = '#d1d5db';
+      R(9, 14, 16, 8, wf); R(9, 14, 16, 2, wl); R(9, 20, 16, 2, wd);
+      R(4, 11, 8, 8, wf); R(4, 11, 8, 2, wl); R(0, 15, 5, 3, wf); R(0, 15, 2, 1, E); P(1, 17, W); P(3, 17, W);
+      R(5, 8, 2, 3, wd); R(9, 8, 2, 3, wd); P(5, 8, wl);
+      R(6, 13, 2, 2, '#fde047'); P(6, 14, '#dc2626');
+      R(10, 22, 3, 7, wd); R(14, 22, 3, 7, wf); R(19, 22, 3, 7, wd); R(22, 22, 3, 7, wf);
+      R(9, 28, 4, 2, '#374151'); R(13, 28, 4, 2, '#374151'); R(18, 28, 4, 2, '#374151'); R(21, 28, 4, 2, '#374151');
+      R(25, 12, 3, 3, wf); R(27, 9, 3, 4, wf); R(29, 7, 2, 3, wl);
+    }
+    var out = A.map(function (r) { return r.slice(); }), oc = '#1b1626';
+    for (var y2 = 0; y2 < N; y2++) for (var x2 = 0; x2 < N; x2++) {
+      if (A[y2][x2]) continue;
+      if ((y2 > 0 && A[y2 - 1][x2]) || (y2 < N - 1 && A[y2 + 1][x2]) || (x2 > 0 && A[y2][x2 - 1]) || (x2 < N - 1 && A[y2][x2 + 1])) out[y2][x2] = oc;
+    }
+    var cv = document.createElement('canvas'); cv.width = N; cv.height = N; var c = cv.getContext('2d');
+    for (var y3 = 0; y3 < N; y3++) for (var x3 = 0; x3 < N; x3++) if (out[y3][x3]) { c.fillStyle = flash ? '#ffffff' : out[y3][x3]; c.fillRect(x3, y3, 1, 1); }
+    return cv;
+  }
+
   function build(name, group, team, flash) {
     var key = name + '|' + group + '|' + team + '|' + flash;
     if (cache[key]) return cache[key];
+    if (group === '잡몹') return (cache[key] = mobBuild(name, flash));
     var h = hash(name), hair = HAIRS[h % HAIRS.length], skin = SKINS[(h >>> 3) % SKINS.length], sty = STY[(h >>> 6) % STY.length];
     var shirt = team === 1 ? '#e11d48' : (SHIRT[group] || '#94a3b8'), head = HEAD[group] || {}, pants = team === 1 ? '#7f1d3a' : '#2b3558';
     var N = 32, A = []; for (var yy = 0; yy < N; yy++) A.push(new Array(N).fill(null));
@@ -112,6 +194,7 @@
   }
 
   window.Sprites = {
+    MOBS: MOBS,
     canvas: function (name, group, team, flash) { return build(name, group, team || 0, flash ? 1 : 0); },
     url: function (name, group) { var k = 'url|' + name; return cache[k] || (cache[k] = build(name, group, 0, 0).toDataURL()); },
     /* 중심(cx, cy)에 scale 배로 그림. 발 위치가 cy 근처가 되도록 위로 올려 그림 */
