@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>오송고 롤토체스 · 수강신청 체스</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app" class="os-app">
+  <header class="os-top">
+    <div class="os-brand">
+      <a class="os-back" href="/" title="2-6 알림장으로">← 반 홈</a>
+      <strong>♟️ 수강신청 체스</strong>
+      <span id="seedBadge" class="os-seed" title="시드 URL 복사"></span>
+    </div>
+    <div class="os-hud">
+      <div class="os-pill hp" title="내신 체력"><span>❤️</span><b id="hudHp">100</b></div>
+      <div class="os-pill round"><span id="hudSem">1-1</span> <b id="hudRound">수업 (1/18)</b></div>
+      <div class="os-pill gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small></div>
+      <div class="os-pill pop" title="필드 배치 인원"><span>👥</span><b id="hudPop">0/3</b></div>
+      <button id="btnSpeed" class="os-tbtn" type="button">1x</button>
+      <button id="btnGuide" class="os-tbtn" type="button">❓</button>
+      <button id="btnNew" class="os-tbtn" type="button">🔁 새 판</button>
+    </div>
+  </header>
+
+  <main class="os-main">
+    <aside class="os-left">
+      <div class="os-panel-h">✨ 시너지 <small id="synCount"></small></div>
+      <div id="synList" class="os-syn-list"></div>
+      <div class="os-panel-h" style="margin-top:10px">🎒 시험 아이템 <small>탭 후 유닛 클릭</small></div>
+      <div id="itemTray" class="os-items"></div>
+    </aside>
+
+    <section class="os-center">
+      <div class="os-arena-wrap">
+        <canvas id="arena" width="720" height="540"></canvas>
+        <div id="fightOverlay" class="os-fight-ov" hidden>
+          <span id="fightLabel">⚔️ 전투 중...</span>
+        </div>
+      </div>
+      <div class="os-bench-wrap">
+        <div class="os-bench-h">
+          <span>🪑 대기석 (9칸)</span>
+          <div class="os-actions">
+            <button id="btnAuto" class="os-abtn" type="button">⚡ 자동 배치</button>
+            <button id="btnFight" class="os-abtn pri" type="button">⚔️ 전투 시작</button>
+          </div>
+        </div>
+        <div id="bench" class="os-bench"></div>
+      </div>
+    </section>
+
+    <aside class="os-right">
+      <div class="os-panel-h">📋 선택 유닛 정보</div>
+      <div id="unitInfo" class="os-uinfo">
+        <div class="os-uinfo-empty">필드나 대기석에서 과목 유닛을 탭하면 상세 스탯·스킬·판매가 표시돼요.</div>
+      </div>
+      <div class="os-panel-h" style="margin-top:10px">🎲 상점 코스트 확률</div>
+      <div id="oddsBar" class="os-odds"></div>
+    </aside>
+  </main>
+
+  <footer class="os-shop-wrap">
+    <div class="os-shop-ctl">
+      <button id="btnReroll" class="os-sbtn" type="button">🎲 리롤<br><small>2학점</small></button>
+      <button id="btnLock" class="os-sbtn" type="button">🔓 잠금</button>
+    </div>
+    <div id="shop" class="os-shop"></div>
+  </footer>
+</div>
+
+<div id="modal" class="os-modal" hidden>
+  <div class="os-mcard">
+    <h2 id="mTitle"></h2>
+    <p id="mSub"></p>
+    <div id="mBody" class="os-mbody"></div>
+    <div id="mBtns" class="os-mbtns"></div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

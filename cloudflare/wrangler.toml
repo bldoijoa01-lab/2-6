@@ -12,3 +12,20 @@ workers_dev = true
 type = "Data"
 globs = ["**/*.woff2", "**/*.jpg", "**/*.png"]
 fallthrough = true
+
+[vars]
+VAPID_PUBLIC = "BCeNtwIQwW1Bfsd1Z_ZuAnt25Scm0R_TfwrNFSs4PPLno1Fd1TLQaKIEw0R0tZt9xC2xjrV8Crdr2CUwMvBbJdA"   # 푸시 알림용 공개키 (비공개키는 secret VAPID_PRIVATE)
+
+[triggers]
+crons = ["*/30 * * * *"]   # 30분마다: 각자 정한 시각(기본 아침 07:30, 저녁 20:00)에 알림 발송
+
+[[durable_objects.bindings]]
+name = "BOARD"
+class_name = "Board"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Board"]
+
+[ai]
+binding = "AI"   # 받아쓰기(고정밀): Workers AI Whisper
