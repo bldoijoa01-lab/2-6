@@ -24,6 +24,26 @@ function releaseHold(room, p) {
   for (const [k, n] of Object.entries(p.hold)) { room.taken[k] = Math.max(0, (room.taken[k] || 0) - n); if (!room.taken[k]) delete room.taken[k]; }
   p.hold = {};
 }
+// ---- 둥글게 둥글게 (실시간 캐러셀): 모두 같은 무대에서 동시에 달린다. 좌표는 무대 단위좌표(타원 반지름=1) ----
+const CAR_HOLD = 7000, CAR_RUN = 14000, CAR_TAIL = 3000, CAR_ROT = 0.5, CAR_RING = 0.5, CAR_SPAWN = 1.12, CAR_SPEED = 0.62, CAR_CLAIM = 0.2;
+function carSpawn(car, i) { const a = Math.PI / 2 + i / car.N * 2 * Math.PI; return { x: Math.cos(a) * CAR_SPAWN, y: Math.sin(a) * CAR_SPAWN }; }
+function carChamp(car, i, t) { const a = i / car.N * 2 * Math.PI + (t - car.t0) / 1000 * CAR_ROT - Math.PI / 2; return { x: Math.cos(a) * CAR_RING, y: Math.sin(a) * CAR_RING }; }
+function carInit(room, now) {
+  const al = room.players.filter((p) => p.alive), N = Math.max(2, Math.min(12, al.length));
+  room.car = { t0: now, goAt: now + CAR_HOLD, endAt: now + CAR_HOLD + CAR_RUN, N, by: new Array(N).fill(0), order: al.map((p) => p.n), pos: {}, done: false };
+  al.forEach((p, i) => { const sp = carSpawn(room.car, i); room.car.pos[p.n] = { x: sp.x, y: sp.y, tx: null, ty: null, got: -1, t: now }; });
+}
+function carFinish(room) {   // 끝났는데 못 고른 사람은 남은 챔피언 중에서 자동 배정
+  const car = room.car; if (!car || car.done) return; car.done = true;
+  const free = []; car.by.forEach((n, i) => { if (!n) free.push(i); });
+  car.order.forEach((n) => { const cp = car.pos[n]; if (cp && cp.got < 0 && free.length) { const i = free.shift(); car.by[i] = n; cp.got = i; } });
+}
+function carView(room, now) {
+  const car = room.car; if (!car) return null;
+  if (!car.done && (now >= car.endAt || car.order.every((n) => car.pos[n] && car.pos[n].got >= 0))) carFinish(room);
+  return { t0: car.t0, goAt: car.goAt, endAt: car.endAt, now, N: car.N, by: car.by, done: car.done, order: car.order, rot: CAR_ROT, speed: CAR_SPEED,
+    players: car.order.map((n) => { const cp = car.pos[n] || {}, pl = room.players.find((x) => x.n === n); return { n, name: pl ? pl.name : '?', x: cp.x, y: cp.y, tx: cp.tx, ty: cp.ty, got: cp.got, on: now - (cp.t || 0) < 2500 }; }) };
+}
 function alive(room) { return room.players.filter((p) => p.alive); }
 function idle(p, now) { return now - p.seen > IDLE; }
 
@@ -150,8 +170,25 @@ export function tftRoomOp(rooms, me, b, now) {
   if (b.op === 'get') { advance(room, now); return ok(room); }
   if (b.op === 'start') {
     if (room.host !== me.n) return { status: 403, body: { error: 'forbidden' } };
-    if (room.status === 'lobby') { room.status = 'playing'; room.round = 0; room.seed = room.seed; startPrep(room, now); }
+    if (room.status === 'lobby') { room.status = 'playing'; room.round = 0; room.seed = room.seed; startPrep(room, now); carInit(room, now); room.phaseEnd += CAR_HOLD + CAR_RUN + CAR_TAIL; }
     return ok(room);
+  }
+  if (b.op === 'car') {   // 캐러셀: 내 위치를 올리면 모두의 위치를 돌려준다. 챔피언 선점은 서버가 먼저 온 순서로 판정
+    const car = room.car;
+    if (car && !car.done && p.alive && car.pos[me.n]) {
+      const cp = car.pos[me.n], cl = (v) => Math.max(-1.4, Math.min(1.4, Number(v) || 0));
+      if (cp.got < 0 && now >= car.goAt && now <= car.endAt + 800) {
+        const dt = Math.max(0.05, Math.min(0.4, (now - cp.t) / 1000)), lim = CAR_SPEED * dt * 1.8 + 0.08;
+        let dx = cl(b.x) - cp.x, dy = cl(b.y) - cp.y; const d = Math.hypot(dx, dy);
+        if (d > lim) { dx = dx / d * lim; dy = dy / d * lim; }
+        cp.x += dx; cp.y += dy; cp.t = now;
+        cp.tx = b.tx == null ? null : cl(b.tx); cp.ty = b.ty == null ? null : cl(b.ty);
+        let best = -1, bd = CAR_CLAIM;
+        for (let i = 0; i < car.N; i++) { if (car.by[i]) continue; const c = carChamp(car, i, now), dd = Math.hypot(c.x - cp.x, c.y - cp.y); if (dd < bd) { bd = dd; best = i; } }
+        if (best >= 0) { car.by[best] = me.n; cp.got = best; cp.tx = cp.ty = null; }
+      } else if (cp.got < 0) { cp.t = now; }
+    }
+    return { status: 200, body: { ok: true, car: carView(room, now), me: me.n } };
   }
   if (b.op === 'pool') {   // 상점에서 사면 풀에서 빠지고, 팔면 돌아온다. 마지막 한 장을 동시에 사면 먼저 온 사람이 가진다
     const out = { no: [] };
