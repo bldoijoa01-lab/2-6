@@ -151,3 +151,6 @@ html,body{background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#e3f2ff 38%,#
 .os-uinfo-card,.os-rk-i{background:rgba(255,255,255,.7)}
 .os-app{padding:6px; gap:6px}
 .os-pill[hidden],#rankPanel[hidden]{display:none}
+
+.px-ic{width:1.2em; height:1.2em; image-rendering:pixelated; image-rendering:crisp-edges; display:inline-block; vertical-align:-.22em; margin:0 .08em}
+.os-augc big{display:block; line-height:1} .os-augc big .px-ic{width:34px; height:34px}
