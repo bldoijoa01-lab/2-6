@@ -627,17 +627,17 @@
 
   function drawArena() {
     ctx.clearRect(0, 0, cv.width, cv.height);
-    var g = ctx.createLinearGradient(0, 0, 0, cv.height);
-    g.addColorStop(0, '#0f1733'); g.addColorStop(1, '#141d3f');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
-
+    ctx.fillStyle = '#0b1026'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingEnabled = false;
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var cr = cellRect(r, c);
-      var isPlayer = r >= 3;
-      ctx.fillStyle = isPlayer ? ((r + c) % 2 === 0 ? 'rgba(56,189,248,.08)' : 'rgba(56,189,248,.04)') : ((r + c) % 2 === 0 ? 'rgba(248,113,113,.06)' : 'rgba(248,113,113,.03)');
-      if (hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) ctx.fillStyle = 'rgba(251,191,36,.22)';
-      ctx.fillRect(cr.x + 2, cr.y + 2, cr.w - 4, cr.h - 4);
-      ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.strokeRect(cr.x + 2, cr.y + 2, cr.w - 4, cr.h - 4);
+      var cr = cellRect(r, c), isPlayer = r >= 3, alt = (r + c) % 2 === 0;
+      var top = isPlayer ? (alt ? '#1f3a66' : '#1a3159') : (alt ? '#4a2336' : '#401d2f'), side = isPlayer ? '#122443' : '#2a1322';
+      if (hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) top = '#8a6a1c';
+      var x = Math.round(cr.x + 1), y = Math.round(cr.y + 1), w = Math.round(cr.w - 2), h = Math.round(cr.h - 2), d = 6;   // 두께 d (측면)
+      ctx.fillStyle = side; ctx.fillRect(x, y + h - d, w, d);
+      ctx.fillStyle = top; ctx.fillRect(x, y, w, h - d);
+      ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h - d);   // 윗면 하이라이트
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + w - 2, y, 2, h - d);
     }
     // 중앙선
     ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 2;
@@ -679,27 +679,34 @@
 
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
     var s = SUB_MAP[u.name] || { group: '교양' };
-    var cost = subjectCost(s), col = COST_COLS[cost] || '#64748b';
+    var cost = subjectCost(s), col = u.team === 1 ? '#f87171' : (COST_COLS[cost] || '#64748b');
+    var sc = Math.max(2, Math.floor(rad * 2.3 / 16)), sw = 16 * sc, now = performance.now() / 180;
     ctx.save();
-    if (isSel) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(px, py, rad + 5, 0, 6.283); ctx.stroke(); }
-    ctx.fillStyle = u.flash > 0 ? '#fff' : (u.team === 1 ? '#3b1c2a' : '#172347');
-    ctx.beginPath(); ctx.arc(px, py, rad, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = u.team === 1 ? '#f87171' : col; ctx.lineWidth = 3; ctx.stroke();
-
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '800 11px system-ui,sans-serif';
-    var nm = u.name.length > 5 ? u.name.slice(0, 5) + '…' : u.name;
-    ctx.fillText(nm, px, py - 2);
-    ctx.fillStyle = '#fbbf24'; ctx.font = '800 10px system-ui,sans-serif';
-    ctx.fillText('★'.repeat(u.star), px, py + 12);
+    ctx.imageSmoothingEnabled = false;
+    // 발밑 코스트 색 받침 (도트 타일 느낌)
+    var bx0 = Math.round(px - sw * 0.42), by0 = Math.round(py + sw * 0.3);
+    ctx.fillStyle = col; ctx.globalAlpha = 0.28; ctx.fillRect(bx0, by0, Math.round(sw * 0.84), Math.round(sw * 0.2)); ctx.globalAlpha = 1;
+    ctx.fillStyle = col; ctx.fillRect(bx0, by0 + Math.round(sw * 0.2) - 2, Math.round(sw * 0.84), 2);
+    if (isSel) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.strokeRect(Math.round(px - sw / 2) - 3, Math.round(py - sw / 2) - 3, sw + 6, sw + 12); }
+    Sprites.draw(ctx, u.name, s.group, px, py, sc, { team: u.team === 1 ? 1 : 0, flash: u.flash > 0, bob: now + (u.id || 0) });
+    // 별 (머리 위 도트 별)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fbbf24'; ctx.font = '900 ' + (10 + (u.star || 1) * 0) + 'px system-ui,sans-serif';
+    ctx.fillText('★'.repeat(u.star || 1), px, py - sw / 2 - 2);
+    // 이름표
+    var nm = u.name.length > 6 ? u.name.slice(0, 6) + '…' : u.name;
+    ctx.font = '800 10px system-ui,sans-serif';
+    var tw = ctx.measureText(nm).width + 8;
+    ctx.fillStyle = 'rgba(8,12,28,.8)'; ctx.fillRect(Math.round(px - tw / 2), Math.round(py + sw / 2 + 1), Math.round(tw), 13);
+    ctx.fillStyle = '#fff'; ctx.fillText(nm, px, py + sw / 2 + 8);
 
     if (inCombat) {
-      var bw = rad * 2.1, bx = px - bw / 2, by = py - rad - 11;
-      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx, by, bw, 6);
+      var bw = sw * 0.9, bx = px - bw / 2, by = py - sw / 2 - 16;
+      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 8);
       ctx.fillStyle = u.team === 1 ? '#f87171' : '#34d399';
-      ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 6);
-      if (u.shield > 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), 3); }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by + 6, bw * Math.min(1, u.mana / 100), 2);
+      ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 4);
+      if (u.shield > 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), 2); }
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by + 4, bw * Math.min(1, u.mana / 100), 2);
     }
     ctx.restore();
   }
@@ -811,7 +818,7 @@
       slot.className = 'os-slot' + (u ? ' filled c' + cost : '') + (isSel ? ' sel' : '');
       if (u) {
         var s = SUB_MAP[u.name] || { group: '' };
-        slot.innerHTML = '<div class="os-stars">' + '★'.repeat(u.star) + '</div><div class="os-uname">' + u.name + '</div><div class="os-ugrp">' + s.group + '</div>' + (u.items && u.items.length ? '<div class="os-uitem">' + u.items.map(function (k) { return ITEMS[k].ico; }).join('') + '</div>' : '');
+        slot.innerHTML = '<img class="os-spr" alt="" src="' + Sprites.url(u.name, s.group) + '"><div class="os-stars">' + '★'.repeat(u.star) + '</div><div class="os-uname">' + u.name + '</div><div class="os-ugrp">' + s.group + '</div>' + (u.items && u.items.length ? '<div class="os-uitem">' + u.items.map(function (k) { return ITEMS[k].ico; }).join('') + '</div>' : '');
       }
       slot.addEventListener('click', function () {
         if (fight) return;
@@ -834,6 +841,7 @@
       var card = document.createElement('button'); card.type = 'button';
       card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (pair ? ' pair' : '');
       card.innerHTML = '<div class="os-card-top"><span>' + (s ? s.type : '') + '</span><span class="os-card-cost">💰 ' + c + '</span></div>' +
+        '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
         '<div class="os-card-tags"><span>' + (GROUP_META[s.group] ? GROUP_META[s.group].ico : '') + ' ' + s.group + '</span>' + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
       card.addEventListener('click', function () { buySlot(i); });
