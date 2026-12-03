@@ -302,16 +302,23 @@
     var c = s ? subjectCost(s) : 1;
     var mult = (star || 1) >= 3 ? 3.24 : (star || 1) === 2 ? 1.8 : 1;
     if (s && s.mob) return { cost: 1, hp: Math.round(300 * mult * s.mob.hpm), atk: Math.round(30 * mult * s.mob.atkm), aspd: s.mob.aspd, range: s.mob.ranged ? 3 : 1, def: s.mob.def };
+    var rg = !!(s && isRangedGroup(s.group));   // 원딜 버프: 뒤에서 쏘는 대신 공격·체력·공속을 올려 줌
     return {
       cost: c,
-      hp: Math.round((300 + 150 * (c - 1)) * mult),
-      atk: Math.round((30 + 15 * (c - 1)) * mult),
-      aspd: +(0.7 + 0.05 * c).toFixed(2),
-      range: s && isRangedGroup(s.group) ? 3 : 1,
+      hp: Math.round((300 + 150 * (c - 1)) * mult * (rg ? 1.12 : 1)),
+      atk: Math.round((30 + 15 * (c - 1)) * mult * (rg ? 1.25 : 1)),
+      aspd: +((0.7 + 0.05 * c) * (rg ? 1.1 : 1)).toFixed(2),
+      range: rg ? 3 : 1,
       def: 10 + c * 4
     };
   }
   var ROLE_BY = { '영어': ['🏹', '원거리 딜러', '속사·3연사'], '수학': ['🎯', '원거리 딜러', '저격·처형'], '과학': ['🔮', '원거리 딜러', '범위 폭발·화상'], '국어': ['🗡️', '근접 딜러', '범위 피해'], '기술가정정보': ['⛓️', '근접 딜러', '연쇄 타격'], '체육': ['🛡️', '근접 탱커(돌격)', '후열 돌진·기절'], '사회': ['🛡️', '근접 탱커(서포터)', '아군 보호막'], '예술': ['🎶', '근접 서포터', '회복·공격 버프'], '제2외국어': ['🤐', '근접 방해', '침묵·기절'], '교양': ['🩹', '근접 서포터', '아군 회복'] };
+  function attrsOf(name) {   // 챔피언이 가진 속성 전부 (교과·세부과목·계열·AI·쌤 태그)
+    var ss = SUB_MAP[name] || { group: '교양' }, tgs = [], mainG = ss.sub || (ss.teacher ? ss.grp : '') || ss.group;
+    if (ss.teacher) { if (ss.grp) tgs.push(ss.grp); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
+    else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); }
+    return tgs;
+  }
   function roleOf(name) { var s = SUB_MAP[name]; if (!s) return null; var r = ROLE_BY[s.group] || ['🗡️', '근접 딜러', '']; return { ico: r[0], txt: r[1], sk: r[2], sh: /원거리/.test(r[1]) ? '원딜' : /탱커/.test(r[1]) ? '탱커' : /서포터/.test(r[1]) ? '서폿' : /방해/.test(r[1]) ? '방해' : '근딜', ranged: unitStats(name, 1).range >= 3 }; }
   function sellValue(u) {
     var s = SUB_MAP[u.name];
@@ -765,6 +772,7 @@
 
   // opp: { board: [...] | null(AI), n: 상대 번호(0=AI) } · 반환: 전투 시작
   function startCombat(opp) {
+    collectAllOrbs();
     if (fight || G.finished) return;
     if (!G.board.length && !G.pvp) {
       autoDeploy();
@@ -1100,6 +1108,7 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 >= h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     if (!fight.specNames && !G.spec) G.lastStats = fight.units.map(function (u) { return { name: u.name, star: u.star, mine: !!u.mine, d: u.dmgDone || 0, t: u.dmgTaken || 0, h: u.healDone || 0, alive: !!u.alive }; });
+    if (won && !fight.oppN && !fight.specNames && !G.spec) G._deadPos = fight.units.filter(function (u) { return u.team !== fight.myTeam; }).slice(0, 4).map(function (u) { var q = fxy(u.x, u.y); return { gx: Math.max(0.5, Math.min(6.5, q.x)), gy: Math.max(0.6, Math.min(3.4, q.y)) }; });
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = RES_T; fight.bannerWon = won; fight.result = { won: won, surv: surv };
     if (won && fight.lowPoint && !fight.specNames) fight.sub = '🔥 역전승! 마지막 1명의 기적!';
     (function () { var sm = G.sem < 2, dmg = (sm ? 4 : 7) + surv * (sm ? 2 : 3), op = G.pvp && fight.oppN && G.rs && G.rs.players ? G.rs.players.filter(function (p) { return p.n === fight.oppN; })[0] : null;
@@ -1128,10 +1137,52 @@
     if (fight.done) { fight.bannerT -= dtReal; if (fight.bannerT <= 0) { if (G.spec || fight.specNames) { specFightEnd(); return; } var r = fight.result; endCombat(r.won, r.surv); } }
   }
 
+  function rollItemKey() {
+    var r = rng();
+    return r < 0.04 && G.sem >= 2 ? 'watch' : r < 0.1 && G.sem >= 1 ? 'sharpener' : r < 0.13 && G.sem >= 2 ? ARTIFACTS[randInt(ARTIFACTS.length)] : BASE_ITEMS[randInt(BASE_ITEMS.length)];
+  }
   function dropItem() {
     if (G.items.length >= 10) { G.gold += 2; return; }
-    var r = rng();
-    G.items.push(r < 0.04 && G.sem >= 2 ? 'watch' : r < 0.1 && G.sem >= 1 ? 'sharpener' : r < 0.13 && G.sem >= 2 ? ARTIFACTS[randInt(ARTIFACTS.length)] : BASE_ITEMS[randInt(BASE_ITEMS.length)]);
+    G.items.push(rollItemKey());
+  }
+  // ---- 몬스터가 떨어뜨리는 구슬: 눌러서 줍는다 (롤체 방식) ----
+  function spawnOrbs(pos) {
+    var n = Math.max(1, Math.min(4, pos.length)), orbs = [];
+    for (var i = 0; i < n; i++) {
+      var p = pos[i] || pos[0] || { gx: 3.5, gy: 2 }, r = rng(), o = { gx: p.gx, gy: p.gy };
+      if (i === 0) { o.k = 'item'; o.v = rollItemKey(); }
+      else if (r < 0.55) { o.k = 'gold'; o.v = 1 + randInt(3); }
+      else if (r < 0.8) { o.k = 'item'; o.v = rollItemKey(); }
+      else { o.k = 'xp'; o.v = 2; }
+      orbs.push(o);
+    }
+    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); }   // 스테이지 보스: 유물 구슬
+    G.orbs = orbs;
+    gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
+  }
+  function collectOrb(i) {
+    var o = (G.orbs || [])[i]; if (!o) return; G.orbs.splice(i, 1);
+    var msg;
+    if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
+    else if (o.k === 'xp') { addXp(o.v); msg = '📈 경험치 +' + o.v; }
+    else if (G.items.length >= 10) { G.gold += 2; msg = '🎒 가방이 가득 차서 💰 +2'; }
+    else { G.items.push(o.v); msg = (ITEMS[o.v] ? ITEMS[o.v].ico + ' ' + ITEMS[o.v].name : '아이템') + ' 획득!'; }
+    gToast('<b>' + msg + '</b>', 'syn', 2200);
+    if (window.Sfx26) Sfx26.play(o.k === 'item' ? 'equip' : 'buy');
+    saveState(); renderAll();
+  }
+  function collectAllOrbs() { while (G && G.orbs && G.orbs.length) collectOrb(0); }
+  function drawOrbs() {
+    if (fight || !G || !G.orbs || !G.orbs.length) return;
+    var t = performance.now() / 1000;
+    G.orbs.forEach(function (o, i) {
+      var q = proj(o.gx, o.gy), r = Math.max(9, q.w * 0.28) * (o.big ? 1.4 : 1), bob = Math.sin(t * 3 + i * 1.7) * 3, cy = q.y - r * 0.7 - bob;
+      var col = o.k === 'gold' ? '#fbbf24' : o.k === 'xp' ? '#34d399' : '#60a5fa';
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 2, r * 0.8, r * 0.25, 0, 0, 6.283); ctx.fill();
+      ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.sin(t * 5 + i) * 6;
+      var g = ctx.createRadialGradient(q.x - r * 0.3, cy - r * 0.3, r * 0.1, q.x, cy, r); g.addColorStop(0, '#fff'); g.addColorStop(0.45, col); g.addColorStop(1, 'rgba(0,0,0,.4)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, cy, r, 0, 6.283); ctx.fill(); ctx.restore();
+    });
   }
 
   function endCombat(won, survivors) {
@@ -1159,8 +1210,9 @@
     if (won) {
       G.wins++;
       G.streak = G.streak >= 0 ? G.streak + 1 : 1;
-      if (isPveRd(G.sem, G.round) || Math.random() < 0.3) dropItem();
-      if (G.sem >= 1 && G.round === 5 && G.items.length < 10) G.items.push(ARTIFACTS[randInt(ARTIFACTS.length)]);   // 스테이지 몬스터(보스) 처치 보상: 유물   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
+      if (isPveRd(G.sem, G.round)) { spawnOrbs(G._deadPos || []); } else if (Math.random() < 0.3) dropItem();
+      G._deadPos = null;
+      if (false) G.items.push(ARTIFACTS[randInt(ARTIFACTS.length)]);   // 스테이지 몬스터(보스) 처치 보상: 유물   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
     } else {
       G.losses++;
       G.streak = G.streak <= 0 ? G.streak - 1 : -1;
@@ -1544,9 +1596,9 @@
     var dpr = window.devicePixelRatio || 1, mobile = innerWidth <= 760;
     var sidePad = mobile ? 0 : (innerWidth <= 1100 ? 276 : 404);
     var availW = Math.max(320, innerWidth - sidePad);
-    var portraitPhone = innerWidth <= 1100 && innerHeight > innerWidth * 1.05 && innerHeight >= 700, availCss = Math.min(innerHeight - (mobile || portraitPhone ? 190 : 112), (portraitPhone ? innerWidth * 1.12 : availW) * LH / LW);
+    var portraitPhone = innerWidth <= 1100 && innerHeight > innerWidth * 1.05 && innerHeight >= 560, availCss = Math.min(innerHeight - (mobile || portraitPhone ? 190 : 112), (portraitPhone ? innerWidth * 1.12 : availW) * LH / LW);
     var sh = document.querySelector('.os-shop-wrap'); if (sh && sh.offsetHeight) document.documentElement.style.setProperty('--shopH', sh.offsetHeight + 'px');
-    document.documentElement.style.setProperty('--arenaB', ((portraitPhone ? 40 : 0) + availCss) + 'px');
+    var topOff = innerWidth <= 560 ? 66 : 40; document.documentElement.style.setProperty('--arenaB', ((portraitPhone ? topOff : 0) + availCss) + 'px');
     if (window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches) availCss = Math.min(innerHeight - 24, (innerWidth - (document.body.classList.contains('spec') ? 184 : 296)) * LH / LW);   // 폰 가로: 판을 화면 높이 가득
     var k = Math.max(0.3, availCss * dpr / LH), w = Math.round(LW * k), h = Math.round(LH * k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
@@ -1565,7 +1617,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(AK, 0, 0, AK, 0, 0);
     ctx.imageSmoothingEnabled = false; applyMapBg();
     ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 26, 18, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
-    drawBoardLayer(); drawBenchUnits();
+    drawBoardLayer(); drawBenchUnits(); drawOrbs();
     if (fight) awayPlaque();
     if (fight) {
       var f = fight, shx = 0, shy = 0;
@@ -1806,6 +1858,7 @@
   }
   cv.addEventListener('pointerdown', function (e) {
     if (G.finished || G.peek) return;
+    if (!fight && G.orbs && G.orbs.length) { var orc = cv.getBoundingClientRect(), ox = (e.clientX - orc.left) * (LW / orc.width), oy = (e.clientY - orc.top) * (LH / orc.height); for (var oi = 0; oi < G.orbs.length; oi++) { var oq = proj(G.orbs[oi].gx, G.orbs[oi].gy), orr = Math.max(14, oq.w * 0.5), odx = ox - oq.x, ody = oy - (oq.y - orr * 0.5); if (odx * odx + ody * ody < orr * orr * 1.7) { collectOrb(oi); return; } } }
     if (fight && !fight.specNames) { var fu = fightUnitAt(e); if (fu) { fight.sel = fu; selUnit = null; if (window.Sfx26) Sfx26.play('equip'); renderFightInfo(); return; } }
     var t = targetAt(e); if (!t) return;
     var u = unitAt(t);
@@ -1967,7 +2020,7 @@
         var it = ITEMS[ik];
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
-        b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { dragBind('item', idx, e); });
+        b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
         b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
@@ -2005,7 +2058,7 @@
       card.innerHTML = (roleOf(sl0.name) ? '<span class="os-card-role">' + roleOf(sl0.name).ico + '<em>' + roleOf(sl0.name).sh + '</em></span>' : '') + '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
-        '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.grp || s.group] ? GROUP_META[s.sub || s.grp || s.group].ico : '') + ' ' + (s.sub || s.grp || s.group) + '</span>' + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
+        '<div class="os-card-tags">' + attrsOf(sl0.name).map(function (t) { var g = GROUP_META[t]; return '<span>' + (g ? g.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('') + '</div>';
       if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
       (function (nm) {
         var lp = null;
@@ -2422,7 +2475,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
+    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
@@ -2628,6 +2681,7 @@
       if (!m) Sfx26.play('buy');
     });
   }
+  if ('ontouchstart' in window) { var ih = document.querySelector('.os-left .os-panel-h:nth-of-type(2) small'); if (ih) ih.textContent = '아이콘을 끌어요'; }
   [['.os-pill.hp', '❤️ 내신 체력', '0이 되면 탈락해요. 지면 상대 생존 유닛 수만큼 더 깎여요.'], ['.os-pill.pop', '👥 필드 인원', '필드에 낼 수 있는 과목 수예요. 레벨이 오르면 늘어나요.'], ['.sh-gold', '💰 학점(골드)', '10골드마다 이자 +1 (최대 5). 연승·연패 보너스도 받아요.'], ['#oddsBar', '🎲 상점 확률', '내 레벨에서 1~5코스트 과목이 나올 확률이에요. 레벨이 오르면 비싼 과목이 잘 나와요.'], ['.sh-lv', '📈 레벨 / 경험치', '경험치를 사거나 매 라운드 +3 얻으면 레벨업해요. 레벨이 높을수록 필드 인원이 늘어요.'], ['#pillTimer', '⏱️ 남은 시간', '준비 시간이 끝나면 자동으로 전투가 시작돼요.']].forEach(function (h) {
     var el = document.querySelector(h[0]); if (el) { el.addEventListener('click', function () { gToast('<b>' + h[1] + '</b><br><small>' + h[2] + '</small>', '', 4500); }); el.style.cursor = 'help'; }
   });

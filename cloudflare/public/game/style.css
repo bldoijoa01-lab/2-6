@@ -393,7 +393,7 @@ body.spec #rankStrip{display:none}
   .os-left,.os-right{bottom:calc(var(--shopH,150px) + 16px)}
 }
 /* 폰 세로: 판 아래 빈 바다에 시너지·아이템 / 선택 유닛 정보를 항상 보여준다 */
-@media (max-width:1100px) and (orientation:portrait) and (min-height:700px){
+@media (max-width:1100px) and (orientation:portrait) and (min-height:560px){
   #arena,#fxCanvas{top:40px !important}
   #btnSide{display:none}
   .os-left,.os-right{display:flex !important; top:calc(var(--arenaB,330px) + 6px); bottom:calc(var(--shopH,150px) + 58px); width:auto; z-index:5; padding:5px; background:rgba(23,21,43,.88)}
@@ -470,3 +470,34 @@ body.spec #rankStrip{display:none}
 .os-st-r .n{display:block; margin-bottom:1px}
 .os-st-r .b{display:block; margin:1px 0; height:13px}
 #unitInfo{overflow-y:auto; max-height:100%; min-height:0}
+
+/* v-mobile: 챔피언 속성 전부 표시 · 카드가 화면 밖으로 안 나가게 */
+@media (max-width:760px){
+  .os-card-tags{display:flex !important; flex-wrap:wrap; justify-content:center; gap:0 3px; font-size:8.5px; line-height:1.25; min-height:20px; max-height:24px; overflow:hidden}
+  .os-card-tags span:first-child{display:inline !important}
+  .os-shop{grid-template-columns:repeat(5,minmax(0,1fr)) !important; gap:4px}
+  .os-card{min-width:0 !important; height:112px !important; min-height:112px !important}
+}
+@media (max-width:430px){
+  .os-shop-ctl{width:50px !important} .os-shop-ctl .os-sbtn{font-size:11px; padding:2px}
+  .os-card-name{font-size:9.5px}
+}
+
+/* 아이템 목록: 터치로 스크롤되게 (끌기는 아이콘에서만) */
+.os-it{touch-action:pan-y !important}
+.os-it>span:first-child{touch-action:none; min-width:32px; align-self:stretch; display:flex; align-items:center; justify-content:center}
+#itemTray{max-height:none !important; overflow-y:visible !important}
+.os-left{overflow-y:auto !important; -webkit-overflow-scrolling:touch; overscroll-behavior:contain}
+
+/* 폰 세로(좁은 화면): 상단 바를 두 줄로 — 위: 나가기 · 도구, 아래: 라운드·체력·인원 (잘림 방지) */
+@media (max-width:560px) and (orientation:portrait){
+  .os-top{height:64px}
+  .os-brand{top:3px; left:6px} .os-brand .os-seed{display:none}
+  .os-back{font-size:12px; padding:3px 6px}
+  .hud-tools{top:3px; right:6px; gap:3px}
+  .hud-tools .os-tbtn{min-width:30px; height:30px; padding:0 4px; font-size:13px}
+  .hud-round{top:36px !important; max-width:96vw; padding:2px 8px; gap:5px; white-space:nowrap}
+  .hud-stage{font-size:11px} .hud-round .os-pill{font-size:11px; padding:0 2px}
+  #arena,#fxCanvas{top:66px !important}
+  #rankStrip{top:70px !important}
+}
