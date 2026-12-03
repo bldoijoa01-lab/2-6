@@ -479,6 +479,7 @@ a.linkbtn{text-decoration:none; align-self:flex-start}
 .tab-t{display:none}
 body.teacher .tab-t{display:inline-block}
 body.teacher #tab-home,body.teacher #tab-me,body.teacher #tab-naesin{display:none !important}
+body.other #tab-exam,body.other #tab-naesin,body.other #who .who-arr{display:none !important}
 .srow{display:grid; grid-template-columns:40px 1fr 48px 62px 48px; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); font-size:14.5px}
 .srow:last-child{border-bottom:0}
 .srow-n{color:var(--mute); font-weight:700} .srow-name{font-weight:700}

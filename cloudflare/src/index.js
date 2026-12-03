@@ -11,7 +11,14 @@ import { sendPush } from './webpush.js';
 import { tftRoomOp } from './tftroom.js';
 const enc = new TextEncoder();
 const TTL = 60 * 60 * 24 * 30, BOARD_TTL = 60 * 60 * 24 * 365;   // 전자칠판 계정은 1년 유지(교실 PC가 매번 로그아웃되지 않게)
-const isStu = (x) => x.role !== 'teacher' && x.role !== 'board' && x.role !== 'manager';   // 학생 명단에서 교사·전자칠판·운영 전용 관리자 계정 제외
+const isStu = (x) => x.role !== 'teacher' && x.role !== 'board' && x.role !== 'manager' && x.role !== 'other';   // 학생 명단에서 교사·전자칠판·운영 전용·타반 계정 제외
+async function findUser(env, n) {
+  const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]');
+  const hit = roster.find((x) => x.n === n);
+  if (hit || n < 1000) return hit || null;
+  const ext = JSON.parse(await env.CLASS_KV.get('ext_users') || '[]');
+  return ext.find((x) => x.n === n) || null;
+}
 const CUTS_URL = 'https://bldoijoa01-lab.github.io/gradecut/cuts.json'; // 등급컷 아카이브 저장소가 원본 (여기서 직접 가져옴)
 
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -200,6 +207,17 @@ async function saveDaily(env, b, who) {
 async function personalized(env, me) {
   const d = JSON.parse(await env.CLASS_KV.get('data') || '{}');
   const iso0 = env.TODAY_OVERRIDE || kstISO();
+  if (me.role === 'other') {   // 다른 반 친구 계정: 미니게임 · 급식 · 공통 학사일정만 제공 (2-6 반 전용 정보 차단)
+    return {
+      className: '오송고 ' + (me.cls || '다른 반'),
+      updated: d.updated,
+      me: { n: me.n, name: me.name, cls: me.cls || '', role: 'other', admin: false },
+      events: (d.events || []).filter((e) => !Array.isArray(e.audience) && !e.dorm && !e.tracks),
+      today: { date: iso0, meals: parseMeals(d.meals, iso0, false) },
+      about: d.about,
+      updates: d.updates
+    };
+  }
   d.me = { n: me.n, name: me.name, role: me.role === 'teacher' ? 'teacher' : me.role === 'board' ? 'board' : 'student', admin: !!me.admin };
   d.jongrye = JSON.parse(await env.CLASS_KV.get('jongrye:' + iso0) || 'null');
   if (me.role === 'board') {   // 전자칠판 계정: 개인 정보 없이 '교실에 띄워도 되는' 반 공통 정보만 (알림장·급식(조식 포함)·일정·시간표·청소표)
@@ -1046,13 +1064,34 @@ export default {
   async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/signup' && request.method === 'POST') {   // 다른 반 친구 자유 회원가입 (반·이름·비밀번호)
+      const ip = request.headers.get('cf-connecting-ip') || 'x';
+      if (await limited(env, 'rl:signup:' + ip, 6)) return json({ error: 'too_many' }, 429);
+      let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
+      const cls = String(b.cls || '').trim().replace(/\s+/g, '').slice(0, 12);
+      const name = String(b.name || '').trim().replace(/\s+/g, '').slice(0, 20);
+      const pw = String(b.password || '');
+      if (!cls || name.length < 2) return json({ error: 'invalid' }, 400);
+      if (pw.length < 4 || pw.length > 64) return json({ error: 'weak' }, 400);
+      const ext = JSON.parse(await env.CLASS_KV.get('ext_users') || '[]');
+      if (ext.some((x) => x.cls === cls && x.name === name)) return json({ error: 'exists' }, 409);
+      const n = ext.reduce((m, x) => Math.max(m, x.n || 1000), 1000) + 1;
+      await savePw(env, n, pw);
+      ext.push({ n, cls, name, role: 'other', at: Date.now() });
+      await env.CLASS_KV.put('ext_users', JSON.stringify(ext));
+      return json({ ok: true, n, token: await makeToken(env, n, 'full', TTL) });
+    }
     if (url.pathname === '/api/login' && request.method === 'POST') {
       const ip = request.headers.get('cf-connecting-ip') || 'x';
       if (await limited(env, 'rl:ip:' + ip, 8)) return json({ error: 'too_many' }, 429);
       let b; try { b = await request.json(); } catch { return json({ error: 'bad' }, 400); }
-      const name = String(b.name || '').trim().replace(/\s+/g, ''), num = parseInt(b.number, 10), secret = String(b.secret || '');
+      const name = String(b.name || '').trim().replace(/\s+/g, ''), num = parseInt(b.number, 10), cls = String(b.cls || '').trim().replace(/\s+/g, '').slice(0, 12), secret = String(b.secret || '');
       const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]');
-      const hit = roster.find((s) => s.n === num && s.name.replace(/\s+/g, '') === name);
+      let hit = Number.isFinite(num) ? roster.find((s) => s.n === num && s.name.replace(/\s+/g, '') === name) : null;
+      if (!hit) {
+        const ext = JSON.parse(await env.CLASS_KV.get('ext_users') || '[]');
+        hit = ext.find((s) => s.name === name && ((cls && s.cls === cls) || (Number.isFinite(num) && s.n === num)));
+      }
       if (!hit || !secret) return json({ error: 'invalid' }, 401);
       if (await limited(env, 'rl:n:' + hit.n, 10)) return json({ error: 'too_many' }, 429);
       const rec = JSON.parse(await env.CLASS_KV.get('pw:' + hit.n) || 'null');
@@ -1078,8 +1117,7 @@ export default {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
-      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]');
-      const me = roster.find((s) => s.n === tok.w);
+      const me = await findUser(env, tok.w);
       if (!me) return json({ error: 'unauthorized' }, 401);
       const d = await personalized(env, me);
       return json(d);
@@ -1089,6 +1127,7 @@ export default {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
+      if (tok.w >= 1000) return json({ error: 'forbidden' }, 403);
       const key = 'sc:' + tok.w;
       if (request.method === 'GET') { const v = await env.CLASS_KV.get(key); return json({ blob: v ? JSON.parse(v) : null }); }
       if (request.method === 'PUT') {
@@ -1456,16 +1495,18 @@ export default {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
-      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      const me0 = await findUser(env, tok.w);
       if (!me0) return json({ error: 'unauthorized' }, 401);
+      const dispName = me0.role === 'other' && me0.cls ? me0.cls + ' ' + me0.name : me0.name;
       const body = await request.json().catch(() => ({})), stub = env.BOARD.get(env.BOARD.idFromName('main'));
-      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tft', me: { n: me0.n, name: me0.name }, body }) });
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tft', me: { n: me0.n, name: dispName }, body }) });
       return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json' } });
     }
     if (url.pathname === '/api/pins' && request.method === 'POST') {   // 일정을 내 알림장에 담기/빼기
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
+      if (tok.w >= 1000) return json({ error: 'forbidden' }, 403);
       const b = await request.json().catch(() => ({})), data = JSON.parse(await env.CLASS_KV.get('data') || '{}');
       const ok = typeof b.key === 'string' && (data.events || []).some((e) => e.date && e.date + '|' + e.title === b.key);
       if (!ok) return json({ error: 'bad' }, 400);
@@ -1480,14 +1521,15 @@ export default {
       const qtok = url.searchParams.get('token') || '';
       const tok = await verifyToken(env, qtok, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
-      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      const me0 = await findUser(env, tok.w);
       if (!me0) return json({ error: 'unauthorized' }, 401);
+      const dispName = me0.role === 'other' && me0.cls ? me0.cls + ' ' + me0.name : (me0.name || '학생');
       const stub = env.BOARD.get(env.BOARD.idFromName('main'));
       const du = new URL('https://board/');
       du.searchParams.set('op', 'tt_ws');
       du.searchParams.set('n', String(me0.n));
-      du.searchParams.set('name', me0.name || '학생');
-      du.searchParams.set('role', me0.role || 'student');
+      du.searchParams.set('name', dispName);
+      du.searchParams.set('role', me0.role === 'other' ? 'student' : (me0.role || 'student'));
       return stub.fetch(du.toString(), { headers: request.headers });
     }
     if (url.pathname === '/api/tt/rooms' && request.method === 'GET' && env.BOARD) {

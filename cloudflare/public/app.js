@@ -537,7 +537,29 @@
     }
     // 인사
     p.appendChild(h('div', { class: 'greet' }, [h('div', { class: 'greet-hi', text: me.name + '님, 안녕 👋' }),
-      h('div', { class: 'greet-s', text: PREVIEW && PREVIEW.guest ? '둘러보기 모드 · 모든 내용은 샘플이에요' : me.n + '번 · ' + DATA.className })]));
+      h('div', { class: 'greet-s', text: PREVIEW && PREVIEW.guest ? '둘러보기 모드 · 모든 내용은 샘플이에요' : me.role === 'other' ? ((me.cls ? me.cls + ' · ' : '') + '미니게임 & 급식·일정') : me.n + '번 · ' + DATA.className })]));
+    if (me.role === 'other') {
+      if (window.Game26) {
+        var gb0 = h('button', { class: 'btn', type: 'button', text: '🎮 미니게임 시작' });
+        gb0.addEventListener('click', function () { window.Game26.hub({ lite: true }); });
+        p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '♟️ 수강신청 체스(오송고 롤토체스) · 🏓 맞드라이브 탁구(1:1 실시간 대결)' }), gb0])]));
+      }
+      var ml = DATA.today && DATA.today.meals;
+      if (ml && (ml.lunch || ml.dinner)) {
+        var mrows = [];
+        if (ml.lunch) mrows.push(h('div', { class: 'me-row' }, [h('span', { text: '점심' }), h('b', { text: ml.lunch })]));
+        if (ml.dinner) mrows.push(h('div', { class: 'me-row' }, [h('span', { text: '저녁' }), h('b', { text: ml.dinner })]));
+        p.appendChild(h('div', { class: 'card' }, [head('TODAY MEAL', '🍚 오늘의 급식'), h('div', { class: 'card-b' }, mrows)]));
+      }
+      var oRows = upcoming.slice(0, 4).map(function (e) {
+        var when = e.end ? fmt(e.date) + '~' + fmt(e.end) : fmt(e.date);
+        return h('div', { class: 'ev' }, [h('div', { class: 'ev-main' }, [h('div', { class: 'ev-title', text: e.title }), h('div', { class: 'ev-sub' }, [h('b', { text: when })])]), ddayBadge(e)]);
+      });
+      var oMore = h('button', { class: 'linkbtn', type: 'button', text: '일정 전체 보기 →' });
+      oMore.addEventListener('click', function () { goTab('today'); });
+      p.appendChild(h('div', { class: 'card' }, [head('UP NEXT', '다가오는 학사일정'), h('div', { class: 'card-b' }, oRows.length ? oRows.concat([oMore]) : [h('div', { class: 'empty', text: '예정된 일정이 없어요.' })])]));
+      return;
+    }
     var ss0 = selfStudyCard(); if (ss0) p.appendChild(ss0);   // 자습 중 내가 직접 나가요/돌아왔어요 체크
     var qvc = quickVoteCard(); if (qvc) p.appendChild(qvc);   // 📊 실시간 1초 퀵 투표
     var mc0 = msgCard(); if (mc0) p.appendChild(mc0);   // 받은 쪽지
@@ -1412,10 +1434,11 @@
   }
   function renderMore() {
     var p = document.getElementById('panel-more'); if (!p || !DATA) return; clear(p);
-    if (!PREVIEW && DATA.me.role !== 'teacher') p.appendChild(pushCard());
-    p.appendChild(jongryeMoreCard());
+    var isOther = DATA.me && DATA.me.role === 'other';
+    if (!PREVIEW && DATA.me.role !== 'teacher' && !isOther) p.appendChild(pushCard());
+    if (!isOther) p.appendChild(jongryeMoreCard());
     if (!PREVIEW && window.Game26) { var lite = !(DATA.me.role === 'teacher' || DATA.me.admin), gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub({ lite: lite }); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: lite ? '🏓 맞드라이브 탁구(각자 패드에서 1:1 실시간 대결) · ♟️ 수강신청 체스(방을 만들어 친구들과 같은 판으로 롤토체스)' : '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
-    var clc = cleanCard(); if (clc) p.appendChild(clc);
+    var clc = isOther ? null : cleanCard(); if (clc) p.appendChild(clc);
     var about = DATA.about || {}, ups = (DATA.updates || []).slice().sort(function (x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
     p.appendChild(h('div', { class: 'card' }, [head('UPDATES', '업데이트 내역'), h('div', { class: 'card-b' },
       ups.length ? ups.map(function (u) {
@@ -1423,7 +1446,7 @@
         return h('div', { class: 'up' }, [h('div', { class: 'up-top' }, [h('span', { class: 'up-k ' + k[1], text: k[0] }), h('span', { class: 'up-d', text: (d.getUTCMonth() + 1) + '/' + d.getUTCDate() })]),
           h('div', { class: 'up-t', text: u.title }), u.detail ? h('div', { class: 'up-s', text: u.detail }) : null]);
       }) : [h('div', { class: 'empty', text: '아직 업데이트 기록이 없어요.' })])]));
-    if (DATA.me.role !== 'teacher') {
+    if (DATA.me.role !== 'teacher' && !isOther) {
       var again = h('button', { class: 'btn', type: 'button', text: '📖 사용 가이드 다시 보기' }); again.addEventListener('click', function () { showTutorial({ replay: true }); });
       p.appendChild(h('div', { class: 'card' }, [head('GUIDE', '사용 가이드'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '처음 들어왔을 때 본 안내를 다시 볼 수 있어요.' }), again])]));
     }
@@ -2212,10 +2235,28 @@
     if (hot.length) { body.push(h('div', { class: 'tag', text: '🔥 중요!!' })); hot.forEach(function (e) { body.push(evRow(e)); }); }
     if (rest.length) { body.push(h('div', { class: 'tag blue', text: '📌 좀중요' })); rest.forEach(function (e) { body.push(evRow(e)); }); }
     if (!upcoming.length) body.push(h('div', { class: 'empty', text: '예정된 일정이 없어요. 평화 ✌️' }));
-    body.push(h('div', { class: 'elect', text: '📣 ' + DATA.electiveNote }));
-    var listCard = h('div', { class: 'card view-card sched-list' }, [head('SCHEDULE', '수행·시험 일정'), h('div', { class: 'card-b' }, body)]);
+    var isOther = DATA.me && DATA.me.role === 'other';
+    if (!isOther && DATA.electiveNote) body.push(h('div', { class: 'elect', text: '📣 ' + DATA.electiveNote }));
+    var listCard = h('div', { class: 'card view-card sched-list' }, [head('SCHEDULE', isOther ? '학사 일정' : '수행·시험 일정'), h('div', { class: 'card-b' }, body)]);
     var calCard = buildCalendar();
     var seg = h('div', { class: 'seg' });
+    if (isOther) {
+      var viO = todayView === 'cal' ? 1 : 0;
+      listCard.hidden = viO !== 0; calCard.hidden = viO !== 1;
+      [['목록', listCard], ['캘린더', calCard]].forEach(function (v, i) {
+        var b = h('button', { class: 'seg-b', type: 'button', text: v[0], 'aria-pressed': i === viO ? 'true' : 'false' });
+        b.addEventListener('click', function () {
+          todayView = i === 1 ? 'cal' : 'list';
+          listCard.hidden = i !== 0; calCard.hidden = i !== 1;
+          Array.prototype.forEach.call(seg.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          syncPill(seg, b);
+        });
+        seg.appendChild(b);
+      });
+      registerPill(seg, function () { return seg.querySelector('.seg-b[aria-pressed="true"]'); });
+      p.appendChild(seg); p.appendChild(listCard); p.appendChild(calCard);
+      return;
+    }
     var weeklyCard = buildWeeklyCard();
     var jrCard = jrLogCard();
     var VIEWS = ['list', 'cal', 'week', 'jr'], vi = Math.max(0, VIEWS.indexOf(todayView));
@@ -3531,13 +3572,20 @@
     document.body.classList.remove('locked');
     document.body.classList.add('enter'); setTimeout(function () { document.body.classList.remove('enter'); BOOTED = true; }, 1700);
     var who = document.getElementById('who'); who.hidden = false;
-    var isT = DATA.me.role === 'teacher';
-    setWho(isT ? DATA.me.name + ' 선생님' : DATA.me.name + ' · ' + DATA.me.n + '번');
+    var isT = DATA.me.role === 'teacher', isOther = DATA.me.role === 'other';
+    setWho(isT ? DATA.me.name + ' 선생님' : isOther ? ((DATA.me.cls ? DATA.me.cls + ' ' : '') + DATA.me.name) : DATA.me.name + ' · ' + DATA.me.n + '번');
     document.body.classList.toggle('teacher', isT);
+    document.body.classList.toggle('other', isOther);
     document.body.classList.toggle('admin', !!DATA.me.admin);
     var d = new Date(TODAY);
     document.getElementById('todayLabel').textContent = (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + DOW[d.getUTCDay()] + ')';
-    document.getElementById('updated').textContent = DATA.className + ' 알림장 · 마지막 업데이트 ' + fmt(DATA.updated);
+    document.getElementById('updated').textContent = isOther ? ((DATA.me.cls ? '오송고 ' + DATA.me.cls : '다른 반') + ' · 미니게임 · 급식 · 학사일정') : DATA.className + ' 알림장 · 마지막 업데이트 ' + fmt(DATA.updated);
+    if (isOther) {
+      renderMore(); renderHome(); renderToday();
+      var tsO = (location.hash || '').replace('#', '');
+      selectTab(['home', 'today', 'more'].indexOf(tsO) >= 0 ? tsO : 'home');
+      return;
+    }
     if (isT) {   // 교사 계정: 학생 전용 화면(홈·기말고사·등급컷·내 정보)은 만들지 않음
       renderMore(); renderToday(); renderTeacher(); renderExamSeg(true);
       var ts = (location.hash || '').replace('#', '');
@@ -3585,30 +3633,58 @@
   function showLogin(msg, pre) {
     pre = pre || {};
     var nameIn = h('input', { type: 'text', class: 'login-in', placeholder: '이름', autocomplete: 'username' });
-    var numIn = h('input', { type: 'number', class: 'login-in', placeholder: '번호', inputmode: 'numeric' });
-    var pwIn = h('input', { type: 'password', class: 'login-in', placeholder: '비밀번호 (처음이면 반 코드)', autocomplete: 'current-password' });
+    var numIn = h('input', { type: 'text', class: 'login-in', placeholder: '번호 (다른 반은 반 입력, 예: 2-3)' });
+    var pwIn = h('input', { type: 'password', class: 'login-in', placeholder: '비밀번호 (2-6 처음이면 반 코드)', autocomplete: 'current-password' });
     nameIn.value = pre.name || ''; numIn.value = pre.number || '';
     var err = h('div', { class: 'empty', text: msg || '' });
     var btn = h('button', { class: 'btn', type: 'button', text: '입장' });
     function go() {
-      if (!nameIn.value || !numIn.value || !pwIn.value) return;
+      var rawN = numIn.value.trim();
+      if (!nameIn.value || !rawN || !pwIn.value) return;
       btn.disabled = true; err.textContent = '확인 중…';
-      api('/api/login', { name: nameIn.value, number: numIn.value, secret: pwIn.value }).then(function (j) {
+      var isNum = /^\d+$/.test(rawN);
+      var payload = isNum ? { name: nameIn.value, number: parseInt(rawN, 10), secret: pwIn.value } : { name: nameIn.value, cls: rawN, secret: pwIn.value };
+      api('/api/login', payload).then(function (j) {
         if (j.status === 429) { btn.disabled = false; err.textContent = '많이 틀렸어요. 10분 뒤에 다시 시도하세요.'; }
-        else if (j.status !== 200) { btn.disabled = false; err.textContent = '이름·번호·비밀번호가 맞지 않아요.'; }
-        else if (j.setup) { SETUP_CODE = pwIn.value; showSetup(j.token, parseInt(numIn.value, 10)); }
-        else { store('tok26', j.token); store('pwlen26', String(pwIn.value.length)); rememberKey(pwIn.value, parseInt(numIn.value, 10)).then(loadData); }
+        else if (j.status !== 200) { btn.disabled = false; err.textContent = '이름·번호(반)·비밀번호가 맞지 않아요.'; }
+        else if (j.setup) { SETUP_CODE = pwIn.value; showSetup(j.token, parseInt(rawN, 10)); }
+        else { store('tok26', j.token); store('pwlen26', String(pwIn.value.length)); rememberKey(pwIn.value, isNum ? parseInt(rawN, 10) : 0).then(loadData); }
       }).catch(function () { btn.disabled = false; err.textContent = '연결에 실패했어요. 다시 시도하세요.'; });
     }
     btn.addEventListener('click', go);
     pwIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    var signupBtn = h('button', { class: 'btn out', type: 'button', text: '✨ 다른 반 친구 회원가입' });
+    signupBtn.addEventListener('click', showSignup);
     var guestBtn = h('button', { class: 'btn out guest-btn', type: 'button', text: '👀 게스트로 둘러보기' });
     guestBtn.addEventListener('click', enterGuest);
-    var guestBtn = h('button', { class: 'btn out guest-btn', type: 'button', text: '👀 게스트로 둘러보기' });
-    guestBtn.addEventListener('click', enterGuest);
-    var guestBtn = h('button', { class: 'btn out guest-btn', type: 'button', text: '👀 게스트로 둘러보기' });
-    guestBtn.addEventListener('click', enterGuest);
-    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '2-6 알림장' })]), h('div', { class: 'login-sub', text: '우리 반 전용이에요. 이름·번호·비밀번호를 입력하세요. 처음이면 비밀번호 칸에 반 코드를 넣으세요.' }), nameIn, numIn, pwIn, btn, err, h('div', { class: 'guest-or', text: '또는' }), guestBtn]);
+    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '2-6 알림장' })]), h('div', { class: 'login-sub', text: '우리 반은 이름·번호·비밀번호, 다른 반 친구는 반(예: 2-3)·이름·비밀번호로 입장하세요.' }), nameIn, numIn, pwIn, btn, err, h('div', { class: 'guest-or', text: '또는' }), signupBtn, guestBtn]);
+  }
+
+  function showSignup() {
+    var clsIn = h('input', { type: 'text', class: 'login-in', placeholder: '반 (예: 2-3, 1-5)' });
+    var nameIn = h('input', { type: 'text', class: 'login-in', placeholder: '이름', autocomplete: 'username' });
+    var p1 = h('input', { type: 'password', class: 'login-in', placeholder: '비밀번호 (4자 이상)', autocomplete: 'new-password' });
+    var p2 = h('input', { type: 'password', class: 'login-in', placeholder: '비밀번호 확인', autocomplete: 'new-password' });
+    var err = h('div', { class: 'empty', text: '' });
+    var btn = h('button', { class: 'btn', type: 'button', text: '가입하고 시작하기' });
+    var back = h('button', { class: 'btn out', type: 'button', text: '← 로그인으로 돌아가기' });
+    function go() {
+      var cls = clsIn.value.trim(), name = nameIn.value.trim();
+      if (!cls || name.length < 2) { err.textContent = '반과 이름을 입력해 주세요.'; return; }
+      if (p1.value.length < 4) { err.textContent = '비밀번호는 4자 이상으로 정하세요.'; return; }
+      if (p1.value !== p2.value) { err.textContent = '비밀번호가 서로 달라요.'; return; }
+      btn.disabled = true; err.textContent = '가입 중…';
+      api('/api/signup', { cls: cls, name: name, password: p1.value }).then(function (j) {
+        if (j.status === 409) { btn.disabled = false; err.textContent = '이미 같은 반·이름으로 가입된 계정이 있어요. 로그인 화면에서 입장하세요.'; }
+        else if (j.status === 429) { btn.disabled = false; err.textContent = '잠시 후 다시 시도하세요.'; }
+        else if (j.status !== 200) { btn.disabled = false; err.textContent = '가입에 실패했어요. 입력을 확인하세요.'; }
+        else { store('tok26', j.token); store('pwlen26', String(p1.value.length)); loadData(); }
+      }).catch(function () { btn.disabled = false; err.textContent = '연결에 실패했어요.'; });
+    }
+    btn.addEventListener('click', go);
+    p2.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    back.addEventListener('click', function () { showLogin(); });
+    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '다른 반 친구 가입' })]), h('div', { class: 'login-sub', text: '가입하면 미니게임(수강신청 체스·맞드라이브 탁구), 급식, 학사일정을 함께 이용할 수 있어요.' }), clsIn, nameIn, p1, p2, btn, err, back]);
   }
 
   function showSetup(setupToken, num) {
