@@ -24,11 +24,11 @@
 
   var GROUP_META = {
     '잡몹': { ico: '👾', col: '#7dd3fc', tiers: [99], skill: '몸통박치기', desc: '' },
-    '국어': { ico: '📖', col: '#fb7185', tiers: [2, 4, 6], skill: '서술형 폭탄', desc: '공속 +18/40/75%' },
-    '수학': { ico: '📐', col: '#60a5fa', tiers: [2, 4, 6], skill: '정답 처리', desc: '치명타 +20/40/65%' },
-    '영어': { ico: '🔤', col: '#34d399', tiers: [2, 4, 6], skill: '원어민 속독', desc: '사거리+1, 공격 +15/35/65%' },
+    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 9], skill: '서술형 폭탄', desc: '공속 +15/35/60/90%', fxg: 1, all: 1, fx: [{ aspd: 0.15 }, { aspd: 0.35 }, { aspd: 0.6 }, { aspd: 0.9 }] },
+    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 9], skill: '정답 처리', desc: '치명 +15/30/50/75% · 치명피해↑', fxg: 1, all: 1, fx: [{ crit: 0.15, cd: 0.08 }, { crit: 0.3, cd: 0.16 }, { crit: 0.5, cd: 0.28 }, { crit: 0.75, cd: 0.4 }] },
+    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 9], skill: '원어민 속독', desc: '사거리 +1 · 공격 +12/30/55/90%', fxg: 1, all: 1, fx: [{ atk: 0.12, range: 1 }, { atk: 0.3, range: 1 }, { atk: 0.55, range: 1 }, { atk: 0.9, range: 1 }] },
     '사회': { ico: '🌍', col: '#fbbf24', tiers: [99], skill: '합의 도출', desc: '' },   // 도트·스킬용 큰 교과 (시너지는 아래 세부 그룹)
-    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3, 5], skill: '화학 폭발', desc: '스킬피해 +25/55/100%, 마나+' },
+    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +25/55% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.25, mana: 4 }, { skill: 0.55, mana: 4 }] },
     '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +15/30/50% · 스킬피해 +15/30/50%', fxg: 1, fx: [{ aspd: .15, skill: .15 }, { aspd: .3, skill: .3 }, { aspd: .5, skill: .5 }] },
     '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +30/60/100% (화상 폭발)', fxg: 1, fx: [{ skill: .3 }, { skill: .6 }, { skill: 1 }] },
     '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/15/25% · 회복 1/2/3.5%', fxg: 1, fx: [{ ls: .08, regen: .01 }, { ls: .15, regen: .02 }, { ls: .25, regen: .035 }] },
@@ -37,11 +37,11 @@
     '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +10/20/30%', fxg: 1, fx: [{ range: 1, aspd: .1 }, { range: 1, aspd: .2 }, { range: 1, aspd: .3 }] },
     '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +150/300/500', fxg: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 500 }] },
     '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/5% · 체력 +10/20/30%', fxg: 1, fx: [{ regen: .015, hp: .1 }, { regen: .03, hp: .2 }, { regen: .05, hp: .3 }] },
-    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 4], skill: '전력 질주', desc: '체력 +22/50%, 이속+' },
-    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 180/420' },
-    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 3, 4], skill: '알고리즘', desc: '아이템 효과 +35/75/130%' },
+    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +20/35/55%', fxg: 1, all: 1, fx: [{ hp: 0.2 }, { hp: 0.35 }, { hp: 0.55 }] },
+    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 150/300/450', fxg: 1, all: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 450 }] },
+    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +35/90/150%', fxg: 1, all: 1, fx: [{ item: 0.35 }, { item: 0.9 }, { item: 1.5 }] },
     '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활' },
-    '교양': { ico: '🌱', col: '#a3e635', tiers: [2, 3, 4, 5], skill: '인성 격려', desc: '1~2코 공격/체력 +20~75%' }
+    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~2코 공격·체력 +30/55/85%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.3, hp: 0.3 }, { atk: 0.55, hp: 0.55 }, { atk: 0.85, hp: 0.85 }] }
   };
 
   var SERIES_PAIRS = [];   // 숫자 과목을 통합해서 시리즈 시너지는 폐지
@@ -621,13 +621,6 @@
     var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0, lifesteal = 0, regen = 0;
     var gc = syn.grpCounts;
     // 교과 시너지
-    if (gc['국어']) { var kt = gc['국어'] >= 6 ? 0.75 : gc['국어'] >= 4 ? 0.4 : gc['국어'] >= 2 ? 0.18 : 0; aspd *= (1 + kt); }
-    if (gc['수학']) { var mt = gc['수학'] >= 6 ? 0.65 : gc['수학'] >= 4 ? 0.4 : gc['수학'] >= 2 ? 0.2 : 0; crit += mt; critDmg += mt * 0.5; }
-    if (gc['영어']) { var et = gc['영어'] >= 6 ? 0.65 : gc['영어'] >= 4 ? 0.35 : gc['영어'] >= 2 ? 0.15 : 0; if (gc['영어'] >= 2) range += 1; atk *= (1 + et); }
-    if (gc['과학']) { var sc = gc['과학'] >= 5 ? 1.0 : gc['과학'] >= 3 ? 0.55 : gc['과학'] >= 2 ? 0.25 : 0; skillMul += sc; if (sc > 0) manaRate += 4; }
-    if (gc['체육']) { var pt = gc['체육'] >= 4 ? 0.5 : gc['체육'] >= 2 ? 0.22 : 0; hp *= (1 + pt); }
-    if (gc['예술']) { var art = gc['예술'] >= 4 ? 420 : gc['예술'] >= 2 ? 180 : 0; shield += art; }
-    if (gc['교양'] && c <= 2) { var ky = gc['교양'] >= 5 ? 0.75 : gc['교양'] >= 4 ? 0.5 : gc['교양'] >= 3 ? 0.32 : gc['교양'] >= 2 ? 0.2 : 0; hp *= (1 + ky); atk *= (1 + ky); }
     if (syn.aiCount >= 3) { var ab = syn.aiCount >= 9 ? 0.45 : syn.aiCount >= 7 ? 0.3 : syn.aiCount >= 5 ? 0.2 : 0.12; hp *= (1 + ab); atk *= (1 + ab); }
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
     if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
@@ -638,6 +631,7 @@
       if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0) && (s.teacher ? s.grp : (s.sub || s.group)) !== tg) return;
       var tr = 0; for (var q = 0; q < gm0.tiers.length; q++) if (gc[tg] >= gm0.tiers[q]) tr = q + 1;
       var fx = tr > 0 ? gm0.fx[tr - 1] : null; if (!fx) return;
+      if (gm0.low && c > 2) return;
       if (fx.atk) atk *= (1 + fx.atk); if (fx.hp) hp *= (1 + fx.hp); if (fx.aspd) aspd *= (1 + fx.aspd);
       if (fx.crit) crit += fx.crit; if (fx.cd) critDmg += fx.cd; if (fx.def) def += fx.def; if (fx.shield) shield += fx.shield;
       if (fx.range) range += fx.range; if (fx.regen) regen += fx.regen; if (fx.revive) revive = Math.max(revive, fx.revive);
@@ -648,7 +642,7 @@
     var ag = u.ag || {};
     if (ag.atk) atk *= (1 + ag.atk); if (ag.hp) hp *= (1 + ag.hp);
 
-    var itemBoost = (gc['기술가정정보'] >= 4 ? 2.3 : gc['기술가정정보'] >= 3 ? 1.75 : gc['기술가정정보'] >= 2 ? 1.35 : 1) + tagItem;
+    var itemBoost = 1 + tagItem;
     (u.items || []).forEach(function (ik) {
       var it = ITEMS[ik]; if (!it) return; var m = it.m || {};
       if (m.atk) atk *= (1 + m.atk * itemBoost);
@@ -1706,7 +1700,7 @@
       card.innerHTML = '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
-        '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.group] ? GROUP_META[s.sub || s.group].ico : '') + ' ' + (s.sub || s.group) + '</span>' + (s.teacher ? '<span>🧑‍🏫 쌤</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
+        '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.grp || s.group] ? GROUP_META[s.sub || s.grp || s.group].ico : '') + ' ' + (s.sub || s.grp || s.group) + '</span>' + (s.teacher ? '<span>🧑‍🏫 쌤</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
       if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
       card.addEventListener('click', function () { buySlot(i); });
       shEl.appendChild(card);
