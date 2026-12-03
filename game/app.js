@@ -829,80 +829,75 @@
   }
 
 
-  // ---- 섬 바깥 풍경: 지평선 위 하늘, 아래로 끝없는 바다, 먼 섬들 ----
+  // ---- 섬 바깥 풍경: 깊은 바다 + 층층 절벽 + 숲 (롤체식 짙은 색감) ----
   var SEAS = [
-    { sky: ['#ffcf8a', '#fff0c4'], sea: ['#2fb5c4', '#27a0b4', '#7fe3e8'], isl: ['#e8c47e', '#a8733a'], tree: 'cactus' },
-    { sky: ['#7cc8ff', '#e2f6ff'], sea: ['#3b97e0', '#2f82cb', '#8cc8f5'], isl: ['#6fd04f', '#8a5d30'], tree: 'tree' },
-    { sky: ['#b5defa', '#f4fbff'], sea: ['#8fcbea', '#7ab8dc', '#e4f6ff'], isl: ['#f4fcff', '#7aa3cc'], tree: 'pine' },
-    { sky: ['#5ccaff', '#c8f1ff'], sea: ['#22c0da', '#19a6c4', '#8af0f5'], isl: ['#f0d28c', '#a77240'], tree: 'palm' },
-    { sky: ['#2c1624', '#a8402a'], sea: ['#e8480f', '#c9360a', '#ffb23a'], isl: ['#4a3340', '#241620'], tree: 'rock' },
-    { sky: ['#070a2e', '#262c78'], sea: ['#0d1050', '#141862', '#8ff0ff'], isl: ['#7b86d6', '#363d86'], tree: 'crystal' }
+    { sky: ['#f4a259', '#ffd9a0'], sea: ['#0f6b7c', '#0a5568', '#4fc0c4'], land: ['#d4ac5f', '#b08040', '#6e4a24'], can: ['#3e8f3a', '#1f5f2a', '#8be06a'], kind: 'desert' },
+    { sky: ['#5db0f0', '#c8ecff'], sea: ['#15568f', '#0f4278', '#5aa8e0'], land: ['#5aa646', '#3b7f33', '#244f25'], can: ['#2b8a3b', '#195a2a', '#79d65e'], kind: 'forest' },
+    { sky: ['#9ccdf0', '#eaf7ff'], sea: ['#2f77a3', '#235f8a', '#c4ecff'], land: ['#e6f4ff', '#bcd8ec', '#7ea3c2'], can: ['#2c7457', '#1a5240', '#e6fbff'], kind: 'forest' },
+    { sky: ['#4cc2f5', '#bdeeff'], sea: ['#0c8fb4', '#087299', '#7ff0f0'], land: ['#ecce86', '#cf9f5c', '#8d6034'], can: ['#2f9a44', '#1b6a2e', '#86e070'], kind: 'palm' },
+    { sky: ['#1c0c16', '#8a2f1c'], sea: ['#b3330a', '#8a2205', '#ffb23a'], land: ['#5d4254', '#3d2a38', '#22141e'], can: ['#5a2a2a', '#3a1818', '#ff7a1a'], kind: 'dead' },
+    { sky: ['#05071f', '#1c2268'], sea: ['#090c3c', '#05072a', '#8ff0ff'], land: ['#8792de', '#5a63b6', '#333a82'], can: ['#9b6bff', '#6a3fd0', '#8ff0ff'], kind: 'crystal' }
   ];
   function drawSeaBg(bgEl, si, r, sc) {
     var W = innerWidth, H = innerHeight, S = SEAS[si], P = Math.max(2, Math.round(PS * sc));
     bgEl.width = W; bgEl.height = H; var x = bgEl.getContext('2d'); x.imageSmoothingEnabled = false;
-    var hz = Math.round((r.top + 44 * sc) / P) * P;
+    var hz = Math.round((r.top + 40 * sc) / P) * P;
     function R(px, py, pw, ph, col) { x.fillStyle = col; x.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, Math.max(P, Math.round(pw / P) * P), Math.max(P, Math.round(ph / P) * P)); }
-    // 하늘 (도트 띠 그라디언트)
-    var bands = 8; for (var i = 0; i < bands; i++) { var t = i / (bands - 1), c1 = S.sky[0], c2 = S.sky[1]; x.fillStyle = mix(c1, c2, t); x.fillRect(0, Math.round(hz * i / bands), W, Math.ceil(hz / bands) + 1); }
+    function hwAt(y) { var cy = (y - r.top) / sc; return (ISL.hwT + (ISL.hwB - ISL.hwT) * Math.max(0, Math.min(1, (cy - ISL.yT) / (ISL.yB - ISL.yT)))) * sc; }
+    var cxs = r.left + r.width / 2;
+    // 하늘
+    for (var i = 0; i < 8; i++) { x.fillStyle = mix(S.sky[0], S.sky[1], i / 7); x.fillRect(0, Math.round(hz * i / 8), W, Math.ceil(hz / 8) + 1); }
     if (si === 5) for (var st = 0; st < 120; st++) R(hsh(st) * W, hsh(st + 99) * hz, P, P, st % 5 ? '#ffffff' : '#8ff0ff');
-    // 구름
-    if (si !== 5) for (var cl = 0; cl < 9; cl++) { var cxp = hsh(cl + 5) * W, cyp = hz * (0.15 + 0.6 * hsh(cl + 17)), w = P * (10 + Math.floor(hsh(cl) * 8)); R(cxp, cyp, w, P * 2, 'rgba(255,255,255,.85)'); R(cxp + P * 2, cyp - P * 2, w - P * 4, P * 2, 'rgba(255,255,255,.85)'); }
-    // 바다
-    var sh = H - hz, rows = 10;
+    // 깊은 바다 (아래로 갈수록 어둡게)
+    var sh = H - hz, rows = 14;
     for (var j = 0; j < rows; j++) { x.fillStyle = mix(S.sea[0], S.sea[1], j / (rows - 1)); x.fillRect(0, hz + Math.round(sh * j / rows), W, Math.ceil(sh / rows) + 1); }
-    // 물결 / 별빛 반짝임
-    for (var w2 = 0; w2 < Math.ceil(W * H / (P * P * 70)); w2++) { var wx = hsh(w2 * 3) * W, wy = hz + hsh(w2 * 3 + 1) * sh; R(wx, wy, P * (2 + Math.floor(hsh(w2) * 3)), P, S.sea[2] + (si === 4 || si === 5 ? '' : '')); }
-    function deco(tx, iy, U) {
-      function Q(px, py, pw, ph, col) { x.fillStyle = col; x.fillRect(Math.round((tx + px * U) / P) * P, Math.round((iy + py * U) / P) * P, Math.max(P, Math.round(pw * U / P) * P), Math.max(P, Math.round(ph * U / P) * P)); }
-      switch (S.tree) {
-        case 'cactus': Q(0, -6, 2, 6, '#3f9d4e'); Q(-2, -4, 2, 1, '#3f9d4e'); Q(-2, -5, 1, 2, '#3f9d4e'); Q(2, -3, 2, 1, '#3f9d4e'); Q(3, -4, 1, 2, '#3f9d4e'); Q(0, -6, 1, 6, '#5fc76d'); break;
-        case 'tree': Q(0, -3, 1, 3, '#6b4423'); Q(-2, -7, 5, 4, '#2f9e44'); Q(-1, -8, 3, 1, '#2f9e44'); Q(-2, -5, 2, 2, '#46c05c'); break;
-        case 'pine': Q(0, -2, 1, 2, '#6b4423'); Q(-2, -4, 5, 2, '#2b7a55'); Q(-1, -6, 3, 2, '#2b7a55'); Q(0, -8, 1, 2, '#2b7a55'); Q(-1, -4, 1, 1, '#eaf7ff'); break;
-        case 'palm': Q(0, -6, 1, 6, '#8a5d30'); Q(-3, -7, 7, 1, '#2f9e44'); Q(-2, -6, 5, 1, '#2f9e44'); Q(-3, -6, 1, 1, '#46c05c'); break;
-        case 'rock': Q(-2, -4, 4, 4, '#6b4a58'); Q(-1, -5, 2, 1, '#6b4a58'); Q(-1, -3, 2, 1, '#ff7a1a'); break;
-        default: Q(0, -6, 2, 6, '#8ff0ff'); Q(-2, -3, 2, 3, '#d7a8ff'); Q(2, -4, 1, 4, '#8ff0ff');
+    for (var w2 = 0; w2 < Math.ceil(W * H / (P * P * 55)); w2++) { var wx = hsh(w2 * 3) * W, wy = hz + hsh(w2 * 3 + 1) * sh, ww = P * (2 + Math.floor(hsh(w2) * 4)); R(wx, wy, ww, P, S.sea[2]); if (w2 % 4 === 0) R(wx + P, wy - P, ww - P, P, 'rgba(255,255,255,.35)'); }
+    // 판 둘레 물거품 / 그림자
+    // 양옆 육지: 층층 절벽
+    [-1, 1].forEach(function (sd) {
+      var yTop = hz + P * 8, tier = P * 22, shoreJ = function (y) { return (hsh(Math.floor(y / P / 4) + (sd > 0 ? 50 : 0)) * 20 + 30) * sc; };
+      for (var y = yTop; y < H; y += P) {
+        var edge = cxs + sd * (hwAt(y) + shoreJ(y)), x0 = sd < 0 ? 0 : edge, x1 = sd < 0 ? edge : W;
+        if (sd < 0 ? edge <= 0 : edge >= W) continue;
+        var tn = Math.floor((y - yTop) / tier), inT = (y - yTop) - tn * tier, face = inT < P * 5 && tn > 0, top0 = y < yTop + P * 3;
+        x.fillStyle = top0 ? S.land[2] : face ? S.land[2] : (tn % 2 && hsh(y) > 2 ? S.land[1] : S.land[0]); x.fillRect(Math.round(x0 / P) * P, y, Math.ceil((x1 - x0) / P) * P + P, P);
+        if (face && inT < P) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(Math.round(x0 / P) * P, y, Math.ceil((x1 - x0) / P) * P, P); }
+        // 해안 절벽 + 물거품
+        var ex = Math.round(edge / P) * P; x.fillStyle = S.land[2]; x.fillRect(sd < 0 ? ex - P * 5 : ex, y, P * 5, P); x.fillStyle = S.land[1]; x.fillRect(sd < 0 ? ex - P * 5 : ex + P * 4, y, P, P);
+        x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(sd < 0 ? ex : ex - P, y, P, P); if (hsh(Math.floor(y / P) * 7 + sd) > 0.7) { x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(sd < 0 ? ex + P : ex - P * 3, y, P * 2, P); }
+      }
+      // 질감
+      for (var k = 0; k < 420; k++) { var ty = yTop + P * 6 + hsh(k * 5 + sd) * (H - yTop - P * 6), lim = cxs + sd * (hwAt(ty) + 36 * sc), tx = sd < 0 ? hsh(k * 5 + 1 + sd) * lim : lim + hsh(k * 5 + 1 + sd) * (W - lim); if (sd < 0 ? tx > lim - P * 6 : tx < lim + P * 6) continue; R(tx, ty, P * 2, P, k % 3 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.16)'); }
+      // 숲: 안쪽(해안)엔 드문드문, 바깥쪽엔 빽빽하게. y 순서대로 그려 겹침 처리
+      var list = [], nT = Math.ceil(H / (P * 5));
+      for (var t = 0; t < nT * 0.95; t++) {
+        var ty2 = yTop + P * 12 + hsh(t * 13 + 3 + sd) * (H - yTop - P * 16), lim2 = cxs + sd * (hwAt(ty2) + 36 * sc), span = sd < 0 ? lim2 : W - lim2; if (span < P * 14) continue;
+        var u = Math.pow(hsh(t * 13 + 4 + sd), 0.6), tx2 = sd < 0 ? lim2 - P * 8 - u * (span - P * 10) : lim2 + P * 8 + u * (span - P * 10);
+        list.push({ x: tx2, y: ty2, U: P * (1.5 + (ty2 - yTop) / (H - yTop) * 0.8), n: t });
+      }
+      list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { tree(o.x, o.y, o.U, o.n); });
+    });
+    // 먼 섬 몇 개 (지평선 근처)
+    for (var m = 0; m < 6; m++) { var ix = hsh(m + 40) * W, iy = hz + P * (2 + hsh(m + 60) * 6), iw = P * (10 + Math.floor(hsh(m + 70) * 12)); if (Math.abs(ix - cxs) < hwAt(iy + 40) + 20 * sc) continue; R(ix, iy + P * 2, iw, P * 2, S.land[2]); R(ix, iy, iw, P * 2, S.land[0]); tree(ix + iw / 2, iy, P * 0.9, m); }
+    // 섬 아래 물 그림자
+    x.fillStyle = 'rgba(0,10,30,.3)'; x.fillRect(Math.round((r.left + 10 * sc) / P) * P, Math.round((r.top + (ISL.yB + ISL.front + 4) * sc) / P) * P, Math.round((r.width - 20 * sc) / P) * P, P * 3);
+    // 비네트(가장자리를 어둡게 → 분위기)
+    var vg = x.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,10,30,.55)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    function tree(tx, ty, U, n) {
+      function Q(px, py, pw, ph, col) { x.fillStyle = col; x.fillRect(Math.round((tx + px * U) / P) * P, Math.round((ty + py * U) / P) * P, Math.max(P, Math.round(pw * U / P) * P), Math.max(P, Math.round(ph * U / P) * P)); }
+      var kind = S.kind; if (kind === 'desert') kind = n % 3 === 0 ? 'cactus' : n % 3 === 1 ? 'palm' : 'rock';
+      Q(-3, 0, 6, 1, 'rgba(0,0,0,.25)');
+      switch (kind) {
+        case 'cactus': Q(0, -7, 2, 7, '#3f9d4e'); Q(-3, -5, 3, 1, '#3f9d4e'); Q(-3, -6, 1, 2, '#3f9d4e'); Q(2, -4, 2, 1, '#3f9d4e'); Q(3, -5, 1, 2, '#3f9d4e'); Q(0, -7, 1, 7, '#74d68a'); break;
+        case 'rock': Q(-3, -4, 6, 4, '#8a7a62'); Q(-2, -6, 4, 2, '#a89878'); Q(-2, -6, 2, 1, '#d6c8a4'); Q(1, -3, 2, 3, '#6b5c48'); break;
+        case 'palm': Q(0, -8, 1, 8, '#8a5d30'); Q(-4, -9, 9, 1, S.can[1]); Q(-3, -10, 7, 1, S.can[0]); Q(-5, -8, 2, 1, S.can[1]); Q(4, -8, 2, 1, S.can[1]); Q(-2, -9, 2, 1, S.can[2]); break;
+        case 'dead': Q(0, -7, 1, 7, '#2a1a1a'); Q(-3, -6, 3, 1, '#2a1a1a'); Q(1, -4, 3, 1, '#2a1a1a'); Q(-3, -7, 1, 1, '#ff7a1a'); Q(3, -5, 1, 1, '#ff7a1a'); break;
+        case 'crystal': Q(0, -8, 2, 8, S.can[2]); Q(-3, -4, 2, 4, S.can[0]); Q(3, -5, 2, 5, S.can[0]); Q(0, -8, 1, 8, '#ffffff'); break;
+        default:   // 둥근 나무 (짙은 잎 덩어리 + 하이라이트)
+          Q(-1, -4, 2, 4, '#5a3a1e'); Q(-4, -9, 9, 6, S.can[1]); Q(-3, -11, 7, 3, S.can[1]); Q(-4, -8, 6, 4, S.can[0]); Q(-3, -10, 4, 2, S.can[0]); Q(-3, -10, 2, 1, S.can[2]); Q(-2, -8, 1, 1, S.can[2]);
+          if (si === 2) { Q(-3, -10, 7, 1, '#ffffff'); Q(-4, -8, 2, 1, '#ffffff'); }
       }
     }
-    // 먼 섬 (지평선 근처 + 바다 위에 둥둥)
-    var isl = [], n = Math.ceil(W / (P * 38)) + 3;
-    for (var m = 0; m < n; m++) { var iw = P * (14 + Math.floor(hsh(m + 40) * 16)), ix = (m + hsh(m + 7) * 0.8) * W / (n - 2) - P * 10, iy = hz + P * (3 + hsh(m + 60) * 10) + (m % 3) * P * 6; isl.push([ix, iy, iw]); }
-    // 섬은 중앙 판 뒤쪽에 가려지므로 화면 좌우 바깥쪽 위주로 그린다
-    var pl = r.left + 40 * sc * PS * 0.9, pr = r.left + r.width - 40 * sc * PS * 0.9;
-    isl.forEach(function (o) {
-      var ix = o[0], iy = o[1], iw = o[2], inside = ix + iw > pl && ix < pr && iy > hz + P * 14; if (inside) return;
-      R(ix + P, iy + P * 3, iw - P * 2, P * 3, S.isl[1]); R(ix + P * 3, iy + P * 5, iw - P * 6, P * 2, S.isl[1]); R(ix, iy, iw, P * 3, S.isl[0]);
-      R(ix + P * 2, iy - P, iw - P * 4, P, S.isl[0]); R(ix, iy + P * 7, iw, P, 'rgba(0,0,0,.14)');
-      deco(ix + iw / 2, iy, P);
-    });
-    // 양옆 육지: 판 양쪽에 절벽과 나무가 있는 땅 (롤체의 바깥 지형)
-    [-1, 1].forEach(function (sd) {
-      var cxs = r.left + r.width / 2, yTop = hz + P * 12, prev = null;
-      for (var y = yTop; y < H; y += P) {
-        var cy = (y - r.top) / sc, hw = ISL.hwT + (ISL.hwB - ISL.hwT) * Math.max(0, Math.min(1, (cy - ISL.yT) / (ISL.yB - ISL.yT))), jit = (hsh(Math.floor(y / P / 3) + (sd > 0 ? 50 : 0)) * 26 + 34) * sc;
-        var edge = cxs + sd * (hw * sc + jit), x0 = sd < 0 ? 0 : edge, x1 = sd < 0 ? edge : W;
-        if (sd < 0 ? edge <= 0 : edge >= W) continue;
-        var top = y < yTop + P * 4;
-        x.fillStyle = top ? S.isl[1] : S.isl[0]; x.fillRect(Math.round(x0 / P) * P, y, Math.ceil((x1 - x0) / P) * P, P);
-        // 절벽 띠 + 물거품
-        var ex = Math.round(edge / P) * P; x.fillStyle = S.isl[1]; x.fillRect(sd < 0 ? ex - P * 3 : ex, y, P * 3, P); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(sd < 0 ? ex : ex - P, y, P, P);
-        if (hsh(Math.floor(y / P) * 7 + sd) > 0.82) { x.fillStyle = S.sea[2]; x.fillRect(sd < 0 ? ex + P : ex - P * 3, y, P * 2, P); }
-      }
-      // 질감 + 나무/바위
-      for (var k = 0; k < 260; k++) {
-        var ty = yTop + P * 6 + hsh(k * 5 + sd) * (H - yTop - P * 6), cy2 = (ty - r.top) / sc, hw2 = ISL.hwT + (ISL.hwB - ISL.hwT) * Math.max(0, Math.min(1, (cy2 - ISL.yT) / (ISL.yB - ISL.yT))), lim = cxs + sd * (hw2 * sc + 50 * sc);
-        var tx2 = sd < 0 ? hsh(k * 5 + 1 + sd) * lim : lim + hsh(k * 5 + 1 + sd) * (W - lim); if (sd < 0 ? tx2 > lim - P * 4 : tx2 < lim + P * 4) continue;
-        x.fillStyle = k % 3 ? S.isl[0] : 'rgba(255,255,255,.18)'; x.fillRect(Math.round(tx2 / P) * P, Math.round(ty / P) * P, P * 2, P);
-      }
-      var cntT = Math.ceil(H / (P * 14));
-      for (var t = 0; t < cntT * 0.75; t++) {
-        var ty2 = yTop + P * 10 + hsh(t * 11 + 3 + sd) * (H - yTop - P * 14), cy3 = (ty2 - r.top) / sc, hw3 = ISL.hwT + (ISL.hwB - ISL.hwT) * Math.max(0, Math.min(1, (cy3 - ISL.yT) / (ISL.yB - ISL.yT))), lim2 = cxs + sd * (hw3 * sc + 30 * sc);
-        var tx3 = sd < 0 ? hsh(t * 11 + 4 + sd) * (lim2 - P * 8) : lim2 + P * 8 + hsh(t * 11 + 4 + sd) * (W - lim2 - P * 8); if (tx3 < P * 3 || tx3 > W - P * 3) continue;
-        deco(tx3, ty2, P * (1.6 + (ty2 - yTop) / H * 0.9));
-      }
-    });
-    // 섬 그림자(물 위)
-    R(r.left + 20 * sc * PS, r.top + (ISL.yB + ISL.front + 8) * sc, r.width - 40 * sc * PS, P * 3, 'rgba(0,30,60,.22)');
   }
   function mix(a, b, t) {
     var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
@@ -955,7 +950,7 @@
     L.fillStyle = m.side2; for (var j = 0; j < 4; j++) L.fillRect(sn(cx - ISL.hwB + 10 + j * 40), sn(yB + 12 + (j % 2) * 12), 3 * P * (3 + j), P);
     L.fillStyle = 'rgba(0,0,0,.18)'; L.fillRect(sn(cx - ISL.hwB), yB, ISL.hwB * 2, P * 3);
     // 돌 테두리 + 안쪽 땅
-    trap(yT, yB, 0, '#6f6753'); trap(yT, yB, 5, '#b9b19a'); trap(yT + 8, yB - 6, 15, m.a);
+    trap(yT, yB, 0, '#2a2620'); trap(yT, yB, 3, '#7d7562'); trap(yT, yB, 9, '#a69e86'); trap(yT + 8, yB - 6, 22, m.side2);
     // 땅 질감
     for (var k = 0; k < 220; k++) { var yy = yT + 28 + hsh(k * 2) * (yB - yT - 40), hw = ihw(yy) - 22, xx = cx + (hsh(k * 2 + 1) * 2 - 1) * hw; L.fillStyle = k % 3 ? m.b : m.edge; L.fillRect(sn(xx), sn(yy), P, P * (k % 2 + 1)); }
     // 뒤쪽 성벽 (벽돌)
@@ -984,10 +979,10 @@
     drawIsland(L, m);
     for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
       var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
-      poly(g.p, alt ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)');
-      poly(g.p, r >= 4 ? 'rgba(70,150,255,.17)' : 'rgba(255,70,90,.21)');
+      poly(g.p, alt ? m.a : m.b);
+      poly(g.p, r >= 4 ? 'rgba(60,140,255,.14)' : 'rgba(255,60,80,.2)');
       if (!fight && hoverCell && hoverCell.loc === 'board' && hoverCell.r === r - 4 && hoverCell.c === c) poly(g.p, 'rgba(255,226,90,.6)');
-      poly(g.p, null, 'rgba(255,255,255,.55)', 3);
+      poly(g.p, null, 'rgba(20,24,16,.5)', 3);
       L.strokeStyle = 'rgba(30,20,50,.28)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[2].x, g.p[2].y); L.lineTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[4].x, g.p[4].y); L.stroke();
     }
     // 대기석: 맵 위에 놓인 육각 발판 9개
