@@ -2478,7 +2478,7 @@
     window.Game26._debugW = { state: function () { return st; }, shoot: function (deg) { var a = deg * Math.PI / 180; shoot(Math.cos(a), -Math.sin(a)); }, pause: setPause, W: W };
   }
 
-  // ================= 맞드라이브 탁구 (1:1 패드 대전 · AI 연습 · 칠판 생중계) =================
+  // ================= 맞드라이브 탁구 (MATDRIVE 스타일 타이밍 서클 · 4종 스와이프 · 칠판 생중계) =================
   var curP = null;
   function pingpongGame(opts) {
     if (curP) return; opts = opts || {};
@@ -2493,15 +2493,16 @@
     var alive = true, raf = 0, last = 0, sound = !!opts.spectate, ac = null, ws = null, pollT = 0;
     var mode = specMode ? 'spec' : 'lobby'; // 'lobby' | 'online' | 'spec' | 'ai'
     var myRole = 0, roomId = '', targetPts = 7, aiDiff = 1;
-    var lobEl = null, driveBtn = null, overEl = null, lobRoomsEl = null;
-    var lastSend = 0, dragStartY = 0, dragSwung = false, keys = {};
-    var trail = [], sparks = [], rings = [], callout = { txt: '', t: 0, col: '#FFE066' }, lastFx = '', lastSnd = '';
+    var lobEl = null, actBar = null, overEl = null, lobRoomsEl = null;
+    var swPts = [], swActive = false, swAimKey = 0, keys = {};
+    var trail = [], sparks = [], rings = [], callout = { txt: '', t: 0, col: '#FFE066' }, judgePop = { txt: '', t: 0, col: '#FFE066' }, lastFx = '', lastJg = '', lastSnd = '';
 
     var gs = {
       st: 'waiting', tg: 7, p1n: '나', p2n: '상대', s1: 0, s2: 0, sv: 1, rl: 0, br: 0, kmh: 0, mk: 0,
-      p1x: 0, p2x: 0, p1tx: 0, p2tx: 0, p1s: 0, p2s: 0, p1sp: 0,
-      b: [0, 0.08, 0.22, 0, 0, 0, 0, 0], spc: 0, ct: 0, w: 0, r1: false, r2: false,
-      cdT: 0, ptT: 0, lastHit: 0
+      p1x: 0, p2x: 0, p1s: 0, p2s: 0,
+      sh: [0, 0.08, 0, 0.92, 0, 1.15, 0.34, 0, 'serve', 2, 0], // fx, fy, tx, ty, t, dur, arc, spin, kind, to, active
+      spc: 0, ct: 0, w: 0, r1: false, r2: false,
+      cdT: 0, ptT: 0, aiDone: false
     };
 
     function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
@@ -2520,17 +2521,22 @@
     }
     function playSnd(s) {
       if (!s || s === lastSnd) return; lastSnd = s;
-      if (s === 'bounce') beep(720, 0.04, 0.04, 'sine');
+      if (s === 'bounce') beep(740, 0.04, 0.04, 'sine');
       else if (s === 'hit') beep(460, 0.06, 0.06, 'triangle');
-      else if (s === 'drive') { beep(560, 0.08, 0.07, 'sawtooth'); beep(820, 0.07, 0.04, 'triangle'); }
-      else if (s === 'smash') { beep(220, 0.11, 0.09, 'sawtooth'); beep(980, 0.09, 0.06, 'square'); }
+      else if (s === 'drive') { beep(560, 0.08, 0.07, 'sawtooth'); beep(840, 0.07, 0.04, 'triangle'); }
+      else if (s === 'smash') { beep(210, 0.12, 0.09, 'sawtooth'); beep(1020, 0.09, 0.06, 'square'); }
       else if (s === 'serve') beep(600, 0.07, 0.05, 'triangle');
       else if (s === 'point') { beep(523, 0.1, 0.06); setTimeout(function () { beep(659, 0.14, 0.06); }, 80); }
       else if (s === 'win') { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { beep(f, 0.18, 0.06); }, i * 95); }); }
     }
     function showCallout(txt, col) {
       if (!txt) return;
-      callout.txt = txt; callout.t = 1.35; callout.col = col || (txt.indexOf('🔥') >= 0 ? '#FF8A3D' : txt.indexOf('💥') >= 0 ? '#FF5C8A' : txt.indexOf('🏆') >= 0 ? '#FFE066' : '#5BE7FF');
+      callout.txt = txt; callout.t = 1.25; callout.col = col || (txt.indexOf('🔥') >= 0 ? '#FF8A3D' : txt.indexOf('💥') >= 0 ? '#FF5C8A' : txt.indexOf('🌀') >= 0 ? '#5EEAD4' : txt.indexOf('🏆') >= 0 ? '#FFE066' : '#5BE7FF');
+    }
+    function showJudge(txt) {
+      if (!txt) return;
+      judgePop.txt = txt; judgePop.t = 0.85;
+      judgePop.col = txt === 'PERFECT!' ? '#FFE066' : txt === 'GOOD' ? '#5BE7FF' : txt === 'BLOCK' ? '#5EEAD4' : '#FF7C9C';
     }
     function spawnSparks(sx, sy, col, n) {
       if (LITE) n = Math.ceil(n * 0.5);
@@ -2538,7 +2544,15 @@
         var a = Math.random() * 6.283, sp = 70 + Math.random() * 210;
         sparks.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.35 + Math.random() * 0.25, max: 0.6, col: col });
       }
-      if (rings.length < 8) rings.push({ x: sx, y: sy, r: 8, max: 52, life: 0.28, col: col });
+      if (rings.length < 8) rings.push({ x: sx, y: sy, r: 8, max: 56, life: 0.28, col: col });
+    }
+
+    function evalShot(sh, p) {
+      var u = Math.max(0, Math.min(1.24, p));
+      var x = lerp(sh[0], sh[2], u) + Math.sin(Math.min(1, u) * Math.PI) * sh[7] * 0.24;
+      var y = lerp(sh[1], sh[3], u);
+      var z = u <= 0.72 ? Math.sin((u / 0.72) * Math.PI) * sh[6] : Math.sin(Math.min(1, (u - 0.72) / 0.54) * Math.PI) * (sh[6] * 0.55);
+      return { x: x, y: y, z: Math.max(0, z) };
     }
 
     function resize() {
@@ -2553,7 +2567,7 @@
       W = (m === 'spec') ? 1120 : 800;
       H = (m === 'spec') ? 630 : 620;
       resize();
-      if (driveBtn) driveBtn.style.display = (m === 'online' || m === 'ai') ? 'flex' : 'none';
+      if (actBar) actBar.style.display = (m === 'online' || m === 'ai') ? 'flex' : 'none';
     }
 
     // ---- WebSocket 연결 (1:1 대전 & 칠판 중계) ----
@@ -2593,21 +2607,25 @@
       gs.s1 = m.s1; gs.s2 = m.s2; gs.sv = m.sv; gs.rl = m.rl; gs.br = m.br;
       gs.kmh = m.kmh; gs.mk = m.mk;
       gs.p1x = m.p1x; gs.p2x = m.p2x; gs.p1s = m.p1s; gs.p2s = m.p2s;
-      gs.b = m.b; gs.spc = m.spc; gs.ct = m.ct; gs.w = m.w; gs.r1 = m.r1; gs.r2 = m.r2;
+      if (m.sh) gs.sh = m.sh;
+      gs.spc = m.spc; gs.ct = m.ct; gs.w = m.w; gs.r1 = m.r1; gs.r2 = m.r2;
       if (m.fx && m.fx !== lastFx) {
         lastFx = m.fx;
         showCallout(m.fx);
-        var pt = courtToScreen(m.b[0], m.b[1], m.b[2]);
+        var pos = evalShot(gs.sh, gs.sh[4] / Math.max(0.2, gs.sh[5]));
+        var pt = courtToScreen(pos.x, pos.y, pos.z);
         if (m.fx.indexOf('🔥') >= 0 || m.fx.indexOf('💥') >= 0) spawnSparks(pt.x, pt.y, '#FF8A3D', 18);
-        else if (m.fx.indexOf('⚡') >= 0) spawnSparks(pt.x, pt.y, '#5BE7FF', 12);
+        else if (m.fx.indexOf('⚡') >= 0 || m.fx.indexOf('🌀') >= 0) spawnSparks(pt.x, pt.y, '#5BE7FF', 12);
       }
       if (!m.fx) lastFx = '';
+      if (m.jg && m.jg !== lastJg) { lastJg = m.jg; showJudge(m.jg); }
+      if (!m.jg) lastJg = '';
       if (m.snd) playSnd(m.snd); else lastSnd = '';
       if (m.st === 'over' && prevSt !== 'over') showGameOver();
       if (m.st !== 'over' && overEl) { overEl.remove(); overEl = null; }
     }
 
-    // ---- 로컬 AI 연습 엔진 ----
+    // ---- 로컬 AI 연습 엔진 (MATDRIVE 타이밍 서클) ----
     function startAi(diff) {
       aiDiff = diff;
       if (lobEl) { lobEl.remove(); lobEl = null; }
@@ -2617,59 +2635,87 @@
       gs = {
         st: 'countdown', tg: targetPts, p1n: myName() || '나', p2n: aname,
         s1: 0, s2: 0, sv: 1, rl: 0, br: 0, kmh: 0, mk: 0,
-        p1x: 0, p2x: 0, p1tx: 0, p2tx: 0, p1s: 0, p2s: 0, p1sp: 0,
-        b: [0, 0.08, 0.22, 0, 0, 0, 0, 0], spc: 0, ct: 3, w: 0, r1: false, r2: false,
-        cdT: 2.0, ptT: 0, lastHit: 0
+        p1x: 0, p2x: 0, p1s: 0, p2s: 0,
+        sh: [0, 0.08, 0, 0.92, 0, 1.15, 0.34, 0, 'serve', 2, 0],
+        spc: 0, ct: 3, w: 0, r1: false, r2: false,
+        cdT: 2.0, ptT: 0, aiDone: false
       };
       trail.length = 0; sparks.length = 0; rings.length = 0;
       showCallout('AI 연습 시작!', '#5BE7FF');
     }
     function aiLaunchServe() {
-      var sv = gs.sv, sx = sv === 1 ? gs.p1x : gs.p2x, sy = sv === 1 ? 0.08 : 0.92, dir = sv === 1 ? 1 : -1;
-      sx = Math.max(-0.65, Math.min(0.65, sx));
-      var tx = -sx * 0.4 + (Math.random() - 0.5) * 0.45, spdY = 1.05, T = 0.88 / spdY;
-      gs.b = [sx, sy, 0.2, (tx - sx) / T, dir * spdY, 1.42, 0, 0];
-      gs.lastHit = sv; gs.kmh = Math.round(Math.hypot(gs.b[3], spdY) * 52);
-      gs.mk = Math.max(gs.mk, gs.kmh);
+      var sv = gs.sv, to = sv === 1 ? 2 : 1;
+      var fx = (Math.random() - 0.5) * 0.4, tx = (Math.random() - 0.5) * 0.85;
+      var fy = sv === 1 ? 0.06 : 0.94, ty = sv === 1 ? 0.92 : 0.08;
+      gs.sh = [fx, fy, tx, ty, 0, 1.15, 0.35, (Math.random() - 0.5) * 0.4, 'serve', to, 1];
+      if (sv === 1) { gs.p1x = fx; gs.p1s = 0.22; } else { gs.p2x = fx; gs.p2s = 0.22; }
+      gs.aiDone = false; gs.kmh = 74; gs.mk = Math.max(gs.mk, gs.kmh);
       playSnd('serve'); lastSnd = '';
     }
-    function aiHit(who, px, dx, swinging, spinIn) {
-      var b = gs.b, dir = who === 1 ? 1 : -1, prevP = b[7];
-      gs.rl++; if (gs.rl > gs.br) gs.br = gs.rl;
-      var baseSpd = Math.min(2.65, Math.max(1.15, Math.abs(b[4])));
-      var spdY = baseSpd * 0.96, power = 0, spin = dx * 0.7;
-      if (swinging && Math.abs(dx) <= 0.21) {
-        spdY = Math.min(2.75, baseSpd * 1.22 + 0.16);
-        power = (prevP >= 1 || gs.rl >= 3) ? 2 : 1;
-        spin = spinIn * 1.25 + dx * 0.9;
-        var msg = power === 2 ? (prevP >= 1 ? '🔥 맞드라이브!' : '💥 스매시!') : '⚡ 드라이브!';
-        showCallout(msg);
-        var pt = courtToScreen(b[0], b[1], b[2]);
-        spawnSparks(pt.x, pt.y, power === 2 ? '#FF8A3D' : '#5BE7FF', power === 2 ? 18 : 12);
-        playSnd(power === 2 ? 'smash' : 'drive'); lastSnd = '';
+    function aiProcessShot(who, kind, aim, spinIn, errOverride) {
+      var sh = gs.sh;
+      if (!sh[10] || sh[9] !== who) return;
+      var p = sh[4] / Math.max(0.2, sh[5]);
+      if (p < 0.55) return;
+      var err = errOverride !== undefined ? errOverride : Math.abs(p - 1.0);
+      var nextDur = 1.05, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 85;
+      if (kind === 'block') {
+        if (err > 0.27) return;
+        nextDur = 1.08; nextArc = 0.34; nextKind = 'block'; nextSpin = 0; nextKmh = 78;
+        showJudge('BLOCK'); showCallout('🛡️ 블록!', '#5EEAD4'); playSnd('hit'); lastSnd = '';
+      } else if (kind === 'cut') {
+        if (err <= 0.14) {
+          nextDur = 1.34; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 68;
+          showJudge('PERFECT!'); showCallout('🌀 퍼펙트 커트!', '#5EEAD4'); playSnd('drive'); lastSnd = '';
+        } else if (err <= 0.26) {
+          nextDur = 1.22; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 74;
+          showJudge('GOOD'); showCallout('🌀 커트!', '#5BE7FF'); playSnd('hit'); lastSnd = '';
+        } else {
+          nextDur = 1.28; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 58;
+          showJudge(p < 1 ? 'EARLY' : 'LATE'); showCallout('⚠️ 찬스볼!', '#FFE066'); playSnd('hit'); lastSnd = '';
+        }
       } else {
-        playSnd('hit'); lastSnd = '';
+        if (err <= 0.095) {
+          if (sh[8] === 'popup') {
+            nextDur = Math.max(0.46, 0.56 - gs.rl * 0.01); nextArc = 0.22; nextKind = 'smash';
+            nextKmh = Math.round(136 + Math.min(30, gs.rl * 2));
+            showJudge('PERFECT!'); showCallout('💥 SMASH!', '#FF5C8A'); playSnd('smash'); lastSnd = '';
+          } else if (sh[8] === 'drive' || sh[8] === 'counter' || sh[8] === 'smash') {
+            nextDur = Math.max(0.50, Math.min(0.86, sh[5] * 0.90)); nextArc = 0.26; nextKind = 'counter';
+            nextKmh = Math.round(114 + Math.min(44, gs.rl * 3));
+            showJudge('PERFECT!'); showCallout('🔥 맞드라이브!', '#FF8A3D'); playSnd('smash'); lastSnd = '';
+          } else {
+            nextDur = Math.max(0.60, 0.88 - gs.rl * 0.02); nextArc = 0.28; nextKind = 'drive';
+            nextKmh = Math.round(98 + Math.min(28, gs.rl * 2));
+            showJudge('PERFECT!'); showCallout('⚡ 퍼펙트 드라이브!', '#FFE066'); playSnd('drive'); lastSnd = '';
+          }
+          nextSpin = spinIn * 1.25;
+        } else if (err <= 0.19) {
+          nextDur = Math.max(0.68, 0.96 - gs.rl * 0.015); nextArc = 0.33; nextKind = 'drive';
+          nextKmh = Math.round(88 + Math.min(24, gs.rl * 2));
+          showJudge('GOOD'); showCallout('⚡ 드라이브', '#5BE7FF'); playSnd('drive'); lastSnd = '';
+        } else if (err <= 0.29) {
+          nextDur = 1.26; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 56;
+          showJudge(p < 1 ? 'EARLY' : 'LATE'); showCallout('⚠️ 뜬 공! 스매시 찬스!', '#FFE066'); playSnd('hit'); lastSnd = '';
+        } else {
+          return;
+        }
       }
-      var aimX = Math.max(-0.85, Math.min(0.85, dx * 2.3 + (Math.random() - 0.5) * 0.15));
-      var targetY = who === 1 ? 0.9 : 0.1, T = Math.abs(targetY - b[1]) / spdY;
-      b[1] = who === 1 ? 0.092 : 0.908;
-      b[3] = (aimX - b[0]) / Math.max(0.22, T);
-      b[4] = dir * spdY;
-      b[5] = Math.min(2.6, Math.max(0.65, (0 - b[2] + 0.5 * 4.6 * T * T) / Math.max(0.22, T)));
-      b[6] = Math.max(-1.6, Math.min(1.6, spin));
-      b[7] = power; gs.lastHit = who;
-      gs.kmh = Math.round(Math.hypot(b[3], spdY) * 52);
-      if (gs.kmh > gs.mk) gs.mk = gs.kmh;
+      var pos = evalShot(sh, p);
+      var pt = courtToScreen(pos.x, pos.y, pos.z);
+      if (nextKind === 'counter' || nextKind === 'smash') spawnSparks(pt.x, pt.y, '#FF8A3D', 18);
+      else if (nextKind === 'drive' || nextKind === 'cut') spawnSparks(pt.x, pt.y, '#5BE7FF', 10);
+      gs.rl++; if (gs.rl > gs.br) gs.br = gs.rl;
+      gs.kmh = nextKmh; if (gs.kmh > gs.mk) gs.mk = gs.kmh;
+      if (who === 1) { gs.p1x = sh[2]; gs.p1s = 0.26; } else { gs.p2x = sh[2]; gs.p2s = 0.26; }
+      var nextTo = who === 1 ? 2 : 1, nextTy = nextTo === 2 ? 0.92 : 0.08;
+      var nextTx = Math.max(-0.82, Math.min(0.82, aim * 0.78));
+      gs.sh = [sh[2], sh[3], nextTx, nextTy, 0, nextDur, nextArc, nextSpin, nextKind, nextTo, 1];
+      gs.aiDone = false;
     }
     function updateAi(dt) {
-      gs.p1x += (gs.p1tx - gs.p1x) * Math.min(1, dt * 24);
       if (gs.p1s > 0) gs.p1s = Math.max(0, gs.p1s - dt);
       if (gs.p2s > 0) gs.p2s = Math.max(0, gs.p2s - dt);
-      var aiSpd = aiDiff === 0 ? 1.45 : aiDiff === 1 ? 2.15 : 2.95;
-      var aiTarget = gs.b[4] > 0 ? gs.b[0] : 0;
-      var diffX = aiTarget - gs.p2x;
-      gs.p2x += Math.max(-aiSpd * dt, Math.min(aiSpd * dt, diffX));
-
       if (gs.st === 'countdown') {
         gs.cdT -= dt; gs.ct = Math.ceil(gs.cdT);
         if (gs.cdT <= 0) { gs.st = 'playing'; gs.ct = 0; aiLaunchServe(); }
@@ -2680,36 +2726,28 @@
         if (gs.ptT <= 0) { gs.st = 'playing'; aiLaunchServe(); }
         return;
       }
-      if (gs.st !== 'playing') return;
-      var b = gs.b, steps = 2, h = dt / steps, scored = 0;
-      for (var s = 0; s < steps; s++) {
-        b[3] += b[6] * 1.45 * h; b[0] += b[3] * h; b[1] += b[4] * h;
-        b[5] -= 4.6 * h; b[2] += b[5] * h;
-        if (b[2] <= 0 && Math.abs(b[0]) <= 1.06 && b[1] >= -0.02 && b[1] <= 1.02) {
-          b[2] = 0; b[5] = Math.max(0.75, Math.abs(b[5]) * 0.78);
-          playSnd('bounce'); lastSnd = '';
+      if (gs.st !== 'playing' || !gs.sh[10]) return;
+      var sh = gs.sh, prevP = sh[4] / Math.max(0.2, sh[5]);
+      sh[4] += dt;
+      var curP = sh[4] / Math.max(0.2, sh[5]);
+      if (prevP < 0.72 && curP >= 0.72) { playSnd('bounce'); lastSnd = ''; }
+      if (sh[9] === 1) gs.p1x += (sh[2] - gs.p1x) * Math.min(1, dt * 8);
+      if (sh[9] === 2) gs.p2x += (sh[2] - gs.p2x) * Math.min(1, dt * 8);
+
+      if (sh[9] === 2 && !gs.aiDone && curP >= 0.95) {
+        gs.aiDone = true;
+        var missProb = (sh[8] === 'counter' || sh[8] === 'smash') ? (aiDiff === 0 ? 0.45 : aiDiff === 1 ? 0.28 : 0.14) : (aiDiff === 0 ? 0.18 : aiDiff === 1 ? 0.08 : 0.02);
+        if (Math.random() >= missProb) {
+          var perfProb = aiDiff === 0 ? 0.25 : aiDiff === 1 ? 0.55 : 0.85;
+          var err = Math.random() < perfProb ? 0.04 : 0.14;
+          var k = Math.random() < 0.18 ? 'cut' : Math.random() < 0.15 ? 'block' : 'drive';
+          aiProcessShot(2, k, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.2, err);
         }
-        if (b[4] < 0 && b[1] <= 0.09 && b[1] >= -0.09 && gs.lastHit !== 1) {
-          var dx1 = b[0] - gs.p1x;
-          if (Math.abs(dx1) <= 0.27 && !(b[7] === 2 && gs.p1s <= 0 && Math.abs(dx1) > 0.17)) {
-            aiHit(1, gs.p1x, dx1, gs.p1s > 0, gs.p1sp);
-          }
-        }
-        if (b[4] > 0 && b[1] >= 0.91 && b[1] <= 1.09 && gs.lastHit !== 2) {
-          var dx2 = b[0] - gs.p2x;
-          if (Math.abs(dx2) <= 0.27) {
-            var aiSw = Math.random() < (aiDiff === 0 ? 0.18 : aiDiff === 1 ? 0.45 : 0.78);
-            if (aiSw) gs.p2s = 0.22;
-            aiHit(2, gs.p2x, dx2, aiSw, (Math.random() - 0.5) * 1.2);
-          }
-        }
-        if (b[1] < -0.16) { scored = 2; break; }
-        if (b[1] > 1.16) { scored = 1; break; }
-        if (Math.abs(b[0]) > 1.42) { scored = gs.lastHit === 1 ? 2 : 1; break; }
       }
-      if (scored) {
-        if (scored === 1) gs.s1++; else gs.s2++;
-        gs.rl = 0; gs.kmh = 0;
+      if (curP > 1.24) {
+        var scorer = sh[9] === 1 ? 2 : 1;
+        if (scorer === 1) gs.s1++; else gs.s2++;
+        gs.rl = 0; gs.kmh = 0; sh[10] = 0;
         var winLead = Math.abs(gs.s1 - gs.s2) >= 2;
         if ((gs.s1 >= gs.tg || gs.s2 >= gs.tg) && winLead) {
           gs.st = 'over'; gs.w = gs.s1 > gs.s2 ? 1 : 2;
@@ -2719,8 +2757,8 @@
           var tot = gs.s1 + gs.s2, deuce = gs.s1 >= gs.tg - 1 && gs.s2 >= gs.tg - 1;
           gs.sv = deuce ? (tot % 2 === 0 ? 1 : 2) : (Math.floor(tot / 2) % 2 === 0 ? 1 : 2);
           gs.st = 'point'; gs.ptT = 1.15;
-          gs.b = [0, gs.sv === 1 ? 0.92 : 0.08, 0.22, 0, 0, 0, 0, 0];
-          showCallout(deuce && gs.s1 === gs.s2 ? '⚖️ 듀스!' : (scored === 1 ? gs.p1n : gs.p2n) + ' 득점!', '#5BE7FF');
+          gs.sh = [0, gs.sv === 1 ? 0.92 : 0.08, 0, gs.sv === 1 ? 0.08 : 0.92, 0, 1.15, 0.34, 0, 'serve', gs.sv === 1 ? 2 : 1, 0];
+          showJudge('MISS'); showCallout(deuce && gs.s1 === gs.s2 ? '⚖️ 듀스!' : (scorer === 1 ? gs.p1n : gs.p2n) + ' 득점!', '#5BE7FF');
           playSnd('point'); lastSnd = '';
         }
       }
@@ -2730,7 +2768,6 @@
     function lerp(a, b, t) { return a + (b - a) * t; }
     function courtToScreen(cx, cy, cz) {
       if (mode === 'spec') {
-        // 가로 중계 코트: P1 왼쪽(y=0 -> x=160), P2 오른쪽(y=1 -> x=960)
         var x = 160 + cy * 800;
         var y = 350 + cx * 155 - cz * 165;
         return { x: x, y: y, sc: 1 };
@@ -2743,28 +2780,17 @@
       return { x: x2, y: y2, sc: lerp(1, 0.56, fy) };
     }
 
-    // ---- 입력 처리 ----
-    function triggerSwing(spinVal) {
+    // ---- 샷 전송 (드라이브/커트/블록) ----
+    function sendShot(kind, aim, spin) {
+      if (gs.st !== 'playing' || !gs.sh[10] || gs.sh[9] !== myRole) return;
+      var p = gs.sh[4] / Math.max(0.2, gs.sh[5]);
+      var adjAim = myRole === 2 ? -aim : aim;
+      var adjSpin = myRole === 2 ? -spin : spin;
       if (mode === 'ai') {
-        if (gs.p1s <= 0.04) { gs.p1s = 0.24; gs.p1sp = spinVal || 0; }
+        aiProcessShot(1, kind, adjAim, adjSpin);
       } else if (mode === 'online' && ws && ws.readyState === 1) {
-        ws.send(JSON.stringify({ t: 'swing', spin: spinVal || 0 }));
+        ws.send(JSON.stringify({ t: 'shot', kind: kind, aim: adjAim, spin: adjSpin, p: +p.toFixed(3) }));
       }
-    }
-    function sendPos(nx) {
-      nx = Math.max(-1.05, Math.min(1.05, nx));
-      if (mode === 'ai') { gs.p1tx = nx; return; }
-      if (mode === 'online' && ws && ws.readyState === 1) {
-        var now = performance.now();
-        if (now - lastSend >= 22) {
-          lastSend = now;
-          ws.send(JSON.stringify({ t: 'input', x: myRole === 2 ? -nx : nx }));
-        }
-      }
-    }
-    function pointerToCourtX(e) {
-      var x = (e.clientX - OX) / SC;
-      return (x - 400) / 310;
     }
 
     // ---- 로비 & 종료 오버레이 ----
@@ -2804,7 +2830,7 @@
       lobEl = el('div', 'gm-pp-lob');
       var card = el('div', 'gm-pp-card');
       card.appendChild(el('h2', null, '🏓 맞드라이브 탁구'));
-      card.appendChild(el('div', 'gm-pp-sub', '각자 패드에서 실시간 1:1 대결! 공이 올 때 🔥 드라이브로 맞받아치세요'));
+      card.appendChild(el('div', 'gm-pp-sub', '줄어드는 타이밍 서클에 맞춰 위로 스와이프 = 드라이브/맞드라이브 · 아래 = 커트 · 탭 = 블록!'));
 
       var tgRow = el('div', 'gm-pp-row');
       var b7 = el('button', 'gm-btn' + (targetPts === 7 ? ' pri' : ''), '7점 경기');
@@ -2865,17 +2891,46 @@
 
     // ---- 그리기 ----
     function drawRacket(cx, cy, swing, col) {
-      var pt = courtToScreen(cx, cy, 0.04);
-      var sc = pt.sc;
+      var pt = courtToScreen(cx, cy, 0.04), sc = pt.sc;
       ctx.save(); ctx.translate(pt.x, pt.y); ctx.scale(sc, sc);
       if (swing > 0) {
-        ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.globalAlpha = 0.75;
         ctx.beginPath(); ctx.arc(0, -4, 38, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
         ctx.globalAlpha = 1;
       }
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(-5, 10, 10, 18);
       ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 24, 15, 0, 0, 6.283); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTimingCircle(sh) {
+      if (gs.st !== 'playing' || !sh[10]) return;
+      if (mode !== 'spec' && sh[9] !== myRole) return;
+      var p = sh[4] / Math.max(0.2, sh[5]);
+      var tgt = courtToScreen(sh[2], sh[3], 0.02);
+      var baseR = (mode === 'spec' ? 30 : 34) * tgt.sc;
+      var outerR = baseR * (1 + Math.max(-0.2, 1 - p) * 2.1);
+      var perf = Math.abs(p - 1) <= 0.10, good = Math.abs(p - 1) <= 0.19;
+      var col = sh[8] === 'popup' ? '#FF5C8A' : perf ? '#FFE066' : good ? '#5BE7FF' : 'rgba(255,255,255,.78)';
+
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = perf ? 4 : 2.5;
+      ctx.beginPath(); ctx.arc(tgt.x, tgt.y, baseR, 0, 6.283); ctx.stroke();
+      if (perf) {
+        ctx.fillStyle = 'rgba(255,224,102,.18)';
+        ctx.beginPath(); ctx.arc(tgt.x, tgt.y, baseR, 0, 6.283); ctx.fill();
+      }
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.arc(tgt.x, tgt.y, Math.max(4, outerR), 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (sh[8] === 'popup') {
+        ctx.fillStyle = '#FF5C8A'; ctx.font = '900 13px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('💥 SMASH!', tgt.x, tgt.y - baseR - 10);
+      } else if (perf && mode !== 'spec') {
+        ctx.fillStyle = '#FFE066'; ctx.font = '900 13px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('NOW!', tgt.x, tgt.y - baseR - 10);
+      }
       ctx.restore();
     }
 
@@ -2887,43 +2942,47 @@
       rad.addColorStop(0, 'rgba(70,130,255,.18)'); rad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rad; ctx.fillRect(0, 0, W, H);
 
-      // 2.5D 원근 탁구대
       var tl = courtToScreen(-1, 1, 0), tr = courtToScreen(1, 1, 0), br = courtToScreen(1, 0, 0), bl = courtToScreen(-1, 0, 0);
       ctx.fillStyle = '#0c3b7a';
       ctx.beginPath(); ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.88)'; ctx.lineWidth = 3; ctx.stroke();
-      // 가운데 선
       var mt = courtToScreen(0, 1, 0), mb = courtToScreen(0, 0, 0);
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(mt.x, mt.y); ctx.lineTo(mb.x, mb.y); ctx.stroke();
-      // 네트 (y=0.5)
       var nl = courtToScreen(-1.04, 0.5, 0), nr = courtToScreen(1.04, 0.5, 0);
       ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(nl.x, nl.y - 26, nr.x - nl.x, 26);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(nl.x, nl.y - 26); ctx.lineTo(nr.x, nr.y - 26); ctx.stroke();
 
-      // 상대 & 내 라켓
+      drawTimingCircle(gs.sh);
+
       var oppX = myRole === 2 ? gs.p1x : gs.p2x, oppS = myRole === 2 ? gs.p1s : gs.p2s;
       var myX = myRole === 2 ? gs.p2x : gs.p1x, myS = myRole === 2 ? gs.p2s : gs.p1s;
       drawRacket(oppX, myRole === 2 ? 0.04 : 0.96, oppS, '#FF5C8A');
       drawRacket(myX, myRole === 2 ? 0.96 : 0.04, myS, '#5BE7FF');
 
-      // 공 그림자 & 꼬리 & 공
-      var b = gs.b, sh = courtToScreen(b[0], b[1], 0), bp = courtToScreen(b[0], b[1], b[2]);
-      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 11 * sh.sc, 6 * sh.sc, 0, 0, 6.283); ctx.fill();
-      var pwr = b[7] || 0;
+      var sh = gs.sh, p = sh[4] / Math.max(0.2, sh[5]), pos = evalShot(sh, p);
+      var grd = courtToScreen(pos.x, pos.y, 0), bp = courtToScreen(pos.x, pos.y, pos.z);
+      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(grd.x, grd.y, 11 * grd.sc, 6 * grd.sc, 0, 0, 6.283); ctx.fill();
+      var hot = sh[8] === 'counter' || sh[8] === 'smash', drv = sh[8] === 'drive' || sh[8] === 'cut';
       trail.forEach(function (t, i) {
-        ctx.globalAlpha = (i + 1) / trail.length * 0.42;
-        ctx.fillStyle = pwr === 2 ? '#FF8A3D' : pwr === 1 ? '#5BE7FF' : '#fff';
+        ctx.globalAlpha = (i + 1) / trail.length * 0.44;
+        ctx.fillStyle = hot ? '#FF8A3D' : drv ? '#5BE7FF' : '#fff';
         ctx.beginPath(); ctx.arc(t.x, t.y, 9 * t.sc * (0.4 + 0.5 * i / trail.length), 0, 6.283); ctx.fill();
       });
       ctx.globalAlpha = 1;
-      if (!LITE && pwr > 0) { ctx.shadowColor = pwr === 2 ? '#FF8A3D' : '#5BE7FF'; ctx.shadowBlur = 16; }
-      ctx.fillStyle = pwr === 2 ? '#FFE08A' : '#fff';
+      if (!LITE && (hot || drv)) { ctx.shadowColor = hot ? '#FF8A3D' : '#5BE7FF'; ctx.shadowBlur = 16; }
+      ctx.fillStyle = hot ? '#FFE08A' : '#fff';
       ctx.beginPath(); ctx.arc(bp.x, bp.y, 10 * bp.sc, 0, 6.283); ctx.fill();
       ctx.shadowBlur = 0;
 
-      // 상단 스코어보드
+      if (swActive && swPts.length > 1) {
+        ctx.strokeStyle = '#5BE7FF'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.moveTo(swPts[0].x, swPts[0].y);
+        for (var i = 1; i < swPts.length; i++) ctx.lineTo(swPts[i].x, swPts[i].y);
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+
       ctx.fillStyle = 'rgba(10,14,34,.82)'; ctx.fillRect(0, 0, W, 58);
       ctx.fillStyle = '#5BE7FF'; ctx.font = '800 18px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(myRole === 2 ? gs.p2n : gs.p1n, 18, 29);
@@ -2934,42 +2993,43 @@
       ctx.fillText(mySc + '  :  ' + opSc, W / 2, 24);
       ctx.fillStyle = '#9BA8BC'; ctx.font = '700 13px system-ui,sans-serif';
       ctx.fillText('랠리 ' + gs.rl + (gs.kmh > 0 ? ' · ' + gs.kmh + ' km/h' : '') + (gs.spc > 0 ? ' · 👁 ' + gs.spc : ''), W / 2, 46);
+      if (gs.rl < 2 && gs.st === 'playing') {
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '700 13px system-ui,sans-serif';
+        ctx.fillText('원 줄어들 때 ↑ 스와이프: 드라이브 · ↓: 커트 · 탭: 블록', W / 2, H - 18);
+      }
     }
 
     function drawSpecView() {
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#060919'); g.addColorStop(1, '#111635');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // 가로 토너먼트 탁구대 (160..960, y 195..505)
       ctx.fillStyle = '#0b3874'; ctx.fillRect(160, 195, 800, 310);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.strokeRect(160, 195, 800, 310);
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(160, 350); ctx.lineTo(960, 350); ctx.stroke();
-      // 중앙 네트
       ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(556, 182, 8, 336);
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(560, 182); ctx.lineTo(560, 518); ctx.stroke();
 
-      // P1(좌), P2(우) 라켓
+      drawTimingCircle(gs.sh);
       drawRacket(gs.p1x, 0.03, gs.p1s, '#5BE7FF');
       drawRacket(gs.p2x, 0.97, gs.p2s, '#FF5C8A');
 
-      // 공 그림자 & 꼬리 & 공
-      var b = gs.b, sh = courtToScreen(b[0], b[1], 0), bp = courtToScreen(b[0], b[1], b[2]);
-      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 12, 7, 0, 0, 6.283); ctx.fill();
-      var pwr = b[7] || 0;
+      var sh = gs.sh, p = sh[4] / Math.max(0.2, sh[5]), pos = evalShot(sh, p);
+      var grd = courtToScreen(pos.x, pos.y, 0), bp = courtToScreen(pos.x, pos.y, pos.z);
+      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(grd.x, grd.y, 12, 7, 0, 0, 6.283); ctx.fill();
+      var hot = sh[8] === 'counter' || sh[8] === 'smash', drv = sh[8] === 'drive' || sh[8] === 'cut';
       trail.forEach(function (t, i) {
         ctx.globalAlpha = (i + 1) / trail.length * 0.45;
-        ctx.fillStyle = pwr === 2 ? '#FF8A3D' : pwr === 1 ? '#5BE7FF' : '#fff';
+        ctx.fillStyle = hot ? '#FF8A3D' : drv ? '#5BE7FF' : '#fff';
         ctx.beginPath(); ctx.arc(t.x, t.y, 10 * (0.4 + 0.5 * i / trail.length), 0, 6.283); ctx.fill();
       });
       ctx.globalAlpha = 1;
-      if (!LITE && pwr > 0) { ctx.shadowColor = pwr === 2 ? '#FF8A3D' : '#5BE7FF'; ctx.shadowBlur = 18; }
-      ctx.fillStyle = pwr === 2 ? '#FFE08A' : '#fff';
+      if (!LITE && (hot || drv)) { ctx.shadowColor = hot ? '#FF8A3D' : '#5BE7FF'; ctx.shadowBlur = 18; }
+      ctx.fillStyle = hot ? '#FFE08A' : '#fff';
       ctx.beginPath(); ctx.arc(bp.x, bp.y, 11, 0, 6.283); ctx.fill();
       ctx.shadowBlur = 0;
 
-      // 상단 방송 스코어보드
       ctx.fillStyle = 'rgba(10,14,34,.88)'; ctx.fillRect(40, 58, W - 80, 74);
       ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1.5; ctx.strokeRect(40, 58, W - 80, 74);
       ctx.fillStyle = '#ef4444'; ctx.fillRect(58, 76, 62, 24);
@@ -2999,11 +3059,19 @@
       if (gs.st === 'countdown' && gs.ct > 0) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#FFE066';
         ctx.font = '900 72px system-ui,sans-serif'; ctx.fillText(String(gs.ct), W / 2, H * 0.45);
-      } else if (callout.t > 0) {
-        ctx.globalAlpha = Math.min(1, callout.t * 2);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = callout.col;
-        ctx.font = '900 ' + (mode === 'spec' ? 42 : 34) + 'px system-ui,sans-serif';
-        ctx.fillText(callout.txt, W / 2, H * 0.28);
+      } else {
+        if (callout.t > 0) {
+          ctx.globalAlpha = Math.min(1, callout.t * 2);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = callout.col;
+          ctx.font = '900 ' + (mode === 'spec' ? 42 : 34) + 'px system-ui,sans-serif';
+          ctx.fillText(callout.txt, W / 2, H * 0.24);
+        }
+        if (judgePop.t > 0) {
+          ctx.globalAlpha = Math.min(1, judgePop.t * 2.2);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = judgePop.col;
+          ctx.font = '900 ' + (mode === 'spec' ? 28 : 24) + 'px system-ui,sans-serif';
+          ctx.fillText(judgePop.txt, W / 2, H * 0.34);
+        }
         ctx.globalAlpha = 1;
       }
       ctx.restore();
@@ -3013,51 +3081,75 @@
       raf = requestAnimationFrame(frame);
       var dt = Math.min(0.033, (now - last) / 1000 || 0.016); last = now;
       if (mode === 'ai') updateAi(dt);
-      if (mode === 'online') {
-        if (keys.arrowleft || keys.a) sendPos((myRole === 2 ? gs.p2x : gs.p1x) - 2.6 * dt);
-        if (keys.arrowright || keys.d) sendPos((myRole === 2 ? gs.p2x : gs.p1x) + 2.6 * dt);
-      } else if (mode === 'ai') {
-        if (keys.arrowleft || keys.a) gs.p1tx = Math.max(-1.05, gs.p1tx - 2.6 * dt);
-        if (keys.arrowright || keys.d) gs.p1tx = Math.min(1.05, gs.p1tx + 2.6 * dt);
+      else if (mode === 'online' || mode === 'spec') {
+        if (gs.st === 'playing' && gs.sh[10]) {
+          gs.sh[4] = Math.min(gs.sh[5] * 1.24, gs.sh[4] + dt);
+        }
       }
-      if (gs.st === 'playing') {
-        var bp = courtToScreen(gs.b[0], gs.b[1], gs.b[2]);
-        trail.push(bp); if (trail.length > (LITE ? 5 : 10)) trail.shift();
+      if (gs.st === 'playing' && gs.sh[10]) {
+        var p = gs.sh[4] / Math.max(0.2, gs.sh[5]), pos = evalShot(gs.sh, p);
+        trail.push(courtToScreen(pos.x, pos.y, pos.z));
+        if (trail.length > (LITE ? 5 : 11)) trail.shift();
       } else if (trail.length) trail.length = 0;
-      for (var i = sparks.length - 1; i >= 0; i--) { var p = sparks[i]; p.life -= dt; if (p.life <= 0) sparks.splice(i, 1); else { p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } }
+      for (var i = sparks.length - 1; i >= 0; i--) { var sp = sparks[i]; sp.life -= dt; if (sp.life <= 0) sparks.splice(i, 1); else { sp.vy += 420 * dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; } }
       for (var j = rings.length - 1; j >= 0; j--) { var r = rings[j]; r.life -= dt; r.r += (r.max - r.r) * Math.min(1, dt * 12); if (r.life <= 0) rings.splice(j, 1); }
       if (callout.t > 0) callout.t -= dt;
+      if (judgePop.t > 0) judgePop.t -= dt;
       draw();
     }
 
-    driveBtn = el('button', 'gm-pp-drive', '🔥 드라이브'); driveBtn.type = 'button'; driveBtn.style.display = 'none';
-    driveBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); triggerSwing(0); });
-    root.appendChild(driveBtn);
+    actBar = el('div', 'gm-pp-acts'); actBar.style.display = 'none';
+    [['🛡️ 블록', 'block'], ['🌀 커트', 'cut'], ['🔥 드라이브', 'drive']].forEach(function (a) {
+      var b = el('button', 'gm-pp-act' + (a[1] === 'drive' ? ' hot' : ''), a[0]); b.type = 'button';
+      b.addEventListener('pointerdown', function (e) { e.stopPropagation(); sendShot(a[1], swAimKey, swAimKey); });
+      actBar.appendChild(b);
+    });
+    root.appendChild(actBar);
 
-    function onDown(e) { if (mode !== 'online' && mode !== 'ai') return; dragStartY = e.clientY; dragSwung = false; sendPos(pointerToCourtX(e)); }
-    function onMove(e) {
+    function ptXY(e) { return { x: (e.clientX - OX) / SC, y: (e.clientY - OY) / SC }; }
+    function onDown(e) {
       if (mode !== 'online' && mode !== 'ai') return;
-      sendPos(pointerToCourtX(e));
-      if (!dragSwung && dragStartY && (dragStartY - e.clientY) > 26) {
-        dragSwung = true; triggerSwing(Math.max(-1, Math.min(1, pointerToCourtX(e))));
-      }
+      swActive = true; swPts = [ptXY(e)];
+    }
+    function onMove(e) {
+      if (!swActive) return;
+      swPts.push(ptXY(e)); if (swPts.length > 16) swPts.shift();
+    }
+    function onUp(e) {
+      if (!swActive) return;
+      swActive = false;
+      var p0 = swPts[0], p1 = ptXY(e);
+      swPts = [];
+      if (!p0) return;
+      var dx = p1.x - p0.x, dy = p1.y - p0.y;
+      if (dy < -24) sendShot('drive', Math.max(-1, Math.min(1, dx / 140)), Math.max(-1, Math.min(1, dx / 180)));
+      else if (dy > 24) sendShot('cut', Math.max(-1, Math.min(1, dx / 160)), -0.7);
+      else sendShot('block', 0, 0);
     }
     function kd(e) {
       var k = e.key.toLowerCase(); if (k === 'escape') { close(); return; }
       keys[k] = true;
-      if (k === ' ' || k === 'arrowup' || k === 'w') { e.preventDefault(); triggerSwing(0); }
+      swAimKey = (keys.arrowleft || keys.a) ? -0.7 : (keys.arrowright || keys.d) ? 0.7 : 0;
+      if (k === ' ' || k === 'arrowup' || k === 'w') { e.preventDefault(); sendShot('drive', swAimKey, swAimKey); }
+      else if (k === 'arrowdown' || k === 's') { e.preventDefault(); sendShot('cut', swAimKey, -0.7); }
+      else if (k === 'shift' || k === 'b') { sendShot('block', 0, 0); }
     }
-    function ku(e) { keys[e.key.toLowerCase()] = false; }
+    function ku(e) {
+      keys[e.key.toLowerCase()] = false;
+      swAimKey = (keys.arrowleft || keys.a) ? -0.7 : (keys.arrowright || keys.d) ? 0.7 : 0;
+    }
     function close() {
       if (!alive) return; alive = false;
       cancelAnimationFrame(raf); clearInterval(pollT); closeWs();
       document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku);
+      window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', resize);
       root.remove(); curP = null;
       if (opts.onExit) opts.onExit();
     }
 
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
     document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
     window.addEventListener('resize', resize);
     btnX.addEventListener('click', close);
