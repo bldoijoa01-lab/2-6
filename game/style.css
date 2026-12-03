@@ -273,7 +273,7 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 
 .os-app{position:fixed; inset:0; max-width:none; padding:0; gap:0; margin:0; display:block; min-height:0; overflow:hidden}
 .os-main,.os-center,.os-arena-wrap{position:static; display:block; padding:0; margin:0}
-#arena{position:absolute; left:50%; top:0; transform:translateX(-50%); width:auto !important; max-width:none !important; height:min(100dvh,calc(100vw * 23 / 24)) !important; aspect-ratio:24/23}
+#arena{position:absolute; left:50%; top:0; transform:translateX(-50%); width:auto !important; max-width:none !important; height:min(100dvh,calc(100vw * 690 / 1000)) !important; aspect-ratio:1000/690}
 /* 패널 배경 제거 → 개별 요소만 띄움 */
 .os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:none !important; box-shadow:none !important; margin:0; padding:0; overflow:visible}
 .os-top{position:fixed; left:8px; right:8px; top:6px; z-index:5; pointer-events:none}
@@ -397,3 +397,5 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 #rankPanel{margin-top:2px}
 @media (max-width:1100px){.os-left,.os-right{width:128px !important; padding:5px !important}}
 @media (max-width:760px){.os-left,.os-right{width:104px !important; bottom:210px !important}}
+#arena{height:min(calc(100dvh - 112px),calc(100vw * 690 / 1000)) !important; aspect-ratio:1000/690 !important}
+@media (max-width:760px){#arena{height:min(calc(100dvh - 190px),calc(100vw * 690 / 1000)) !important}}

@@ -803,7 +803,7 @@
   // ---- 캔버스 그리기 & 포인터 입력 ----
   // 원근감 있는 3D 느낌 판: 위쪽(상대)은 좁고 아래쪽(내 쪽)은 넓다
   var GEO = (function () {
-    var cx = 360, y0 = 84, H = 436, topW = 380, botW = 620, B = [y0], wsum = 0, ws = [];
+    var cx = 500, y0 = 84, H = 436, topW = 520, botW = 840, B = [y0], wsum = 0, ws = [];
     for (var i = 0; i < 8; i++) { var w = 0.6 + 0.4 * (i + 0.5) / 8; ws.push(w); wsum += w; }
     for (var j = 0; j < 8; j++) B.push(B[j] + H * ws[j] / wsum);
     return { cx: cx, y0: y0, H: H, topW: topW, botW: botW, B: B, T: 30 };
@@ -818,8 +818,8 @@
     var gx = c + 0.5 + hexOff(r), gy = r + 0.5, m = proj(gx, gy);
     return { p: HEXV.map(function (v) { return proj(gx + v[0] * 0.94, gy + v[1] * 0.94); }), cx: m.x, cy: m.y, w: m.w, h: m.h, s: m.s };
   }
-  var BENCH_Y = 590, BENCH_DX = 70;
-  function benchPos(i) { return { x: 360 + (i - 4) * BENCH_DX, y: BENCH_Y }; }
+  var BENCH_Y = 590, BENCH_DX = 90;
+  function benchPos(i) { return { x: 500 + (i - 4) * BENCH_DX, y: BENCH_Y }; }
 
   // 학기마다 맵이 바뀜 (포트리스처럼 스테이지 느낌)
   var MAPS = [
@@ -971,7 +971,7 @@
   var lowCv = null, lowCtx = null, PS = 3;
 
   // ---- 롤체 같은 떠 있는 섬 ----
-  var ISL = { cx: 360, yT: 58, yB: 640, hwT: 232, hwB: 356, front: 46 };
+  var ISL = { cx: 500, yT: 58, yB: 640, hwT: 310, hwB: 470, front: 46 };
   function ihw(y) { return ISL.hwT + (ISL.hwB - ISL.hwT) * (y - ISL.yT) / (ISL.yB - ISL.yT); }
   function hsh(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
@@ -984,9 +984,9 @@
       var yy = sn(y0 - (cap > 1 ? i * (y0 - y1) / (cap - 1) : 0)), lit = i < on;
       [-1, 1].forEach(function (sd) {
         var x = sn(ISL.cx + sd * (ihw(yy) - 2)); L.save(); L.translate(x, yy); L.scale(1.7, 1.7); var c1 = lit ? '#8a5a10' : '#2a2620', c2 = lit ? '#e8a31c' : '#5a5240', c3 = lit ? '#f7c93a' : '#6e6550', c4 = lit ? '#ffe680' : '#857b62';
-        L.fillStyle = 'rgba(0,0,0,.35)'; L.fillRect(-15, 6, 30, 5);
-        L.fillStyle = c1; L.fillRect(-15, -3, 30, 10); L.fillStyle = c2; L.fillRect(-12, -6, 24, 9); L.fillStyle = c3; L.fillRect(-9, -12, 18, 8); L.fillStyle = c4; L.fillRect(-6, -15, 12, 4); L.fillRect(-9, -12, 6, 3);
-        if (lit) { L.fillStyle = '#fff6c0'; var k = Math.floor((t + i * 1.3) % 6); if (k < 2) L.fillRect(-3 + k * 6, -12, 3, 3); }
+        L.fillStyle = 'rgba(0,0,0,.35)'; L.fillRect(-16, 8, 32, 4);
+        L.fillStyle = '#4a4333'; L.fillRect(-13, 2, 26, 7); L.fillStyle = '#6f6753'; L.fillRect(-15, 0, 30, 5); L.fillStyle = '#a69e86'; L.fillRect(-17, -4, 34, 5); L.fillStyle = '#d9d2bd'; L.fillRect(-17, -4, 34, 2); L.fillStyle = '#1e1a14'; L.fillRect(-13, -2, 26, 3);
+        if (lit) { L.fillStyle = '#8a5a10'; L.fillRect(-12, -9, 24, 7); L.fillStyle = '#e8a31c'; L.fillRect(-11, -11, 22, 6); L.fillStyle = '#f7c93a'; L.fillRect(-8, -15, 16, 6); L.fillStyle = '#ffe680'; L.fillRect(-4, -18, 8, 4); L.fillRect(-8, -13, 4, 2); var k = Math.floor((t + i * 1.3) % 6); if (k < 2) { L.fillStyle = '#fff6c0'; L.fillRect(-3 + k * 6, -14, 3, 3); } }
         L.restore();
       });
     }
@@ -1040,7 +1040,7 @@
     }
     // 대기석: 맵 위에 놓인 육각 발판 9개
     for (var i = 0; i < 9; i++) {
-      var bp = benchPos(i), P = HEXV.map(function (v) { return { x: bp.x + v[0] * 56, y: bp.y + 6 + v[1] * 30 }; });
+      var bp = benchPos(i), P = HEXV.map(function (v) { return { x: bp.x + v[0] * 72, y: bp.y + 6 + v[1] * 30 }; });
       poly(P, 'rgba(255,255,255,.28)'); poly(P, 'rgba(40,50,100,.16)');
       if (!fight && hoverCell && hoverCell.loc === 'bench' && hoverCell.idx === i) poly(P, 'rgba(255,226,90,.55)');
       poly(P, null, 'rgba(255,255,255,.6)', 3);
@@ -1131,7 +1131,7 @@
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
     var s = SUB_MAP[u.name] || { group: '교양' };
     var cost = subjectCost(s), col = u.foe ? '#f43f5e' : (COST_COLS[cost] || '#64748b');
-    var sc = Math.max(2, Math.floor(rad * 2.3 / 16)), sw = 16 * sc, now = performance.now() / 180;
+    var sc = Math.max(2, Math.floor(rad * 2.9 / 16)), sw = 16 * sc, now = performance.now() / 180;
     var alpha = 1, k = 1;
     if (u.alive === false) { var a = Math.max(0, u.dieT / 0.55); alpha = a; k = 0.6 + 0.4 * a; }
     else if (u.spawnT > 0) { k = 1 - (u.spawnT / 0.45) * 0.45; alpha = 1 - (u.spawnT / 0.45) * 0.5; }
@@ -1172,7 +1172,7 @@
   function targetAt(e) {
     var rect = cv.getBoundingClientRect();
     var x = (e.clientX - rect.left) * (cv.width / rect.width), y = (e.clientY - rect.top) * (cv.height / rect.height);
-    for (var i = 0; i < 9; i++) { var bp = benchPos(i); if (Math.abs(x - bp.x) < 34 && y > bp.y - 44 && y < bp.y + 34) return { loc: 'bench', idx: i }; }
+    for (var i = 0; i < 9; i++) { var bp = benchPos(i); if (Math.abs(x - bp.x) < 42 && y > bp.y - 44 && y < bp.y + 34) return { loc: 'bench', idx: i }; }
     var B = GEO.B, gy = -1;
     if (y < B[0] || y >= B[8]) return null;
     for (var k = 0; k < 8; k++) if (y >= B[k] && y < B[k + 1]) gy = k + (y - B[k]) / (B[k + 1] - B[k]);
