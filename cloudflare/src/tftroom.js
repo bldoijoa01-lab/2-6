@@ -17,6 +17,13 @@ function cleanBoard(b) {
     ag: { atk: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.atk) || 0)), hp: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.hp) || 0)), aspd: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.aspd) || 0)) },
   })).filter((u) => u.name);
 }
+// 공용 챔피언 풀(롤체 방식): room.taken[이름] = 풀에서 빠진 장수, p.hold[이름] = 내가 들고 있는 장수 (탈락·퇴장 시 풀로 반환)
+function releaseHold(room, p) {
+  if (!p || !p.hold) return;
+  room.taken = room.taken || {};
+  for (const [k, n] of Object.entries(p.hold)) { room.taken[k] = Math.max(0, (room.taken[k] || 0) - n); if (!room.taken[k]) delete room.taken[k]; }
+  p.hold = {};
+}
 function alive(room) { return room.players.filter((p) => p.alive); }
 function idle(p, now) { return now - p.seen > IDLE; }
 
@@ -44,7 +51,7 @@ function resolve(room, now) {
     if (!r.won) { p.hp = Math.max(0, p.hp - ((sem < 2 ? 4 : 7) + Math.max(0, Math.min(9, r.surv | 0)) * (sem < 2 ? 2 : 3))); }
     p.streak = r.won ? Math.max(1, (p.streak || 0) + 1) : Math.min(-1, (p.streak || 0) - 1);
     last.push({ n: p.n, name: p.name, opp: room.pairs[p.n] || 0, won: !!r.won, hp: p.hp });
-    if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; }
+    if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; releaseHold(room, p); }
   });
   room.last = last;
   if (alive(room).length <= 1 || room.round >= ROUNDS - 1) { room.status = 'over'; room.phase = 'over'; return; }
@@ -72,7 +79,7 @@ function view(room, me, now) {
     code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
-    me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [],
+    me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];
@@ -146,6 +153,22 @@ export function tftRoomOp(rooms, me, b, now) {
     if (room.status === 'lobby') { room.status = 'playing'; room.round = 0; room.seed = room.seed; startPrep(room, now); }
     return ok(room);
   }
+  if (b.op === 'pool') {   // 상점에서 사면 풀에서 빠지고, 팔면 돌아온다. 마지막 한 장을 동시에 사면 먼저 온 사람이 가진다
+    const out = { no: [] };
+    if (room.status === 'playing' && p.alive) {
+      room.taken = room.taken || {}; p.hold = p.hold || {};
+      const cap = b.cap && typeof b.cap === 'object' ? b.cap : {};
+      for (const [k0, n0] of Object.entries(b.take && typeof b.take === 'object' ? b.take : {}).slice(0, 12)) {
+        const k = String(k0).slice(0, 20), n = Math.max(0, Math.min(9, n0 | 0)), c = Math.max(1, Math.min(40, Number(cap[k]) | 0 || 29));
+        if ((room.taken[k] || 0) + n <= c) { room.taken[k] = (room.taken[k] || 0) + n; p.hold[k] = (p.hold[k] || 0) + n; } else out.no.push(k);
+      }
+      for (const [k0, n0] of Object.entries(b.give && typeof b.give === 'object' ? b.give : {}).slice(0, 12)) {
+        const k = String(k0).slice(0, 20), n = Math.min(Math.max(0, Math.min(9, n0 | 0)), p.hold[k] || 0);
+        if (n > 0) { p.hold[k] -= n; room.taken[k] = Math.max(0, (room.taken[k] || 0) - n); if (!room.taken[k]) delete room.taken[k]; if (!p.hold[k]) delete p.hold[k]; }
+      }
+    }
+    const res = ok(room); res.body.pool = out; return res;
+  }
   if (b.op === 'board' || b.op === 'ready') {
     if (room.status === 'playing' && room.phase === 'prep' && p.alive) { p.board = cleanBoard(b.board); if (b.op === 'ready') p.ready = true; }
     advance(room, now); return ok(room);
@@ -165,7 +188,7 @@ export function tftRoomOp(rooms, me, b, now) {
   if (b.op === 'unpeek') { p.peek = null; return { status: 200, body: { ok: true } }; }
   if (b.op === 'leave') {
     if (room.status === 'lobby') { room.players = room.players.filter((x) => x.n !== me.n); if (!room.players.length) rooms.delete(code); else if (room.host === me.n) room.host = room.players[0].n; }
-    else if (p.alive) { p.alive = false; p.hp = 0; p.out = ++room.outSeq; advance(room, now); }
+    else if (p.alive) { p.alive = false; p.hp = 0; p.out = ++room.outSeq; releaseHold(room, p); advance(room, now); }
     return { status: 200, body: { ok: true } };
   }
   return { status: 400, body: { error: 'bad' } };

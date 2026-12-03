@@ -331,6 +331,36 @@
     });
   }
 
+  // ---- 공용 챔피언 풀 (롤체 방식): 코스트별 장수 제한, 누가 사 가면 모두의 상점에서 줄고 팔면 돌아온다 ----
+  var POOL_CAP = { 1: 29, 2: 22, 3: 18, 4: 12, 5: 10 };
+  function capOf(name) { var s = SUB_MAP[name]; return POOL_CAP[s ? subjectCost(s) : 1] || 10; }
+  function takenOf(name) { return (G.taken && G.taken[name]) || 0; }
+  function remainOf(name) { return Math.max(0, capOf(name) - takenOf(name)); }
+  function poolSync(body) {
+    var cap = {}; Object.keys(body.take || {}).concat(Object.keys(body.give || {})).forEach(function (k) { cap[k] = capOf(k); });
+    G.poolPending = (G.poolPending || 0) + 1;
+    roomApi({ op: 'pool', code: G.room, take: body.take, give: body.give, cap: cap }).then(function (j) {
+      G.poolPending = Math.max(0, (G.poolPending || 1) - 1);
+      if (!G || !G.pvp) return;
+      if (j && j.pool && j.pool.no && j.pool.no.length && body.uid) poolDenied(body.uid, j.pool.no[0]);
+      if (j && j.room && !G.poolPending) G.taken = j.room.taken || {};
+      renderAll();
+    });
+  }
+  function poolTake(name, uid) {
+    G.taken = G.taken || {}; G.taken[name] = takenOf(name) + 1;
+    if (G.pvp && G.room) { var t = {}; t[name] = 1; poolSync({ take: t, uid: uid }); }
+  }
+  function poolGive(name, n) {
+    G.taken = G.taken || {}; G.taken[name] = Math.max(0, takenOf(name) - n);
+    if (G.pvp && G.room) { var g = {}; g[name] = n; poolSync({ give: g }); }
+  }
+  function poolDenied(uid, name) {   // 마지막 한 장을 동시에 산 경우: 늦게 도착한 쪽은 구매 취소 + 환불 (이미 합쳐졌으면 그대로 둠)
+    var at = G.bench.findIndex(function (u) { return u && u.id === uid && u.star === 1; });
+    var gold = SUB_MAP[name] ? subjectCost(SUB_MAP[name]) : 1;
+    if (at >= 0) { G.bench[at] = null; G.gold += gold; saveState(); }
+    else { var bi = G.board.findIndex(function (u) { return u.id === uid && u.star === 1; }); if (bi >= 0) { G.board.splice(bi, 1); G.gold += gold; saveState(); } }
+  }
   function rollShopSlots() {
     var pool = getPoolForSem(G.sem);
     var odds = curOdds();
@@ -345,8 +375,12 @@
       }
       var list = byCost[want];
       if (G.secret && window.SECRET && rng() < 0.5) { var tl = window.SECRET.TEACHERS.filter(function (t) { return subjectCost(t) === want; }); if (tl.length) list = tl; }   // 비밀모드: 상점의 절반은 쌤
-      if (!list.length) list = pool;
-      var pick = list[randInt(list.length)];
+      var avail = list.filter(function (x) { return remainOf(x.name) > 0; });
+      if (!avail.length) { avail = pool.filter(function (x) { return remainOf(x.name) > 0; }); }
+      if (!avail.length) avail = pool;
+      var wsum = 0; avail.forEach(function (x) { wsum += remainOf(x.name) || 1; });   // 남은 장수에 비례해서 뽑힘 (롤체와 같음)
+      var wr = rng() * wsum, pick = avail[avail.length - 1];
+      for (var wi = 0; wi < avail.length; wi++) { wr -= remainOf(avail[wi].name) || 1; if (wr <= 0) { pick = avail[wi]; break; } }
       slots.push({ name: pick.name, bought: false });
     }
     G.shop = slots;
@@ -398,7 +432,7 @@
       wins: 0,
       losses: 0,
       finished: false,
-      lv: 3, xp: 0, augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: []
+      lv: 3, xp: 0, taken: {}, augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: []
     };
     G._rngFn = makeRng(seed);
     enemyCacheKey = ''; enemyCache = null;
@@ -516,12 +550,14 @@
     if (!sl || sl.bought) return;
     var s = SUB_MAP[sl.name], cost = subjectCost(s);
     if (G.gold < cost) return;
+    if (remainOf(sl.name) <= 0) { renderAll(); return; }   // 품절
     var emptyBench = G.bench.indexOf(null), benchOnly = !!fight;
     if (emptyBench < 0 && !canAutoMerge(sl.name, benchOnly)) return;
     G.gold -= cost;
     sl.bought = true;
     if (window.Sfx26) Sfx26.play('buy');
     var u = { id: G.nextId++, name: sl.name, star: 1, items: [] };
+    poolTake(sl.name, u.id);
     if (emptyBench >= 0) {
       G.bench[emptyBench] = u;
       checkMerges(benchOnly);
@@ -548,6 +584,7 @@
     var u = selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx];
     if (!u) return;
     G.gold += sellValue(u);
+    poolGive(u.name, Math.pow(3, (u.star || 1) - 1));
     if (u.items && u.items.length) G.items = G.items.concat(u.items);
     if (selUnit.loc === 'board') G.board.splice(selUnit.idx, 1);
     else G.bench[selUnit.idx] = null;
@@ -1811,8 +1848,8 @@
       var s = SUB_MAP[sl0.name], c = s ? subjectCost(s) : 1;
       var pair = !sl0.bought && (G.board.some(function (u) { return u.name === sl0.name; }) || G.bench.some(function (u) { return u && u.name === sl0.name; }));
       var card = document.createElement('button'); card.type = 'button';
-      card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (pair ? ' pair' : '');
-      card.innerHTML = '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span></div>' +
+      card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (pair ? ' pair' : '') + (!sl0.bought && remainOf(sl0.name) <= 0 ? ' soldout' : '');
+      card.innerHTML = '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
         '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.grp || s.group] ? GROUP_META[s.sub || s.grp || s.group].ico : '') + ' ' + (s.sub || s.grp || s.group) + '</span>' + (roleOf(sl0.name) ? '<span class="rl">' + roleOf(sl0.name).ico + roleOf(sl0.name).sh + '</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
@@ -1865,6 +1902,7 @@
   function carGive(c) {
     G.carDone = true;
     var u = { id: G.nextId++, name: c.name, star: 1, items: [] }, e = G.bench.indexOf(null);
+    poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
     saveState(); renderAll();
@@ -2196,6 +2234,7 @@
   function pvpSendRes() { pvpPoll(); }
   function pvpApply(r) {
     if (fight && fight.specNames && !G.spec && (r.phase !== 'fight' || r.round !== fight.watchRound)) { stopWatch(); }
+    if (r.taken && !G.poolPending) G.taken = r.taken;
     G.rs = r; G.pvpRound = r.round; G.phaseEndLocal = r.phaseEnd - (r.now - Date.now());
     if (r.me) G.hp = r.me.hp;
     renderRank(r);

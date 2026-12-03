@@ -406,3 +406,7 @@ body.spec #rankStrip{display:none}
 }
 .os-card-tags{flex-wrap:wrap; gap:1px 4px; padding:1px 0}
 @media (max-width:760px){ .os-card-tags{display:flex; font-size:9px; min-height:13px} .os-card-tags span:first-child{display:none} .os-card{height:108px; min-height:108px} }
+/* 공용 풀: 남은 장수 */
+.os-card{position:relative}
+.os-card .os-card-rem{display:block !important; position:absolute; left:4px; top:2px; font-size:10px; color:#fde68a; text-shadow:0 1px 0 #000}
+.os-card.soldout{opacity:.35; filter:grayscale(1)} .os-card.soldout::after{content:"품절"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:900; color:#fff; background:rgba(0,0,0,.45)}
