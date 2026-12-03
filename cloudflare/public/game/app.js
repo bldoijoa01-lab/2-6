@@ -68,8 +68,7 @@
   var G = null;
   var selUnit = null; // { loc: 'board'|'bench', r, c, idx }
   var selItemIdx = -1;
-  var dragInfo = null;
-  var hoverCell = null;
+    var hoverCell = null;
   var fight = null; // active combat state
   var speedMul = 1;
   var rafId = 0;
@@ -1291,6 +1290,7 @@
     var sidePad = mobile ? 0 : (innerWidth <= 1100 ? 276 : 404);
     var availW = Math.max(320, innerWidth - sidePad);
     var availCss = Math.min(innerHeight - (mobile ? 190 : 112), availW * LH / LW);
+    if (window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches) availCss = Math.min(innerHeight - 24, (innerWidth - (document.body.classList.contains('spec') ? 184 : 296)) * LH / LW);   // 폰 가로: 판을 화면 높이 가득
     var k = Math.max(0.3, availCss * dpr / LH), w = Math.round(LW * k), h = Math.round(LH * k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
     AK = k; PD = Math.max(2, Math.round(2 * k)); PS = PD / k;
@@ -1416,6 +1416,7 @@
     var cost = subjectCost(s), col = u.foe ? '#f43f5e' : (COST_COLS[cost] || '#64748b');
     var scd = Math.max(2, 2 * Math.round(rad * 2.9 / 16 * AK / 2)), sc = scd / AK, sw = 16 * sc, now = performance.now() / 180;
     var alpha = 1, k = 1;
+    if (DRAG && DRAG.moved && DRAG.unit === u) alpha = 0.3;
     if (u.alive === false) { var a = Math.max(0, u.dieT / 0.55); alpha = a; k = 0.6 + 0.4 * a; }
     else if (u.spawnT > 0) { k = 1 - (u.spawnT / 0.45) * 0.45; alpha = 1 - (u.spawnT / 0.45) * 0.5; }
     if (u.hitT > 0) { px += (Math.random() - 0.5) * 3; }
@@ -1482,18 +1483,68 @@
     if (selItemIdx >= 0 && u) { equipItem(u); return; }
     if (u) {
       if (selUnit && !sameT(selUnit, t)) moveUnit(selUnit, t);
-      else { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragInfo = selUnit; renderAll(); }
+      else { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragBind('unit', { loc: selUnit.loc, idx: selUnit.idx, r: selUnit.r, c: selUnit.c }, e, u); renderAll(); }
     } else if (selUnit) moveUnit(selUnit, t);
   });
-  cv.addEventListener('pointermove', function (e) {
-    if (fight) return; hoverCell = dragInfo ? targetAt(e) : null;
-  });
-  window.addEventListener('pointerup', function (e) {
-    if (!dragInfo) return;
-    var t = targetAt(e);
-    if (t && !sameT(dragInfo, t)) moveUnit(dragInfo, t);
-    dragInfo = null; hoverCell = null;
-  });
+  // ---- 드래그로 옮기기: 유닛(필드↔대기석 이동·교체) · 아이템(유닛에 끌어 장착, 아이템끼리 합성) · 상점 카드(끌어서 사고 바로 배치) · 유닛을 상점 쪽으로 끌면 판매 ----
+  var DRAG = null, dragSuppress = false, dragGhost = null;
+  function dragBind(kind, data, e, unit, extra) {
+    if (e.button) return;
+    DRAG = { kind: kind, data: data, unit: unit || null, extra: extra || null, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, moved: false };
+  }
+  function dragBegin() {
+    DRAG.moved = true; document.body.classList.add('dragging', 'drag-' + DRAG.kind);
+    var g = document.createElement('div'); g.id = 'dragGhost';
+    if (DRAG.kind === 'item') g.innerHTML = '<span class="dg-ico">' + ITEMS[G.items[DRAG.data]].ico + '</span>';
+    else {
+      var nm = DRAG.kind === 'card' ? G.shop[DRAG.data].name : DRAG.unit.name, sg = SUB_MAP[nm] ? SUB_MAP[nm].group : '교양';
+      g.innerHTML = '<img alt="" src="' + Sprites.url(nm, sg) + '">' + (DRAG.unit ? '<b>' + '★'.repeat(DRAG.unit.star || 1) + '</b>' : '');
+    }
+    document.body.appendChild(g); dragGhost = g; if (DRAG.kind === 'unit' || DRAG.kind === 'card') selItemIdx = -1;
+    if (window.Sfx26) Sfx26.play('equip');
+  }
+  function dragOverSell(x, y) { var el = document.elementFromPoint(x, y); return !!(el && el.closest && el.closest('.os-shop-wrap')); }
+  function dragEnd(commit) {
+    var d = DRAG; DRAG = null; hoverCell = null;
+    document.body.classList.remove('dragging', 'drag-unit', 'drag-item', 'drag-card', 'drag-sell'); if (dragGhost) { dragGhost.remove(); dragGhost = null; }
+    if (!d || !d.moved) return;
+    dragSuppress = true; setTimeout(function () { dragSuppress = false; }, 120);
+    if (!commit || fight && d.kind !== 'item' && d.kind !== 'card' || G.finished) { renderAll(); return; }
+    var e = { clientX: d.x, clientY: d.y }, t = targetAt(e);
+    if (d.kind === 'unit') {
+      if (dragOverSell(d.x, d.y)) { selUnit = d.data; sellSelected(); return; }
+      if (t && !sameT(d.data, t)) { moveUnit(d.data, t); selUnit = null; }
+      saveState(); renderAll();
+    } else if (d.kind === 'item') {
+      var el = document.elementFromPoint(d.x, d.y), tgt = el && el.closest ? el.closest('.os-it') : null;
+      if (tgt && tgt.dataset.idx !== undefined && Number(tgt.dataset.idx) !== d.data) {
+        var o = Number(tgt.dataset.idx), cb = combineItems(G.items[d.data], G.items[o]);
+        if (cb) { var hi = Math.max(d.data, o), lo = Math.min(d.data, o); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll(); return; }
+      }
+      var u = t && unitAt(t); if (u) { selItemIdx = d.data; equipItem(u); } else { selItemIdx = -1; renderAll(); }
+    } else if (d.kind === 'card') {
+      if (t) buyAndPlace(d.data, t); else renderAll();
+    }
+  }
+  function buyAndPlace(i, t) {
+    var before = {}; G.bench.forEach(function (u) { if (u) before[u.id] = 1; });
+    var gold0 = G.gold; buySlot(i); if (G.gold === gold0) return;
+    var idx = -1; G.bench.forEach(function (u, k) { if (u && !before[u.id]) idx = k; });
+    if (idx >= 0) { moveUnit({ loc: 'bench', idx: idx }, t); saveState(); renderAll(); }
+  }
+  window.addEventListener('pointermove', function (e) {
+    if (!DRAG) return;
+    DRAG.x = e.clientX; DRAG.y = e.clientY;
+    if (!DRAG.moved && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) > 8) { if (fight && DRAG.kind === 'unit') { DRAG = null; return; } dragBegin(); }
+    if (!DRAG.moved) return;
+    if (e.cancelable) e.preventDefault();
+    dragGhost.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-62%) scale(1.15)';
+    hoverCell = DRAG.kind === 'item' ? null : targetAt(e);
+    document.body.classList.toggle('drag-sell', DRAG.kind === 'unit' && dragOverSell(e.clientX, e.clientY));
+  }, { passive: false });
+  window.addEventListener('pointerup', function () { dragEnd(true); });
+  window.addEventListener('pointercancel', function () { dragEnd(false); });
+  document.addEventListener('click', function (e) { if (dragSuppress) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   function equipItem(u) {
     if (selItemIdx < 0 || !u) return;
@@ -1555,7 +1606,7 @@
         var it = ITEMS[ik];
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
-        b.title = it.desc;
+        b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { dragBind('item', idx, e); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         b.addEventListener('click', function () {
           if (selItemIdx >= 0 && selItemIdx !== idx) {
@@ -1568,7 +1619,7 @@
       });
     }
 
-    var hint = document.createElement('div'); hint.className = 'os-hint'; hint.textContent = '💡 아이템 둘을 차례로 눌러 합성하거나, 기본 아이템이 달린 유닛에 같이 달면 합성돼요.'; itEl.appendChild(hint);
+    var hint = document.createElement('div'); hint.className = 'os-hint'; hint.textContent = '💡 아이템을 끌어서 유닛에 놓으면 장착, 아이템끼리 포개면 합성돼요. (탭으로도 돼요)'; itEl.appendChild(hint);
 
     // 대기석
     var bnEl = document.getElementById('bench'); bnEl.innerHTML = '';
@@ -1605,6 +1656,7 @@
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
         '<div class="os-card-tags"><span>' + (GROUP_META[s.group] ? GROUP_META[s.group].ico : '') + ' ' + s.group + '</span>' + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
+      if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
       card.addEventListener('click', function () { buySlot(i); });
       shEl.appendChild(card);
     });
@@ -1613,7 +1665,7 @@
     var uiEl = document.getElementById('unitInfo');
     var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null;
     if (!su) {
-      uiEl.innerHTML = '<div class="os-uinfo-empty">필드나 대기석에서 과목 유닛을 탭하면 상세 스탯·스킬·판매가 표시돼요.</div>';
+      uiEl.innerHTML = '<div class="os-uinfo-empty">과목 유닛을 탭하면 상세 정보, 끌어서 옮기고 상점 쪽에 놓으면 판매돼요.</div>';
     } else {
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
       var gm = GROUP_META[ss.group] || {};

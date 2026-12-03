@@ -261,8 +261,6 @@ body.spec #emoRow{display:none !important}
   .hud-tools{gap:4px}
   #btnPet,#btnGuide,#btnMute{display:none}
   /* 판 */
-  #arena{left:calc(112px + (100vw - 112px - 232px) / 2) !important; top:30px !important; height:min(calc(100dvh - 32px),calc((100vw - 352px) * 690 / 1000)) !important}
-  #fxCanvas{left:calc(112px + (100vw - 112px - 232px) / 2); top:30px; transform:translateX(-50%); height:min(calc(100dvh - 32px),calc((100vw - 352px) * 690 / 1000)); width:auto}
   /* 왼쪽: 시너지·아이템 */
   .os-left{top:30px; bottom:4px; left:4px; width:104px; padding:4px; gap:3px; box-shadow:0 0 0 2px #7a6a3a}
   .os-left .os-panel-h{font-size:10px; flex-wrap:wrap} .os-left .os-panel-h small{display:none}
@@ -289,8 +287,8 @@ body.spec #emoRow{display:none !important}
   .os-right{display:none}
   body.side-open .os-right{display:flex; right:240px; top:30px; bottom:4px; width:200px; z-index:30}
   body.spec .os-right{display:flex; right:4px; width:170px; z-index:6}
-  body.spec #arena{left:calc((100vw - 178px) / 2) !important; height:min(calc(100dvh - 32px),calc((100vw - 190px) * 690 / 1000)) !important}
-  body.spec #fxCanvas{left:calc((100vw - 178px) / 2); height:min(calc(100dvh - 32px),calc((100vw - 190px) * 690 / 1000))}
+  body.spec #arena{left:calc((100vw - 178px) / 2) !important}
+  body.spec #fxCanvas{left:calc((100vw - 178px) / 2); top:24px; transform:translateX(-50%)}
   body.spec #btnSide{display:none}
   /* 홈 */
   .hm-box{padding:10px 10px 0; gap:2px}
@@ -306,3 +304,40 @@ body.spec #emoRow{display:none !important}
   .os-mcard{max-height:92dvh; overflow-y:auto; padding:10px 14px}
   .os-bigcode{font-size:34px}
 }
+
+/* ===== 폰 가로 v2: 판을 화면 높이 가득, 패널은 판 옆 바다 위에 얇게 띄움 ===== */
+@media (orientation:landscape) and (max-height:560px){
+  :root{--lw:100px; --rw:188px; --sp:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px)}
+  #arena{top:24px !important; left:calc(var(--lw) + var(--sp) + (100vw - var(--lw) - var(--sp) - var(--rw) - var(--sr)) / 2 + 6px) !important}
+  #fxCanvas{top:24px; left:calc(var(--lw) + var(--sp) + (100vw - var(--lw) - var(--sp) - var(--rw) - var(--sr)) / 2 + 6px)}
+  .os-top{top:2px; left:var(--sp); right:var(--sr)}
+  .os-left{top:34px; bottom:4px; left:calc(4px + var(--sp)); width:var(--lw); background:rgba(23,21,43,.82)}
+  .os-shop-wrap{right:calc(4px + var(--sr)); width:var(--rw); top:34px; bottom:42px}
+  .os-bench-wrap{right:calc(4px + var(--sr)); width:var(--rw)}
+  .sh-main{background:rgba(23,21,43,.86)}
+  .os-card{height:56px; min-height:56px}
+  .os-card .os-spr-card{width:28px; height:28px}
+  .os-shop{gap:3px}
+  .sh-lv{display:none}
+  .os-abtn{min-height:34px}
+  body.side-open .os-right{right:calc(var(--rw) + 10px + var(--sr))}
+  .os-left .os-uinfo-empty,.os-left .os-hint{display:none}
+  .os-syn{margin:0}
+  .hud-round{background:rgba(23,21,43,.8)}
+}
+@media (orientation:landscape) and (max-height:400px){
+  .os-top .os-pill,.os-top .os-tbtn,.os-top .os-back{min-height:22px}
+  .hud-stage{font-size:10px} .os-card-name{font-size:9.5px}
+}
+
+/* ===== 드래그로 옮기기 ===== */
+.os-it,.os-card{touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+#arena{-webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+body.dragging{cursor:grabbing !important; -webkit-user-select:none; user-select:none}
+#dragGhost{position:fixed; left:0; top:0; z-index:90; pointer-events:none; display:flex; flex-direction:column; align-items:center; filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)); will-change:transform}
+#dragGhost img{width:68px; height:68px; image-rendering:pixelated} #dragGhost b{color:#f59e0b; font-size:13px; text-shadow:0 1px 0 #000}
+#dragGhost .dg-ico{font-size:44px; line-height:1}
+body.drag-unit .os-shop-wrap{position:fixed}
+body.drag-unit .os-shop-wrap::after{content:"💰 여기에 놓으면 판매"; position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:900; font-size:16px; color:#fff; background:rgba(120,20,40,.78); border:3px dashed #ff9aa8; pointer-events:none; animation:dgPulse .9s ease-in-out infinite alternate}
+body.drag-unit.drag-sell .os-shop-wrap::after{background:rgba(220,38,60,.92); border-color:#fff; content:"💰 놓으면 판매!"}
+@keyframes dgPulse{from{opacity:.82}to{opacity:1}}
