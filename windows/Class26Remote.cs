@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -865,41 +866,57 @@ namespace Class26Remote
             string zipPath = Path.Combine(appDir, "scrcpy.zip");
             try
             {
-                HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Genymobile/scrcpy/releases/latest");
-                req.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
-                HttpResponseMessage res = await http.SendAsync(req);
-                string body = await res.Content.ReadAsStringAsync();
-                Dictionary<string, object> rel = json.Deserialize<Dictionary<string, object>>(body);
-                object[] assets = rel != null && rel.ContainsKey("assets") ? rel["assets"] as object[] : null;
-                string dlUrl = null;
-                if (assets != null)
+                using (HttpClient dlHttp = new HttpClient())
                 {
-                    foreach (object obj in assets)
+                    dlHttp.Timeout = TimeSpan.FromSeconds(90);
+                    HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Genymobile/scrcpy/releases/latest");
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
+                    HttpResponseMessage res = await dlHttp.SendAsync(req);
+                    if (!res.IsSuccessStatusCode)
                     {
-                        Dictionary<string, object> a = obj as Dictionary<string, object>;
-                        if (a == null || !a.ContainsKey("name")) continue;
-                        string nm = Convert.ToString(a["name"]);
-                        if (nm.StartsWith("scrcpy-win64-") && nm.EndsWith(".zip"))
+                        SetToast("⚠ GitHub API 응답 오류 (" + (int)res.StatusCode + ")", false);
+                        return false;
+                    }
+                    string body = await res.Content.ReadAsStringAsync();
+                    Dictionary<string, object> rel = json.Deserialize<Dictionary<string, object>>(body);
+                    IEnumerable assets = rel != null && rel.ContainsKey("assets") ? rel["assets"] as IEnumerable : null;
+                    string dlUrl = null;
+                    if (assets != null)
+                    {
+                        foreach (object obj in assets)
                         {
-                            dlUrl = Convert.ToString(a["browser_download_url"]);
-                            break;
+                            Dictionary<string, object> a = obj as Dictionary<string, object>;
+                            if (a == null || !a.ContainsKey("name")) continue;
+                            string nm = Convert.ToString(a["name"]);
+                            if (nm.StartsWith("scrcpy-win64-") && nm.EndsWith(".zip"))
+                            {
+                                dlUrl = Convert.ToString(a["browser_download_url"]);
+                                break;
+                            }
                         }
                     }
+                    if (string.IsNullOrEmpty(dlUrl))
+                    {
+                        SetToast("⚠ scrcpy 다운로드 주소를 찾지 못했어요", false);
+                        return false;
+                    }
+                    HttpRequestMessage dreq = new HttpRequestMessage(HttpMethod.Get, dlUrl);
+                    dreq.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
+                    HttpResponseMessage dres = await dlHttp.SendAsync(dreq);
+                    if (!dres.IsSuccessStatusCode)
+                    {
+                        SetToast("⚠ scrcpy 파일 다운로드 실패 (" + (int)dres.StatusCode + ")", false);
+                        return false;
+                    }
+                    byte[] bytes = await dres.Content.ReadAsByteArrayAsync();
+                    File.WriteAllBytes(zipPath, bytes);
                 }
-                if (string.IsNullOrEmpty(dlUrl))
-                {
-                    SetToast("⚠ scrcpy 다운로드 주소를 찾지 못했어요", false);
-                    return false;
-                }
-                HttpRequestMessage dreq = new HttpRequestMessage(HttpMethod.Get, dlUrl);
-                dreq.Headers.TryAddWithoutValidation("User-Agent", "Class26Remote");
-                HttpResponseMessage dres = await http.SendAsync(dreq);
-                byte[] bytes = await dres.Content.ReadAsByteArrayAsync();
-                File.WriteAllBytes(zipPath, bytes);
                 if (Directory.Exists(scDir)) Directory.Delete(scDir, true);
                 ZipFile.ExtractToDirectory(zipPath, scDir);
                 try { File.Delete(zipPath); } catch { }
-                return FindTool("scrcpy.exe") != null && FindTool("adb.exe") != null;
+                bool ok = FindTool("scrcpy.exe") != null && FindTool("adb.exe") != null;
+                if (!ok) SetToast("⚠ scrcpy 압축 해제 후 실행 파일을 찾지 못했어요", false);
+                return ok;
             }
             catch (Exception ex)
             {
@@ -908,10 +925,31 @@ namespace Class26Remote
             }
         }
 
+        private void EnsureAdbServer(string adb)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = adb,
+                    Arguments = "start-server",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null) p.WaitForExit(5000);
+                }
+            }
+            catch { }
+        }
+
         private Task<string> RunCmdCapture(string exe, string args)
         {
             return Task.Run(delegate
             {
+                StringBuilder sb = new StringBuilder();
+                object sync = new object();
                 ProcessStartInfo psi = new ProcessStartInfo
                 {
                     FileName = exe,
@@ -921,12 +959,31 @@ namespace Class26Remote
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 };
-                using (Process p = Process.Start(psi))
+                using (Process p = new Process { StartInfo = psi })
                 {
-                    string outTxt = p.StandardOutput.ReadToEnd() + "\n" + p.StandardError.ReadToEnd();
-                    p.WaitForExit(8000);
-                    return outTxt.Trim();
+                    p.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) lock (sync) sb.AppendLine(e.Data);
+                    };
+                    p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) lock (sync) sb.AppendLine(e.Data);
+                    };
+                    p.Start();
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    bool exited = p.WaitForExit(12000);
+                    if (!exited)
+                    {
+                        try { p.Kill(); } catch { }
+                        lock (sync) sb.AppendLine("(시간 초과: 같은 Wi-Fi 및 IP:포트를 확인하세요)");
+                    }
+                    else
+                    {
+                        p.WaitForExit();
+                    }
                 }
+                lock (sync) return sb.ToString().Trim();
             });
         }
 
@@ -947,6 +1004,7 @@ namespace Class26Remote
                 string adb = FindTool("adb.exe");
                 string scrcpy = FindTool("scrcpy.exe");
                 SetToast("🔗 전자칠판 ADB 연결 중 (" + addr + ")...", true);
+                await Task.Run(delegate { EnsureAdbServer(adb); });
                 string res = await RunCmdCapture(adb, "connect " + addr);
                 if (res.IndexOf("connected", StringComparison.OrdinalIgnoreCase) < 0 &&
                     res.IndexOf("already", StringComparison.OrdinalIgnoreCase) < 0)
@@ -1019,16 +1077,32 @@ namespace Class26Remote
             bOk.Left = 20; bOk.Top = 144;
             bool okClicked = false;
             bOk.Click += delegate { okClicked = true; dlg.Close(); };
+            dlg.AcceptButton = bOk;
             dlg.Controls.AddRange(new Control[] { l1, tAddr, l2, tCode, bOk });
             dlg.ShowDialog(this);
             if (!okClicked) return;
 
             string pAddr = tAddr.Text.Trim(), pCode = tCode.Text.Trim();
-            if (string.IsNullOrEmpty(pAddr) || string.IsNullOrEmpty(pCode)) return;
-            if (!await EnsureScrcpy()) return;
+            if (string.IsNullOrEmpty(pAddr) || string.IsNullOrEmpty(pCode))
+            {
+                SetToast("⚠ 페어링 IP:포트와 6자리 코드를 모두 입력하세요", false);
+                return;
+            }
+            if (!await EnsureScrcpy())
+            {
+                MessageBox.Show(lblToast.Text, "scrcpy 준비 실패", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             string adb = FindTool("adb.exe");
+            SetToast("🔗 무선 페어링 실행 중 (" + pAddr + ")...", true);
+            await Task.Run(delegate { EnsureAdbServer(adb); });
             string outTxt = await RunCmdCapture(adb, "pair " + pAddr + " " + pCode);
-            MessageBox.Show(outTxt, "페어링 결과", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            bool paired = outTxt.IndexOf("Successfully paired", StringComparison.OrdinalIgnoreCase) >= 0;
+            SetToast(paired ? "✅ 무선 페어링 완료!" : "⚠ 무선 페어링 실패", paired);
+            string msg = string.IsNullOrEmpty(outTxt) ? "(응답 없음)" : outTxt;
+            if (paired)
+                msg += "\n\n이제 대시보드 입력칸에 '무선 디버깅' 메인 화면의 IP:포트(페어링 포트와 다른 번호)를 입력하고 [화면 미러링 시작]을 누르세요.";
+            MessageBox.Show(msg, "페어링 결과", MessageBoxButtons.OK, paired ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
     }
 }
