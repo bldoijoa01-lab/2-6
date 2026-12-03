@@ -88,6 +88,22 @@ async function savePrep(env, b, who) {
 
 // 선생님 교실 알림 서버 확인 간격: 낮(07~22시 KST)엔 2.5초(공지가 거의 바로 뜨게), 밤엔 8초
 const extGap = (t) => { const h = new Date(t + 9 * 3600e3).getUTCHours(); return h >= 7 && h < 22 ? 2500 : 8000; };
+// 선생님 서버 게시 공지 → 우리 형식. 시간 값이 초/밀리초/날짜 글자 어느 쪽이어도 읽고, 못 띄운 공지는 이유와 함께 diag 로 남김(알림 탭에 표시)
+const tsNorm = (x) => { if (x == null || x === '') return 0; const n = typeof x === 'number' ? x : (String(x).trim() !== '' && !isNaN(Number(x)) ? Number(x) : NaN); if (!isNaN(n)) return n < 1e11 ? n * 1000 : n; const d = Date.parse(x); return isNaN(d) ? 0 : d; };
+function extMapPosts(v, now) {
+  v = v || {}; const keys = Object.keys(v); let raw = Array.isArray(v.posts) ? v.posts.slice() : [];
+  const extra = keys.filter((k) => k !== 'posts' && k !== 'messages' && Array.isArray(v[k]) && v[k].some((x) => x && typeof x === 'object' && x.title));   // 'posts' 말고 다른 이름으로 온 공지(투표·안내 등)도 놓치지 않음
+  extra.forEach((k) => { raw = raw.concat(v[k].filter((x) => x && typeof x === 'object' && x.title)); });
+  const posts = [], dropped = [];
+  raw.forEach((p, i) => {
+    if (!p || typeof p !== 'object') return; const title = String(p.title || '공지'), ex = tsNorm(p.expires);
+    if (p.cancelled || p.deleted || p.hidden || p.active === false) { dropped.push({ title: title.slice(0, 20), why: '삭제·숨김 상태' }); return; }
+    if (ex && ex <= now) { dropped.push({ title: title.slice(0, 20), why: '게시 기간이 지남' }); return; }
+    const id = p.id != null ? p.id : 'x' + i;
+    posts.push({ id: 'ext-p-' + id, ext: true, rawId: id, title, body: p.body || p.content || p.text || '', author: p.author || p.teacher_name || '선생님', urgent: !!p.urgent, sound: p.sound !== false, expires: ex || (now + 3600e3), link: p.link || '', photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '', created: tsNorm(p.created) || now });
+  });
+  return { posts, diag: { keys, raw: raw.length, shown: posts.length, dropped, extra, at: now } };
+}
 // 오송고 급식(NEIS 오픈API). 하루치를 KV에 캐시해서 외부 호출을 최소화
 async function getMeals(env, iso) {
   if (MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));   // 학교 식단표를 직접 옮겨 둔 날은 그걸 우선
@@ -357,13 +373,7 @@ export class Board {
                 id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
                 body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
               }));
-              this.extPosts = (ev.posts || []).filter((p) => !p.expires || p.expires > now0).map((p) => ({
-                id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
-                author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
-                expires: p.expires || (now0 + 3600e3), link: p.link || '',
-                photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
-                created: p.created || now0
-              }));
+              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = mp.diag; }
             } else ca0.ext.error = er.status === 401 || er.status === 403 ? '로그인이 만료됐어요 (다시 연결해 주세요)' : '선생님 서버 응답 오류 (' + er.status + ')';
           } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
@@ -484,13 +494,7 @@ export class Board {
             id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
             body: m.body, created: m.created || now, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
           }));
-          this.extPosts = (v.posts || []).filter((p) => !p.expires || p.expires > now).map((p) => ({
-            id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
-            author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
-            expires: p.expires || (now + 3600e3), link: p.link || '',
-            photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
-            created: p.created || now
-          }));
+          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = mp.diag; }
         } catch { ca.ext.error = '외부 서버 연결 지연'; }
       };
       const caView = () => ({
@@ -499,7 +503,7 @@ export class Board {
         ext: ca.ext ? {
           connected: true, username: ca.ext.username, userName: ca.ext.userName,
           classId: ca.ext.classId, className: ca.ext.className, classes: ca.ext.classes || [],
-          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || ''
+          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || '', diag: ca.ext.diag || null
         } : { connected: false }
       });
       prune();
