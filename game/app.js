@@ -1167,8 +1167,8 @@
     }).join('');
   }
 
-  // ---- 둥글게 둥글게: 게임 시작 캐러셀 (챔피언 + 아이템 1개 가져가기) ----
-  var CAR_SEC = 12, carTimer = 0;
+  // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
+  var car = null;
   function carCands() {
     var rf = makeRng((G.seed || 1) * 31 + 7), pool = getPoolForSem(0).filter(function (x) { return subjectCost(x) <= 3; }), out = [], used = {};
     while (out.length < 8) {
@@ -1178,33 +1178,105 @@
     }
     return out;
   }
-  function carTake(c) {
-    clearInterval(carTimer); carTimer = 0;
-    var m = document.getElementById('modal'); m.hidden = true;
+  function carGive(c) {
     G.carDone = true;
     var u = { id: G.nextId++, name: c.name, star: 1, items: [] }, e = G.bench.indexOf(null);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
     saveState(); renderAll();
   }
+  function carEnd() {
+    if (!car) return;
+    cancelAnimationFrame(car.raf); window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
+    car.el.remove();
+    var mine = car.me.got || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0];
+    car = null; carGive(mine);
+  }
   function startCarousel() {
-    if (!G || G.carDone || G.finished) return;
-    var cs = carCands(), left = CAR_SEC;
-    showModal('둥글게 둥글게!', '돌아가는 원에서 챔피언 + 아이템 한 세트를 가져가요 (' + left + '초)', '<div class="os-car" id="carRing"></div>', []);
-    var ring = document.getElementById('carRing'), N = cs.length;
-    var html = '<div class="os-car-in">';
-    cs.forEach(function (c, i) {
-      var sp = SUB_MAP[c.name], a = i / N * 2 * Math.PI - Math.PI / 2;
-      var x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a);
-      html += '<button type="button" class="os-car-c" data-i="' + i + '" style="left:' + x + '%;top:' + y + '%"><span class="os-car-u"><img class="os-spr" alt="" src="' + Sprites.url(c.name, sp ? sp.group : '교양') + '"><b>' + c.name + '</b><em>' + ITEMS[c.item].ico + ' ' + ITEMS[c.item].name + '</em></span></button>';
-    });
-    ring.innerHTML = html + '</div><div class="os-car-mid">고르세요!</div>';
-    ring.addEventListener('click', function (e) { var b = e.target.closest('.os-car-c'); if (b) carTake(cs[+b.dataset.i]); });
-    clearInterval(carTimer);
-    carTimer = setInterval(function () {
-      left--; var sub = document.getElementById('mSub'); if (sub) sub.textContent = '돌아가는 원에서 챔피언 + 아이템 한 세트를 가져가요 (' + left + '초)';
-      if (left <= 0) carTake(cs[Math.floor(Math.random() * cs.length)]);
-    }, 1000);
+    if (!G || G.carDone || G.finished || car) return;
+    var el = document.createElement('div'); el.className = 'os-car-ov';
+    el.innerHTML = '<canvas id="carCv"></canvas><div class="os-car-hud"><b>둥글게 둥글게!</b><span id="carMsg">화면을 눌러 달려가서 챔피언을 잡아요</span><i id="carT">20</i></div>';
+    document.body.appendChild(el);
+    var cvc = el.querySelector('canvas'), PSz = 3, cs = carCands().map(function (c, i) { c.i = i; c.by = null; return c; });
+    var rf = makeRng((G.seed || 1) * 17 + 3), names = ALL_SUBJECTS.map(function (x) { return x.name; });
+    var st = { raf: 0, el: el, cs: cs, t: 0, last: performance.now(), left: 20, over: 0, lw: 0, lh: 0, keys: {}, fx: [], sprites: [] };
+    function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * 0.6; st.rx = Math.min(st.lw * 0.33, 150); st.ry = st.rx * 0.5; cvc.width = st.lw; cvc.height = st.lh; }
+    geom();
+    var ps = [];   // 참가자: 0 = 나
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * 2 * Math.PI;
+      ps.push({ me: i === 0, name: i === 0 ? '나' : names[Math.floor(rf() * names.length)], x: st.cx + Math.cos(a) * st.rx * 0.45, y: st.cy + Math.sin(a) * st.ry * 0.45, tx: null, ty: null, sp: i === 0 ? 92 : 52 + rf() * 22, delay: 0.5 + rf() * 1.4, tgt: -1, re: 0, got: null, face: 1 });
+    }
+    st.ps = ps; st.me = ps[0];
+    function cpos(c) { var a = c.i / 8 * 2 * Math.PI + st.t * 0.5 - Math.PI / 2; return { x: st.cx + Math.cos(a) * st.rx, y: st.cy + Math.sin(a) * st.ry }; }
+    function take(p, c) {
+      if (c.by || p.got) return; c.by = p; p.got = c; var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0 });
+      if (p.me) { st.over = st.over || 1.6; document.getElementById('carMsg').textContent = c.name + ' + ' + ITEMS[c.item].name + ' 획득!'; }
+      else if (!st.me.got && !cs.some(function (z) { return !z.by; })) st.over = st.over || 0.9;
+    }
+    function step(dt) {
+      st.t += dt; st.left -= dt;
+      var me = st.me;
+      if (!me.got) {   // 키보드 이동
+        var kx = (st.keys.ArrowRight || st.keys.d ? 1 : 0) - (st.keys.ArrowLeft || st.keys.a ? 1 : 0), ky = (st.keys.ArrowDown || st.keys.s ? 1 : 0) - (st.keys.ArrowUp || st.keys.w ? 1 : 0);
+        if (kx || ky) { me.tx = me.x + kx * 40; me.ty = me.y + ky * 40; }
+      }
+      st.ps.forEach(function (p) {
+        if (!p.me && !p.got) {
+          p.delay -= dt; if (p.delay > 0) return;
+          p.re -= dt;
+          if (p.re <= 0) {   // 가장 가까운(조금 앞을 내다본) 챔피언 고르기
+            p.re = 0.35 + rf() * 0.4; var best = 1e9; p.tgt = -1;
+            cs.forEach(function (c) { if (c.by) return; var q = cpos(c), d = Math.hypot(q.x - p.x, q.y - p.y) + rf() * 25; if (d < best) { best = d; p.tgt = c.i; } });
+          }
+          if (p.tgt >= 0 && !cs[p.tgt].by) { var q = cpos(cs[p.tgt]); p.tx = q.x + Math.cos(st.t * 0.5) * 0; p.ty = q.y; }
+        }
+        if (p.tx != null && !p.got) {
+          var dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+          if (d > 1.5) { var m = Math.min(d, p.sp * dt); p.x += dx / d * m; p.y += dy / d * m; if (Math.abs(dx) > 1) p.face = dx > 0 ? 1 : -1; } else if (p.me) { p.tx = null; }
+        }
+        if (!p.got) cs.forEach(function (c) { if (c.by) return; var q = cpos(c); if (Math.hypot(q.x - p.x, q.y - p.y) < 9) take(p, c); });
+        if (p.got) { var h = st.ps.indexOf(p); p.x += (st.cx + (h - 3.5) * 22 - p.x) * dt * 0.8; p.y += (st.cy + st.ry + 34 - p.y) * dt * 0.8; }
+      });
+      st.fx.forEach(function (f) { f.t += dt; }); st.fx = st.fx.filter(function (f) { return f.t < 0.5; });
+      document.getElementById('carT').textContent = Math.max(0, Math.ceil(st.left));
+      if (st.over) { st.over -= dt; if (st.over <= 0) { carEnd(); return true; } }
+      else if (st.left <= 0) { if (!me.got) { var rest = cs.filter(function (c) { return !c.by; })[0]; if (rest) take(me, rest); } st.over = 1.2; }
+    }
+    function itemIc(k) { var nm = Icons.nameOf(ITEMS[k].ico); return nm ? Icons.canvas(nm) : null; }
+    function draw(now) {
+      var c = cvc.getContext('2d'); c.imageSmoothingEnabled = false;
+      var m = 0, bgc = Scenes.bg(m), lw = st.lw, lh = st.lh, hzY = lh * 0.4;
+      var g = c.createLinearGradient(0, 0, 0, hzY); g.addColorStop(0, bgc[0]); g.addColorStop(1, bgc[1]); c.fillStyle = g; c.fillRect(0, 0, lw, lh);
+      var k = Math.max(lw / Scenes.W, (lh * 0.6) / (Scenes.H - Scenes.HZ)), offY = hzY - Scenes.HZ * k, sw = Scenes.W * k;
+      c.fillStyle = bgc[2]; c.fillRect(0, hzY, lw, lh); c.drawImage(Scenes.canvas(m), (lw - sw) / 2, offY, sw, Scenes.H * k);
+      // 원형 무대 (스캔라인 타원 = 도트)
+      function ell(rx, ry, col) { c.fillStyle = col; for (var y = -ry; y <= ry; y++) { var hw = Math.round(rx * Math.sqrt(1 - (y / ry) * (y / ry))); c.fillRect(Math.round(st.cx - hw), Math.round(st.cy + y), hw * 2, 1); } }
+      ell(st.rx + 26, st.ry + 16 + 5, '#6b4a2a'); ell(st.rx + 26, st.ry + 16, '#e8c47e'); ell(st.rx + 12, st.ry + 8, '#f6dca0'); ell(st.rx - 16, st.ry * 0.55, '#e8c47e'); ell(st.rx - 22, st.ry * 0.45, '#f2d596');
+      c.fillStyle = 'rgba(80,50,20,.35)'; for (var a2 = 0; a2 < 8; a2++) { var q0 = a2 / 8 * 2 * Math.PI + st.t * 0.5 - Math.PI / 2; c.fillRect(Math.round(st.cx + Math.cos(q0) * st.rx * 0.7), Math.round(st.cy + Math.sin(q0) * st.ry * 0.7), 2, 1); }
+      var list = [];
+      cs.forEach(function (cc) { if (cc.by) return; var q = cpos(cc); list.push({ y: q.y, d: function () {
+        var s = SUB_MAP[cc.name] || { group: '교양' };
+        c.fillStyle = '#2b2347'; c.fillRect(Math.round(q.x - 9), Math.round(q.y + 6), 18, 4); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(q.x - 8), Math.round(q.y + 6), 16, 3);
+        Sprites.draw(c, cc.name, s.group, Math.round(q.x), Math.round(q.y - 2), 1.2, { bob: now / 150 + cc.i });
+        var ic = itemIc(cc.item); if (ic) c.drawImage(ic, Math.round(q.x - 5), Math.round(q.y - 22 + Math.sin(now / 200 + cc.i) * 1.5), 10, 10);
+      } }); });
+      st.ps.forEach(function (p) { list.push({ y: p.y, d: function () {
+        var s = SUB_MAP[p.name] || { group: '교양' };
+        c.save(); c.translate(Math.round(p.x), 0); if (p.face < 0) c.scale(-1, 1);
+        Sprites.draw(c, p.me ? '공통국어1' : p.name, s.group, 0, Math.round(p.y - 2), 1.2, { team: p.me ? 0 : 1, bob: (p.tx != null ? now / 70 : 0) });
+        c.restore();
+        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(p.x - 6), Math.round(p.y - 21), 12, 7); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(p.x - 5), Math.round(p.y - 20), 10, 5); c.fillStyle = '#2b2347'; c.font = '5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(p.x), Math.round(p.y - 16)); }
+        if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(p.x - 5), Math.round(p.y - 30), 10, 10); }
+      } }); });
+      list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
+      st.fx.forEach(function (f) { c.fillStyle = 'rgba(255,255,255,' + (1 - f.t * 2) + ')'; var r = 4 + f.t * 26; for (var i = 0; i < 8; i++) { var a = i / 8 * 2 * Math.PI; c.fillRect(Math.round(f.x + Math.cos(a) * r), Math.round(f.y + Math.sin(a) * r * 0.6), 2, 2); } });
+    }
+    function loop(now) { st.raf = requestAnimationFrame(loop); var dt = Math.min(0.05, (now - st.last) / 1000); st.last = now; if (step(dt)) return; draw(now); }
+    cvc.addEventListener('pointerdown', function (e) { var r = cvc.getBoundingClientRect(); st.me.tx = (e.clientX - r.left) / r.width * st.lw; st.me.ty = (e.clientY - r.top) / r.height * st.lh; });
+    st.kd = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 1; }; st.ku = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 0; };
+    window.addEventListener('keydown', st.kd); window.addEventListener('keyup', st.ku);
+    car = st; st.raf = requestAnimationFrame(loop);
   }
 
   function showModal(title, sub, html, btns) {

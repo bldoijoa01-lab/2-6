@@ -264,3 +264,43 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 .os-car-u .os-spr{width:36px; height:36px} .os-car-u em{font-style:normal; font-size:10px; color:#6a5b8a}
 .os-car-c:hover .os-car-u{background:#ffe14d}
 .os-car-mid{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-weight:900; font-size:18px; color:var(--ink); pointer-events:none}
+
+/* ═══ 맵이 주인공: 인터페이스는 맵 위에 작게 떠 있다 ═══ */
+.os-car-ov{position:fixed; inset:0; z-index:70; background:#cfe9ff}
+.os-car-ov canvas{position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; touch-action:none; cursor:pointer}
+.os-car-hud{position:absolute; top:10px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; padding:6px 12px; background:#fff8e6; border:3px solid var(--ink); box-shadow:0 3px 0 var(--ink); font-size:13px; color:var(--ink); white-space:nowrap}
+.os-car-hud b{font-size:16px} .os-car-hud i{font-style:normal; font-weight:900; color:#e11d48; font-size:18px; min-width:2ch; text-align:center}
+@media (max-width:600px){.os-car-hud{flex-wrap:wrap; white-space:normal; justify-content:center; width:92vw}}
+
+.os-app{position:fixed; inset:0; max-width:none; padding:0; gap:0; margin:0; display:block; min-height:0; overflow:hidden}
+.os-main,.os-center,.os-arena-wrap{position:static; display:block; padding:0; margin:0}
+#arena{position:absolute; left:50%; top:0; transform:translateX(-50%); width:auto !important; max-width:none !important; height:min(100dvh,calc(100vw * 23 / 24)) !important; aspect-ratio:24/23}
+/* 패널 배경 제거 → 개별 요소만 띄움 */
+.os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:none !important; box-shadow:none !important; margin:0; padding:0; overflow:visible}
+.os-top{position:fixed; left:8px; right:8px; top:6px; z-index:5; pointer-events:none}
+.os-top>*{pointer-events:none} .os-top a,.os-top button,.os-top .os-seed{pointer-events:auto}
+.os-brand strong{display:none} .os-seed{display:none}
+.os-top .os-pill,.os-top .os-tbtn,.os-top .os-back{min-height:30px; font-size:12px; padding:0 8px; box-shadow:0 2px 0 var(--ink) !important; border-width:2px !important}
+.os-pill{padding:2px 8px; background:#fff8e6 !important}
+.os-left{position:fixed; left:8px; top:46px; width:150px; z-index:4; max-height:calc(100dvh - 190px); overflow-y:auto; display:block}
+.os-left .os-panel-h,.os-right .os-panel-h{display:none}
+.os-left .os-hint,.os-left .os-uinfo-empty{display:none}
+.os-syn{padding:3px 6px; font-size:11px; margin-bottom:3px; box-shadow:0 2px 0 var(--ink)}
+.os-items{gap:3px} .os-it{min-height:28px; padding:2px 5px; font-size:10px} .os-it small{display:none}
+.os-right{position:fixed; right:8px; top:46px; width:200px; z-index:4; max-height:calc(100dvh - 190px); overflow-y:auto; display:block}
+.os-uinfo:has(.os-uinfo-empty){display:none}
+.os-uinfo-card{background:#fff8e6 !important; border:3px solid var(--ink) !important; box-shadow:0 3px 0 var(--ink) !important; font-size:11px; padding:6px; margin:0 !important}
+#oddsBar{position:fixed; left:8px; bottom:150px; z-index:4; display:flex; gap:3px; flex-wrap:wrap; max-width:170px} #oddsBar .os-odd{font-size:10px; background:#fff8e6; border:2px solid var(--ink); padding:0 4px}
+#rankPanel{margin-top:6px} .os-rk-i{font-size:11px; padding:2px 6px; margin-bottom:2px}
+.os-hint{display:none}
+/* 버튼/상점은 맵 아래 얇은 띠 */
+.os-bench-wrap{position:fixed; right:10px; bottom:92px; z-index:5}
+.os-bench-h{margin:0} .os-abtn{min-height:34px; padding:0 12px; font-size:13px}
+.os-shop-wrap{position:fixed; left:0; right:0; bottom:6px; z-index:5; display:flex; justify-content:center; gap:6px; align-items:flex-end; pointer-events:none}
+.os-shop-wrap>*{pointer-events:auto}
+.os-shop-ctl{display:flex; flex-direction:column; gap:3px} .os-sbtn{min-height:26px; padding:0 8px; font-size:11px; flex:none} .os-sbtn small{display:inline}
+.os-shop{display:flex; gap:4px; width:auto}
+.os-card{width:118px; min-height:62px; padding:4px 6px; margin:0; font-size:11px} .os-card-name{padding-right:34px; font-size:11px} .os-spr-card{width:34px; height:34px; right:3px; bottom:3px}
+.os-card .os-card-desc,.os-card small{display:none}
+.os-fight-ov{top:46px}
+@media (max-width:700px){.os-left{width:104px} .os-right{width:140px; top:auto; bottom:130px} .os-card{width:17vw; min-width:62px} #oddsBar{display:none}}
