@@ -433,3 +433,7 @@ body.spec #rankStrip{display:none}
 @media (max-width:760px){ .os-card .os-card-rem{display:none !important} .os-card-role{max-width:58%; font-size:9px} }
 .os-card-role em{font-style:normal; margin-left:2px}
 @media (max-width:520px){ .os-card-role em{display:none} .os-card-role{padding:1px 2px} }
+
+.os-syn.tap{cursor:pointer}
+.os-syn-d{margin:-2px 0 6px; padding:5px 7px; background:rgba(0,0,0,.35); border:1px solid #000; border-radius:4px; font-size:11px; line-height:1.4; color:#e5e7eb}
+.os-syn-e{color:#fde68a; font-weight:700; margin-bottom:2px} .os-syn-l{opacity:.9} .os-syn-l b{color:#fbbf24}
