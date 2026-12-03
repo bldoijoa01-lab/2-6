@@ -72,7 +72,7 @@
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
       var o = ac.createOscillator(), g = ac.createGain();
-      o.type = type || 'triangle'; o.frequency.value = f;
+      o.type = type || 'square'; o.frequency.value = f;
       o.connect(g); g.connect(ac.destination);
       var t0 = ac.currentTime; g.gain.setValueAtTime(vol || 0.04, t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + (dur || 0.08));
@@ -132,52 +132,99 @@
     return Math.max(4, c * 7);
   }
 
-  // ---- 2D 육각형 보드 좌표계 (6x6 지그재그 헥스) ----
-  var HEX_R = 41;
-  var HEX_DX = HEX_R * Math.sqrt(3) * 1.08;
-  var HEX_DY = HEX_R * 1.56;
+  // ---- 2D 도트 전술 타일 보드 (6x6 픽셀 그리드) ----
+  var TILE_W = 104, TILE_H = 78, BOARD_OX = (cv.width - TILE_W * 6) / 2, BOARD_OY = (cv.height - TILE_H * 6) / 2;
   function hexCenter(r, c) {
-    var totalW = 5.5 * HEX_DX;
-    var ox = (cv.width - totalW) / 2;
-    var oy = (cv.height - 5 * HEX_DY) / 2;
-    var x = ox + c * HEX_DX + ((r % 2) ? HEX_DX * 0.5 : 0);
-    var y = oy + r * HEX_DY + (r >= 3 ? 10 : -10);
-    return { x: x, y: y };
+    return { x: Math.round(BOARD_OX + c * TILE_W + TILE_W / 2), y: Math.round(BOARD_OY + r * TILE_H + TILE_H / 2) };
   }
   function gridFloatToScreen(gx, gy) {
-    // gx in [0..6), gy in [0..6) continuous interpolation during combat
-    var r0 = Math.max(0, Math.min(5, Math.floor(gy)));
-    var r1 = Math.max(0, Math.min(5, r0 + 1));
-    var fy = Math.max(0, Math.min(1, gy - r0));
-    var c0 = Math.max(0, Math.min(5, Math.floor(gx)));
-    var c1 = Math.max(0, Math.min(5, c0 + 1));
-    var fx = Math.max(0, Math.min(1, gx - c0));
-    var p00 = hexCenter(r0, c0), p10 = hexCenter(r0, c1);
-    var p01 = hexCenter(r1, c0), p11 = hexCenter(r1, c1);
-    var x0 = p00.x + (p10.x - p00.x) * fx;
-    var y0 = p00.y + (p10.y - p00.y) * fx;
-    var x1 = p01.x + (p11.x - p01.x) * fx;
-    var y1 = p01.y + (p11.y - p01.y) * fx;
-    return { x: x0 + (x1 - x0) * fy, y: y0 + (y1 - y0) * fy };
-  }
-  function drawHexPath(x, y, rad) {
-    ctx.beginPath();
-    for (var i = 0; i < 6; i++) {
-      var a = (Math.PI / 3) * i - Math.PI / 6;
-      var px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+    return { x: Math.round(BOARD_OX + gx * TILE_W + TILE_W / 2), y: Math.round(BOARD_OY + gy * TILE_H + TILE_H / 2) };
   }
   function pointToHex(px, py) {
-    var best = null, bestD = HEX_R * 1.05;
-    for (var r = 3; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var pt = hexCenter(r, c);
-      var d = Math.hypot(px - pt.x, py - pt.y);
-      if (d < bestD) { bestD = d; best = { r: r - 3, c: c }; }
-    }
-    return best;
+    var c = Math.floor((px - BOARD_OX) / TILE_W);
+    var r = Math.floor((py - BOARD_OY) / TILE_H) - 3;
+    if (c < 0 || c > 5 || r < 0 || r > 2) return null;
+    return { r: r, c: c };
   }
+
+  // ---- 12x12 도트 캐릭터 스프라이트 생성기 (교과별 의상/모자 + 적군 팔레트 + 2프레임 모션) ----
+  var PX_SPRITES = {};
+  var PX_CROWN = null;
+  function buildPixelSprites() {
+    var BASE = [
+      '....HHHH....',
+      '...HHHHHH...',
+      '...HSSSSHS..',
+      '...SEWWES...',
+      '...SSSSSS...',
+      '....CCCC....',
+      '..CCCCCCCC..',
+      '..SSCCCCSS..',
+      '...CCCCCC...',
+      '...BB..BB...',
+      '...BB..BB...',
+      '..KKK..KKK..'
+    ];
+    var BASE2 = [
+      '............',
+      '....HHHH....',
+      '...HHHHHH...',
+      '...HSSSSHS..',
+      '...SEWWES...',
+      '...SSSSSS...',
+      '..CCCCCCCC..',
+      '..SSCCCCSS..',
+      '...CCCCCC...',
+      '..BB....BB..',
+      '..KKK..KKK..',
+      '............'
+    ];
+    var PALETTES = {
+      '국어': { H: '#be123c', C: '#fb7185', B: '#4c0519', S: '#fde68a', E: '#1e1b4b', W: '#ffffff', K: '#0f172a' },
+      '수학': { H: '#1d4ed8', C: '#60a5fa', B: '#1e3a8a', S: '#fde68a', E: '#0f172a', W: '#ffffff', K: '#0f172a' },
+      '영어': { H: '#047857', C: '#34d399', B: '#064e3b', S: '#fde68a', E: '#0f172a', W: '#ffffff', K: '#0f172a' },
+      '사회': { H: '#b45309', C: '#fbbf24', B: '#78350f', S: '#fde68a', E: '#1e1b4b', W: '#ffffff', K: '#0f172a' },
+      '과학': { H: '#6d28d9', C: '#a78bfa', B: '#4c1d95', S: '#e0e7ff', E: '#312e81', W: '#38bdf8', K: '#0f172a' },
+      '체육': { H: '#c2410c', C: '#fb923c', B: '#7c2d12', S: '#fed7aa', E: '#0f172a', W: '#ffffff', K: '#0f172a' },
+      '예술': { H: '#be185d', C: '#f472b6', B: '#831843', S: '#fde68a', E: '#1e1b4b', W: '#ffffff', K: '#0f172a' },
+      '기술가정정보': { H: '#0f766e', C: '#2dd4bf', B: '#134e4a', S: '#ccfbf1', E: '#042f2e', W: '#67e8f9', K: '#0f172a' },
+      '제2외국어': { H: '#4338ca', C: '#818cf8', B: '#312e81', S: '#fde68a', E: '#0f172a', W: '#ffffff', K: '#0f172a' },
+      '교양': { H: '#4d7c0f', C: '#a3e635', B: '#365314', S: '#fde68a', E: '#0f172a', W: '#ffffff', K: '#0f172a' }
+    };
+    function mk(rows, pal) {
+      var c = document.createElement('canvas'); c.width = 12; c.height = 12;
+      var x = c.getContext('2d');
+      for (var r = 0; r < 12; r++) for (var col = 0; col < 12; col++) {
+        var ch = rows[r][col]; if (ch === '.') continue;
+        x.fillStyle = pal[ch] || '#fff'; x.fillRect(col, r, 1, 1);
+      }
+      return c;
+    }
+    Object.keys(PALETTES).forEach(function (g) {
+      var p = PALETTES[g];
+      var ep = { H: '#7f1d1d', C: '#ef4444', B: '#450a0a', S: p.S, E: '#dc2626', W: '#fef08a', K: '#090d1c' };
+      PX_SPRITES[g] = {
+        p: [mk(BASE, p), mk(BASE2, p)],
+        e: [mk(BASE, ep), mk(BASE2, ep)]
+      };
+    });
+    var cr = [
+      '............',
+      '..Y..YY..Y..',
+      '..YY.YY.YY..',
+      '..YYYYYYYY..',
+      '..YOYOYOYO..',
+      '..YYYYYYYY..',
+      '............',
+      '............',
+      '............',
+      '............',
+      '............',
+      '............'
+    ];
+    PX_CROWN = mk(cr, { Y: '#fbbf24', O: '#ef4444' });
+  }
+  buildPixelSprites();
 
   // ---- 학기별 수강 풀 ----
   function getPoolForSem(semIdx) {
@@ -737,47 +784,61 @@
     saveState(); renderAll();
   }
 
-  // ---- 2D 헥스 아레나 & 캐릭터 스프라이트 그리기 ----
+  // ---- 2D 도트 타일 아레나 & 픽셀 스프라이트 그리기 ----
+  function drawPixelBracket(x, y, w, h, col) {
+    var s = 12;
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, s, 3); ctx.fillRect(x, y, 3, s);
+    ctx.fillRect(x + w - s, y, s, 3); ctx.fillRect(x + w - 3, y, 3, s);
+    ctx.fillRect(x, y + h - 3, s, 3); ctx.fillRect(x, y + h - s, 3, s);
+    ctx.fillRect(x + w - s, y + h - 3, s, 3); ctx.fillRect(x + w - 3, y + h - s, 3, s);
+  }
+
   function drawArena() {
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    var g = ctx.createLinearGradient(0, 0, 0, cv.height);
-    g.addColorStop(0, '#0c1229'); g.addColorStop(0.5, '#121a3b'); g.addColorStop(1, '#0c1229');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#090d1c';
+    ctx.fillRect(0, 0, cv.width, cv.height);
 
     ctx.save();
     if (fight && fight.shake > 0.2) {
-      ctx.translate((Math.random() - 0.5) * fight.shake, (Math.random() - 0.5) * fight.shake);
+      ctx.translate(Math.round((Math.random() - 0.5) * fight.shake), Math.round((Math.random() - 0.5) * fight.shake));
     }
 
+    // 6x6 도트 타일 바닥
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var hc = hexCenter(r, c);
-      var isP = r >= 3;
+      var tx = Math.round(BOARD_OX + c * TILE_W), ty = Math.round(BOARD_OY + r * TILE_H);
+      var isP = r >= 3, alt = (r + c) % 2 === 0;
       var isHov = hoverCell && hoverCell.r === r - 3 && hoverCell.c === c;
-      drawHexPath(hc.x, hc.y, HEX_R);
-      ctx.fillStyle = isHov ? 'rgba(251,191,36,.28)' : (isP ? ((r + c) % 2 ? 'rgba(56,189,248,.10)' : 'rgba(56,189,248,.06)') : ((r + c) % 2 ? 'rgba(248,113,113,.08)' : 'rgba(248,113,113,.04)'));
-      ctx.fill();
-      ctx.strokeStyle = isHov ? '#fbbf24' : (isP ? 'rgba(56,189,248,.28)' : 'rgba(248,113,113,.22)');
-      ctx.lineWidth = isHov ? 2.5 : 1.3;
-      ctx.stroke();
+      ctx.fillStyle = isHov ? '#3b3314' : (isP ? (alt ? '#142244' : '#101b38') : (alt ? '#291527' : '#201020'));
+      ctx.fillRect(tx + 2, ty + 2, TILE_W - 4, TILE_H - 4);
+      // 2px 픽셀 베벨 하이라이트
+      ctx.fillStyle = isP ? '#22386b' : '#4a213d';
+      ctx.fillRect(tx + 2, ty + 2, TILE_W - 4, 2);
+      ctx.fillRect(tx + 2, ty + 2, 2, TILE_H - 4);
+      ctx.fillStyle = '#050812';
+      ctx.fillRect(tx + 2, ty + TILE_H - 4, TILE_W - 4, 2);
+      if (isHov) drawPixelBracket(tx + 4, ty + 4, TILE_W - 8, TILE_H - 8, '#fbbf24');
     }
 
-    // 중앙 경계선
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.moveTo(28, cv.height / 2); ctx.lineTo(cv.width - 28, cv.height / 2); ctx.stroke();
-    ctx.setLineDash([]);
+    // 도트 중앙 경계선
+    for (var dx = BOARD_OX; dx < BOARD_OX + TILE_W * 6; dx += 16) {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(Math.round(dx), Math.round(cv.height / 2 - 2), 10, 4);
+    }
 
     if (fight) {
       fight.vfx.forEach(function (v) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, v.life / v.max);
+        var vx = Math.round(v.x), vy = Math.round(v.y), vr = Math.round(v.r);
         if (v.kind === 'ring') {
-          ctx.strokeStyle = v.col; ctx.lineWidth = 3.5;
-          ctx.beginPath(); ctx.arc(v.x, v.y, v.r, 0, 6.283); ctx.stroke();
+          ctx.strokeStyle = v.col; ctx.lineWidth = 3;
+          ctx.strokeRect(vx - vr, vy - vr, vr * 2, vr * 2);
         } else {
           ctx.fillStyle = v.col;
-          for (var si = 0; si < 6; si++) {
-            var sa = si * 1.047 + v.life * 6;
-            ctx.fillRect(v.x + Math.cos(sa) * v.r * 0.6 - 2, v.y + Math.sin(sa) * v.r * 0.6 - 2, 4, 4);
+          for (var si = 0; si < 8; si++) {
+            var sa = si * 0.785 + v.life * 5;
+            ctx.fillRect(Math.round(vx + Math.cos(sa) * vr * 0.65 - 3), Math.round(vy + Math.sin(sa) * vr * 0.65 - 3), 6, 6);
           }
         }
         ctx.restore();
@@ -786,101 +847,108 @@
       var sorted = fight.units.filter(function (u) { return u.alive; }).sort(function (a, b) { return a.y - b.y; });
       sorted.forEach(function (u) {
         var pt = gridFloatToScreen(u.x, u.y);
-        var bob = Math.sin(animT * 6 + u.uid) * 2.5;
-        draw2DSprite(u, pt.x + u.lx, pt.y + u.ly + bob, true, false);
+        var step = Math.floor(animT * 5 + u.uid) % 2;
+        draw2DSprite(u, Math.round(pt.x + u.lx), Math.round(pt.y + u.ly), true, false, step);
       });
 
       fight.projs.forEach(function (p) {
-        ctx.save();
-        ctx.shadowColor = p.col; ctx.shadowBlur = 10;
-        ctx.fillStyle = p.col;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 6.283); ctx.fill();
-        ctx.restore();
+        var px = Math.round(p.x), py = Math.round(p.y);
+        ctx.fillStyle = '#04060e'; ctx.fillRect(px - 6, py - 6, 12, 12);
+        ctx.fillStyle = p.col; ctx.fillRect(px - 4, py - 4, 8, 8);
       });
 
       fight.pops.forEach(function (p) {
         ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.col; ctx.font = '900 15px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(p.txt, p.x, p.y);
+        ctx.font = '900 14px monospace,sans-serif'; ctx.textAlign = 'center';
+        ctx.strokeStyle = '#04060e'; ctx.lineWidth = 4;
+        ctx.strokeText(p.txt, Math.round(p.x), Math.round(p.y));
+        ctx.fillStyle = p.col;
+        ctx.fillText(p.txt, Math.round(p.x), Math.round(p.y));
         ctx.globalAlpha = 1;
       });
     } else {
       buildEnemyTeam().forEach(function (e) {
         var pt = hexCenter(e.r, e.c);
-        ctx.globalAlpha = 0.7;
-        draw2DSprite(Object.assign({ team: 1, ai: (SUB_MAP[e.name] || {}).ai }, e), pt.x, pt.y, false, false);
+        ctx.globalAlpha = 0.88;
+        draw2DSprite(Object.assign({ team: 1, ai: (SUB_MAP[e.name] || {}).ai }, e), pt.x, pt.y, false, false, 0);
         ctx.globalAlpha = 1;
       });
       G.board.forEach(function (u, idx) {
         var pt = hexCenter(3 + u.r, u.c);
         var isSel = selUnit && selUnit.loc === 'board' && selUnit.idx === idx;
-        var bob = Math.sin(animT * 3.5 + u.id) * 2;
-        draw2DSprite(Object.assign({ team: 0, ai: (SUB_MAP[u.name] || {}).ai }, u), pt.x, pt.y + bob, false, isSel);
+        var step = Math.floor(animT * 2.5 + u.id) % 2;
+        draw2DSprite(Object.assign({ team: 0, ai: (SUB_MAP[u.name] || {}).ai }, u), pt.x, pt.y, false, isSel, step);
       });
     }
     ctx.restore();
   }
 
-  function draw2DSprite(u, px, py, inCombat, isSel) {
+  function draw2DSprite(u, px, py, inCombat, isSel, step) {
     var s = SUB_MAP[u.name] || { group: '교양' };
-    var gm = GROUP_META[s.group] || { ico: '📘', col: '#94a3b8' };
     var cost = subjectCost(s), cCol = COST_COLS[cost] || '#64748b';
-    var sc = (u.star === 3 ? 1.2 : u.star === 2 ? 1.1 : 1.0) * (u.boss ? 1.15 : 1.0);
-    var rad = 25 * sc;
+    var sc = (u.star === 3 ? 4 : u.star === 2 ? 3.5 : 3) * (u.boss ? 1.15 : 1.0);
+    var sprSize = Math.round(12 * sc);
 
     ctx.save();
-    // 그림자
-    ctx.fillStyle = 'rgba(0,0,0,.42)';
-    ctx.beginPath(); ctx.ellipse(px, py + rad * 0.85, rad * 0.82, rad * 0.34, 0, 0, 6.283); ctx.fill();
+    ctx.imageSmoothingEnabled = false;
 
-    // 선택/3성/AI 후광
-    if (isSel) {
-      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(px, py, rad + 6, 0, 6.283); ctx.stroke();
+    // 도트 그림자
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.fillRect(Math.round(px - sprSize * 0.45), Math.round(py + sprSize * 0.38), Math.round(sprSize * 0.9), 6);
+
+    // 선택 브래킷 / 3성 / AI 도트 테두리
+    if (isSel && Math.floor(animT * 6) % 2 === 0) {
+      drawPixelBracket(Math.round(px - TILE_W * 0.42), Math.round(py - TILE_H * 0.42), Math.round(TILE_W * 0.84), Math.round(TILE_H * 0.84), '#fbbf24');
     } else if (u.star === 3) {
-      ctx.strokeStyle = 'rgba(251,191,36,.65)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(px, py, rad + 4 + Math.sin(animT * 6) * 2, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(px - sprSize * 0.6), Math.round(py - sprSize * 0.6), Math.round(sprSize * 1.2), Math.round(sprSize * 1.2));
     } else if (u.ai) {
-      ctx.strokeStyle = 'rgba(103,232,249,.45)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(px, py, rad + 4, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = 'rgba(103,232,249,.6)'; ctx.lineWidth = 2;
+      ctx.strokeRect(Math.round(px - sprSize * 0.56), Math.round(py - sprSize * 0.56), Math.round(sprSize * 1.12), Math.round(sprSize * 1.12));
     }
 
-    // 2D 캐릭터 몸체 (원형 토큰 + 교과 테마 그라데이션)
-    var bg = ctx.createRadialGradient(px - rad * 0.25, py - rad * 0.25, 2, px, py, rad);
-    if (u.flash > 0) { bg.addColorStop(0, '#fff'); bg.addColorStop(1, '#fff'); }
-    else if (u.team === 1) { bg.addColorStop(0, '#6b1d34'); bg.addColorStop(1, '#2a0f1c'); }
-    else { bg.addColorStop(0, '#263a75'); bg.addColorStop(1, '#121b3b'); }
-    ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.arc(px, py, rad, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = u.team === 1 ? '#f87171' : cCol; ctx.lineWidth = 3; ctx.stroke();
-
-    // 보스 왕관 / 교과 이모지
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (u.boss) {
-      ctx.font = '16px system-ui,sans-serif'; ctx.fillText('👑', px, py - rad - 8);
+    // 12x12 도트 스프라이트 그리기
+    var pair = PX_SPRITES[s.group] || PX_SPRITES['교양'];
+    var img = (u.team === 1 ? pair.e : pair.p)[step ? 1 : 0];
+    var sx = Math.round(px - sprSize / 2), sy = Math.round(py - sprSize / 2 - 4);
+    if (u.flash > 0) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx, sy, sprSize, sprSize);
+    } else {
+      ctx.drawImage(img, sx, sy, sprSize, sprSize);
     }
-    ctx.font = Math.round(18 * sc) + 'px system-ui,sans-serif';
-    ctx.fillText(gm.ico, px, py - 5);
 
-    // 과목 이름 배지
+    // 보스 왕관 도트
+    if (u.boss && PX_CROWN) {
+      ctx.drawImage(PX_CROWN, Math.round(px - 14), sy - 18, 28, 28);
+    }
+
+    // 과목 이름 + 코스트 색상 픽셀 배지
     var nm = u.name.length > 5 ? u.name.slice(0, 5) + '…' : u.name;
-    ctx.fillStyle = 'rgba(9,13,28,.82)';
-    ctx.fillRect(px - 24, py + 6, 48, 13);
-    ctx.fillStyle = '#fff'; ctx.font = '800 10px system-ui,sans-serif';
-    ctx.fillText(nm, px, py + 12.5);
+    var bx0 = Math.round(px - 28), by0 = Math.round(py + sprSize * 0.42);
+    ctx.fillStyle = '#04060e'; ctx.fillRect(bx0, by0, 56, 15);
+    ctx.fillStyle = u.team === 1 ? '#ef4444' : cCol; ctx.fillRect(bx0, by0, 3, 15);
+    ctx.fillStyle = '#fff'; ctx.font = '900 10px monospace,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(nm, px + 1, by0 + 8);
 
-    // 별 & 아이템
-    ctx.fillStyle = u.star === 3 ? '#fde047' : u.star === 2 ? '#bae6fd' : '#fbbf24';
-    ctx.font = '900 10px system-ui,sans-serif';
-    ctx.fillText('★'.repeat(u.star), px, py + rad + 6);
+    // 별 표시
+    ctx.fillStyle = u.star === 3 ? '#fde047' : u.star === 2 ? '#7dd3fc' : '#fbbf24';
+    ctx.font = '900 9px monospace,sans-serif';
+    ctx.fillText('★'.repeat(u.star), px, by0 + 21);
 
+    // 픽셀 HP / 실드 / 마나 바
     if (inCombat) {
-      var bw = rad * 2.1, bx = px - bw / 2, by = py - rad - (u.boss ? 22 : 12);
-      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(bx, by, bw, 6);
-      ctx.fillStyle = u.team === 1 ? '#f87171' : '#34d399';
-      ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 6);
-      if (u.shield > 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), 3); }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by + 6, bw * Math.min(1, u.mana / 100), 2.5);
+      var bw = Math.max(40, sprSize + 6), hx = Math.round(px - bw / 2), hy = sy - (u.boss ? 22 : 12);
+      ctx.fillStyle = '#04060e'; ctx.fillRect(hx - 2, hy - 2, bw + 4, 12);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(hx, hy, bw, 6);
+      ctx.fillStyle = u.team === 1 ? '#ef4444' : '#22c55e';
+      ctx.fillRect(hx, hy, Math.round(bw * Math.max(0, u.hp / u.maxHp)), 6);
+      if (u.shield > 0) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(hx, hy, Math.round(bw * Math.min(1, u.shield / u.maxHp)), 3);
+      }
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(hx, hy + 6, Math.round(bw * Math.min(1, u.mana / 100)), 2);
     }
     ctx.restore();
   }
