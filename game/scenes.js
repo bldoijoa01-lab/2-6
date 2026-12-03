@@ -1,110 +1,104 @@
-/* 도트 맵 배경 6종 (256x144 저해상도로 그려 화면 전체에 확대) — 사막 / 초원 / 설원 / 해변 / 화산 / 우주 */
+/* 도트 맵 6종 — 게임판이 놓인 "땅" 자체를 그린다 (240x180 저해상도 → 720x540으로 확대).
+   수평선(HZ) 위는 하늘·원경, 아래는 전부 지면. 판은 이 지면 위에 칠해지는 전장이다. */
 (function () {
-  var W = 256, H = 144;
+  var W = 240, H = 180, HZ = 26;
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  var c, R;
+  var c;
   function px(x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); }
   function sky(cols, y1) { var n = cols.length, h = Math.ceil(y1 / n); cols.forEach(function (col, i) { px(0, i * h, W, h + 1, col); }); }
   function disc(cx, cy, r, col) { for (var y = -r; y <= r; y++) { var w = Math.floor(Math.sqrt(r * r - y * y)); px(cx - w, cy + y, w * 2 + 1, 1, col); } }
-  function cloud(x, y, col, s) { s = s || 1; px(x + 2 * s, y, 8 * s, 2 * s, col); px(x, y + 2 * s, 14 * s, 2 * s, col); px(x + 4 * s, y - 1 * s, 6 * s, 2 * s, col); }
-  function ridge(base, amp, f1, f2, ph, top, fill, shade) {
-    for (var x = 0; x < W; x++) {
-      var h = Math.round(base + Math.sin(x * f1 + ph) * amp + Math.sin(x * f2 + ph * 2.3) * amp * 0.45);
-      px(x, h, 1, H + 30 - h, fill); px(x, h, 1, 1, top);
-      if (shade) px(x, h + 1, 1, 2, shade);
-    }
+  function cloud(x, y, col) { px(x + 2, y, 8, 2, col); px(x, y + 2, 14, 2, col); px(x + 4, y - 1, 6, 2, col); }
+  function ridge(base, amp, f1, f2, ph, top, fill, to) {
+    for (var x = 0; x < W; x++) { var h = Math.round(base + Math.sin(x * f1 + ph) * amp + Math.sin(x * f2 + ph * 2.3) * amp * 0.45); px(x, h, 1, (to || HZ + 2) - h, fill); px(x, h, 1, 1, top); }
   }
   function peaks(base, hgt, n, seed, fill, cap, capH) {
     var r = rng(seed);
-    for (var i = 0; i < n; i++) {
-      var cx = (i + 0.3 + r() * 0.5) * (W / n), hh = hgt * (0.6 + r() * 0.5), half = hh * 1.1;
-      for (var y = 0; y < hh; y++) { var w = Math.round(half * (y / hh)); px(cx - w, base - hh + y, w * 2 + 1, 1, (cap && y < capH) ? cap : fill); }
-    }
+    for (var i = 0; i < n; i++) { var cx = (i + 0.3 + r() * 0.5) * (W / n), hh = hgt * (0.6 + r() * 0.5), half = hh * 1.1; for (var y = 0; y < hh; y++) { var w = Math.round(half * (y / hh)); px(cx - w, base - hh + y, w * 2 + 1, 1, (cap && y < capH) ? cap : fill); } }
   }
-  function cactus(x, y, col, dk) { px(x, y - 14, 3, 14, col); px(x - 4, y - 10, 2, 6, col); px(x - 4, y - 5, 5, 2, col); px(x + 3, y - 12, 2, 6, col); px(x + 3, y - 7, 4, 2, col); px(x + 1, y - 14, 1, 14, dk); }
-  function tree(x, y, leaf, leaf2, trunk) { px(x - 1, y - 6, 3, 7, trunk); disc(x, y - 11, 6, leaf); disc(x - 2, y - 13, 3, leaf2); }
-  function pine(x, y, leaf, trunk, snow) { px(x, y - 3, 2, 4, trunk); for (var i = 0; i < 4; i++) { var w = 3 + i * 2, yy = y - 4 - (3 - i) * 4; px(x + 1 - w, yy + 4 * 0, w * 2, 3, leaf); if (snow) px(x + 1 - w, yy, w * 2, 1, snow); } }
-  function palm(x, y) { for (var i = 0; i < 16; i++) px(x + Math.round(i * 0.2), y - i, 2, 1, '#8a5a2b'); var tx = x + 3; [[-9, -2], [-6, -5], [0, -6], [6, -4], [9, -1]].forEach(function (d) { px(tx, y - 16, 1, 1, '#2f9e44'); for (var k = 0; k < 9; k++) px(tx + d[0] * k / 9, y - 16 + d[1] * k / 9 + k * k * 0.05, 2, 1, '#2f9e44'); }); }
-  function star(x, y, col) { px(x, y, 1, 1, col); }
+  function ground(col, top) { px(0, HZ, W, H - HZ, col); px(0, HZ, W, 1, top || col); }
+  function scatter(n, seed, y0, y1, cols, w) { var r = rng(seed); for (var i = 0; i < n; i++) px(r() * W, y0 + r() * (y1 - y0), w || 1, 1, cols[i % cols.length]); }
+  function at(x, y, s, fn) { c.save(); c.translate(x, y); c.scale(s, s); fn(); c.restore(); }
+  function cactus() { px(0, -14, 3, 14, '#3f9e4f'); px(-4, -10, 2, 6, '#3f9e4f'); px(-4, -5, 5, 2, '#3f9e4f'); px(3, -12, 2, 6, '#3f9e4f'); px(3, -7, 4, 2, '#3f9e4f'); px(1, -14, 1, 14, '#2d7a3b'); }
+  function rock(col, dk) { px(-5, -4, 10, 4, col); px(-3, -6, 6, 2, col); px(-5, -1, 10, 1, dk); }
+  function tree() { px(-1, -6, 3, 7, '#8a5a2b'); disc(0, -11, 6, '#2fa84f'); disc(-2, -13, 3, '#47c866'); }
+  function pine() { px(0, -3, 2, 4, '#6b4a2b'); for (var i = 0; i < 4; i++) { var w = 3 + i * 2, yy = -4 - (3 - i) * 4; px(1 - w, yy, w * 2, 3, '#2e7d5a'); px(1 - w, yy, w * 2, 1, '#ffffff'); } }
+  function palm() { for (var i = 0; i < 16; i++) px(Math.round(i * 0.2), -i, 2, 1, '#8a5a2b'); [[-9, -2], [-6, -5], [0, -6], [6, -4], [9, -1]].forEach(function (d) { for (var k = 0; k < 9; k++) px(3 + d[0] * k / 9, -16 + d[1] * k / 9 + k * k * 0.05, 2, 1, '#2f9e44'); }); }
+  function tuft(col) { px(0, -2, 1, 2, col); px(2, -3, 1, 3, col); px(-2, -2, 1, 2, col); }
 
   var SCENES = [
     function desert() {
-      sky(['#ffe9a8', '#ffdc92', '#ffcf80', '#ffc070', '#ffb064', '#ffa25c'], 100);
-      disc(196, 44, 22, '#ffd98a'); disc(196, 44, 15, '#fff0b8'); disc(196, 44, 10, '#fffadc');
-      cloud(30, 24, '#fff3d0', 1); cloud(120, 34, '#ffedc4', 1);
-      ridge(96, 5, 0.03, 0.07, 1, '#f4c27a', '#eaa95b');
-      // 피라미드
-      [[58, 96, 22], [86, 96, 14]].forEach(function (p) { for (var y = 0; y < p[2]; y++) { var w = Math.round(y * 1.1); px(p[0] - w, p[1] - p[2] + y, w, 1, '#e0a050'); px(p[0], p[1] - p[2] + y, w, 1, '#c68338'); } });
-      ridge(110, 6, 0.045, 0.1, 2.5, '#f6c882', '#e8a45a', '#dc9650');
-      ridge(124, 5, 0.05, 0.12, 4, '#f0b86a', '#dc9446', '#cf8838');
-      cactus(34, 128, '#3f9e4f', '#2d7a3b'); cactus(176, 126, '#3f9e4f', '#2d7a3b'); cactus(228, 130, '#3f9e4f', '#2d7a3b');
-      var r = rng(4); for (var i = 0; i < 60; i++) px(r() * W, 118 + r() * 24, 1, 1, '#c98a45');
+      sky(['#ffe9a8', '#ffdc92', '#ffcf80', '#ffc070'], HZ);
+      disc(186, 14, 11, '#ffd98a'); disc(186, 14, 8, '#fff0b8'); disc(186, 14, 5, '#fffadc'); cloud(26, 8, '#fff3d0'); cloud(120, 14, '#ffedc4');
+      ridge(HZ - 2, 2, 0.06, 0.13, 1, '#f4c27a', '#eaa95b', HZ + 1);
+      [[56, 20], [82, 12]].forEach(function (p) { for (var y = 0; y < p[1]; y++) { var w = Math.round(y * 1.1); px(p[0] - w, HZ - p[1] + y, w, 1, '#e0a050'); px(p[0], HZ - p[1] + y, w, 1, '#c68338'); } });
+      ground('#ecc884', '#f6d79a');
+      for (var y = HZ + 5; y < H; y += 7) { ridge(y, 1.5, 0.05, 0.11, y, '#f5d9a2', '#ecc884', y + 3); }
+      scatter(120, 4, HZ + 2, H, ['#d9a85e', '#f8e0b0'], 1);
+      at(14, 110, 2, cactus); at(226, 138, 2, cactus); at(30, 160, 1, rock.bind(null, '#b98547', '#8f6330')); at(205, 98, 1, cactus); at(212, 170, 1, rock.bind(null, '#b98547', '#8f6330'));
     },
     function meadow() {
-      sky(['#7fcfff', '#92d8ff', '#a6e0ff', '#bde8ff', '#d3f1ff', '#e6f8ff'], 100);
-      disc(46, 34, 11, '#fff3a0'); disc(46, 34, 8, '#fffbd0');
-      cloud(110, 22, '#ffffff', 1); cloud(180, 36, '#ffffff', 1); cloud(20, 56, '#f2fbff', 1);
-      peaks(104, 40, 4, 7, '#a6b9ee', '#ffffff', 8);
-      ridge(104, 5, 0.03, 0.08, 1, '#8fe06a', '#6cc84c');
-      [24, 70, 150, 214].forEach(function (x) { tree(x, 108, '#2fa84f', '#47c866', '#8a5a2b'); });
-      ridge(120, 4, 0.045, 0.1, 3, '#7ed957', '#58bb3e', '#4ba833');
-      var r = rng(9); for (var i = 0; i < 40; i++) { var x = r() * W, y = 112 + r() * 28; px(x, y, 1, 1, ['#ff6fa8', '#ffe94d', '#ffffff'][i % 3]); }
+      sky(['#7fcfff', '#92d8ff', '#a6e0ff', '#bde8ff'], HZ);
+      disc(40, 12, 8, '#fff3a0'); disc(40, 12, 5, '#fffbd0'); cloud(100, 6, '#ffffff'); cloud(170, 14, '#ffffff'); cloud(10, 18, '#f2fbff');
+      peaks(HZ, 18, 5, 7, '#a6b9ee', '#ffffff', 5);
+      ridge(HZ - 1, 2, 0.06, 0.13, 1, '#8fe06a', '#6cc84c', HZ + 1);
+      ground('#74d34f', '#8fe06a');
+      var r = rng(11); for (var i = 0; i < 90; i++) { var x = r() * W, y = HZ + 3 + r() * (H - HZ - 4); at(x, y, 1, tuft.bind(null, ['#58bb3e', '#4ba833', '#9be873'][i % 3])); }
+      for (var j = 0; j < 36; j++) px(r() * W, HZ + 4 + r() * (H - HZ), 1, 1, ['#ff6fa8', '#ffe94d', '#ffffff'][j % 3]);
+      at(16, 100, 2, tree); at(224, 126, 2, tree); at(30, 170, 1, tree); at(214, 80, 1, tree);
     },
     function snow() {
-      sky(['#a6d4ff', '#b8defe', '#cbe8ff', '#dcf1ff', '#ebf8ff', '#f4fbff'], 100);
-      cloud(40, 20, '#ffffff', 1); cloud(150, 28, '#f6fcff', 1);
-      peaks(106, 56, 3, 12, '#8aa6d8', '#ffffff', 16);
-      peaks(112, 34, 5, 21, '#a7bde6', '#ffffff', 9);
-      ridge(116, 3, 0.04, 0.09, 1, '#ffffff', '#eaf5ff');
-      [30, 64, 196, 232].forEach(function (x, i) { pine(x, 116 + (i % 2) * 6, '#2e7d5a', '#6b4a2b', '#ffffff'); });
-      ridge(130, 3, 0.05, 0.1, 2, '#ffffff', '#dcecf8', '#cfe2f2');
-      var r = rng(3); for (var i = 0; i < 70; i++) px(r() * W, r() * H, 1, 1, '#ffffff');
+      sky(['#a6d4ff', '#b8defe', '#cbe8ff', '#dcf1ff'], HZ);
+      cloud(40, 6, '#ffffff'); cloud(150, 12, '#f6fcff');
+      peaks(HZ, 24, 3, 12, '#8aa6d8', '#ffffff', 8); peaks(HZ + 1, 14, 5, 21, '#a7bde6', '#ffffff', 4);
+      ground('#f4fbff', '#ffffff');
+      for (var y = HZ + 6; y < H; y += 8) ridge(y, 1.5, 0.05, 0.12, y, '#ffffff', '#f4fbff', y + 4);
+      scatter(90, 3, HZ, H, ['#c9def1', '#ffffff'], 1); scatter(60, 5, 0, H, ['#ffffff'], 1);
+      at(14, 112, 2, pine); at(226, 140, 2, pine); at(28, 168, 1, pine); at(214, 92, 1, pine);
     },
     function beach() {
-      sky(['#6fd0ff', '#86daff', '#9ee3ff', '#b6ecff', '#cff4ff', '#e2fbff'], 84);
-      disc(206, 30, 12, '#fff2a0'); disc(206, 30, 8, '#fffbd0');
-      cloud(24, 22, '#ffffff', 1); cloud(110, 40, '#ffffff', 1);
-      px(0, 84, W, 34, '#39b4e8'); px(0, 84, W, 2, '#8fe0ff');
-      var r = rng(6); for (var i = 0; i < 60; i++) { var x = r() * W, y = 88 + r() * 28; px(x, y, 4, 1, '#8fe0ff'); }
-      for (var y = 100; y < 118; y += 6) px(0, y, W, 1, '#2fa3d8');
-      // 돛단배
-      px(150, 80, 1, 12, '#6b4a2b'); for (var k = 0; k < 10; k++) px(151, 80 + k, 8 - Math.floor(k * 0.6), 1, '#ffffff'); px(144, 92, 18, 3, '#b0643a');
-      ridge(120, 3, 0.04, 0.09, 2, '#fff0c0', '#f6dfa0', '#ecd08c');
-      ridge(130, 3, 0.05, 0.1, 5, '#f6dfa0', '#ecd08c');
-      palm(30, 122); palm(222, 126);
-      for (var j = 0; j < 40; j++) px(r() * W, 124 + r() * 18, 1, 1, '#d9b870');
+      sky(['#6fd0ff', '#86daff', '#9ee3ff', '#b6ecff'], HZ);
+      disc(196, 12, 8, '#fff2a0'); disc(196, 12, 5, '#fffbd0'); cloud(26, 6, '#ffffff'); cloud(110, 14, '#ffffff');
+      px(0, HZ - 4, W, 34, '#39b4e8'); px(0, HZ - 4, W, 2, '#8fe0ff');
+      var r = rng(6); for (var i = 0; i < 40; i++) px(r() * W, HZ - 1 + r() * 26, 4, 1, '#8fe0ff');
+      px(150, HZ - 12, 1, 12, '#6b4a2b'); for (var k = 0; k < 10; k++) px(151, HZ - 12 + k, 8 - Math.floor(k * 0.6), 1, '#ffffff'); px(144, HZ, 18, 3, '#b0643a');
+      for (var y = HZ + 14; y < H; y += 1) { }
+      px(0, HZ + 24, W, H - HZ - 24, '#f6dfa0'); ridge(HZ + 24, 2, 0.05, 0.1, 2, '#fff0c0', '#f6dfa0', HZ + 28);
+      scatter(110, 8, HZ + 28, H, ['#d9b870', '#fff4cf'], 1);
+      at(14, 112, 2, palm); at(224, 140, 2, palm); at(30, 168, 1, rock.bind(null, '#e8b8a0', '#c08870'));
     },
     function volcano() {
-      sky(['#2a0c1c', '#3d1222', '#55192a', '#74222a', '#9a3226', '#c4502a'], 100);
-      cloud(20, 22, '#4a2030', 1); cloud(170, 18, '#4a2030', 1); cloud(110, 40, '#5c2832', 1);
-      // 화산
-      for (var y = 0; y < 70; y++) { var w = 14 + Math.round(y * 1.5); px(128 - w, 50 + y, w * 2, 1, y < 4 ? '#ff9a2a' : '#3a2230'); px(128 - w, 50 + y, 3, 1, '#2a1620'); }
-      px(112, 50, 32, 3, '#ff7a1a'); for (var f = 0; f < 3; f++) px(128 + f * 4 - 4, 53, 2, 40 + f * 6, '#ff6a1a');
-      disc(128, 40, 8, '#ff9a2a'); disc(128, 42, 5, '#ffd25a');
-      ridge(112, 4, 0.04, 0.09, 1, '#5a3030', '#3a2024');
-      ridge(124, 4, 0.05, 0.12, 4, '#4a2828', '#2c181c');
-      px(0, 132, W, 40, '#ff6a1a'); px(0, 133, W, 1, '#ffb347');
-      var r = rng(8); for (var i = 0; i < 50; i++) px(r() * W, r() * 130, 1, 1, ['#ffb347', '#ff7a1a'][i % 2]);
+      sky(['#2a0c1c', '#3d1222', '#55192a', '#74222a'], HZ);
+      cloud(20, 6, '#4a2030'); cloud(180, 4, '#4a2030'); cloud(100, 14, '#5c2832');
+      for (var y = 0; y < 30; y++) { var w = 6 + Math.round(y * 0.9); px(120 - w, 2 + y, w * 2, 1, y < 2 ? '#ff9a2a' : '#3a2230'); px(120 - w, 2 + y, 2, 1, '#2a1620'); }
+      px(112, 2, 16, 2, '#ff7a1a'); disc(120, -2, 6, '#ffb347'); px(118, 4, 2, 24, '#ff6a1a'); px(124, 4, 2, 18, '#ff6a1a');
+      ridge(HZ - 1, 2, 0.06, 0.13, 1, '#5a3030', '#3a2024', HZ + 1);
+      ground('#4a3642', '#6a4c5a');
+      scatter(160, 9, HZ + 2, H, ['#3a2832', '#5a4452', '#2c1c24'], 2);
+      // 용암 균열
+      var r = rng(2); [[20, 40], [210, 60], [30, 130], [205, 150], [60, 168]].forEach(function (p) { var x = p[0], y = p[1]; for (var i = 0; i < 22; i++) { px(x, y, 3, 2, '#ff6a1a'); px(x, y, 1, 1, '#ffd25a'); x += (r() < 0.5 ? 2 : -1); y += 3; } });
+      scatter(50, 4, 0, H, ['#ffb347', '#ff7a1a'], 1);
     },
     function space() {
-      sky(['#070a24', '#0b1038', '#111647', '#1a1c5a', '#28206c', '#3a2a7e'], 110);
-      var r = rng(15); for (var i = 0; i < 110; i++) star(r() * W, r() * 104, ['#ffffff', '#cfd8ff', '#ffe9a8'][i % 3]);
-      disc(62, 44, 18, '#e8985a'); disc(62, 44, 13, '#f2b27a'); px(36, 44, 52, 2, '#ffd9a8'); px(40, 47, 44, 1, '#c97a44');
-      disc(200, 30, 10, '#e8ecff'); disc(197, 28, 7, '#ffffff'); px(195, 33, 3, 2, '#c9d0f0');
-      for (var s = 0; s < 14; s++) px(150 - s, 20 + s * 0.8, 1, 1, ['#ffffff', '#cfd8ff'][s % 2]);
-      ridge(116, 6, 0.04, 0.1, 1, '#6a5ad0', '#443a9a');
-      ridge(130, 5, 0.05, 0.12, 3, '#4f43b0', '#2c2570', '#3b3290');
-      // 도시 실루엣 + 창문
-      for (var b = 0; b < 16; b++) { var bx = 10 + b * 15, bh = 10 + ((b * 37) % 22); px(bx, 134 - bh, 9, bh + 40, '#1f1a55'); for (var w = 0; w < 5; w++) px(bx + 2 + (w % 2) * 4, 136 - bh + w * 4, 1, 2, '#ffe27a'); }
+      sky(['#070a24', '#0b1038', '#111647', '#1a1c5a'], HZ);
+      var r = rng(15); for (var i = 0; i < 80; i++) px(r() * W, r() * HZ, 1, 1, ['#ffffff', '#cfd8ff', '#ffe9a8'][i % 3]);
+      disc(36, 12, 9, '#e8985a'); disc(36, 12, 6, '#f2b27a'); px(22, 12, 28, 1, '#ffd9a8'); disc(196, 10, 6, '#e8ecff'); disc(194, 9, 4, '#ffffff');
+      for (var b = 0; b < 15; b++) { var bx = 4 + b * 16, bh = 6 + ((b * 37) % 14); px(bx, HZ - bh, 9, bh + 2, '#1f1a55'); for (var w = 0; w < 4; w++) px(bx + 2 + (w % 2) * 4, HZ - bh + 2 + w * 3, 1, 1, '#ffe27a'); }
+      ground('#3a3f8a', '#8ff0ff');
+      for (var y = HZ + 8; y < H; y += 10) px(0, y, W, 1, '#4a50a8');
+      for (var x = 0; x < W; x += 16) px(x, HZ, 1, H - HZ, '#4a50a8');
+      scatter(40, 6, HZ + 2, H, ['#6a72d0', '#2c3272'], 2);
+      for (var k = 0; k < 7; k++) { var lx = 10 + k * 36, ly = 100 + (k * 23) % 70; px(lx, ly, 3, 3, '#8ff0ff'); px(lx + 1, ly + 1, 1, 1, '#ffffff'); }
     }
   ];
+  // 판 바깥 페이지 배경(위→수평선→아래) — 아레나 이미지 가장자리가 자연스럽게 번지도록
+  var BG = [['#ffe9a8', '#ffcf80', '#ecc884'], ['#7fcfff', '#bde8ff', '#74d34f'], ['#a6d4ff', '#dcf1ff', '#f4fbff'], ['#6fd0ff', '#b6ecff', '#f6dfa0'], ['#2a0c1c', '#74222a', '#4a3642'], ['#070a24', '#1a1c5a', '#3a3f8a']];
   var cache = {};
   window.Scenes = {
-    count: SCENES.length,
-    draw: function (canvas, idx) {
-      canvas.width = W; canvas.height = H;
-      if (!cache[idx]) { var off = document.createElement('canvas'); off.width = W; off.height = H; c = off.getContext('2d'); c.translate(0, -28); SCENES[idx](); cache[idx] = off; }
-      var g = canvas.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); g.drawImage(cache[idx], 0, 0);
+    count: SCENES.length, W: W, H: H, HZ: HZ,
+    css: function (i, hz) { var b = BG[i]; hz = Math.round(hz || 140); return 'linear-gradient(180deg,' + b[0] + ' 0px,' + b[1] + ' ' + Math.round(hz * 0.8) + 'px,' + b[2] + ' ' + hz + 'px,' + b[2] + ' 100%) fixed'; },
+    canvas: function (idx) {
+      if (!cache[idx]) { var off = document.createElement('canvas'); off.width = W; off.height = H; c = off.getContext('2d'); SCENES[idx](); cache[idx] = off; }
+      return cache[idx];
     }
   };
 })();

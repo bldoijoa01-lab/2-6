@@ -779,7 +779,7 @@
   // ---- 캔버스 그리기 & 포인터 입력 ----
   // 원근감 있는 3D 느낌 판: 위쪽(상대)은 좁고 아래쪽(내 쪽)은 넓다
   var GEO = (function () {
-    var cx = 360, y0 = 92, H = 372, topW = 392, botW = 648, B = [y0], wsum = 0, ws = [];
+    var cx = 360, y0 = 98, H = 366, topW = 340, botW = 560, B = [y0], wsum = 0, ws = [];
     for (var i = 0; i < 6; i++) { var w = 0.6 + 0.4 * (i + 0.5) / 6; ws.push(w); wsum += w; }
     for (var j = 0; j < 6; j++) B.push(B[j] + H * ws[j] / wsum);
     return { cx: cx, y0: y0, H: H, topW: topW, botW: botW, B: B, T: 30 };
@@ -804,10 +804,11 @@
     { name: '🌙 우주 (졸업 앞!)', mat: { a: '#8590d8', b: '#707cc6', side: '#363d86', side2: '#2c3272', edge: '#8ff0ff' } }
   ];
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
-  var lastMapBg = -1;
+  var lastMapBg = '';
   function applyMapBg() {
-    var si = Math.min(5, G ? G.sem : 0); if (si === lastMapBg) return; lastMapBg = si;
-    var bc = document.getElementById('bgScene'); if (bc && window.Scenes) Scenes.draw(bc, si);
+    var si = Math.min(5, G ? G.sem : 0), r = cv.getBoundingClientRect(), hz = r.top + Scenes.HZ * 3 * (r.height / cv.height) + 4, key = si + ':' + Math.round(hz);
+    if (key === lastMapBg) return; lastMapBg = key;
+    document.documentElement.style.background = Scenes.css(si, hz);
   }
 
   // 이모지 대신 도트 아이콘을 섞어 쓰는 캔버스 텍스트
@@ -845,22 +846,20 @@
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, cv.width, cv.height);
     var tl = proj(0, 0), tr = proj(6, 0), bl = proj(0, 6), br = proj(6, 6);
     function poly(pts, col) { L.fillStyle = col; L.beginPath(); L.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) L.lineTo(pts[i][0], pts[i][1]); L.closePath(); L.fill(); }
-    // 바닥 그림자
-    L.fillStyle = 'rgba(20,20,50,.28)'; L.beginPath(); L.ellipse(GEO.cx, br.y + T + 6, GEO.botW * 0.56, 22, 0, 0, 6.283); L.fill();
-    // 두께(옆면·앞면)
-    poly([[bl.x, bl.y], [br.x, br.y], [br.x, br.y + T], [bl.x, bl.y + T]], m.side);
-    poly([[bl.x, bl.y], [bl.x, bl.y + T], [tl.x, tl.y + T], [tl.x, tl.y]], m.side2);
-    poly([[br.x, br.y], [br.x, br.y + T], [tr.x, tr.y + T], [tr.x, tr.y]], m.side2);
-    L.fillStyle = m.edge; L.fillRect(bl.x, bl.y + T - 5, br.x - bl.x, 5); L.globalAlpha = 0.5; L.fillRect(bl.x, bl.y + 2, br.x - bl.x, 3); L.globalAlpha = 1;
+    // 지면(풍경) 위에 전장을 칠한다
+    var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
+    L.drawImage(Scenes.canvas(si), 0, 0, Scenes.W * PS, Scenes.H * PS);
+    var pat = [['rgba(255,255,255,.2)', 'rgba(0,0,0,.05)'], ['rgba(255,255,255,.16)', 'rgba(0,0,0,.1)']];
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var g = cellGeo(r, c), alt = (r + c) % 2 === 0, col = alt ? m.a : m.b;
-      poly(g.p.map(function (q) { return [q.x, q.y]; }), col);
-      poly(g.p.map(function (q) { return [q.x, q.y]; }), r >= 3 ? 'rgba(70,150,255,.11)' : 'rgba(255,70,90,.2)');
-      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) poly(g.p.map(function (q) { return [q.x, q.y]; }), 'rgba(255,226,90,.65)');
-      L.strokeStyle = 'rgba(30,30,70,.22)'; L.lineWidth = 2; L.beginPath(); L.moveTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[0].x, g.p[0].y); L.lineTo(g.p[1].x, g.p[1].y); L.stroke();
+      var g = cellGeo(r, c), alt = (r + c) % 2 === 0, P = g.p.map(function (q) { return [q.x, q.y]; });
+      poly(P, alt ? pat[0][0] : pat[0][1]);
+      poly(P, r >= 3 ? 'rgba(70,150,255,.16)' : 'rgba(255,70,90,.2)');
+      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) poly(P, 'rgba(255,226,90,.6)');
+      L.strokeStyle = 'rgba(255,255,255,.35)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[0].x, g.p[0].y); L.lineTo(g.p[1].x, g.p[1].y); L.stroke();
+      L.strokeStyle = 'rgba(30,20,50,.22)'; L.lineWidth = 3; L.beginPath(); L.moveTo(g.p[1].x, g.p[1].y); L.lineTo(g.p[2].x, g.p[2].y); L.lineTo(g.p[3].x, g.p[3].y); L.stroke();
     }
     L.strokeStyle = 'rgba(255,255,255,.9)'; L.lineWidth = 3; L.setLineDash([10, 8]); var m3a = proj(0, 3), m3b = proj(6, 3); L.beginPath(); L.moveTo(m3a.x, m3a.y); L.lineTo(m3b.x, m3b.y); L.stroke(); L.setLineDash([]);
-    L.strokeStyle = m.edge; L.lineWidth = 3; L.beginPath(); L.moveTo(bl.x, bl.y); L.lineTo(tl.x, tl.y); L.lineTo(tr.x, tr.y); L.lineTo(br.x, br.y); L.stroke();
+    L.strokeStyle = m.edge; L.lineWidth = 3; L.globalAlpha = 0.8; L.beginPath(); L.moveTo(bl.x, bl.y); L.lineTo(tl.x, tl.y); L.lineTo(tr.x, tr.y); L.lineTo(br.x, br.y); L.closePath(); L.stroke(); L.globalAlpha = 1;
     ctx.imageSmoothingEnabled = false; ctx.drawImage(lowCv, 0, 0, cv.width, cv.height);
   }
 
