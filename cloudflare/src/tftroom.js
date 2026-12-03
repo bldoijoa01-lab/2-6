@@ -68,7 +68,8 @@ function standings(room) {
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
     code: room.code, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
-    players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready })),
+    players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
+    visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
     me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [],
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
@@ -118,6 +119,15 @@ export function tftRoomOp(rooms, me, b, now) {
     if (room.status === 'playing' && room.phase === 'fight' && Number(b.round) === room.round && p.alive && !room.res[me.n]) room.res[me.n] = { won: !!b.won, surv: Math.max(0, Math.min(9, Number(b.surv) | 0)), pen: Math.max(0, Math.min(36, Number(b.pen) | 0)) };
     advance(room, now); return ok(room);
   }
+  if (b.op === 'legend') { p.legend = Math.max(0, Math.min(5, Number(b.l) | 0)); return ok(room); }
+  if (b.op === 'emote') { p.emote = { k: Math.max(0, Math.min(5, Number(b.k) | 0)), t: now }; return ok(room); }
+  if (b.op === 'peek') {
+    const t = room.players.find((x) => x.n === Number(b.n));
+    if (!t) return { status: 404, body: { error: 'no_player' } };
+    p.peek = { n: t.n, t: now };
+    return { status: 200, body: { ok: true, peek: { n: t.n, name: t.name, hp: t.hp, lg: t.legend | 0, board: t.board || [] } } };
+  }
+  if (b.op === 'unpeek') { p.peek = null; return { status: 200, body: { ok: true } }; }
   if (b.op === 'leave') {
     if (room.status === 'lobby') { room.players = room.players.filter((x) => x.n !== me.n); if (!room.players.length) rooms.delete(code); else if (room.host === me.n) room.host = room.players[0].n; }
     else if (p.alive) { p.alive = false; p.hp = 0; p.out = ++room.outSeq; advance(room, now); }

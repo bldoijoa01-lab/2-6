@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
-<link rel="stylesheet" href="./style.css?v=8">
+<link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
 <canvas id="bgScene" aria-hidden="true"></canvas>
@@ -21,6 +21,7 @@
       <div class="os-pill gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small></div>
       <div id="pillTimer" class="os-pill timer" hidden><span id="timerPh">⏱️</span><b id="hudTimer">0</b></div>
       <div class="os-pill pop" title="필드 배치 인원"><span>👥</span><b id="hudPop">0/3</b></div>
+      <button id="btnPet" class="os-tbtn" type="button" title="리틀 레전드"><img id="petImg" class="px-pet" alt=""></button>
       <button id="btnSpeed" class="os-tbtn" type="button">1x</button>
       <button id="btnGuide" class="os-tbtn" type="button">❓</button>
       <button id="btnNew" class="os-tbtn" type="button">🔁 새 판</button>
@@ -64,6 +65,8 @@
       <div id="rankPanel" hidden>
         <div class="os-panel-h" style="margin-top:10px">🏆 방 순위</div>
         <div id="pvpRank" class="os-rk"></div>
+        <div class="os-hint">이름을 누르면 그 친구 판에 놀러가요!</div>
+        <div id="emoRow" class="os-emo"></div>
       </div>
     </aside>
   </main>
@@ -71,6 +74,7 @@
   <footer class="os-shop-wrap">
     <div class="os-shop-ctl">
       <button id="btnReroll" class="os-sbtn" type="button">🎲 리롤<br><small>2학점</small></button>
+      <button id="btnXp" class="os-sbtn" type="button">📈 레벨업</button>
       <button id="btnLock" class="os-sbtn" type="button">🔓 잠금</button>
     </div>
     <div id="shop" class="os-shop"></div>
@@ -89,6 +93,6 @@
 <script src="./sprites.js?v=2"></script>
 <script src="./icons.js?v=1"></script>
 <script src="./scenes.js?v=4"></script>
-<script src="./app.js?v=11"></script>
+<script src="./app.js?v=12"></script>
 </body>
 </html>

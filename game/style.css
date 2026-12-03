@@ -169,3 +169,16 @@ html{background-color:#cfe9ff} body{background:transparent !important}
 html{background-attachment:fixed !important}
 #arena{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%),linear-gradient(180deg,transparent 0,#000 5%,#000 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%),linear-gradient(180deg,transparent 0,#000 5%,#000 94%,transparent 100%); mask-composite:intersect; filter:none}
 .os-arena-wrap{overflow:visible}
+
+.px-pet{width:24px; height:24px; image-rendering:pixelated; display:block}
+.px-pet-s{width:16px; height:16px; image-rendering:pixelated; vertical-align:-4px}
+.px-pet-l{width:64px; height:64px; image-rendering:pixelated}
+.os-augc.sel{border-color:var(--gold); box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+.os-fight-ov.peek{pointer-events:auto; cursor:pointer; background:rgba(59,130,246,.92)}
+.os-rk-i.visit{cursor:pointer} .os-rk-i.visit:hover{border-color:var(--pri)} .os-rk-i.peeking{border-color:#3b82f6; background:#e8f1ff}
+.os-emo{display:flex; gap:4px; flex-wrap:wrap; margin-top:6px}
+.os-emo-b{min-width:34px; min-height:34px; border-radius:10px; border:1px solid var(--border); background:rgba(255,255,255,.85); cursor:pointer; font:inherit}
+.os-emo-b:active{transform:scale(.92)}
+.os-emo-show{text-decoration:none; animation:emopop .5s}
+@keyframes emopop{from{transform:scale(.3)}to{transform:scale(1)}}
+#btnXp small{display:block; font-weight:600; font-size:10px; color:var(--muted)}

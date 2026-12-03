@@ -142,5 +142,24 @@
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 
-  window.Icons = { canvas: canvas, url: url, nameOf: nameOf, src: SRC };
+  // 리틀 레전드(펫) 6종 — 10x10 도트
+  var PETS = [
+    { name: '고양이', pal: { a: '#fbbf6a', b: '#f59e3a', e: '#2b2347', n: '#f472b6' }, g: ['a........a', 'aa......aa', 'aaaaaaaaaa', 'aaaaaaaaaa', 'aeaaaaaaea', 'aaaannaaaa', 'abaaaaaaba', '.aaaaaaaa.', '.aaaaaaaa.', '..bb..bb..'] },
+    { name: '강아지', pal: { a: '#e8c9a0', b: '#9a6a3a', e: '#2b2347', n: '#2b2347' }, g: ['..aaaaaa..', '.aaaaaaaa.', 'baaaaaaaab', 'bbaeaaeabb', 'bbaaaaaabb', 'b.aaaaaa.b', '..aaannaa.', '..aaaaaa..', '.aaaaaaaa.', '..bb..bb..'] },
+    { name: '병아리', pal: { a: '#fde047', b: '#fb923c', e: '#2b2347', n: '#fb923c' }, g: ['....aa....', '...aaaa...', '..aaaaaa..', '.aaaaaaaa.', '.aeaaaaea.', '.aaabbaaa.', '.aaaaaaaa.', '..aaaaaa..', '...a..a...', '..bb..bb..'] },
+    { name: '슬라임', pal: { a: '#6ee7b7', b: '#34d399', e: '#2b2347', n: '#ffffff' }, g: ['..........', '...aaaa...', '..aaaaaa..', '.aanaaaaa.', '.aaaaaaaa.', 'aaeaaaaeaa', 'aaaaaaaaaa', 'aaaaaaaaaa', 'abbbbbbbba', '.aaaaaaaa.'] },
+    { name: '토끼', pal: { a: '#ffffff', b: '#f9a8d4', e: '#2b2347', n: '#f472b6' }, g: ['.ab....ba.', '.ab....ba.', '.aa....aa.', '.aaaaaaaa.', 'aaaaaaaaaa', 'aeaaaaaaea', 'aaaannaaaa', '.aaaaaaaa.', '.aaaaaaaa.', '..aa..aa..'] },
+    { name: '곰', pal: { a: '#c08457', b: '#e8c9a0', e: '#2b2347', n: '#2b2347' }, g: ['aa......aa', 'aaa....aaa', '.aaaaaaaa.', 'aaaaaaaaaa', 'aeaaaaaaea', 'aaabbbbaaa', 'aaabnnbaaa', '.aaabbaaa.', '.aaaaaaaa.', '..aa..aa..'] }
+  ];
+  var petCache = {};
+  function pet(i) {
+    i = Math.max(0, Math.min(PETS.length - 1, i | 0)); if (petCache[i]) return petCache[i];
+    var P = PETS[i], cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; var c = cv.getContext('2d'), f = [];
+    P.g.forEach(function (row, y) { for (var x = 0; x < 10; x++) { var ch = row.charAt(x); if (ch !== '.' && P.pal[ch]) f[(y + 1) * 12 + x + 1] = P.pal[ch]; } });
+    c.fillStyle = '#2b2347';
+    for (var k = 0; k < 144; k++) { if (f[k]) continue; var x = k % 12, y = (k / 12) | 0; if ((x > 0 && f[k - 1]) || (x < 11 && f[k + 1]) || (y > 0 && f[k - 12]) || (y < 11 && f[k + 12])) c.fillRect(x, y, 1, 1); }
+    for (var j = 0; j < 144; j++) if (f[j]) { c.fillStyle = f[j]; c.fillRect(j % 12, (j / 12) | 0, 1, 1); }
+    return (petCache[i] = cv);
+  }
+  window.Icons = { pet: pet, petNames: PETS.map(function (p) { return p.name; }), canvas: canvas, url: url, nameOf: nameOf, src: SRC };
 })();
