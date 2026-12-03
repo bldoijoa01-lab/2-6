@@ -71,6 +71,7 @@ function resolve(room, now) {
     p.hp = Math.max(0, p.hp - Math.max(0, Math.min(36, r.pen | 0)));
     if (!r.won) { p.hp = Math.max(0, p.hp - ((sem < 2 ? 4 : 7) + Math.max(0, Math.min(9, r.surv | 0)) * (sem < 2 ? 2 : 3))); }
     p.streak = r.won ? Math.max(1, (p.streak || 0) + 1) : Math.min(-1, (p.streak || 0) - 1);
+    if (r.won) { p.wins = (p.wins | 0) + 1; p.ms = Math.max(p.ms | 0, p.streak); }
     last.push({ n: p.n, name: p.name, opp: room.pairs[p.n] || 0, won: !!r.won, hp: p.hp });
     if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; releaseHold(room, p); }
   });
@@ -94,14 +95,14 @@ function advance(room, now) {
 }
 function standings(room) {
   return room.players.slice().sort((a, b) => (b.alive - a.alive) || (b.hp - a.hp) || ((b.out || 0) - (a.out || 0)))
-    .map((p, i) => ({ rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive }));
+    .map((p, i) => ({ rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive, wins: p.wins | 0, ms: p.ms | 0, ft: p.ft | 0, cm: p.cm | 0 }));
 }
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
     code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
-    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
+    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];
@@ -215,6 +216,17 @@ export function tftRoomOp(rooms, me, b, now) {
   if (b.op === 'fres') {
     if (room.status === 'playing' && room.phase === 'fight' && Number(b.round) === room.round && p.alive && !room.res[me.n]) room.res[me.n] = { won: !!b.won, surv: Math.max(0, Math.min(9, Number(b.surv) | 0)), pen: Math.max(0, Math.min(36, Number(b.pen) | 0)) };
     advance(room, now); return ok(room);
+  }
+  if (b.op === 'feat') {   // 3성 / 고코스트 2성을 만들면 방 전체에 알림
+    if (room.status === 'playing' && p.alive) {
+      const star = Number(b.star) | 0, name = String(b.name || '').slice(0, 20), cost = Math.max(1, Math.min(5, Number(b.cost) | 0 || 1));
+      if (name && (star === 3 || (star === 2 && cost >= 4)) && now - (p.featT || 0) > 600) {
+        p.featT = now; if (star === 3) p.ft = (p.ft | 0) + 1;
+        room.feed = room.feed || []; room.feedSeq = (room.feedSeq | 0) + 1;
+        room.feed.push({ id: room.feedSeq, n: p.n, name: p.name, unit: name, star, cost, t: now }); if (room.feed.length > 20) room.feed.shift();
+      }
+    }
+    return ok(room);
   }
   if (b.op === 'legend') { p.legend = Math.max(0, Math.min(5, Number(b.l) | 0)); return ok(room); }
   if (b.op === 'emote') { p.emote = { k: Math.max(0, Math.min(5, Number(b.k) | 0)), t: now }; return ok(room); }

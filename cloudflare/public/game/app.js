@@ -517,6 +517,7 @@
           var keep = arr[0], rm1 = arr[1], rm2 = arr[2];
           var items = [].concat(keep.u.items || [], rm1.u.items || [], rm2.u.items || []);
           keep.u.star++;
+          if (G.pvp && G.room && !G.spec && (keep.u.star === 3 || (keep.u.star === 2 && unitStats(keep.u.name, 1).cost >= 4))) roomApi({ op: 'feat', code: G.room, name: keep.u.name, star: keep.u.star, cost: unitStats(keep.u.name, 1).cost });
           if (window.Sfx26) Sfx26.play(keep.u.star >= 3 ? 'merge3' : 'merge2');
           if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
           keep.u.items = items.slice(0, 3);
@@ -747,6 +748,7 @@
       hp *= 0.86; shield *= 0.65; regen *= 0.65; def = st.def + (def - st.def) * 0.75; atk *= 1.1; if (range >= 3) atk *= 1.1;
     }
 
+    var evb = eventFor(G.sem, G.round); if (evb) { if (evb.k === 'lunch') hp *= 1.25; else if (evb.k === 'drink') aspd *= 1.25; else if (evb.k === 'sports') atk *= 1.25; }   // 이벤트: 양 팀 모두 같게 적용
     return {
       uid: u.id, name: u.name, star: u.star, group: s.group, cost: c, team: team, mine: !!mine, foe: !mine,
       x: pos.x, y: pos.y, px: pos.x, py: pos.y,
@@ -865,9 +867,13 @@
     return best;
   }
 
+  function screenFlash(col, big) {
+    var el = document.createElement('div'); el.className = 'os-flash' + (big ? ' big' : ''); el.style.setProperty('--fc', col || '#fff'); document.body.appendChild(el); setTimeout(function () { el.remove(); }, 600);
+  }
   function castSkill(u, enemies, allies) {
     var meta = GROUP_META[u.group] || { skill: '집중', col: '#fff' }, col = meta.col, mul = u.skillMul;
     pop(u, '✨ ' + meta.skill, col, true);
+    if (u.star >= 2 && u.mine) { screenFlash(col, u.star >= 3); if (u.star >= 3) pop(u, '★3 필살기!', '#fde047', true); fight.shake = Math.max(fight.shake, u.star >= 3 ? 0.35 : 0.18); }
     if (window.Sfx26) Sfx26.play('skill');
     u.castT = 0.4; ring(u.x, u.y, 0.8, col, 0.35);
     var dmg = u.atk * 2.1 * mul, tgt = nearestTo(u, enemies);
@@ -936,6 +942,7 @@
     }
     var t0 = [], t1 = [];
     fight.units.forEach(function (u) { if (u.alive) (u.team === 0 ? t0 : t1).push(u); });
+    if (!fight.specNames) { var mt = fight.myTeam === 0 ? t0 : t1, et = fight.myTeam === 0 ? t1 : t0; if (mt.length <= 1 && et.length >= 3 && mt.length > 0) fight.lowPoint = true; }   // 역전승 판정용
     if (!t0.length || !t1.length || fight.t > FT_END) { finishFight(t0, t1); return; }
     fight.units.forEach(function (u) {
       u.px = u.x; u.py = u.y;
@@ -1092,6 +1099,7 @@
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 >= h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = RES_T; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    if (won && fight.lowPoint && !fight.specNames) fight.sub = '🔥 역전승! 마지막 1명의 기적!';
     (function () { var sm = G.sem < 2, dmg = (sm ? 4 : 7) + surv * (sm ? 2 : 3), op = G.pvp && fight.oppN && G.rs && G.rs.players ? G.rs.players.filter(function (p) { return p.n === fight.oppN; })[0] : null;
       fight.duel = { dmg: dmg, meHp: Math.max(0, G.hp), meIsLoser: !won, oppName: fight.oppName || '상대', oppHp: op ? op.hp : null, show: !fight.specNames && !G.spec && (!won || !!op) }; })();
     if (fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
@@ -1186,11 +1194,39 @@
     if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
   }
 
+
+  // ---- 알림 토스트 (친구 3성 알림 · 이벤트 · 시너지 단계 상승) ----
+  function gToast(html, cls, ms) {
+    var box = document.getElementById('feedBox');
+    if (!box) { box = document.createElement('div'); box.id = 'feedBox'; document.body.appendChild(box); }
+    var el = document.createElement('div'); el.className = 'os-feed ' + (cls || ''); el.innerHTML = html; box.appendChild(el);
+    while (box.children.length > 5) box.removeChild(box.firstChild);
+    setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 500); }, ms || 5000);
+  }
+  // ---- 이벤트 라운드: 스테이지의 2·5번째 판에 시드로 정해져서 모두 똑같이 적용 ----
+  var EVENTS = [
+    { k: 'quiz', ico: '📝', name: '쪽지시험', desc: '정답을 맞혔다! 골드 +4' },
+    { k: 'lunch', ico: '🍱', name: '급식 맛있는 날', desc: '이번 전투 모두 체력 +25%' },
+    { k: 'drink', ico: '⚡', name: '에너지 드링크', desc: '이번 전투 모두 공속 +25%' },
+    { k: 'sports', ico: '🥊', name: '체육대회', desc: '이번 전투 모두 공격 +25%' },
+    { k: 'night', ico: '📖', name: '야간자율학습', desc: '경험치 +6' },
+    { k: 'visit', ico: '🎁', name: '선생님 순시', desc: '아이템 1개 지급' }
+  ];
+  function eventFor(sem, k) {
+    if (!G || sem < 1 || (k !== 1 && k !== 4)) return null;
+    return EVENTS[hashSeed(G.seed || 1, gidx(sem, k), 77, 5) % EVENTS.length];
+  }
+
   function startRoundEconomy() {
     G.soloLeft = null; G.soloTotal = 0; G.prepTotal = 0;
     var streakBonus = streakGold(), intr = interestOf();
     G.gold += 5 + intr + streakBonus; addXp(3);
     showIncome(5, intr, streakBonus, G.streak || 0);
+    G.event = eventFor(G.sem, G.round);
+    if (G.event) {
+      if (G.event.k === 'quiz') G.gold += 4; else if (G.event.k === 'night') addXp(6); else if (G.event.k === 'visit') dropItem();
+      gToast('<b>' + G.event.ico + ' 이벤트 · ' + G.event.name + '</b><br><small>' + G.event.desc + '</small>', 'ev', 6500);
+    }
     if (!G.locked) rollShopSlots(); else G.locked = false;
   }
 
@@ -1829,6 +1865,7 @@
 
     // 시너지
     var syn = calcSynergies(G.board);
+    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
     document.getElementById('synCount').textContent = syn.activeCount + ' 활성';
     var sl = document.getElementById('synList'); sl.innerHTML = '';
     if (!syn.list.length) {
@@ -2368,9 +2405,30 @@
     });
   }
   function pvpSendRes() { pvpPoll(); }
+
+  function handleFeed(r) {
+    if (!r.feed) return;
+    var mx = 0; r.feed.forEach(function (f) { if (f.id > mx) mx = f.id; });
+    if (G.feedSeen == null) { G.feedSeen = mx; return; }   // 처음 들어왔을 때 옛 알림은 건너뜀
+    r.feed.forEach(function (f) {
+      if (f.id <= G.feedSeen) return;
+      if (f.n === G.me) return;
+      var big = f.star === 3;
+      gToast(big ? '⭐⭐⭐ <b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> 3성 완성!!' : '🔥 <b>' + esc(f.name) + '</b> 님이 ' + f.cost + '코스트 <b>' + esc(f.unit) + '</b> ★2 완성', big ? 'feat3' : 'feat2', big ? 7000 : 5000);
+      if (window.Sfx26) Sfx26.play(big ? 'merge3' : 'merge2');
+    });
+    G.feedSeen = Math.max(G.feedSeen, mx);
+  }
+  function roundSummary(r) {   // 지난 라운드에서 누가 누구를 이겼는지
+    var last = r.last || []; if (!last.length) return;
+    var nm = {}; r.players.forEach(function (p) { nm[p.n] = p.name; });
+    var rows = last.filter(function (x) { return x.won && x.opp; }).map(function (x) { var op = last.filter(function (y) { return y.n === x.opp; })[0]; return '<div><b>' + esc(x.name) + '</b> ⚔ ' + esc(nm[x.opp] || '?') + (op ? ' <small>(남은 ❤' + op.hp + ')</small>' : '') + '</div>'; });
+    if (rows.length) gToast('<b>📣 지난 라운드 결과</b><br><small>' + rows.slice(0, 5).join('') + '</small>', 'sum', 7000);
+  }
   function pvpApply(r) {
     if (fight && fight.specNames && !G.spec && (r.phase !== 'fight' || r.round !== fight.watchRound)) { stopWatch(); }
     if (r.taken && !G.poolPending) G.taken = r.taken;
+    handleFeed(r);
     G.rs = r; G.pvpRound = r.round; G.phaseEndLocal = r.phaseEnd - (r.now - Date.now());
     if (r.me) G.hp = r.me.hp;
     renderRank(r);
@@ -2379,6 +2437,7 @@
     if (r.round > G.pvpApplied) {   // 새 라운드 시작: 수입·상점·증강
       G.pvpApplied = r.round; var dd = decIdx(r.round); G.sem = dd.sem; G.round = dd.k;
       G.ready = false; G.fres = null; G.fightRound = -1;
+      if (r.round > 0) roundSummary(r);
       startRoundEconomy(); saveState(); renderAll();
       if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
     }
@@ -2425,12 +2484,19 @@
     var st = r.standings || r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); }).map(function (p, i) { return { rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive }; });
     return st.map(function (p) { return '<div style="display:flex;justify-content:space-between;padding:4px 0;' + (p.n === G.me ? 'color:#0369a1;font-weight:900' : '') + '"><span>' + (p.rank === 1 ? '👑' : p.rank + '위') + ' ' + esc(p.name) + '</span><b>' + (p.alive ? '❤️ ' + p.hp : '탈락') + '</b></div>'; }).join('');
   }
+
+  function awardsHtml(st) {
+    function top(key) { var b = null; st.forEach(function (p) { if ((p[key] | 0) > 0 && (!b || p[key] > b[key])) b = p; }); return b; }
+    var A = [['🔥 최다 연승', top('ms'), '연승', 'ms'], ['⚔ 최다 승리', top('wins'), '승', 'wins'], ['⭐ 3성 장인', top('ft'), '번', 'ft']].filter(function (a) { return a[1]; });
+    if (!A.length) return '';
+    return '<div style="margin-top:10px;padding-top:8px;border-top:2px dashed #cbd5e1"><b>🏅 오늘의 어워드</b>' + A.map(function (a) { return '<div style="padding:2px 0">' + a[0] + ' — <b>' + esc(a[1].name) + '</b> (' + a[1][a[3]] + a[2] + ')</div>'; }).join('') + '</div>';
+  }
   function pvpFinish(r, over) {
     var st = r.standings || [], mine = st.filter(function (x) { return x.n === G.me; })[0];
     if (over) {
       if (G.pvpOver) return; G.pvpOver = true; G.finished = true; pvpStop(); document.getElementById('pillTimer').hidden = true;
       var champ = mine && mine.rank === 1;
-      showModal(champ ? '🏆 우승!' : '🏁 게임 종료', mine ? '최종 ' + mine.rank + '위 / ' + st.length + '명' : '', standHtml(r), [{ label: '🏠 방 화면으로', pri: true, fn: function () { showStart(); } }]);
+      showModal(champ ? '🏆 우승!' : '🏁 게임 종료', mine ? '최종 ' + mine.rank + '위 / ' + st.length + '명' : '', standHtml(r) + awardsHtml(st), [{ label: '🏠 방 화면으로', pri: true, fn: function () { showStart(); } }]);
     } else {
       showModal('💥 탈락!', '남은 친구들의 결과를 지켜볼 수 있어요', standHtml(r), [{ label: '👀 관전', pri: true }, { label: '🏠 방 화면으로', fn: function () { pvpStop(); G.pvpOver = true; showStart(); } }]);
     }
