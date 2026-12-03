@@ -1,0 +1,1699 @@
+{
+ "semesters": [
+  "1-1",
+  "1-2",
+  "2-1",
+  "2-2",
+  "3-1",
+  "3-2"
+ ],
+ "subjects": [
+  {
+   "name": "공통국어1",
+   "ai": false,
+   "group": "국어",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "공통국어2",
+   "ai": false,
+   "group": "국어",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "문학",
+   "ai": false,
+   "group": "국어",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "화법과 언어",
+   "ai": false,
+   "group": "국어",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 4,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "독서와 작문",
+   "ai": false,
+   "group": "국어",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "공통수학1",
+   "ai": false,
+   "group": "수학",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "공통수학2",
+   "ai": false,
+   "group": "수학",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "대수",
+   "ai": false,
+   "group": "수학",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "미적분Ⅰ",
+   "ai": false,
+   "group": "수학",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 4,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "확률과 통계",
+   "ai": true,
+   "group": "수학",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "공통영어1",
+   "ai": false,
+   "group": "영어",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "공통영어2",
+   "ai": false,
+   "group": "영어",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "영어Ⅰ",
+   "ai": false,
+   "group": "영어",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "영어Ⅱ",
+   "ai": false,
+   "group": "영어",
+   "type": "일반",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 4,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "심화 영어",
+   "ai": false,
+   "group": "영어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "한국사1",
+   "ai": false,
+   "group": "사회",
+   "type": "공통",
+   "base": 3,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "한국사2",
+   "ai": false,
+   "group": "사회",
+   "type": "공통",
+   "base": 3,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "통합사회1",
+   "ai": false,
+   "group": "사회",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "통합사회2",
+   "ai": false,
+   "group": "사회",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "통합과학1",
+   "ai": false,
+   "group": "과학",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "통합과학2",
+   "ai": false,
+   "group": "과학",
+   "type": "공통",
+   "base": 4,
+   "credit": 4,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "4",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "과학탐구실험1",
+   "ai": false,
+   "group": "과학",
+   "type": "공통",
+   "base": 1,
+   "credit": 1,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "1",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "과학탐구실험2",
+   "ai": false,
+   "group": "과학",
+   "type": "공통",
+   "base": 1,
+   "credit": 1,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "1",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "체육1",
+   "ai": false,
+   "group": "체육",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "체육2",
+   "ai": false,
+   "group": "체육",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 2,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "스포츠 문화",
+   "ai": false,
+   "group": "체육",
+   "type": "진로",
+   "base": 2,
+   "credit": 1,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "1",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "스포츠 과학",
+   "ai": false,
+   "group": "체육",
+   "type": "진로",
+   "base": 2,
+   "credit": 1,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 6,
+     "credit": "1",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "스포츠 생활1",
+   "ai": false,
+   "group": "체육",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 4,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "스포츠 생활2",
+   "ai": false,
+   "group": "체육",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "음악",
+   "ai": false,
+   "group": "예술",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "2",
+     "optional": false
+    },
+    {
+     "sem": 2,
+     "credit": "(2)",
+     "optional": true
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "미술",
+   "ai": false,
+   "group": "예술",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "(2)",
+     "optional": true
+    },
+    {
+     "sem": 2,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "음악 연주와 창작",
+   "ai": false,
+   "group": "예술",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "2",
+     "optional": false
+    },
+    {
+     "sem": 4,
+     "credit": "(2)",
+     "optional": true
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "미술 창작",
+   "ai": false,
+   "group": "예술",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "(2)",
+     "optional": true
+    },
+    {
+     "sem": 4,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "기술･가정",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "3",
+     "optional": false
+    },
+    {
+     "sem": 2,
+     "credit": "(3)",
+     "optional": true
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "정보",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "지정",
+   "fixed": [
+    {
+     "sem": 1,
+     "credit": "(3)",
+     "optional": true
+    },
+    {
+     "sem": 2,
+     "credit": "3",
+     "optional": false
+    }
+   ],
+   "pools": []
+  },
+  {
+   "name": "지식 재산 일반",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "12",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "소프트웨어와 생활",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "기하",
+   "ai": false,
+   "group": "수학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 4,
+     "credit": "15",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "경제 수학",
+   "ai": true,
+   "group": "수학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "인공지능 수학",
+   "ai": true,
+   "group": "수학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "영어 발표와 토론",
+   "ai": false,
+   "group": "영어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "세계 문화와 영어",
+   "ai": false,
+   "group": "영어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "세계시민과 지리",
+   "ai": false,
+   "group": "사회",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "세계사",
+   "ai": false,
+   "group": "사회",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "정치",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "경제",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "윤리와 사상",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "인문학과 윤리",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "사회문제 탐구",
+   "ai": false,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "기후변화와 지속가능한 세계",
+   "ai": true,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "물리학",
+   "ai": false,
+   "group": "과학",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "화학",
+   "ai": false,
+   "group": "과학",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "생명과학",
+   "ai": false,
+   "group": "과학",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "지구과학",
+   "ai": false,
+   "group": "과학",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "중국어",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "일본어",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1",
+    "2-2"
+   ]
+  },
+  {
+   "name": "주제 탐구 독서",
+   "ai": false,
+   "group": "국어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "역학과 에너지",
+   "ai": false,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "물질과 에너지",
+   "ai": false,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "세포와 물질대사",
+   "ai": false,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "지구시스템과학",
+   "ai": true,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "로봇과 공학세계",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "인공지능 기초",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "중국어 회화",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "일본어 회화",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-2"
+   ]
+  },
+  {
+   "name": "진로와 직업",
+   "ai": false,
+   "group": "교양",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 3,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "생태와 환경",
+   "ai": false,
+   "group": "교양",
+   "type": "일반",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "인간과 심리",
+   "ai": false,
+   "group": "교양",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "교육의 이해",
+   "ai": false,
+   "group": "교양",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "보건",
+   "ai": false,
+   "group": "교양",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "2-1"
+   ]
+  },
+  {
+   "name": "독서 토론과 글쓰기",
+   "ai": false,
+   "group": "국어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "15",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "미적분Ⅱ",
+   "ai": false,
+   "group": "수학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "전자기와 양자",
+   "ai": true,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "화학 반응의 세계",
+   "ai": false,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "생물의 유전",
+   "ai": false,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "행성우주과학",
+   "ai": true,
+   "group": "과학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "데이터 과학",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "창의 공학 설계",
+   "ai": true,
+   "group": "기술가정정보",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "수학과제 탐구",
+   "ai": false,
+   "group": "수학",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 6,
+     "credit": "21",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "영미 문학 읽기",
+   "ai": false,
+   "group": "영어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "미디어 영어",
+   "ai": true,
+   "group": "영어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "사회와 문화",
+   "ai": false,
+   "group": "사회",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "현대사회와 윤리",
+   "ai": false,
+   "group": "사회",
+   "type": "일반",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "한국지리 탐구",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "동아시아 역사 기행",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "법과 사회",
+   "ai": false,
+   "group": "사회",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "여행지리",
+   "ai": false,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "역사로 탐구하는 현대 세계",
+   "ai": false,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "윤리문제 탐구",
+   "ai": false,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "과학의 역사와 문화",
+   "ai": true,
+   "group": "과학",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "기후변화와 환경생태",
+   "ai": true,
+   "group": "과학",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "융합과학 탐구",
+   "ai": true,
+   "group": "과학",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "물리 과제연구",
+   "ai": false,
+   "group": "과학",
+   "type": "진로(고시외)",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "화학 세미나",
+   "ai": false,
+   "group": "과학",
+   "type": "진로(고시외)",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "생명과학세미나",
+   "ai": false,
+   "group": "과학",
+   "type": "진로(고시외)",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "천문학 세미나",
+   "ai": false,
+   "group": "과학",
+   "type": "진로(고시외)",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "중국 문화",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "일본 문화",
+   "ai": false,
+   "group": "제2외국어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1",
+    "3-2"
+   ]
+  },
+  {
+   "name": "문학과 영상",
+   "ai": false,
+   "group": "국어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "매체 의사소통",
+   "ai": true,
+   "group": "국어",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "전문 수학",
+   "ai": true,
+   "group": "수학",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "수학과 문화",
+   "ai": false,
+   "group": "수학",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "심화 영어 독해와 작문",
+   "ai": false,
+   "group": "영어",
+   "type": "진로",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "금융과 경제생활",
+   "ai": false,
+   "group": "사회",
+   "type": "융합",
+   "base": 4,
+   "credit": 3,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "음악과 미디어",
+   "ai": false,
+   "group": "예술",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 5,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "미술과 매체",
+   "ai": false,
+   "group": "예술",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-1"
+   ]
+  },
+  {
+   "name": "인간과 철학",
+   "ai": false,
+   "group": "교양",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [
+    {
+     "sem": 6,
+     "credit": "2",
+     "optional": false
+    }
+   ],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "논리와 사고",
+   "ai": false,
+   "group": "교양",
+   "type": "진로",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "인간과 경제활동",
+   "ai": false,
+   "group": "교양",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  },
+  {
+   "name": "논술",
+   "ai": false,
+   "group": "교양",
+   "type": "융합",
+   "base": 3,
+   "credit": 2,
+   "area": "선택",
+   "fixed": [],
+   "pools": [
+    "3-2"
+   ]
+  }
+ ],
+ "pool_credit_limit": {
+  "2-1": "12학점(+교양 2)",
+  "2-2": "15",
+  "3-1": "15(+교양 2)",
+  "3-2": "21(+교양 2)"
+ }
+}
