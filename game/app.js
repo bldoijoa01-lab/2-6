@@ -1167,6 +1167,46 @@
     }).join('');
   }
 
+  // ---- 둥글게 둥글게: 게임 시작 캐러셀 (챔피언 + 아이템 1개 가져가기) ----
+  var CAR_SEC = 12, carTimer = 0;
+  function carCands() {
+    var rf = makeRng((G.seed || 1) * 31 + 7), pool = getPoolForSem(0).filter(function (x) { return subjectCost(x) <= 3; }), out = [], used = {};
+    while (out.length < 8) {
+      var sp = pool[Math.floor(rf() * pool.length)];
+      if (used[sp.name]) continue; used[sp.name] = 1;
+      out.push({ name: sp.name, item: BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
+    }
+    return out;
+  }
+  function carTake(c) {
+    clearInterval(carTimer); carTimer = 0;
+    var m = document.getElementById('modal'); m.hidden = true;
+    G.carDone = true;
+    var u = { id: G.nextId++, name: c.name, star: 1, items: [] }, e = G.bench.indexOf(null);
+    if (e >= 0) G.bench[e] = u;
+    G.items.push(c.item);
+    saveState(); renderAll();
+  }
+  function startCarousel() {
+    if (!G || G.carDone || G.finished) return;
+    var cs = carCands(), left = CAR_SEC;
+    showModal('둥글게 둥글게!', '돌아가는 원에서 챔피언 + 아이템 한 세트를 가져가요 (' + left + '초)', '<div class="os-car" id="carRing"></div>', []);
+    var ring = document.getElementById('carRing'), N = cs.length;
+    var html = '<div class="os-car-in">';
+    cs.forEach(function (c, i) {
+      var sp = SUB_MAP[c.name], a = i / N * 2 * Math.PI - Math.PI / 2;
+      var x = 50 + 40 * Math.cos(a), y = 50 + 40 * Math.sin(a);
+      html += '<button type="button" class="os-car-c" data-i="' + i + '" style="left:' + x + '%;top:' + y + '%"><span class="os-car-u"><img class="os-spr" alt="" src="' + Sprites.url(c.name, sp ? sp.group : '교양') + '"><b>' + c.name + '</b><em>' + ITEMS[c.item].ico + ' ' + ITEMS[c.item].name + '</em></span></button>';
+    });
+    ring.innerHTML = html + '</div><div class="os-car-mid">고르세요!</div>';
+    ring.addEventListener('click', function (e) { var b = e.target.closest('.os-car-c'); if (b) carTake(cs[+b.dataset.i]); });
+    clearInterval(carTimer);
+    carTimer = setInterval(function () {
+      left--; var sub = document.getElementById('mSub'); if (sub) sub.textContent = '돌아가는 원에서 챔피언 + 아이템 한 세트를 가져가요 (' + left + '초)';
+      if (left <= 0) carTake(cs[Math.floor(Math.random() * cs.length)]);
+    }, 1000);
+  }
+
   function showModal(title, sub, html, btns) {
     var m = document.getElementById('modal');
     document.getElementById('mTitle').textContent = title;
@@ -1292,7 +1332,7 @@
       var c = document.getElementById('hmCode').value.replace(/\D/g, ''); if (c.length !== 4) { homeMsg('4자리 코드를 입력해 주세요.'); return; }
       homeMsg('들어가는 중…'); joinAndLobby(c, true);
     });
-    document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); });
+    document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });
@@ -1317,7 +1357,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); }
+    function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
