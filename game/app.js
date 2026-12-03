@@ -2322,6 +2322,7 @@
     s.onopen = function () { WS.ready = true; WS.connecting = false; WS.fails = 0; };
     s.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      WS.lastRx = Date.now();
       if (!m || m.id == null) return;
       var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
       var j = m.body || {}; j._st = m.status; p.res(j);
@@ -2336,22 +2337,38 @@
     };
     s.onclose = dead; s.onerror = dead;
   }
+  function wsKill() {   // 조용히 끊긴(반쯤 열린) 연결을 정리하고 다시 연결
+    var s = WS.s; WS.s = null; WS.ready = false; WS.connecting = false;
+    if (s) { try { s.onclose = s.onerror = null; s.close(); } catch (e) {} }
+    var ps = WS.pend; WS.pend = {};
+    Object.keys(ps).forEach(function (k) { clearTimeout(ps[k].t); httpRoom(ps[k].body).then(ps[k].res); });
+    setTimeout(wsConnect, 400);
+  }
+  function wsProbe() {   // 핑을 보내 3초 안에 아무 응답이 없으면 죽은 연결로 판단
+    if (!(WS.ready && WS.s && WS.s.readyState === 1)) return;
+    var t0 = Date.now(); try { WS.s.send('{"ping":1}'); } catch (e) { wsKill(); return; }
+    setTimeout(function () { if (WS.ready && (WS.lastRx || 0) < t0) wsKill(); }, 3000);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wsProbe(); });
+  window.addEventListener('online', function () { wsKill(); });
+  window.addEventListener('pageshow', function () { wsProbe(); });
   function httpRoom(body) {
-    return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
-      .then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); })
-      .catch(function () { return { error: 'net', _st: 0 }; });
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 9000) : 0;
+    return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal: ac ? ac.signal : undefined })
+      .then(function (r) { clearTimeout(tm); return r.json().then(function (j) { j._st = r.status; return j; }); })
+      .catch(function () { clearTimeout(tm); return { error: 'net', _st: 0 }; });
   }
   function roomApi(body) {
     wsConnect();
     if (!(WS.ready && WS.s && WS.s.readyState === 1)) return httpRoom(body);
     return new Promise(function (res) {
       var id = ++WS.seq;
-      var t = setTimeout(function () { if (WS.pend[id]) { delete WS.pend[id]; httpRoom(body).then(res); } }, 6000);
+      var t = setTimeout(function () { if (WS.pend[id]) { delete WS.pend[id]; wsKill(); httpRoom(body).then(res); } }, 3500);   // 답이 없으면 끊긴 연결로 보고 버리고 새로 연결
       WS.pend[id] = { res: res, t: t, body: body };
       try { WS.s.send(JSON.stringify({ id: id, body: body })); } catch (e) { delete WS.pend[id]; clearTimeout(t); httpRoom(body).then(res); }
     });
   }
-  setInterval(function () { if (WS.ready && WS.s && WS.s.readyState === 1 && !document.hidden) { try { WS.s.send('{"ping":1}'); } catch (e) {} } }, 30000);
+  setInterval(function () { if (!document.hidden) wsProbe(); }, 20000);
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rankHtml(room, me) {
     var res = room.results || [];
