@@ -870,18 +870,18 @@
     // 판 둘레 물거품 / 그림자
     // 바다에 떠 있는 섬들 (양옆)
     function islet(ix, iy, w) {
-      var rx = w / 2, ry = Math.max(P * 3, w * 0.2), ch = Math.max(P * 4, w * 0.22), y, hwv;
+      var rx = w / 2, ry = Math.max(P * 4, w * 0.2), ch = Math.max(P * 6, w * 0.22), y, hwv;
       for (y = -ry - P; y <= ry + ch + P * 2; y += P) { var f = Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(Math.abs(y) / (ry + P), 1), 2))); hwv = (rx + P * 2) * (y > ry ? Math.max(0.55, 1 - (y - ry) / (ch * 2.2)) : f); if (hwv > 0) { x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + y) / P) * P, Math.round(hwv * 2 / P) * P, P); } }
       x.fillStyle = 'rgba(0,10,30,.28)'; x.fillRect(Math.round((ix - rx * 0.7) / P) * P, Math.round((iy + ry + ch + P * 2) / P) * P, Math.round(rx * 1.4 / P) * P, P * 2);
       for (y = 0; y <= ch; y += P) { hwv = rx * (1 - 0.35 * (y / ch)); x.fillStyle = (Math.floor(y / P) % 3 === 2) ? S.land[1] : S.land[2]; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + ry + y) / P) * P, Math.round(hwv * 2 / P) * P, P); }
       for (y = -ry; y <= ry; y += P) { hwv = rx * Math.sqrt(Math.max(0, 1 - Math.pow(y / ry, 2))); x.fillStyle = y < -ry * 0.5 ? S.land[0] : S.land[1]; x.fillRect(Math.round((ix - hwv) / P) * P, Math.round((iy + y) / P) * P, Math.max(P, Math.round(hwv * 2 / P) * P), P); }
       x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(Math.round((ix - rx * 0.6) / P) * P, Math.round((iy - ry + P) / P) * P, Math.round(rx * 0.8 / P) * P, P);
-      var nt = Math.max(1, Math.round(w / (P * 14))), U = P * Math.min(1.8, 0.9 + w / (P * 60));
+      var nt = Math.max(1, Math.round(w / (P * 20))), U = P * 1.5 * Math.min(1.8, 0.9 + w / (P * 90));
       for (var t = 0; t < nt; t++) tree(ix + (hsh(ix + t * 3) - 0.5) * rx * 1.1, iy + (hsh(iy + t * 5) - 0.3) * ry * 0.7, U, t + Math.floor(ix));
     }
     var placed = [], tries = 0;
     while (placed.length < 8 && tries++ < 140) {
-      var qy = hz + P * 8 + hsh(tries * 3 + 1) * (H - hz - P * 30), sdq = hsh(tries * 3 + 2) < 0.5 ? -1 : 1, wq = P * (22 + hsh(tries * 3 + 3) * 40), room = Math.max(0, (sdq < 0 ? cxs - hwAt(qy) : W - cxs - hwAt(qy)) - P * 8);
+      var qy = hz + P * 8 + hsh(tries * 3 + 1) * (H - hz - P * 30), sdq = hsh(tries * 3 + 2) < 0.5 ? -1 : 1, wq = P * 1.5 * (22 + hsh(tries * 3 + 3) * 40), room = Math.max(0, (sdq < 0 ? cxs - hwAt(qy) : W - cxs - hwAt(qy)) - P * 8);
       if (room < wq / 2 + P * 4) continue;
       var qx = sdq < 0 ? wq / 2 + hsh(tries) * Math.max(0, room - wq) : W - wq / 2 - hsh(tries) * Math.max(0, room - wq);
       if (placed.some(function (o) { return Math.hypot(o[0] - qx, (o[1] - qy) * 2) < (o[2] + wq) * 0.55; })) continue;
@@ -927,7 +927,7 @@
     var t = now / 1000, sailC = M.si === 4 ? '#ff7a1a' : M.si === 5 ? '#8ff0ff' : '#ffffff';
     seaBoats.forEach(function (b) {
       b.x += b.v * 0.016 * (P / 3); if (b.x > M.W + P * 30) b.x = -P * 30; if (b.x < -P * 30) b.x = M.W + P * 30;
-      var bob = Math.round(Math.sin(t * 1.6 + b.ph)) * P, u = P * (b.big ? 1.5 : 1), x0 = b.x, y0 = b.y + bob, d = b.v < 0 ? -1 : 1;
+      var bob = Math.round(Math.sin(t * 1.6 + b.ph)) * P, u = P * 1.5 * (b.big ? 1.5 : 1), x0 = b.x, y0 = b.y + bob, d = b.v < 0 ? -1 : 1;
       for (var k = 1; k < 7; k++) R(x0 - d * (u * 4 + k * u * 1.6), b.y + u * 1.3 + (k % 2) * u * 0.4, u * (2 - k * 0.2), u * 0.6, 'rgba(255,255,255,' + (0.6 - k * 0.08) + ')');
       R(x0 - u * 4, y0 + u * 2, u * 9, u, 'rgba(0,10,30,.25)');
       R(x0 - u * 4, y0, u * 9, u, '#7a4a22'); R(x0 - u * 3, y0 + u, u * 7, u, '#5a3418');
@@ -1028,7 +1028,7 @@
     if (!lowCv) { lowCv = document.createElement('canvas'); lowCv.width = Math.ceil(cv.width / PD); lowCv.height = Math.ceil(cv.height / PD); lowCtx = lowCv.getContext('2d'); }
     var L = lowCtx, m = curMap().mat;
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, LW + 200, LH + 200);
-    function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = lw || 3; L.stroke(); } }
+    function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = Math.max(1, Math.round((lw || 3) / PS)) * PS; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
     drawIsland(L, m);
     drawGoldPiles(L);
@@ -1063,7 +1063,7 @@
     var availCss = Math.min(innerHeight - (mobile ? 190 : 112), innerWidth * LH / LW);
     var k = Math.max(0.3, availCss * dpr / LH), w = Math.round(LW * k), h = Math.round(LH * k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
-    AK = k; PD = Math.max(2, Math.round(3 * k)); PS = PD / k;
+    AK = k; PD = Math.max(2, Math.round(2 * k)); PS = PD / k;
     cv.style.setProperty('width', (w / dpr) + 'px', 'important'); cv.style.setProperty('height', (h / dpr) + 'px', 'important');
   }
   function drawArena() {
@@ -1143,7 +1143,7 @@
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
     var s = SUB_MAP[u.name] || { group: '교양' };
     var cost = subjectCost(s), col = u.foe ? '#f43f5e' : (COST_COLS[cost] || '#64748b');
-    var scd = Math.max(2, Math.round(rad * 2.9 / 16 * AK)), sc = scd / AK, sw = 16 * sc, now = performance.now() / 180;
+    var scd = Math.max(2, 2 * Math.round(rad * 2.9 / 16 * AK / 2)), sc = scd / AK, sw = 16 * sc, now = performance.now() / 180;
     var alpha = 1, k = 1;
     if (u.alive === false) { var a = Math.max(0, u.dieT / 0.55); alpha = a; k = 0.6 + 0.4 * a; }
     else if (u.spawnT > 0) { k = 1 - (u.spawnT / 0.45) * 0.45; alpha = 1 - (u.spawnT / 0.45) * 0.5; }
