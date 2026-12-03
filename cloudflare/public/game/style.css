@@ -154,3 +154,13 @@ html,body{background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#e3f2ff 38%,#
 
 .px-ic{width:1.2em; height:1.2em; image-rendering:pixelated; image-rendering:crisp-edges; display:inline-block; vertical-align:-.22em; margin:0 .08em}
 .os-augc big{display:block; line-height:1} .os-augc big .px-ic{width:34px; height:34px}
+
+#bgScene{position:fixed; inset:0; width:100vw; height:100dvh; object-fit:cover; image-rendering:pixelated; image-rendering:crisp-edges; z-index:-1}
+html{background:#cfe9ff !important} body{background:transparent !important}
+.os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:rgba(255,255,255,.58)}
+#arena{filter:drop-shadow(0 6px 10px rgba(20,30,70,.3))}
+
+.os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px)}
+
+.os-top,.os-left,.os-right,.os-bench-wrap,.os-shop-wrap{background:rgba(255,255,255,.4); -webkit-backdrop-filter:none; backdrop-filter:none}
+.os-uinfo-card,.os-rk-i,.os-syn,.os-card,.os-slot.filled,.os-it{background:rgba(255,255,255,.82)}

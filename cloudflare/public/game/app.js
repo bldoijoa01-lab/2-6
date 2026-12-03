@@ -784,18 +784,18 @@
 
   // 학기마다 맵이 바뀜 (포트리스처럼 스테이지 느낌)
   var MAPS = [
-    { name: '🌳 운동장', bg: ['#e6f6ff', '#d9f5d0', '#fff6d6'], top: ['#ffd0b5', '#ffc0a0', '#e0875f'], bot: ['#9be08a', '#8ad47a', '#4fa046'], deco: ['🌳', '⚽', '🌼', '☁️'] },
-    { name: '🏫 교실', bg: ['#fff8e6', '#ffeccc', '#ffe0e6'], top: ['#e8d3a8', '#dcc392', '#b8935a'], bot: ['#f3e3bd', '#ead7a8', '#c9a86a'], deco: ['📚', '✏️', '🪑', '🔔'] },
-    { name: '🔬 과학실', bg: ['#e8fff5', '#d6f2ff', '#efe3ff'], top: ['#d2c8ff', '#c3b6fa', '#8d7ed8'], bot: ['#a8f0e0', '#93e6d2', '#4cb8a0'], deco: ['🧪', '🔭', '⚗️', '🧬'] },
-    { name: '📖 도서관', bg: ['#f6ecdf', '#e9d9c3', '#fbeee0'], top: ['#d9a37b', '#c98f66', '#94603c'], bot: ['#f0cf9c', '#e6c088', '#b98f4e'], deco: ['📖', '🕯️', '📜', '🪶'] },
-    { name: '🍱 급식실', bg: ['#fff3e0', '#ffe3d3', '#ffd9e5'], top: ['#ffb3c1', '#ffa0b2', '#e0607c'], bot: ['#ffe58f', '#ffd966', '#d4a615'], deco: ['🍱', '🍙', '🥛', '🍎'] },
-    { name: '🌃 옥상 (졸업 앞!)', bg: ['#cfd8ff', '#e2cdf7', '#ffd1e0'], top: ['#9aa6e8', '#8995dc', '#5560b0'], bot: ['#7fb2f5', '#6ea2ea', '#3f6fb8'], deco: ['⭐', '🌙', '🎓', '✨'] }
+    { name: '🌵 사막', top: ['rgba(255,150,120,.32)', 'rgba(255,128,100,.32)', 'rgba(190,70,60,.5)'], bot: ['rgba(255,244,200,.32)', 'rgba(255,232,170,.32)', 'rgba(200,140,60,.5)'] },
+    { name: '🌳 초원', top: ['rgba(255,170,190,.32)', 'rgba(255,148,172,.32)', 'rgba(200,80,110,.5)'], bot: ['rgba(200,255,170,.32)', 'rgba(170,240,130,.32)', 'rgba(60,150,50,.5)'] },
+    { name: '❄ 설원', top: ['rgba(255,180,200,.32)', 'rgba(255,160,185,.32)', 'rgba(200,90,120,.5)'], bot: ['rgba(235,248,255,.5)', 'rgba(210,235,252,.5)', 'rgba(110,160,210,.5)'] },
+    { name: '🌴 해변', top: ['rgba(255,160,140,.32)', 'rgba(255,140,120,.32)', 'rgba(200,80,70,.5)'], bot: ['rgba(255,245,200,.34)', 'rgba(250,230,170,.34)', 'rgba(200,160,90,.5)'] },
+    { name: '🌋 화산', top: ['rgba(255,110,70,.32)', 'rgba(235,85,50,.32)', 'rgba(130,30,20,.65)'], bot: ['rgba(120,90,110,.5)', 'rgba(95,70,90,.5)', 'rgba(50,30,45,.7)'] },
+    { name: '🌙 우주 (졸업 앞!)', top: ['rgba(255,120,170,.5)', 'rgba(230,95,150,.5)', 'rgba(130,40,90,.65)'], bot: ['rgba(130,170,255,.5)', 'rgba(105,145,245,.5)', 'rgba(50,70,170,.65)'] }
   ];
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = -1;
   function applyMapBg() {
     var si = Math.min(5, G ? G.sem : 0); if (si === lastMapBg) return; lastMapBg = si;
-    var b = MAPS[si].bg; document.documentElement.style.background = document.body.style.background = 'radial-gradient(ellipse at 50% 38%,#ffffff 0%,' + b[0] + ' 38%,' + b[1] + ' 75%,' + b[2] + ' 100%) fixed';
+    var bc = document.getElementById('bgScene'); if (bc && window.Scenes) Scenes.draw(bc, si);
   }
 
   // 이모지 대신 도트 아이콘을 섞어 쓰는 캔버스 텍스트
@@ -830,8 +830,6 @@
     var W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false; applyMapBg();
-    var dk = curMap().deco;
-    for (var q = 0; q < 6; q++) { var cr0 = cellRect(0, q); rich(dk[q % 4], cr0.x + cr0.w / 2, 10, 22, '#000'); rich(dk[(q + 2) % 4], cr0.x + cr0.w / 2, H - 10, 22, '#000'); }
     ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 28, H - 32, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
       var cr = cellRect(r, c), isPlayer = r >= 3, alt = (r + c) % 2 === 0;
