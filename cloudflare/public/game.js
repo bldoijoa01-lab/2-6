@@ -2877,15 +2877,44 @@
     }
 
     // ---- 그리기 ----
-    function drawRacket(cx, cy, swing, col) {
-      var pt = courtToScreen(cx, cy, 0.04);
-      var sc = pt.sc;
+    // 선수(사람)와 라켓: view = 'far'(맞은편 선수, 정면) | 'near'(나, 뒷모습) | 'L' | 'R'(중계 화면 좌우 선수, 옆모습)
+    function limb(x1, y1, x2, y2, w, col) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.lineCap = 'butt'; }
+    function drawRacket(cx, cy, swing, col, view) {
+      var pt = courtToScreen(cx, cy, 0.04), sc = pt.sc, SKIN = '#f1c08e', HAIR = '#1d1a2b', SHORTS = '#1e2748';
+      var p = swing > 0 ? 1 - swing / 0.24 : 0, ox = swing > 0 ? (p - 0.5) * 46 : 0, oy = swing > 0 ? -Math.sin(p * Math.PI) * 14 : 0;   // 스윙 모션
+      if (view === 'R') ox = -ox;
       ctx.save(); ctx.translate(pt.x, pt.y); ctx.scale(sc, sc);
+      var hx = ox, hy = 20 + oy;   // 손(라켓 손잡이) 위치
+      if (view === 'far') {
+        limb(-17, -80, -26, -40, 11, col); limb(-26, -40, -22, -6, 9, SKIN);          // 왼팔
+        ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-22, -98, 44, 84, 12) : ctx.rect(-22, -98, 44, 84); ctx.fill();   // 몸통
+        ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(-4, -98, 8, 84);
+        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(0, -121, 17, 0, 6.283); ctx.fill();   // 머리
+        ctx.fillStyle = HAIR; ctx.beginPath(); ctx.arc(0, -125, 17, Math.PI, 0); ctx.fill(); ctx.fillRect(-17, -126, 34, 6);
+        ctx.fillStyle = '#1b1626'; ctx.fillRect(-8, -118, 4, 4); ctx.fillRect(4, -118, 4, 4);   // 눈
+        limb(17, -82, hx * 0.6 + 10, hy - 14, 11, col); limb(hx * 0.6 + 10, hy - 14, hx, hy, 9, SKIN);   // 라켓 든 팔
+      } else if (view === 'near') {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-30, 66, 60, 120, 16) : ctx.rect(-30, 66, 60, 120); ctx.fill();   // 등
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-3, 70, 6, 110);
+        ctx.fillStyle = SKIN; ctx.fillRect(-8, 54, 16, 16);   // 목
+        ctx.fillStyle = HAIR; ctx.beginPath(); ctx.arc(0, 44, 22, 0, 6.283); ctx.fill();   // 뒷머리
+        limb(26, 84, hx * 0.6 + 14, hy + 38, 13, col); limb(hx * 0.6 + 14, hy + 38, hx, hy + 6, 10, SKIN);   // 라켓 든 팔
+        limb(-26, 88, -34, 130, 13, col);
+      } else {   // 옆모습 (중계): L은 오른쪽을, R은 왼쪽을 봄
+        var d = view === 'L' ? -1 : 1, bx = d * 66;
+        ctx.fillStyle = SHORTS; ctx.fillRect(bx - 12, 22, 24, 10); limb(bx - 6, 30, bx - 10, 78, 9, SKIN); limb(bx + 6, 30, bx + 12, 78, 9, SKIN);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - 15, -46, 30, 72, 10) : ctx.rect(bx - 15, -46, 30, 72); ctx.fill();
+        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(bx, -64, 17, 0, 6.283); ctx.fill();
+        ctx.fillStyle = HAIR; ctx.beginPath(); ctx.arc(bx - d * 2, -68, 17, Math.PI, 0); ctx.fill(); ctx.fillRect(bx - 17, -69, 34, 5);
+        ctx.fillStyle = '#1b1626'; ctx.fillRect(bx - d * 9 - 2, -64, 4, 4);   // 눈
+        limb(bx - d * 6, -34, bx * 0.5 - d * 6 + hx * 0.5, hy - 24, 10, col); limb(bx * 0.5 - d * 6 + hx * 0.5, hy - 24, hx - d * 2, hy, 8, SKIN);
+      }
       if (swing > 0) {
         ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.globalAlpha = 0.7;
-        ctx.beginPath(); ctx.arc(0, -4, 38, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(hx, hy - 24, 38, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
         ctx.globalAlpha = 1;
       }
+      ctx.translate(hx, hy - 20);
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(-5, 10, 10, 18);
       ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 24, 15, 0, 0, 6.283); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
@@ -2918,8 +2947,8 @@
       // 상대 & 내 라켓
       var oppX = myRole === 2 ? gs.p1x : gs.p2x, oppS = myRole === 2 ? gs.p1s : gs.p2s;
       var myX = myRole === 2 ? gs.p2x : gs.p1x, myS = myRole === 2 ? gs.p2s : gs.p1s;
-      drawRacket(oppX, myRole === 2 ? 0.04 : 0.96, oppS, '#FF5C8A');
-      drawRacket(myX, myRole === 2 ? 0.96 : 0.04, myS, '#5BE7FF');
+      drawRacket(oppX, myRole === 2 ? 0.04 : 0.96, oppS, '#FF5C8A', 'far');
+      drawRacket(myX, myRole === 2 ? 0.96 : 0.04, myS, '#5BE7FF', 'near');
 
       // 공 그림자 & 꼬리 & 공
       var b = gs.b, sh = courtToScreen(b[0], b[1], 0), bp = courtToScreen(b[0], b[1], b[2]);
@@ -2964,8 +2993,8 @@
       ctx.beginPath(); ctx.moveTo(560, 182); ctx.lineTo(560, 518); ctx.stroke();
 
       // P1(좌), P2(우) 라켓
-      drawRacket(gs.p1x, 0.03, gs.p1s, '#5BE7FF');
-      drawRacket(gs.p2x, 0.97, gs.p2s, '#FF5C8A');
+      drawRacket(gs.p1x, 0.03, gs.p1s, '#5BE7FF', 'L');
+      drawRacket(gs.p2x, 0.97, gs.p2s, '#FF5C8A', 'R');
 
       // 공 그림자 & 꼬리 & 공
       var b = gs.b, sh = courtToScreen(b[0], b[1], 0), bp = courtToScreen(b[0], b[1], b[2]);
