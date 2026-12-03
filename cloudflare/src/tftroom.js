@@ -58,10 +58,26 @@ function startFight(room, now) {
   const al = alive(room);
   if (!isPve(room.round) && al.length >= 2) {   // 몬스터 라운드는 전원 AI전, 나머지는 실제 대전
     const rnd = mulberry(room.seed * 131 + room.round * 977);
-    const list = al.map((p) => p.n).sort((a, b) => a - b);
-    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    const ns = al.map((p) => p.n).sort((a, b) => a - b);
+    room.hist = room.hist || {};
+    // 최근에 붙은 상대와는 되도록 안 만나게: 여러 번 섞어 보고 '재대결 점수'가 가장 낮은 조합을 고른다 (시드 고정이라 결정적)
+    const cost = (a, b) => { const h = room.hist[a] || []; let c = 0; h.forEach((o, i) => { if (o === b) c += (h.length - i <= 2 ? 100 : h.length - i <= 4 ? 25 : 4); }); return c; };
+    const oddCost = (n) => ((room.odd || {})[n] | 0) * 30;
+    let best = null, bestC = Infinity;
+    for (let t = 0; t < 300; t++) {
+      const list = ns.slice();
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      let c = 0; for (let i = 0; i + 1 < list.length; i += 2) c += cost(list[i], list[i + 1]) + cost(list[i + 1], list[i]);
+      if (list.length % 2) { const odd = list[list.length - 1]; c += oddCost(odd); c += Math.min.apply(null, list.slice(0, -1).map((o) => cost(odd, o))) ; }
+      if (c < bestC) { bestC = c; best = list; if (c === 0) break; }
+    }
+    const list = best;
     for (let i = 0; i + 1 < list.length; i += 2) { room.pairs[list[i]] = list[i + 1]; room.pairs[list[i + 1]] = list[i]; }
-    if (list.length % 2) { const odd = list[list.length - 1], other = list[Math.floor(rnd() * (list.length - 1))]; room.pairs[odd] = other; room.ghost[odd] = true; }
+    if (list.length % 2) {
+      const odd = list[list.length - 1], others = list.slice(0, -1); let other = others[0], oc = Infinity;
+      others.forEach((o) => { const c = cost(odd, o) + rnd(); if (c < oc) { oc = c; other = o; } });
+      room.pairs[odd] = other; room.ghost[odd] = true; room.odd = room.odd || {}; room.odd[odd] = (room.odd[odd] | 0) + 1;
+    }
   } else al.forEach((p) => { room.pairs[p.n] = 0; });
 }
 function resolve(room, now) {
@@ -73,6 +89,7 @@ function resolve(room, now) {
     p.streak = r.won ? Math.max(1, (p.streak || 0) + 1) : Math.min(-1, (p.streak || 0) - 1);
     if (r.won) { p.wins = (p.wins | 0) + 1; p.ms = Math.max(p.ms | 0, p.streak); }
     last.push({ n: p.n, name: p.name, opp: room.pairs[p.n] || 0, won: !!r.won, hp: p.hp });
+    if (room.pairs[p.n]) { room.hist = room.hist || {}; (room.hist[p.n] = room.hist[p.n] || []).push(room.pairs[p.n]); if (room.hist[p.n].length > 12) room.hist[p.n].shift(); }
     if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; releaseHold(room, p); }
   });
   room.last = last;
