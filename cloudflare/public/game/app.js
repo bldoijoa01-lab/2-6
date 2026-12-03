@@ -821,8 +821,20 @@
   var lastMapBg = '';
   function applyMapBg() {
     var si = Math.min(5, G ? G.sem : 0), r = cv.getBoundingClientRect(), hz = r.top + Scenes.HZ * 3 * (r.height / cv.height) + 4, key = si + ':' + Math.round(hz);
+    key += ':' + innerWidth + 'x' + innerHeight + ':' + Math.round(r.left) + ':' + Math.round(r.height);
     if (key === lastMapBg) return; lastMapBg = key;
     document.documentElement.style.background = Scenes.css(si, hz);
+    // 화면 전체를 덮는 무한 배경: 장면을 좌우로 거울 반복
+    var bg = document.getElementById('bgScene'), sc = r.height / cv.height, sw = Scenes.W * PS * sc, sh = Scenes.H * PS * sc;
+    if (bg && sw > 0) {
+      bg.width = innerWidth; bg.height = innerHeight; var bx = bg.getContext('2d'); bx.imageSmoothingEnabled = false;
+      var img = Scenes.canvas(si), n0 = -Math.ceil(r.left / sw) - 1, n1 = Math.ceil((innerWidth - r.left) / sw) + 1;
+      for (var n = n0; n <= n1; n++) {
+        var x = r.left + n * sw; bx.save();
+        if (n % 2) { bx.translate(x + sw, r.top); bx.scale(-1, 1); bx.drawImage(img, 0, 0, sw + 1, sh); } else bx.drawImage(img, x, r.top, sw + 1, sh);
+        bx.restore();
+      }
+    }
   }
 
   // 이모지 대신 도트 아이콘을 섞어 쓰는 캔버스 텍스트
@@ -860,7 +872,6 @@
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, cv.width, cv.height);
     function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = lw || 3; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
-    L.drawImage(Scenes.canvas(si), 0, 0, Scenes.W * PS, Scenes.H * PS);
     for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) {
       var g = cellGeo(r, c), alt = (r + c) % 2 === 0;
       poly(g.p, alt ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)');

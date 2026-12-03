@@ -167,7 +167,6 @@ html{background-color:#cfe9ff} body{background:transparent !important}
 
 #bgScene{display:none}
 html{background-attachment:fixed !important}
-#arena{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%),linear-gradient(180deg,transparent 0,#000 5%,#000 94%,transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg,transparent 0,#000 9%,#000 91%,transparent 100%),linear-gradient(180deg,transparent 0,#000 5%,#000 94%,transparent 100%); mask-composite:intersect; filter:none}
 .os-arena-wrap{overflow:visible}
 
 .px-pet{width:24px; height:24px; image-rendering:pixelated; display:block}
@@ -304,3 +303,6 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 .os-card .os-card-desc,.os-card small{display:none}
 .os-fight-ov{top:46px}
 @media (max-width:700px){.os-left{width:104px} .os-right{width:140px; top:auto; bottom:130px} .os-card{width:17vw; min-width:62px} #oddsBar{display:none}}
+
+#bgScene{display:block !important; position:fixed; inset:0; width:100vw; height:100dvh; z-index:-1}
+#arena{-webkit-mask-image:none !important; mask-image:none !important}
