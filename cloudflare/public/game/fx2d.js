@@ -354,6 +354,15 @@
       flashAmt = Math.max(flashAmt, 0.22);
       flashCol = 0xffe14d;
     },
+    defeatFx: function () {
+      if (!ready) return;
+      for (var i = 0; i < 40; i++) {
+        spawnPart(60 + Math.random() * 880, -10 - Math.random() * 60, (Math.random() - 0.5) * 20, 40 + Math.random() * 60, i % 3 ? 0x64748b : 0x94a3b8, 6, 1.8 + Math.random() * 0.8, 90, false, false);
+      }
+      spawnRing(500, 330, 200, 0x7f1d1d, 0.7);
+      flashAmt = Math.max(flashAmt, 0.2);
+      flashCol = 0xb91c1c;
+    },
     portalBurst: function (x, y, away) {
       if (!ready) return;
       var col = away ? 0x7be0ff : 0xc77dff;
