@@ -64,7 +64,7 @@
   var BASE_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].base; });
 
   var ALL_SUBJECTS = [];
-  var SUB_MAP = {};
+  var SUB_MAP = {}, NAME_ALIAS = {};
   var G = null;
   var selUnit = null; // { loc: 'board'|'bench', r, c, idx }
   var selItemIdx = -1;
@@ -1670,7 +1670,7 @@
       st.ps.forEach(function (p) { list.push({ y: p.y, d: function () {
         var s = SUB_MAP[p.name] || { group: '교양' };
         c.save(); c.translate(Math.round(p.x), 0); if (p.face < 0) c.scale(-1, 1);
-        Sprites.draw(c, p.me ? '공통국어1' : p.name, s.group, 0, Math.round(p.y - 2), 1.2, { team: p.me ? 0 : 1, bob: (p.tx != null ? now / 70 : 0) });
+        Sprites.draw(c, p.me ? '공통국어' : p.name, s.group, 0, Math.round(p.y - 2), 1.2, { team: p.me ? 0 : 1, bob: (p.tx != null ? now / 70 : 0) });
         c.restore();
         if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(p.x - 6), Math.round(p.y - 21), 12, 7); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(p.x - 5), Math.round(p.y - 20), 10, 5); c.fillStyle = '#2b2347'; c.font = '5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(p.x), Math.round(p.y - 16)); }
         if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(p.x - 5), Math.round(p.y - 30), 10, 10); }
@@ -2039,9 +2039,19 @@
   }
 
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
-    ALL_SUBJECTS = data.subjects || [];
+    var merged = [], seenC = {};
+    (data.subjects || []).forEach(function (s) {   // 공통과목은 1·2 학기 구분 없이 하나로 통합 (공통영어1·2 → 공통영어)
+      if (s.type === '공통') {
+        var base = s.name.replace(/\d+$/, ''); NAME_ALIAS[s.name] = base;
+        if (seenC[base]) return; seenC[base] = 1;
+        s = Object.assign({}, s, { name: base });
+      }
+      merged.push(s);
+    });
+    ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     var saved = loadState();
+    if (saved) { var fixN = function (u) { if (u && NAME_ALIAS[u.name]) u.name = NAME_ALIAS[u.name]; }; (saved.board || []).forEach(fixN); (saved.bench || []).forEach(fixN); (saved.shop || []).forEach(function (x) { if (x && NAME_ALIAS[x.name]) x.name = NAME_ALIAS[x.name]; }); }
     var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
     if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
       G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();

@@ -1793,3 +1793,8 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .sw-dbtn.on{background:#4F46E5; color:#fff}
 .sw-dbtn.skip{background:rgba(251,113,133,.18); color:#FDA4AF}
 .sw-dbtn.skip:hover{background:rgba(251,113,133,.3)}
+
+.ks-appqr{display:flex; align-items:center; gap:.8em; margin-top:.8em; padding:.55em .8em; border-radius:.9em; background:rgba(255,255,255,.06); border:1px solid var(--k-line)}
+.ks-appqr img{width:5.2em; height:5.2em; border-radius:.5em; background:#fff; padding:.2em; flex:none}
+.ks-appqr b{display:block; font-size:1.05em} .ks-appqr small{color:var(--k-sub); font-weight:600}
+.ks-qrbig{text-align:center} .ks-qrbig-img{width:min(60vh,70vw); height:min(60vh,70vw); background:#fff; border-radius:.8em; padding:.4em; margin:.4em auto}

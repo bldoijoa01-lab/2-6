@@ -229,7 +229,16 @@
         var km = KIND_META[i.k] || KIND_META.notice, li = el('li', 'ks-ni ks-ni-' + km.cls);
         li.appendChild(el('span', 'ks-tag', km.label)); li.appendChild(el('span', 'ks-t', i.t)); li.classList.add('ks-tap'); li.addEventListener('click', function () { openFullText('📝 ' + km.label, i.t, dayLabel(iso)); }); ul.appendChild(li);
       });
-      c1.appendChild(ul); todayEl.appendChild(c1);
+      c1.appendChild(ul);
+      var appUrl = /^https:/.test(location.protocol) ? location.origin + '/' : 'https://class-26.bldoijoa01.workers.dev/', qrSrc = function (n) { return 'https://api.qrserver.com/v1/create-qr-code/?size=' + n + 'x' + n + '&margin=8&data=' + encodeURIComponent(appUrl); };
+      var qrRow = el('div', 'ks-appqr ks-tap'), qrImg = el('img'); qrImg.alt = '2-6 알림장 QR'; qrImg.src = qrSrc(240); qrImg.addEventListener('error', function () { qrImg.style.display = 'none'; });
+      var qrTx = el('div'); qrTx.appendChild(el('b', null, '📱 폰으로 알림장 보기')); qrTx.appendChild(el('small', null, 'QR 스캔 → 2-6 알림장 · 누르면 크게')); qrRow.appendChild(qrImg); qrRow.appendChild(qrTx);
+      qrRow.addEventListener('click', function () {
+        var ov = el('div', 'ks-modal ks-fulltx'), cd = el('div', 'ks-mcard ks-qrbig'); cd.appendChild(el('h2', null, '📱 2-6 알림장 QR'));
+        var big = el('img', 'ks-qrbig-img'); big.alt = 'QR'; big.src = qrSrc(600); cd.appendChild(big); cd.appendChild(el('div', 'ks-fullt', '휴대폰 카메라로 스캔하면 알림장이 열려요')); cd.appendChild(el('small', null, appUrl));
+        var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); cd.appendChild(close); ov.appendChild(cd); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov);
+      });
+      c1.appendChild(qrRow); todayEl.appendChild(c1);
       // 일과
       var c2 = card('오늘 일과', 'clock', DOW[dow] + '요일'), W = D.weekly, p = curPeriod(); c2.classList.add('ks-b');
       if (noSchool) c2.appendChild(el('div', 'ks-empty', '오늘은 ' + noSchool.title.replace(/\(.*\)/, '') + '이라 수업이 없어요'));
