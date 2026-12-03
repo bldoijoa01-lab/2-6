@@ -55,8 +55,8 @@
     var key = name + '|' + group + '|' + team + '|' + flash;
     if (cache[key]) return cache[key];
     var h = hash(name), hair = HAIRS[h % HAIRS.length], skin = SKINS[(h >> 3) % SKINS.length];
-    var shirt = team === 1 ? '#9f1d3a' : (SHIRT[group] || '#94a3b8'), head = HEAD[group] || {};
-    var map = { o: '#1b1626', h: hair, s: skin, e: '#1b1626', u: shirt, a: '#ffffff', d: team === 1 ? '#3b1220' : '#2b3558' };
+    var shirt = team === 1 ? '#e11d48' : (SHIRT[group] || '#94a3b8'), head = HEAD[group] || {};
+    var map = { o: '#1b1626', h: hair, s: skin, e: '#1b1626', u: shirt, a: '#ffffff', d: team === 1 ? '#7f1d3a' : '#2b3558' };
     var cv = document.createElement('canvas'); cv.width = 16; cv.height = 16; var c = cv.getContext('2d');
     function px(x, y, col) { c.fillStyle = flash ? '#ffffff' : col; c.fillRect(x, y, 1, 1); }
     BODY.forEach(function (row, y) {

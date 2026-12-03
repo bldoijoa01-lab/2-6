@@ -8,6 +8,7 @@ import OG from './og.jpg';
 import ICON from './icon.png';
 import { parseSummary, ruleSummary, kstISO, addDaysISO, buildAutoDaily, pinnedItems, calOnlyItems, cleanItems, parseMeals, timetableLine, pushText, eveningText } from './daily.js';
 import { sendPush } from './webpush.js';
+import { tftRoomOp } from './tftroom.js';
 const enc = new TextEncoder();
 const TTL = 60 * 60 * 24 * 30, BOARD_TTL = 60 * 60 * 24 * 365;   // 전자칠판 계정은 1년 유지(교실 PC가 매번 로그아웃되지 않게)
 const isStu = (x) => x.role !== 'teacher' && x.role !== 'board' && x.role !== 'manager';   // 학생 명단에서 교사·전자칠판·운영 전용 관리자 계정 제외
@@ -257,7 +258,7 @@ async function saveOfficial(env, roster, rows) {
 // ---------- 수업 의견 보드 (Durable Object: 여러 학생이 동시에 올려도 순서·개수가 꼬이지 않게 한 곳에서 처리) ----------
 const BOARD_COLORS = 8;
 export class Board {
-  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
+  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.tftRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
   async fetch(request) {
     const u = new URL(request.url);
@@ -273,6 +274,7 @@ export class Board {
       return new Response(null, { status: 101, webSocket: client });
     }
     const b = await request.json(), s = await this.load(), me = b.me || {}, power = !!(me.admin || me.role === 'teacher' || me.role === 'board');
+    if (b.op === 'tft') { const r = tftRoomOp(this.tftRooms, me, b.body || {}, Date.now()); return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
     if (b.op === 'tt_rooms') {
       return new Response(JSON.stringify({ ok: true, rooms: this.ttRoomList() }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -1460,54 +1462,15 @@ export default {
       }
       return json({ ok: true, list });
     }
-    if (url.pathname === '/api/tft/room' && request.method === 'POST') {   // 수강신청 체스 방: 만들기·참가·시작·결과 (KV 6시간 보관, 같은 시드로 겨루기)
+    if (url.pathname === '/api/tft/room' && request.method === 'POST' && env.BOARD) {   // 수강신청 체스 방: 대기실·라운드 진행·상대 배정 (Durable Object 메모리, 같은 시드로 겨루기)
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
       if (!tok) return json({ error: 'unauthorized' }, 401);
       const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
       if (!me0) return json({ error: 'unauthorized' }, 401);
-      const b = await request.json().catch(() => ({})), nm = String(me0.name || me0.n).slice(0, 10), TTL = 21600;
-      const pub = (r) => ({ code: r.code, seed: r.seed, host: r.host, status: r.status, players: r.players, results: r.results });
-      const save = (r) => env.CLASS_KV.put('tft:' + r.code, JSON.stringify(r), { expirationTtl: TTL });
-      if (b.op === 'create') {
-        let code = '';
-        for (let i = 0; i < 10 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!(await env.CLASS_KV.get('tft:' + c))) code = c; }
-        if (!code) return json({ error: 'busy' }, 503);
-        const r = { code, seed: Number(code), host: me0.n, status: 'lobby', players: [{ n: me0.n, name: nm }], results: [], at: Date.now() };
-        await save(r);
-        return json({ ok: true, room: pub(r), me: me0.n });
-      }
-      const code = String(b.code || '').replace(/\D/g, '').slice(0, 4);
-      const r = code.length === 4 ? JSON.parse(await env.CLASS_KV.get('tft:' + code) || 'null') : null;
-      if (!r) return json({ error: 'no_room' }, 404);
-      if (b.op === 'get') return json({ ok: true, room: pub(r), me: me0.n });
-      if (b.op === 'join') {
-        if (!r.players.some((p) => p.n === me0.n)) { if (r.players.length >= 30) return json({ error: 'full' }, 409); r.players.push({ n: me0.n, name: nm }); await save(r); }
-        return json({ ok: true, room: pub(r), me: me0.n });
-      }
-      if (b.op === 'start') {
-        if (r.host !== me0.n && me0.role !== 'teacher' && !me0.admin) return json({ error: 'forbidden' }, 403);
-        if (r.status === 'lobby') { r.status = 'playing'; r.startedAt = Date.now(); await save(r); }
-        return json({ ok: true, room: pub(r), me: me0.n });
-      }
-      if (b.op === 'leave') {
-        r.players = r.players.filter((p) => p.n !== me0.n);
-        if (!r.players.length) { await env.CLASS_KV.delete('tft:' + r.code); return json({ ok: true }); }
-        if (r.host === me0.n) r.host = r.players[0].n;
-        await save(r);
-        return json({ ok: true });
-      }
-      if (b.op === 'result') {
-        const score = Math.round(Number(b.score));
-        if (!(score >= 0 && score < 10000)) return json({ error: 'bad' }, 400);
-        const old = r.results.find((x) => x.n === me0.n);
-        if (!old) r.results.push({ n: me0.n, name: nm, score, grad: !!b.grad, sem: Math.max(0, Math.min(5, Math.round(Number(b.sem)) || 0)) });
-        else if (score > old.score) { old.score = score; old.grad = !!b.grad; old.sem = Math.max(0, Math.min(5, Math.round(Number(b.sem)) || 0)); }
-        r.results.sort((a, c) => c.score - a.score);
-        await save(r);
-        return json({ ok: true, room: pub(r), me: me0.n });
-      }
-      return json({ error: 'bad' }, 400);
+      const body = await request.json().catch(() => ({})), stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tft', me: { n: me0.n, name: me0.name }, body }) });
+      return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json' } });
     }
     if (url.pathname === '/api/pins' && request.method === 'POST') {   // 일정을 내 알림장에 담기/빼기
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');

@@ -1,0 +1,127 @@
+// 수강신청 체스 — 방/라운드 진행 (서버 측). Durable Object(메모리)에서 쓰고, Node 테스트에서도 그대로 import 가능.
+// 각 클라이언트가 자기 전투를 같은 시드·같은 보드로 돌려 결과를 보고하고, 서버는 라운드 타이머·상대 배정·체력만 관리한다.
+export const ROUNDS = 18;
+const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 5000, IDLE = 15000;
+
+function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const prepMs = (r) => (r < 3 ? PREP_FIRST : PREP);
+
+function cleanBoard(b) {
+  if (!Array.isArray(b)) return [];
+  return b.slice(0, 9).map((u) => ({
+    name: String(u && u.name || '').slice(0, 20), star: Math.max(1, Math.min(3, Number(u && u.star) | 0 || 1)),
+    items: Array.isArray(u && u.items) ? u.items.slice(0, 3).map((x) => String(x).slice(0, 16)) : [],
+    r: Math.max(0, Math.min(2, Number(u && u.r) | 0)), c: Math.max(0, Math.min(5, Number(u && u.c) | 0)),
+    ag: { atk: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.atk) || 0)), hp: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.hp) || 0)) },
+  })).filter((u) => u.name);
+}
+function alive(room) { return room.players.filter((p) => p.alive); }
+function idle(p, now) { return now - p.seen > IDLE; }
+
+function startPrep(room, now) {
+  room.phase = 'prep'; room.phaseEnd = now + prepMs(room.round); room.pairs = {}; room.ghost = {}; room.res = {};
+  room.players.forEach((p) => { p.ready = false; });
+}
+function startFight(room, now) {
+  room.phase = 'fight'; room.phaseEnd = now + FIGHT; room.res = {}; room.pairs = {}; room.ghost = {};
+  room.boards = {}; room.players.forEach((p) => { room.boards[p.n] = p.board || []; });
+  const al = alive(room);
+  if (room.round >= 3 && al.length >= 2) {   // 1학년 1학기(0~2)는 AI전(연습), 그 뒤로는 실제 대전
+    const rnd = mulberry(room.seed * 131 + room.round * 977);
+    const list = al.map((p) => p.n).sort((a, b) => a - b);
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    for (let i = 0; i + 1 < list.length; i += 2) { room.pairs[list[i]] = list[i + 1]; room.pairs[list[i + 1]] = list[i]; }
+    if (list.length % 2) { const odd = list[list.length - 1], other = list[Math.floor(rnd() * (list.length - 1))]; room.pairs[odd] = other; room.ghost[odd] = true; }
+  } else al.forEach((p) => { room.pairs[p.n] = 0; });
+}
+function resolve(room, now) {
+  const sem = Math.floor(room.round / 3), last = [];
+  alive(room).forEach((p) => {
+    const r = room.res[p.n] || { won: false, surv: 3 };
+    p.hp = Math.max(0, p.hp - Math.max(0, Math.min(36, r.pen | 0)));
+    if (!r.won) { p.hp = Math.max(0, p.hp - ((sem < 2 ? 4 : 7) + Math.max(0, Math.min(9, r.surv | 0)) * (sem < 2 ? 2 : 3))); }
+    p.streak = r.won ? Math.max(1, (p.streak || 0) + 1) : Math.min(-1, (p.streak || 0) - 1);
+    last.push({ n: p.n, name: p.name, opp: room.pairs[p.n] || 0, won: !!r.won, hp: p.hp });
+    if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; }
+  });
+  room.last = last;
+  if (alive(room).length <= 1 || room.round >= ROUNDS - 1) { room.status = 'over'; room.phase = 'over'; return; }
+  room.round++; startPrep(room, now);
+}
+function advance(room, now) {
+  if (room.status !== 'playing') return;
+  for (let guard = 0; guard < 3; guard++) {
+    const al = alive(room);
+    if (room.phase === 'prep') {
+      const all = al.every((p) => p.ready || idle(p, now));
+      if (all || now >= room.phaseEnd + GRACE) startFight(room, now); else return;
+    } else if (room.phase === 'fight') {
+      const all = al.every((p) => room.res[p.n] || idle(p, now));
+      if (all || now >= room.phaseEnd + FGRACE) resolve(room, now); else return;
+    } else return;
+  }
+}
+function standings(room) {
+  return room.players.slice().sort((a, b) => (b.alive - a.alive) || (b.hp - a.hp) || ((b.out || 0) - (a.out || 0)))
+    .map((p, i) => ({ rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive }));
+}
+function view(room, me, now) {
+  const mine = room.players.find((p) => p.n === me.n), v = {
+    code: room.code, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
+    players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready })),
+    me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [],
+  };
+  if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
+    v.myBoard = room.boards[me.n] || [];
+    const on = room.pairs[me.n], op = room.players.find((p) => p.n === on);
+    v.opp = on ? { n: on, name: op ? op.name : '?', board: room.boards[on] || [], ghost: !!room.ghost[me.n] } : { n: 0, name: 'AI', board: null, ghost: false };
+  }
+  if (room.status === 'over') v.standings = standings(room);
+  return v;
+}
+
+export function tftRoomOp(rooms, me, b, now) {
+  for (const [k, r] of rooms) if (now - r.updatedAt > 3 * 3600 * 1000) rooms.delete(k);
+  const nm = String(me.name || me.n).slice(0, 10), ok = (room) => ({ status: 200, body: { ok: true, room: view(room, me, now), me: me.n } });
+  if (b.op === 'create') {
+    let code = '';
+    for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
+    if (!code) return { status: 503, body: { error: 'busy' } };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now };
+    rooms.set(code, room); return ok(room);
+  }
+  const code = String(b.code || '').replace(/\D/g, '').slice(0, 4), room = code.length === 4 ? rooms.get(code) : null;
+  if (!room) return { status: 404, body: { error: 'no_room' } };
+  room.updatedAt = now;
+  let p = room.players.find((x) => x.n === me.n);
+  if (b.op === 'join') {
+    if (!p) {
+      if (room.status !== 'lobby') return { status: 409, body: { error: 'started' } };
+      if (room.players.length >= 12) return { status: 409, body: { error: 'full' } };
+      room.players.push({ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 });
+    }
+    return ok(room);
+  }
+  if (!p) return { status: 403, body: { error: 'not_member' } };
+  p.seen = now;
+  if (b.op === 'get') { advance(room, now); return ok(room); }
+  if (b.op === 'start') {
+    if (room.host !== me.n) return { status: 403, body: { error: 'forbidden' } };
+    if (room.status === 'lobby') { room.status = 'playing'; room.round = 0; room.seed = room.seed; startPrep(room, now); }
+    return ok(room);
+  }
+  if (b.op === 'board' || b.op === 'ready') {
+    if (room.status === 'playing' && room.phase === 'prep' && p.alive) { p.board = cleanBoard(b.board); if (b.op === 'ready') p.ready = true; }
+    advance(room, now); return ok(room);
+  }
+  if (b.op === 'fres') {
+    if (room.status === 'playing' && room.phase === 'fight' && Number(b.round) === room.round && p.alive && !room.res[me.n]) room.res[me.n] = { won: !!b.won, surv: Math.max(0, Math.min(9, Number(b.surv) | 0)), pen: Math.max(0, Math.min(36, Number(b.pen) | 0)) };
+    advance(room, now); return ok(room);
+  }
+  if (b.op === 'leave') {
+    if (room.status === 'lobby') { room.players = room.players.filter((x) => x.n !== me.n); if (!room.players.length) rooms.delete(code); else if (room.host === me.n) room.host = room.players[0].n; }
+    else if (p.alive) { p.alive = false; p.hp = 0; p.out = ++room.outSeq; advance(room, now); }
+    return { status: 200, body: { ok: true } };
+  }
+  return { status: 400, body: { error: 'bad' } };
+}

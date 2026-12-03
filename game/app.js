@@ -34,15 +34,34 @@
     ['과학탐구실험1', '과학탐구실험2'], ['체육1', '체육2'], ['스포츠 생활1', '스포츠 생활2']
   ];
 
+  // 기본 5종(재료) + 합성 15종 + 특수 2종. 재료 둘을 합치면 상위 아이템이 됩니다.
   var ITEMS = {
-    pencil: { name: '연필', ico: '✏️', desc: '공격력 +25%' },
-    pen: { name: '컴퓨터용 사인펜', ico: '🖊️', desc: '치명타 +25%, 피해 +20%' },
-    tape: { name: '수정테이프', ico: '🩹', desc: '사망 시 체력 45%로 1회 부활' },
-    eraser: { name: '지우개', ico: '🧽', desc: '방어 +35, 시작 보호막 +160' },
-    sharpener: { name: '연필깎이', ico: '⚙️', desc: '전투 공격 +45% (전투 후 압수!)' },
-    watch: { name: '스마트워치', ico: '⌚', desc: '올스탯 +60% (종료 시 부정행위 체력 -12)' }
+    pencil: { name: '연필', ico: '✏️', base: 1, desc: '공격 +25%', m: { atk: 0.25 } },
+    pen: { name: '컴퓨터용 사인펜', ico: '🖊️', base: 1, desc: '치명타 +25%', m: { crit: 0.25 } },
+    tape: { name: '수정테이프', ico: '🩹', base: 1, desc: '체력 +12% · 사망 시 35%로 부활', m: { hp: 0.12, revive: 0.35 } },
+    eraser: { name: '지우개', ico: '🧽', base: 1, desc: '방어 +35 · 보호막 +160', m: { def: 35, shield: 160 } },
+    ruler: { name: '자', ico: '📐', base: 1, desc: '공격속도 +25%', m: { aspd: 0.25 } },
+    sharpener: { name: '연필깎이', ico: '⚙️', desc: '전투 공격 +45% (전투 후 압수!)', m: { atk: 0.45 } },
+    watch: { name: '스마트워치', ico: '⌚', desc: '올스탯 +60% (부정행위 체력 -12)', m: { atk: 0.6, hp: 0.6, aspd: 0.3 } },
+    c_pp: { name: '샤프심 장전', ico: '🎯', combo: 1, desc: '공격 +60%', m: { atk: 0.6 } },
+    c_pe: { name: '형광펜', ico: '🖍️', combo: 1, desc: '공격 +25% · 치명 +30% · 치명피해 +35%', m: { atk: 0.25, crit: 0.3, cd: 0.35 } },
+    c_pt: { name: '필통', ico: '🎒', combo: 1, desc: '공격 +25% · 흡혈 18%', m: { atk: 0.25, ls: 0.18 } },
+    c_pr: { name: '노트 필기', ico: '📝', combo: 1, desc: '공격 +25% · 방어 +30 · 보호막 +150', m: { atk: 0.25, def: 30, shield: 150 } },
+    c_ps: { name: '정밀 도면', ico: '📏', combo: 1, desc: '공격 +25% · 공속 +30% · 사거리 +1', m: { atk: 0.25, aspd: 0.3, range: 1 } },
+    c_ee: { name: '채점 펜', ico: '✅', combo: 1, desc: '치명 +55% · 치명피해 +70%', m: { crit: 0.55, cd: 0.7 } },
+    c_et: { name: '정정 서명', ico: '✍️', combo: 1, desc: '치명 +25% · 부활 40%', m: { crit: 0.25, revive: 0.4 } },
+    c_er: { name: '방어 펜', ico: '🛡️', combo: 1, desc: '치명 +25% · 방어 +30', m: { crit: 0.25, def: 30 } },
+    c_es: { name: '레이저 포인터', ico: '🔴', combo: 1, desc: '치명 +25% · 공속 +35%', m: { crit: 0.25, aspd: 0.35 } },
+    c_tt: { name: '응급 처치', ico: '🚑', combo: 1, desc: '체력 +25% · 부활 70%', m: { hp: 0.25, revive: 0.7 } },
+    c_tr: { name: '보건실 침대', ico: '🛏️', combo: 1, desc: '체력 +35% · 초당 2% 회복', m: { hp: 0.35, regen: 0.02 } },
+    c_ts: { name: '구급 자', ico: '🩻', combo: 1, desc: '체력 +25% · 공속 +20%', m: { hp: 0.25, aspd: 0.2 } },
+    c_rr: { name: '철벽 가방', ico: '🧳', combo: 1, desc: '방어 +90 · 보호막 +420', m: { def: 90, shield: 420 } },
+    c_rs: { name: '방패 자', ico: '🔰', combo: 1, desc: '방어 +45 · 공속 +25% · 사거리 +1', m: { def: 45, aspd: 0.25, range: 1 } },
+    c_ss: { name: '광속 눈금자', ico: '⚡', combo: 1, desc: '공격속도 +75%', m: { aspd: 0.75 } }
   };
-  var ITEM_KEYS = Object.keys(ITEMS);
+  var COMBOS = { 'pencil+pencil': 'c_pp', 'pen+pencil': 'c_pe', 'pencil+tape': 'c_pt', 'eraser+pencil': 'c_pr', 'pencil+ruler': 'c_ps', 'pen+pen': 'c_ee', 'pen+tape': 'c_et', 'eraser+pen': 'c_er', 'pen+ruler': 'c_es', 'tape+tape': 'c_tt', 'eraser+tape': 'c_tr', 'ruler+tape': 'c_ts', 'eraser+eraser': 'c_rr', 'eraser+ruler': 'c_rs', 'ruler+ruler': 'c_ss' };
+  function combineItems(a, b) { var A = ITEMS[a], B = ITEMS[b]; if (!A || !B || !A.base || !B.base) return null; return COMBOS[[a, b].sort().join('+')] || null; }
+  var BASE_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].base; });
 
   var ALL_SUBJECTS = [];
   var SUB_MAP = {};
@@ -78,12 +97,31 @@
   }
   function randInt(n) { return Math.floor(rng() * n); }
 
+  var AUGS = [
+    { k: 'atk', ico: '⚔️', name: '열공 모드', desc: '아군 전원 공격력 +12% (영구)', fn: function () { G.augStats.atk += 0.12; } },
+    { k: 'hp', ico: '🛡️', name: '체력 단련', desc: '아군 전원 체력 +15% (영구)', fn: function () { G.augStats.hp += 0.15; } },
+    { k: 'gold', ico: '💰', name: '장학금', desc: '즉시 +14학점', fn: function () { G.gold += 14; } },
+    { k: 'eco', ico: '🏦', name: '저축왕', desc: '이자 상한 +3 (최대 8학점)', fn: function () { G.interestCap = Math.min(8, (G.interestCap || 5) + 3); } },
+    { k: 'pop', ico: '👥', name: '증원 허가', desc: '필드 인원 +1', fn: function () { G.popBonus = (G.popBonus || 0) + 1; } },
+    { k: 'item', ico: '🎁', name: '보급품', desc: '기본 시험 아이템 2개', fn: function () { for (var i = 0; i < 2; i++) G.items.push(BASE_ITEMS[randInt(BASE_ITEMS.length)]); } },
+    { k: 'luck', ico: '🍀', name: '수강신청 운', desc: '상점에 고코스트 과목이 더 자주 나와요', fn: function () { G.luck = (G.luck || 0) + 1; } },
+    { k: 'heal', ico: '💊', name: '보건실 휴식', desc: '내신 체력 +20, +4학점', fn: function () { G.hp = Math.min(100, G.hp + 20); G.gold += 4; } }
+  ];
+  var AUG_ROUNDS = [3, 8, 13];
+  var SKILL_DESC = { '국어': '대상 주변 범위 피해', '수학': '가장 약한 적 저격 (체력 낮으면 처형)', '영어': '공속 급증 + 3연사', '사회': '아군 전체 보호막', '과학': '범위 폭발 + 화상', '체육': '적 후열로 돌진 + 기절', '예술': '아군 회복 + 공격 버프', '기술가정정보': '가까운 적 3명 연쇄 타격', '제2외국어': '침묵 + 짧은 기절', '교양': '가장 아픈 아군 회복·보호막' };
+  function popCap() { return POP_CAPS[G.sem] + (G.popBonus || 0); }
+  function interestOf() { return Math.min(G.interestCap || 5, Math.floor(G.gold / 10)); }
+  function curOdds() {
+    var o = ODDS[Math.min(G.sem, ODDS.length - 1)].slice();
+    if (G.luck) { var sh = Math.min(o[0] + o[1] * 0.4, 9 * G.luck), t = Math.min(o[0], sh); o[0] -= t; o[1] -= sh - t; o[2] += sh * 0.55; o[3] += sh * 0.3; o[4] += sh * 0.15; o = o.map(function (v) { return Math.max(0, Math.round(v)); }); }
+    return o;
+  }
   function subjectCost(s) { return COST_MAP[s.type] || 2; }
   function isRangedGroup(g) { return g === '영어' || g === '수학' || g === '과학'; }
   function unitStats(subName, star) {
     var s = SUB_MAP[subName];
     var c = s ? subjectCost(s) : 1;
-    var mult = Math.pow(1.8, (star || 1) - 1);
+    var mult = (star || 1) >= 3 ? 3.24 : (star || 1) === 2 ? 1.8 : 1;
     return {
       cost: c,
       hp: Math.round((300 + 150 * (c - 1)) * mult),
@@ -113,7 +151,7 @@
 
   function rollShopSlots() {
     var pool = getPoolForSem(G.sem);
-    var odds = ODDS[Math.min(G.sem, ODDS.length - 1)];
+    var odds = curOdds();
     var byCost = { 1: [], 2: [], 3: [], 4: [], 5: [] };
     pool.forEach(function (s) { byCost[subjectCost(s)].push(s); });
     var slots = [];
@@ -174,7 +212,8 @@
       nextId: 1,
       wins: 0,
       losses: 0,
-      finished: false
+      finished: false,
+      augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: []
     };
     G._rngFn = makeRng(seed);
     rollShopSlots();
@@ -307,7 +346,7 @@
 
   function moveUnit(from, to) {
     if (fight || G.finished) return;
-    var cap = POP_CAPS[G.sem];
+    var cap = popCap();
     var uFrom = from.loc === 'board' ? G.board.find(function (u) { return u.r === from.r && u.c === from.c; }) : G.bench[from.idx];
     if (!uFrom) return;
     if (to.loc === 'board') {
@@ -351,7 +390,7 @@
 
   function autoDeploy() {
     if (fight || G.finished) return;
-    var cap = POP_CAPS[G.sem];
+    var cap = popCap();
     var occupied = {};
     G.board.forEach(function (u) { occupied[u.r + ',' + u.c] = true; });
     for (var i = 0; i < G.bench.length && G.board.length < cap; i++) {
@@ -373,6 +412,8 @@
     saveState(); renderAll();
   }
 
+  function snapshotBoard() { var ag = { atk: G.augStats.atk || 0, hp: G.augStats.hp || 0 }; return G.board.map(function (u) { return { name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
+
   // ---- AI 상대 생성 (학기·라운드별 난이도 + 중간/기말 보스) ----
   function buildEnemyTeam() {
     var pool = getPoolForSem(G.sem);
@@ -390,12 +431,16 @@
     return enemies;
   }
 
-  // ---- 자동 전투 엔진 ----
-  function makeCombatUnit(u, team, syn, gridR) {
+  // ---- 자동 전투 엔진 (고정 타임스텝 · 시드 난수 → 두 플레이어가 같은 결과를 계산) ----
+  var STEP = 1 / 30;
+  function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+  function frand() { return fight.rng(); }
+
+  function makeCombatUnit(u, team, syn, gridR, mine, col) {
     var st = unitStats(u.name, u.star);
     var s = SUB_MAP[u.name] || { group: '교양', ai: false };
     var c = st.cost;
-    var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0;
+    var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0, lifesteal = 0, regen = 0;
     var gc = syn.grpCounts;
     // 교과 시너지
     if (gc['국어']) { var kt = gc['국어'] >= 6 ? 0.75 : gc['국어'] >= 4 ? 0.4 : gc['국어'] >= 2 ? 0.18 : 0; aspd *= (1 + kt); }
@@ -410,153 +455,201 @@
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
     if (Object.keys(gc).length >= 7) { hp *= 1.2; atk *= 1.2; }
     if (syn.seriesActive.some(function (sn) { return u.name.indexOf(sn) === 0; })) hp *= 1.25;
+    // 증강(영구 보너스)
+    var ag = u.ag || {};
+    if (ag.atk) atk *= (1 + ag.atk); if (ag.hp) hp *= (1 + ag.hp);
 
     var itemBoost = (gc['기술가정정보'] >= 4 ? 2.3 : gc['기술가정정보'] >= 3 ? 1.75 : gc['기술가정정보'] >= 2 ? 1.35 : 1);
     (u.items || []).forEach(function (ik) {
-      if (ik === 'pencil') atk *= (1 + 0.25 * itemBoost);
-      else if (ik === 'pen') { crit += 0.25 * itemBoost; critDmg += 0.2 * itemBoost; }
-      else if (ik === 'tape') revive = Math.max(revive, 0.45);
-      else if (ik === 'eraser') { def += 35 * itemBoost; shield += 160 * itemBoost; }
-      else if (ik === 'sharpener') atk *= (1 + 0.45 * itemBoost);
-      else if (ik === 'watch') { hp *= 1.6; atk *= 1.6; aspd *= 1.3; }
+      var it = ITEMS[ik]; if (!it) return; var m = it.m || {};
+      if (m.atk) atk *= (1 + m.atk * itemBoost);
+      if (m.hp) hp *= (1 + m.hp * itemBoost);
+      if (m.aspd) aspd *= (1 + m.aspd * itemBoost);
+      if (m.crit) crit += m.crit * itemBoost;
+      if (m.cd) critDmg += m.cd * itemBoost;
+      if (m.def) def += m.def * itemBoost;
+      if (m.shield) shield += m.shield * itemBoost;
+      if (m.range) range += m.range;
+      if (m.revive) revive = Math.max(revive, m.revive);
+      if (m.ls) lifesteal += m.ls * itemBoost;
+      if (m.regen) regen += m.regen * itemBoost;
     });
 
     return {
-      uid: u.id, name: u.name, star: u.star, group: s.group, cost: c, team: team,
-      x: u.c + 0.5, y: gridR + 0.5,
+      uid: u.id, name: u.name, star: u.star, group: s.group, cost: c, team: team, mine: !!mine, foe: !mine,
+      x: u.c + 0.5, y: gridR + 0.5, px: u.c + 0.5, py: gridR + 0.5,
       hp: Math.round(hp), maxHp: Math.round(hp), shield: Math.round(shield),
       atk: Math.round(atk), aspd: aspd, range: range, def: def,
-      crit: Math.min(0.95, crit), critDmg: critDmg, skillMul: skillMul, manaRate: manaRate,
-      mana: 0, cd: 0.35 + Math.random() * 0.2, revive: revive, alive: true, flash: 0
+      crit: Math.min(0.95, crit), critDmg: critDmg, skillMul: skillMul, manaRate: manaRate, lifesteal: lifesteal, regen: regen,
+      mana: 0, cd: 0.35 + col * 0.05, revive: revive, alive: true, flash: 0,
+      stun: 0, silence: 0, buffAsp: 0, buffAtk: 0, burnT: 0, burnDps: 0, burnSrc: null, atkT: 0, adx: 0, ady: 0, hitT: 0, dieT: 0, castT: 0, spawnT: 0.45, dash: 0
     };
   }
 
-  function startCombat() {
+  function hashSeed(a, b, c, d) { var h = 2166136261; [a, b, c, d].forEach(function (v) { h ^= (v | 0) + 0x9e3779b9; h = Math.imul(h, 16777619); h ^= h >>> 13; }); return h >>> 0; }
+
+  // opp: { board: [...] | null(AI), n: 상대 번호(0=AI) } · 반환: 전투 시작
+  function startCombat(opp) {
     if (fight || G.finished) return;
-    if (!G.board.length) {
+    if (!G.board.length && !G.pvp) {
       autoDeploy();
       if (!G.board.length) return;
     }
     selUnit = null; selItemIdx = -1;
-    var pSyn = calcSynergies(G.board);
-    var enemies = buildEnemyTeam();
-    var eSyn = calcSynergies(enemies);
-    var units = [];
-    G.board.forEach(function (u) { units.push(makeCombatUnit(u, 0, pSyn, 3 + u.r)); });
-    enemies.forEach(function (u) { units.push(makeCombatUnit(u, 1, eSyn, u.r)); });
+    var myN = G.me || 0, oppN = opp && opp.n ? opp.n : 0;
+    var mineBoard = (opp && opp.myBoard ? opp.myBoard : snapshotBoard());
+    var oppBoard = opp && opp.board ? opp.board : buildEnemyTeam();
+    var meFirst = !oppN || myN < oppN;   // 정규 방향: 번호가 작은 쪽이 아래(팀 0)
+    var A = meFirst ? mineBoard : oppBoard, B = meFirst ? oppBoard : mineBoard;
+    var seed = hashSeed(G.seed, G.sem * 3 + G.round, Math.min(myN, oppN), Math.max(myN, oppN));
+    var aSyn = calcSynergies(A), bSyn = calcSynergies(B);
+    var aMine = meFirst, units = [];
+    A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, 3 + u.r, aMine, i)); });
+    B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, oppN ? 2 - u.r : u.r, !aMine, i + 3)); });
+    if (oppN) units.forEach(function (u) { if (u.team === 1) { u.x = 6 - u.x; u.px = u.x; } });   // 실제 상대는 좌우도 뒤집어 마주 보게
+    var flip = !meFirst;
     fight = {
-      units: units,
-      projs: [],
-      pops: [],
-      t: 0,
-      aiLearnT: 0,
-      pReviveUsed: !(pSyn.grpCounts['제2외국어'] >= 2),
-      eReviveUsed: !(eSyn.grpCounts['제2외국어'] >= 2),
-      pAi9: pSyn.aiCount >= 9,
-      eAi9: eSyn.aiCount >= 9
+      units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: flip, myTeam: meFirst ? 0 : 1, oppN: oppN, oppName: opp && opp.name || '',
+      reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)],
+      ai9: [aSyn.aiCount >= 9, bSyn.aiCount >= 9], shake: 0, banner: null, bannerT: 0, done: false
     };
     document.getElementById('fightOverlay').hidden = false;
-    document.getElementById('btnFight').disabled = true;
+    document.getElementById('fightLabel').textContent = '⚔️ ' + (fight.oppName ? fight.oppName + ' 님과 전투!' : '전투 중...');
+    document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     document.getElementById('btnReroll').disabled = true;
+    renderAll();
   }
 
-  function damageUnit(src, tgt, raw, isSkill) {
-    if (!tgt.alive) return;
-    var isCrit = rng() < src.crit;
+  function addFx(o) { if (fight.fx.length < 220) fight.fx.push(o); }
+  function sparks(x, y, col, n, spd) {
+    for (var i = 0; i < n; i++) { var a = (i / n) * 6.283 + frand() * 0.6, v = (spd || 3) * (0.5 + frand()); addFx({ k: 'sp', x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, l: 0.4 + frand() * 0.3, m: 0.7, col: col, sz: 3 + frand() * 3 }); }
+  }
+  function ring(x, y, r, col, l) { addFx({ k: 'ring', x: x, y: y, r: 0.1, max: r, l: l || 0.4, m: l || 0.4, col: col }); }
+  function beam(a, b, col) { addFx({ k: 'beam', x: a.x, y: a.y, x2: b.x, y2: b.y, l: 0.18, m: 0.18, col: col }); }
+  function pop(u, txt, col, big) { fight.pops.push({ x: u.x, y: u.y - 0.55, txt: txt, col: col, life: big ? 1.1 : 0.7, big: !!big }); }
+
+  function damageUnit(src, tgt, raw, kind) {
+    if (!tgt.alive) return 0;
+    var isCrit = frand() < src.crit;
     var dmg = raw * (isCrit ? src.critDmg : 1) * (100 / (100 + tgt.def));
     dmg = Math.max(5, Math.round(dmg));
     var rem = dmg;
-    if (tgt.shield > 0) {
-      var ab = Math.min(tgt.shield, rem);
-      tgt.shield -= ab; rem -= ab;
-    }
+    if (tgt.shield > 0) { var ab = Math.min(tgt.shield, rem); tgt.shield -= ab; rem -= ab; }
     tgt.hp -= rem;
-    tgt.flash = 0.14;
+    tgt.flash = 0.14; tgt.hitT = 0.18;
     tgt.mana = Math.min(100, tgt.mana + 8);
-    fight.pops.push({ x: tgt.x, y: tgt.y - 0.35, txt: (isCrit ? '💥' : '') + dmg, col: isSkill ? '#c084fc' : isCrit ? '#fbbf24' : '#f8fafc', life: 0.7 });
+    if (src.lifesteal > 0) src.hp = Math.min(src.maxHp, src.hp + Math.round(dmg * src.lifesteal));
+    var col = GROUP_META[src.group] ? GROUP_META[src.group].col : '#fff';
+    sparks(tgt.x, tgt.y, isCrit ? '#fde047' : col, isCrit ? 9 : 4, isCrit ? 4 : 2.5);
+    if (isCrit) fight.shake = Math.max(fight.shake, 0.12);
+    fight.pops.push({ x: tgt.x, y: tgt.y - 0.35, txt: (isCrit ? '💥' : '') + dmg, col: kind === 'skill' ? '#c084fc' : isCrit ? '#fbbf24' : '#ffffff', life: isCrit ? 0.9 : 0.65, big: isCrit });
     if (tgt.hp <= 0) {
+      var tm = tgt.team;
       if (tgt.revive > 0) {
-        tgt.hp = Math.round(tgt.maxHp * tgt.revive); tgt.revive = 0;
-        fight.pops.push({ x: tgt.x, y: tgt.y - 0.55, txt: '🩹 수정테이프!', col: '#34d399', life: 1.0 });
-      } else if (tgt.team === 0 && !fight.pReviveUsed) {
-        fight.pReviveUsed = true; tgt.hp = Math.round(tgt.maxHp * 0.5);
-        fight.pops.push({ x: tgt.x, y: tgt.y - 0.55, txt: '🗣️ 부활!', col: '#818cf8', life: 1.0 });
-      } else if (tgt.team === 1 && !fight.eReviveUsed) {
-        fight.eReviveUsed = true; tgt.hp = Math.round(tgt.maxHp * 0.5);
-        fight.pops.push({ x: tgt.x, y: tgt.y - 0.55, txt: '🗣️ 부활!', col: '#818cf8', life: 1.0 });
+        tgt.hp = Math.round(tgt.maxHp * tgt.revive); tgt.revive = 0; tgt.stun = 0.6;
+        pop(tgt, '🩹 부활!', '#34d399', true); ring(tgt.x, tgt.y, 1.2, '#34d399', 0.5);
+      } else if (!fight.reviveUsed[tm]) {
+        fight.reviveUsed[tm] = true; tgt.hp = Math.round(tgt.maxHp * 0.5);
+        pop(tgt, '🗣️ 부활!', '#818cf8', true); ring(tgt.x, tgt.y, 1.2, '#818cf8', 0.5);
       } else {
-        tgt.hp = 0; tgt.alive = false;
+        tgt.hp = 0; tgt.alive = false; tgt.dieT = 0.55;
+        sparks(tgt.x, tgt.y, '#ffffff', 12, 3.5); ring(tgt.x, tgt.y, 0.9, '#ffffff', 0.35);
+        fight.shake = Math.max(fight.shake, 0.18);
       }
     }
+    return dmg;
+  }
+
+  function nearestTo(from, list) {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < list.length; i++) { var d = dist2(from, list[i]); if (d < bd) { bd = d; best = list[i]; } }
+    return best;
   }
 
   function castSkill(u, enemies, allies) {
-    var sk = GROUP_META[u.group] ? GROUP_META[u.group].skill : '집중';
-    fight.pops.push({ x: u.x, y: u.y - 0.55, txt: '✨ ' + sk, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff', life: 0.95 });
-    var dmg = u.atk * 2.1 * u.skillMul;
-    if (u.group === '예술' || u.group === '사회' || u.group === '교양') {
-      allies.forEach(function (a) { a.shield += Math.round(120 * u.skillMul); a.hp = Math.min(a.maxHp, a.hp + Math.round(80 * u.skillMul)); });
-    } else if (u.group === '국어' || u.group === '과학') {
-      enemies.forEach(function (e) { if (Math.hypot(e.x - u.x, e.y - u.y) <= u.range + 1.5) damageUnit(u, e, dmg * 0.85, true); });
-    } else {
-      var near = enemies[0];
-      if (near) damageUnit(u, near, dmg * 1.3, true);
+    var meta = GROUP_META[u.group] || { skill: '집중', col: '#fff' }, col = meta.col, mul = u.skillMul;
+    pop(u, '✨ ' + meta.skill, col, true);
+    u.castT = 0.4; ring(u.x, u.y, 0.8, col, 0.35);
+    var dmg = u.atk * 2.1 * mul, tgt = nearestTo(u, enemies);
+    if (u.group === '국어') {   // 서술형 폭탄: 대상 주변 범위 피해
+      if (!tgt) return; ring(tgt.x, tgt.y, 1.7, col, 0.5); fight.shake = Math.max(fight.shake, 0.2);
+      enemies.forEach(function (e) { if (dist2(e, tgt) <= 1.7) damageUnit(u, e, dmg * 0.85, 'skill'); });
+    } else if (u.group === '수학') {   // 정답 처리: 가장 약한 적 저격, 체력 낮으면 처형
+      var weak = null, wr = 2; enemies.forEach(function (e) { var r = e.hp / e.maxHp; if (r < wr) { wr = r; weak = e; } });
+      if (!weak) return; beam(u, weak, col); damageUnit(u, weak, dmg * 1.3, 'skill');
+      if (weak.alive && weak.hp < weak.maxHp * 0.22) { weak.hp = 0; weak.alive = false; weak.dieT = 0.55; pop(weak, '✔ 정답!', '#fde047', true); sparks(weak.x, weak.y, '#fde047', 14, 4); }
+    } else if (u.group === '영어') {   // 원어민 속독: 공속 급증 + 즉시 3연사
+      u.buffAsp = 4; if (tgt) for (var k = 0; k < 3; k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08 });
+    } else if (u.group === '사회') {   // 합의 도출: 아군 전체 보호막
+      allies.forEach(function (a) { a.shield += Math.round(130 * mul); ring(a.x, a.y, 0.6, col, 0.4); });
+    } else if (u.group === '과학') {   // 화학 폭발: 범위 피해 + 화상
+      if (!tgt) return; ring(tgt.x, tgt.y, 2.0, col, 0.55); fight.shake = Math.max(fight.shake, 0.25);
+      enemies.forEach(function (e) { if (dist2(e, tgt) <= 2.0) { damageUnit(u, e, dmg * 0.7, 'skill'); e.burnT = 3; e.burnDps = u.atk * 0.3 * mul; e.burnSrc = u; } });
+    } else if (u.group === '체육') {   // 전력 질주: 적 후열로 돌진 + 기절
+      var far = null, fd = -1; enemies.forEach(function (e) { var d = dist2(u, e); if (d > fd) { fd = d; far = e; } });
+      if (!far) return; sparks(u.x, u.y, col, 8, 3); u.x = far.x + (u.x < far.x ? -0.6 : 0.6); u.y = far.y; u.px = u.x; u.py = u.y;
+      ring(u.x, u.y, 1.2, col, 0.4); damageUnit(u, far, dmg * 1.1, 'skill'); far.stun = 1.2; pop(far, '💫', '#fde047', false);
+    } else if (u.group === '예술') {   // 앙상블 합주: 아군 회복 + 공격 버프
+      allies.forEach(function (a) { a.hp = Math.min(a.maxHp, a.hp + Math.round(70 * mul)); a.buffAtk = 5; ring(a.x, a.y, 0.6, col, 0.4); sparks(a.x, a.y, col, 4, 1.5); });
+    } else if (u.group === '기술가정정보') {   // 알고리즘: 가까운 3명 연쇄 타격
+      var list = enemies.slice().sort(function (a, b) { return dist2(u, a) - dist2(u, b); }).slice(0, 3);
+      list.forEach(function (e) { beam(u, e, col); damageUnit(u, e, dmg * 0.8, 'skill'); });
+    } else if (u.group === '제2외국어') {   // 동시 통역: 침묵 + 짧은 기절
+      if (!tgt) return; beam(u, tgt, col); damageUnit(u, tgt, dmg * 0.8, 'skill'); tgt.silence = 3; tgt.stun = Math.max(tgt.stun, 0.6); pop(tgt, '🤐', '#c7d2fe', false);
+    } else {   // 교양 · 인성 격려: 가장 아픈 아군 회복
+      var low = null, lr = 2; allies.forEach(function (a) { var r = a.hp / a.maxHp; if (r < lr) { lr = r; low = a; } });
+      if (low) { low.hp = Math.min(low.maxHp, low.hp + Math.round(low.maxHp * 0.3)); low.shield += Math.round(120 * mul); ring(low.x, low.y, 0.9, col, 0.5); sparks(low.x, low.y, '#bef264', 8, 2); pop(low, '💚', '#bef264', false); }
     }
   }
 
-  function tickCombat(dt) {
-    if (!fight) return;
-    dt *= speedMul;
+  function stepCombat(dt) {
     fight.t += dt; fight.aiLearnT += dt;
     if (fight.aiLearnT >= 2) {
       fight.aiLearnT -= 2;
-      fight.units.forEach(function (u) {
-        if (!u.alive) return;
-        if ((u.team === 0 && fight.pAi9) || (u.team === 1 && fight.eAi9)) { u.atk = Math.round(u.atk * 1.1); u.aspd *= 1.08; }
-      });
+      fight.units.forEach(function (u) { if (u.alive && fight.ai9[u.team]) { u.atk = Math.round(u.atk * 1.1); u.aspd *= 1.08; } });
     }
-    var t0 = fight.units.filter(function (u) { return u.alive && u.team === 0; });
-    var t1 = fight.units.filter(function (u) { return u.alive && u.team === 1; });
-    if (!t0.length || !t1.length || fight.t > 38) {
-      endCombat(t0.length > 0 && (!t1.length || t0.length >= t1.length), t1.length);
-      return;
-    }
+    var t0 = [], t1 = [];
+    fight.units.forEach(function (u) { if (u.alive) (u.team === 0 ? t0 : t1).push(u); });
+    if (!t0.length || !t1.length || fight.t > 38) { finishFight(t0, t1); return; }
     fight.units.forEach(function (u) {
-      if (!u.alive) return;
-      if (u.flash > 0) u.flash -= dt;
-      var enemies = (u.team === 0 ? t1 : t0).slice().sort(function (a, b) {
-        return Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y);
-      });
-      var tgt = enemies[0];
+      u.px = u.x; u.py = u.y;
+      if (!u.alive) { if (u.dieT > 0) u.dieT -= dt; return; }
+      if (u.flash > 0) u.flash -= dt; if (u.hitT > 0) u.hitT -= dt; if (u.atkT > 0) u.atkT -= dt; if (u.castT > 0) u.castT -= dt; if (u.spawnT > 0) u.spawnT -= dt;
+      if (u.silence > 0) u.silence -= dt; if (u.buffAsp > 0) u.buffAsp -= dt; if (u.buffAtk > 0) u.buffAtk -= dt;
+      if (u.regen > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.regen * dt);
+      if (u.burnT > 0) { u.burnT -= dt; u.hp -= u.burnDps * dt; if (u.hp <= 0) { u.hp = 0; u.alive = false; u.dieT = 0.55; sparks(u.x, u.y, '#fb923c', 10, 3); } }
+      if (u.stun > 0) { u.stun -= dt; return; }
+      if (u.spawnT > 0) return;
+      var enemies = (u.team === 0 ? t1 : t0).filter(function (e) { return e.alive; });
+      var tgt = nearestTo(u, enemies);
       if (!tgt) return;
-      var dist = Math.hypot(tgt.x - u.x, tgt.y - u.y);
+      var dist = dist2(u, tgt);
       if (dist > u.range + 0.25) {
         var spd = u.group === '체육' ? 2.1 : 1.5;
-        u.x += ((tgt.x - u.x) / dist) * spd * dt;
-        u.y += ((tgt.y - u.y) / dist) * spd * dt;
+        u.x += ((tgt.x - u.x) / dist) * spd * dt; u.y += ((tgt.y - u.y) / dist) * spd * dt;
       } else {
         u.cd -= dt;
         if (u.cd <= 0) {
-          u.cd = 1 / Math.max(0.4, u.aspd);
+          var asp = u.aspd * (u.buffAsp > 0 ? 1.6 : 1);
+          u.cd = 1 / Math.max(0.4, asp);
+          u.adx = (tgt.x - u.x) / (dist || 1); u.ady = (tgt.y - u.y) / (dist || 1); u.atkT = 0.2;
           u.mana += u.manaRate;
-          if (u.mana >= 100) {
-            u.mana = 0;
-            castSkill(u, enemies, u.team === 0 ? t0 : t1);
-          } else if (u.range >= 2) {
-            fight.projs.push({ x: u.x, y: u.y, tgt: tgt, src: u, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff' });
-          } else {
-            damageUnit(u, tgt, u.atk, false);
-          }
+          if (u.mana >= 100 && u.silence <= 0) { u.mana = 0; castSkill(u, enemies, u.team === 0 ? t0 : t1); }
+          else if (u.mana >= 100) { u.mana = 90; }
+          else if (u.range >= 2) fight.projs.push({ x: u.x, y: u.y, tgt: tgt, src: u, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff', mul: 1, delay: 0 });
+          else damageUnit(u, tgt, u.atk * (u.buffAtk > 0 ? 1.2 : 1), 'melee');
         }
       }
     });
     for (var i = fight.projs.length - 1; i >= 0; i--) {
       var p = fight.projs[i];
+      if (p.delay > 0) { p.delay -= dt; continue; }
       if (!p.tgt.alive) { fight.projs.splice(i, 1); continue; }
-      var dx = p.tgt.x - p.x, dy = p.tgt.y - p.y, d = Math.hypot(dx, dy);
-      if (d < 0.25) { damageUnit(p.src, p.tgt, p.src.atk, false); fight.projs.splice(i, 1); }
-      else { p.x += (dx / d) * 9 * dt; p.y += (dy / d) * 9 * dt; }
+      p.ox = p.x; p.oy = p.y;
+      var dx = p.tgt.x - p.x, dy = p.tgt.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 0.25) { damageUnit(p.src, p.tgt, p.src.atk * (p.src.buffAtk > 0 ? 1.2 : 1) * (p.mul || 1), 'ranged'); fight.projs.splice(i, 1); }
+      else { p.x += (dx / d) * 9 * dt; p.y += (dy / d) * 9 * dt; addFx({ k: 'tr', x: p.x, y: p.y, l: 0.2, m: 0.2, col: p.col }); }
     }
     for (var j = fight.pops.length - 1; j >= 0; j--) {
       fight.pops[j].life -= dt; fight.pops[j].y -= 0.7 * dt;
@@ -564,12 +657,44 @@
     }
   }
 
+  function finishFight(t0, t1) {
+    if (fight.done) return; fight.done = true;
+    var winner;
+    if (t0.length !== t1.length) winner = t0.length > t1.length ? 0 : 1;
+    else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 > h1 ? 0 : 1; }
+    var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
+    fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = 1.4; fight.bannerWon = won; fight.result = { won: won, surv: surv };
+    fight.shake = 0.3;
+  }
+
+  function tickCombat(dtReal) {
+    if (!fight) return;
+    // 효과(파티클) 시간은 화면 시간으로, 전투는 고정 스텝으로
+    fight.acc += dtReal * speedMul;
+    var guard = 0;
+    while (fight.acc >= STEP && !fight.done && guard++ < 12) { stepCombat(STEP); fight.acc -= STEP; }
+    if (fight.shake > 0) fight.shake -= dtReal;
+    for (var i = fight.fx.length - 1; i >= 0; i--) {
+      var f = fight.fx[i]; f.l -= dtReal;
+      if (f.k === 'sp') { f.x += f.vx * dtReal; f.y += f.vy * dtReal; f.vy += 4 * dtReal; } else if (f.k === 'ring') f.r = f.max * (1 - f.l / f.m);
+      if (f.l <= 0) fight.fx.splice(i, 1);
+    }
+    if (fight.done) { fight.bannerT -= dtReal; if (fight.bannerT <= 0) { var r = fight.result; endCombat(r.won, r.surv); } }
+  }
+
+  function dropItem() {
+    if (G.items.length >= 10) { G.gold += 2; return; }
+    var r = rng();
+    G.items.push(r < 0.06 && G.sem >= 2 ? 'watch' : r < 0.14 && G.sem >= 1 ? 'sharpener' : BASE_ITEMS[randInt(BASE_ITEMS.length)]);
+  }
+
   function endCombat(won, survivors) {
+    var wasFightRound = G.fightRound;
     fight = null;
     document.getElementById('fightOverlay').hidden = true;
-    document.getElementById('btnFight').disabled = false;
     document.getElementById('btnAuto').disabled = false;
     document.getElementById('btnReroll').disabled = false;
+    document.getElementById('btnFight').disabled = !!G.pvp;
 
     // 연필깎이 소모 & 스마트워치 패널티
     var watchCount = 0;
@@ -580,20 +705,25 @@
         return ik !== 'sharpener';
       });
     });
-    if (watchCount > 0) G.hp = Math.max(0, G.hp - 12 * watchCount);
 
     if (won) {
       G.wins++;
       G.streak = G.streak >= 0 ? G.streak + 1 : 1;
-      if (G.round > 0 && G.items.length < 10) {
-        G.items.push(ITEM_KEYS[randInt(ITEM_KEYS.length)]);
-      }
+      if (G.round > 0 || G.sem * 3 + G.round < 3) dropItem();
     } else {
       G.losses++;
       G.streak = G.streak <= 0 ? G.streak - 1 : -1;
-      var dmg = (G.sem < 2 ? 4 : 7) + survivors * (G.sem < 2 ? 2 : 3);
-      G.hp = Math.max(0, G.hp - dmg);
     }
+    G.gold += won ? 1 : 0;
+
+    if (G.pvp) {   // 체력·라운드 진행은 서버가 결정. 결과만 보고하고 다음 라운드를 기다림
+      G.fres = { round: wasFightRound, won: won, surv: survivors, pen: watchCount * 12 };
+      saveState(); renderAll();
+      pvpSendRes();
+      return;
+    }
+    if (watchCount > 0) G.hp = Math.max(0, G.hp - 12 * watchCount);
+    if (!won) { G.hp = Math.max(0, G.hp - ((G.sem < 2 ? 4 : 7) + survivors * (G.sem < 2 ? 2 : 3))); }
 
     if (G.hp <= 0) {
       G.finished = true; saveState(); renderAll();
@@ -611,12 +741,39 @@
       showEndModal(true);
       return;
     }
-
-    var interest = Math.min(5, Math.floor(G.gold / 10));
-    var streakBonus = Math.min(3, Math.floor(Math.abs(G.streak) / 2));
-    G.gold += 5 + interest + streakBonus;
-    if (!G.locked) rollShopSlots(); else G.locked = false;
+    startRoundEconomy();
     saveState(); renderAll();
+    maybeAugment();
+  }
+
+  function startRoundEconomy() {
+    var streakBonus = Math.min(3, Math.floor(Math.abs(G.streak) / 2));
+    G.gold += 5 + interestOf() + streakBonus;
+    if (!G.locked) rollShopSlots(); else G.locked = false;
+  }
+
+  // ---- 증강 (3·8·13라운드 시작에 3택1) ----
+  function maybeAugment() {
+    var idx = G.sem * 3 + G.round;
+    if (AUG_ROUNDS.indexOf(idx) < 0 || (G.augDone || []).indexOf(idx) >= 0 || fight) return;
+    G.augDone.push(idx);
+    var pool = AUGS.slice(), pick = [];
+    for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
+    saveState();
+    var m = document.getElementById('modal');
+    showModal('✨ 증강 선택', '이번 학기 한 번만! 하나를 골라 영구 강화해요', '<div class="os-aug" id="augBox"></div>', []);
+    var box = document.getElementById('augBox');
+    pick.forEach(function (ag) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
+      b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+      b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; saveState(); renderAll(); });
+      box.appendChild(b);
+    });
+    m.dataset.aug = pick[0].k; m._augFirst = pick[0];
+  }
+  function closeAugForced() {
+    var m = document.getElementById('modal');
+    if (m && m.dataset.aug && !m.hidden) { var first = m.querySelector('.os-augc'); if (first) first.click(); }
   }
 
   // ---- 캔버스 그리기 & 포인터 입력 ----
@@ -625,88 +782,135 @@
     return { x: padX + c * gw, y: padY + r * gh, w: gw, h: gh };
   }
 
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function scr(x, y) { var cr = cellRect(0, 0); return { x: 24 + x * cr.w, y: 18 + y * cr.h, w: cr.w, h: cr.h }; }
+  function fpos(u) {
+    var al = Math.min(1, fight.acc / STEP), x = lerp(u.px, u.x, al), y = lerp(u.py, u.y, al);
+    if (fight.flip) { x = 6 - x; y = 6 - y; }
+    return { x: x, y: y };
+  }
+  function fxy(x, y) { return fight.flip ? { x: 6 - x, y: 6 - y } : { x: x, y: y }; }
+
   function drawArena() {
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = '#0b1026'; ctx.fillRect(0, 0, cv.width, cv.height);
+    var W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    var bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#d9efff'); bg.addColorStop(1, '#fde8f3');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false;
     for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
       var cr = cellRect(r, c), isPlayer = r >= 3, alt = (r + c) % 2 === 0;
-      var top = isPlayer ? (alt ? '#1f3a66' : '#1a3159') : (alt ? '#4a2336' : '#401d2f'), side = isPlayer ? '#122443' : '#2a1322';
-      if (hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) top = '#8a6a1c';
-      var x = Math.round(cr.x + 1), y = Math.round(cr.y + 1), w = Math.round(cr.w - 2), h = Math.round(cr.h - 2), d = 6;   // 두께 d (측면)
+      var top = isPlayer ? (alt ? '#8fd0ff' : '#7cc3f7') : (alt ? '#ffc6d6' : '#ffb4c9'), side = isPlayer ? '#4f9bdc' : '#e0809f';
+      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) top = '#ffe27a';
+      var x = Math.round(cr.x + 1), y = Math.round(cr.y + 1), w = Math.round(cr.w - 2), h = Math.round(cr.h - 2), d = 6;
       ctx.fillStyle = side; ctx.fillRect(x, y + h - d, w, d);
       ctx.fillStyle = top; ctx.fillRect(x, y, w, h - d);
-      ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h - d);   // 윗면 하이라이트
-      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x + w - 2, y, 2, h - d);
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h - d);
+      ctx.fillStyle = 'rgba(40,50,110,.14)'; ctx.fillRect(x + w - 2, y, 2, h - d);
     }
-    // 중앙선
-    ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(24, cv.height / 2); ctx.lineTo(cv.width - 24, cv.height / 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(24, H / 2); ctx.lineTo(W - 24, H / 2); ctx.stroke(); ctx.setLineDash([]);
 
     if (fight) {
-      fight.units.forEach(function (u) {
-        if (!u.alive) return;
-        var cr = cellRect(0, 0);
-        var px = 24 + u.x * cr.w, py = 18 + u.y * cr.h;
-        drawUnitToken(u, px, py, cr.w * 0.36, true);
-      });
-      fight.projs.forEach(function (p) {
-        var cr = cellRect(0, 0);
-        ctx.fillStyle = p.col;
-        ctx.beginPath(); ctx.arc(24 + p.x * cr.w, 18 + p.y * cr.h, 6, 0, 6.283); ctx.fill();
-      });
-      fight.pops.forEach(function (p) {
-        var cr = cellRect(0, 0);
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.col; ctx.font = '900 15px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(p.txt, 24 + p.x * cr.w, 18 + p.y * cr.h);
+      var f = fight, shx = 0, shy = 0;
+      if (f.shake > 0) { var k = Math.min(1, f.shake * 4) * 5; shx = (Math.random() - 0.5) * k; shy = (Math.random() - 0.5) * k; }
+      ctx.save(); ctx.translate(shx, shy);
+      // 바닥 이펙트(링/빔)
+      f.fx.forEach(function (e) {
+        var p0 = fxy(e.x, e.y), q = scr(p0.x, p0.y), a = Math.max(0, e.l / e.m);
+        if (e.k === 'ring') { ctx.globalAlpha = a * 0.9; ctx.strokeStyle = e.col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.x, q.y, e.r * q.w, e.r * q.w * 0.7, 0, 0, 6.283); ctx.stroke(); ctx.globalAlpha = a * 0.18; ctx.fillStyle = e.col; ctx.fill(); }
+        else if (e.k === 'beam') { var p1 = fxy(e.x2, e.y2), q2 = scr(p1.x, p1.y); ctx.globalAlpha = a; ctx.strokeStyle = e.col; ctx.lineWidth = 5 * a + 1; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q2.x, q2.y); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
         ctx.globalAlpha = 1;
       });
+      var order = f.units.filter(function (u) { return u.alive || u.dieT > 0; }).sort(function (a, b) { return a.y - b.y; });
+      order.forEach(function (u) {
+        var p0 = fpos(u), q = scr(p0.x, p0.y), off = 0, odx = 0, ody = 0;
+        if (u.atkT > 0) { off = Math.sin((1 - u.atkT / 0.2) * Math.PI) * (u.range >= 2 ? 0.1 : 0.32); odx = u.adx * (fight.flip ? -1 : 1); ody = u.ady * (fight.flip ? -1 : 1); }
+        drawUnitToken(u, q.x + odx * off * q.w, q.y + ody * off * q.h, q.w * 0.36, true);
+      });
+      f.projs.forEach(function (p) {
+        if (p.delay > 0) return;
+        var p0 = fxy(p.x, p.y), q = scr(p0.x, p0.y);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, 8, 0, 6.283); ctx.fill();
+        ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(q.x, q.y, 5.5, 0, 6.283); ctx.fill();
+      });
+      f.fx.forEach(function (e) {
+        var p0 = fxy(e.x, e.y), q = scr(p0.x, p0.y), a = Math.max(0, e.l / e.m);
+        if (e.k === 'sp') { ctx.globalAlpha = a; ctx.fillStyle = e.col; ctx.fillRect(q.x, q.y, e.sz, e.sz); }
+        else if (e.k === 'tr') { ctx.globalAlpha = a * 0.6; ctx.fillStyle = e.col; ctx.beginPath(); ctx.arc(q.x, q.y, 4 * a + 1, 0, 6.283); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      });
+      f.pops.forEach(function (p) {
+        var p0 = fxy(p.x, p.y), q = scr(p0.x, p0.y);
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.4)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '900 ' + (p.big ? 22 : 16) + 'px system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,24,60,.85)'; ctx.strokeText(p.txt, q.x, q.y);
+        ctx.fillStyle = p.col; ctx.fillText(p.txt, q.x, q.y); ctx.globalAlpha = 1;
+      });
+      ctx.restore();
+      if (f.banner) {
+        var t = Math.min(1, (1.4 - f.bannerT) * 4);
+        ctx.fillStyle = f.bannerWon ? 'rgba(250,204,21,.18)' : 'rgba(30,41,90,.28)'; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(0.6 + 0.5 * t, 0.6 + 0.5 * t); ctx.rotate(-0.06);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 86px system-ui,sans-serif';
+        ctx.lineWidth = 12; ctx.strokeStyle = f.bannerWon ? '#b45309' : '#1e293b'; ctx.strokeText(f.banner, 0, 0);
+        ctx.fillStyle = f.bannerWon ? '#fde047' : '#e2e8f0'; ctx.fillText(f.banner, 0, 0); ctx.restore();
+      }
     } else {
       G.board.forEach(function (u, idx) {
         var cr = cellRect(3 + u.r, u.c);
         var isSel = selUnit && selUnit.loc === 'board' && selUnit.idx === idx;
         drawUnitToken(u, cr.x + cr.w / 2, cr.y + cr.h / 2, cr.w * 0.36, false, isSel);
       });
-      buildEnemyTeam().forEach(function (e) {
-        var cr = cellRect(e.r, e.c);
-        ctx.globalAlpha = 0.55;
-        drawUnitToken(Object.assign({ team: 1 }, e), cr.x + cr.w / 2, cr.y + cr.h / 2, cr.w * 0.32, false);
-        ctx.globalAlpha = 1;
-      });
+      if (!G.pvp || G.pvpRound < 3) {   // 상대 미리보기 (AI전일 때만)
+        buildEnemyTeam().forEach(function (e) {
+          var cr = cellRect(e.r, e.c);
+          ctx.globalAlpha = 0.6;
+          drawUnitToken({ foe: true, name: e.name, star: e.star, id: e.id }, cr.x + cr.w / 2, cr.y + cr.h / 2, cr.w * 0.32, false);
+          ctx.globalAlpha = 1;
+        });
+      } else {
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 20px system-ui,sans-serif'; ctx.fillStyle = 'rgba(190,40,90,.75)';
+        ctx.fillText('❓ 상대는 전투 시작 때 공개!', W / 2, H * 0.25);
+      }
     }
   }
 
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
     var s = SUB_MAP[u.name] || { group: '교양' };
-    var cost = subjectCost(s), col = u.team === 1 ? '#f87171' : (COST_COLS[cost] || '#64748b');
+    var cost = subjectCost(s), col = u.foe ? '#f43f5e' : (COST_COLS[cost] || '#64748b');
     var sc = Math.max(2, Math.floor(rad * 2.3 / 16)), sw = 16 * sc, now = performance.now() / 180;
+    var alpha = 1, k = 1;
+    if (u.alive === false) { var a = Math.max(0, u.dieT / 0.55); alpha = a; k = 0.6 + 0.4 * a; }
+    else if (u.spawnT > 0) { k = 1 - (u.spawnT / 0.45) * 0.45; alpha = 1 - (u.spawnT / 0.45) * 0.5; }
+    if (u.hitT > 0) { px += (Math.random() - 0.5) * 3; }
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    // 발밑 코스트 색 받침 (도트 타일 느낌)
-    var bx0 = Math.round(px - sw * 0.42), by0 = Math.round(py + sw * 0.3);
-    ctx.fillStyle = col; ctx.globalAlpha = 0.28; ctx.fillRect(bx0, by0, Math.round(sw * 0.84), Math.round(sw * 0.2)); ctx.globalAlpha = 1;
-    ctx.fillStyle = col; ctx.fillRect(bx0, by0 + Math.round(sw * 0.2) - 2, Math.round(sw * 0.84), 2);
-    if (isSel) { ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3; ctx.strokeRect(Math.round(px - sw / 2) - 3, Math.round(py - sw / 2) - 3, sw + 6, sw + 12); }
-    Sprites.draw(ctx, u.name, s.group, px, py, sc, { team: u.team === 1 ? 1 : 0, flash: u.flash > 0, bob: now + (u.id || 0) });
-    // 별 (머리 위 도트 별)
+    ctx.globalAlpha = alpha; ctx.translate(px, py); ctx.scale(k, k); ctx.imageSmoothingEnabled = false;
+    // 시전 오라
+    if (u.castT > 0) { var ca = u.castT / 0.4, gm = GROUP_META[u.group]; ctx.globalAlpha = alpha * ca * 0.6; ctx.fillStyle = gm ? gm.col : '#fff'; ctx.beginPath(); ctx.arc(0, 0, sw * (0.5 + (1 - ca) * 0.5), 0, 6.283); ctx.fill(); ctx.globalAlpha = alpha; }
+    // 발밑 받침
+    ctx.fillStyle = 'rgba(30,40,90,.22)'; ctx.beginPath(); ctx.ellipse(0, sw * 0.36, sw * 0.42, sw * 0.14, 0, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, sw * 0.36, sw * 0.42, sw * 0.14, 0, 0, 6.283); ctx.stroke();
+    if (isSel) { ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.strokeRect(-sw / 2 - 3, -sw / 2 - 3, sw + 6, sw + 12); }
+    Sprites.draw(ctx, u.name, s.group, 0, 0, sc, { team: u.foe ? 1 : 0, flash: u.flash > 0, bob: now + (u.id || u.uid || 0) });
+    // 별
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fbbf24'; ctx.font = '900 ' + (10 + (u.star || 1) * 0) + 'px system-ui,sans-serif';
-    ctx.fillText('★'.repeat(u.star || 1), px, py - sw / 2 - 2);
+    ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = 'rgba(20,24,60,.8)'; ctx.lineWidth = 3; ctx.font = '900 12px system-ui,sans-serif';
+    var st = '★'.repeat(u.star || 1); ctx.strokeText(st, 0, -sw / 2 - 2); ctx.fillText(st, 0, -sw / 2 - 2);
     // 이름표
     var nm = u.name.length > 6 ? u.name.slice(0, 6) + '…' : u.name;
     ctx.font = '800 10px system-ui,sans-serif';
     var tw = ctx.measureText(nm).width + 8;
-    ctx.fillStyle = 'rgba(8,12,28,.8)'; ctx.fillRect(Math.round(px - tw / 2), Math.round(py + sw / 2 + 1), Math.round(tw), 13);
-    ctx.fillStyle = '#fff'; ctx.fillText(nm, px, py + sw / 2 + 8);
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(Math.round(-tw / 2), Math.round(sw / 2 + 1), Math.round(tw), 13);
+    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(Math.round(-tw / 2) + 0.5, Math.round(sw / 2 + 1) + 0.5, Math.round(tw) - 1, 12);
+    ctx.fillStyle = '#1e2a55'; ctx.fillText(nm, 0, sw / 2 + 8);
 
-    if (inCombat) {
-      var bw = sw * 0.9, bx = px - bw / 2, by = py - sw / 2 - 16;
-      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 8);
-      ctx.fillStyle = u.team === 1 ? '#f87171' : '#34d399';
-      ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 4);
+    if (inCombat && u.alive !== false) {
+      var bw = sw * 0.95, bx = -bw / 2, by = -sw / 2 - 17;
+      ctx.fillStyle = 'rgba(20,24,60,.7)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 10);
+      ctx.fillStyle = u.foe ? '#f43f5e' : '#22c55e'; ctx.fillRect(bx, by, bw * Math.max(0, u.hp / u.maxHp), 5);
       if (u.shield > 0) { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), 2); }
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by + 4, bw * Math.min(1, u.mana / 100), 2);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx, by + 6, bw * Math.min(1, u.mana / 100), 3);
+      var ic = (u.stun > 0 ? '💫' : '') + (u.silence > 0 ? '🤐' : '') + (u.burnT > 0 ? '🔥' : '') + (u.buffAsp > 0 ? '⚡' : '');
+      if (ic) { ctx.font = '12px system-ui'; ctx.fillStyle = '#000'; ctx.fillText(ic, 0, by - 8); }
     }
     ctx.restore();
   }
@@ -758,9 +962,11 @@
   function equipItem(u) {
     if (selItemIdx < 0 || !u) return;
     if (!u.items) u.items = [];
-    if (u.items.length >= 3) return;
+    var ik0 = G.items[selItemIdx], merged = false;
+    for (var q = 0; q < u.items.length; q++) { var cb = combineItems(ik0, u.items[q]); if (cb) { u.items[q] = cb; merged = true; break; } }
+    if (!merged && u.items.length >= 3) return;
     var ik = G.items.splice(selItemIdx, 1)[0];
-    u.items.push(ik);
+    if (!merged) u.items.push(ik);
     selItemIdx = -1;
     saveState(); renderAll();
   }
@@ -772,8 +978,9 @@
     document.getElementById('hudSem').textContent = SEM_NAMES[G.sem];
     document.getElementById('hudRound').textContent = ROUND_NAMES[G.round] + ' (' + (G.sem * 3 + G.round + 1) + '/18)';
     document.getElementById('hudGold').textContent = G.gold;
-    document.getElementById('hudInt').textContent = '+' + Math.min(5, Math.floor(G.gold / 10));
-    document.getElementById('hudPop').textContent = G.board.length + '/' + POP_CAPS[G.sem];
+    document.getElementById('hudInt').textContent = '+' + interestOf();
+    document.getElementById('hudPop').textContent = G.board.length + '/' + popCap();
+    if (!G.pvp) { var bf = document.getElementById('btnFight'); bf.textContent = '⚔️ 전투 시작'; bf.disabled = !!fight || G.finished; }
     document.getElementById('btnLock').textContent = G.locked ? '🔒 잠김' : '🔓 잠금';
     document.getElementById('btnLock').classList.toggle('on', G.locked);
 
@@ -796,18 +1003,26 @@
     // 아이템
     var itEl = document.getElementById('itemTray'); itEl.innerHTML = '';
     if (!G.items.length) {
-      itEl.innerHTML = '<div class="os-uinfo-empty">중간·기말고사 승리 시 아이템을 얻어요.</div>';
+      itEl.innerHTML = '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>';
     } else {
       G.items.forEach(function (ik, idx) {
         var it = ITEMS[ik];
         var b = document.createElement('button'); b.type = 'button';
-        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '');
+        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
         b.title = it.desc;
-        b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '</span>';
-        b.addEventListener('click', function () { selItemIdx = selItemIdx === idx ? -1 : idx; renderAll(); });
+        b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
+        b.addEventListener('click', function () {
+          if (selItemIdx >= 0 && selItemIdx !== idx) {
+            var cb = combineItems(G.items[selItemIdx], G.items[idx]);
+            if (cb) { var hi = Math.max(selItemIdx, idx), lo = Math.min(selItemIdx, idx); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; saveState(); renderAll(); return; }
+          }
+          selItemIdx = selItemIdx === idx ? -1 : idx; renderAll();
+        });
         itEl.appendChild(b);
       });
     }
+
+    var hint = document.createElement('div'); hint.className = 'os-hint'; hint.textContent = '💡 아이템 둘을 차례로 눌러 합성하거나, 기본 아이템이 달린 유닛에 같이 달면 합성돼요.'; itEl.appendChild(hint);
 
     // 대기석
     var bnEl = document.getElementById('bench'); bnEl.innerHTML = '';
@@ -859,12 +1074,12 @@
       uiEl.innerHTML = '<div class="os-uinfo-card">' +
         '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>' + (gm.ico || '') + ' ' + ss.group + '</span></div>' +
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
-        '<div style="font-size:12px;color:#93c5fd">스킬: <b>' + (gm.skill || '집중') + '</b></div>' +
+        '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div style="font-size:12px">장착: ' + su.items.map(function (k) { return ITEMS[k].ico + ' ' + ITEMS[k].name; }).join(', ') + '</div>' : '') +
         '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>';
       document.getElementById('btnSell').addEventListener('click', sellSelected);
     }
-    var odds = ODDS[Math.min(G.sem, ODDS.length - 1)];
+    var odds = curOdds();
     document.getElementById('oddsBar').innerHTML = odds.map(function (p, idx) {
       return '<span class="os-odd" style="color:' + COST_COLS[idx + 1] + '">' + (idx + 1) + '코 ' + p + '%</span>';
     }).join('');
@@ -952,6 +1167,7 @@
     return '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요.';
   }
   function showStart() {
+    if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); } catch (e) {} }
     var sh = lobbyShell('♟️ 수강신청 체스', '먼저 방을 만들고 친구들과 같은 판으로 시작해요');
     sh.body.innerHTML = '<input id="rmCode" class="os-lin" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리 입력" autocomplete="off"><div id="rmMsg" class="os-lmsg"></div>';
     var msg = sh.body.querySelector('#rmMsg'), inp = sh.body.querySelector('#rmCode');
@@ -984,7 +1200,7 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; closeLobby(); initNewGame(r.seed, r.code); }
+    function begin(r) { if (started) return; started = true; closeLobby(); initNewGame(r.seed, r.code); G.pvp = true; G.me = me; G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); }
     function paint(r) {
       room = r; var isHost = r.host === me;
       sh.sub.textContent = r.players.length + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
@@ -1002,6 +1218,85 @@
     }, 2000);
   }
 
+  // ---- 실시간 대전 (서버는 타이머·상대·체력만 관리, 전투는 각자 같은 시드로 계산) ----
+  var pvp = { timer: null, ui: null, busy: false };
+  function pvpStart() {
+    pvpStop(); G.pvp = true;
+    pvp.timer = setInterval(pvpPoll, 1200); pvp.ui = setInterval(pvpUi, 250); pvpPoll();
+  }
+  function pvpStop() { if (pvp.timer) clearInterval(pvp.timer); if (pvp.ui) clearInterval(pvp.ui); pvp.timer = pvp.ui = null; pvp.busy = false; document.getElementById('pillTimer').hidden = true; document.getElementById('rankPanel').hidden = true; }
+  function pvpBody() {
+    var r = G.rs;
+    if (r && r.phase === 'fight' && G.fres && G.fres.round === r.round) return { op: 'fres', code: G.room, round: G.fres.round, won: G.fres.won, surv: G.fres.surv, pen: G.fres.pen };
+    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard() };
+    return { op: 'get', code: G.room };
+  }
+  function pvpPoll() {
+    if (!G || !G.pvp || G.pvpOver || pvp.busy) return;
+    pvp.busy = true;
+    roomApi(pvpBody()).then(function (j) {
+      pvp.busy = false;
+      if (!G || !G.pvp) return;
+      if (j && j.room) pvpApply(j.room);
+      else if (j && (j.error === 'no_room' || j.error === 'not_member')) { pvpStop(); G.pvpOver = true; showStart(); var m = lobbyEl && lobbyEl.querySelector('#rmMsg'); if (m) m.textContent = '방이 사라졌어요.'; }
+    });
+  }
+  function pvpSendRes() { pvpPoll(); }
+  function pvpApply(r) {
+    G.rs = r; G.pvpRound = r.round; G.phaseEndLocal = r.phaseEnd - (r.now - Date.now());
+    if (r.me) G.hp = r.me.hp;
+    renderRank(r);
+    if (r.status === 'over') { pvpFinish(r, true); return; }
+    if (r.me && !r.me.alive) { if (!G.out) { G.out = true; G.finished = true; renderAll(); pvpFinish(r, false); } return; }
+    if (r.round > G.pvpApplied) {   // 새 라운드 시작: 수입·상점·증강
+      G.pvpApplied = r.round; G.sem = Math.floor(r.round / 3); G.round = r.round % 3;
+      G.ready = false; G.fres = null; G.fightRound = -1;
+      startRoundEconomy(); saveState(); renderAll(); maybeAugment();
+    }
+    if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
+      G.fightRound = r.round; closeAugForced();
+      var o = r.opp || { n: 0 };
+      if (!G.board.length && !o.n) autoDeploy();
+      startCombat(o.n ? { n: o.n, name: o.name, board: o.board, myBoard: r.myBoard } : { n: 0 });
+    }
+    if (r.phase === 'prep') { var b = document.getElementById('btnFight'); b.disabled = !!G.ready || !!fight; b.textContent = G.ready ? '⏳ 다른 친구 기다리는 중' : '✅ 준비 완료'; }
+    else if (!fight) { document.getElementById('btnFight').textContent = '⚔️ 전투 중'; }
+  }
+  function pvpUi() {
+    if (!G || !G.pvp || !G.rs) return;
+    var r = G.rs, pill = document.getElementById('pillTimer'), left = Math.max(0, Math.ceil((G.phaseEndLocal - Date.now()) / 1000));
+    pill.hidden = false;
+    document.getElementById('timerPh').textContent = r.phase === 'prep' ? '🛒' : '⚔️';
+    document.getElementById('hudTimer').textContent = r.status === 'over' ? '-' : left;
+    pill.classList.toggle('calm', left > 10 || r.phase !== 'prep');
+    if (r.phase === 'prep' && !G.ready && !G.out && Date.now() >= G.phaseEndLocal - 300) {
+      if (!G.board.length) autoDeploy();
+      G.ready = true; pvpPoll();
+    }
+  }
+  function renderRank(r) {
+    var rp = document.getElementById('rankPanel'), el = document.getElementById('pvpRank'); rp.hidden = false;
+    var oppN = r.opp && r.opp.n;
+    var list = r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); });
+    el.innerHTML = list.map(function (p) {
+      return '<div class="os-rk-i' + (p.n === G.me ? ' me' : '') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + '"><i style="width:' + Math.max(0, p.hp) + '%"></i><span>' + (p.n === oppN ? '⚔️ ' : '') + esc(p.name) + (r.phase === 'prep' && p.ready ? ' ✅' : '') + '</span><b>' + p.hp + '</b></div>';
+    }).join('');
+  }
+  function standHtml(r) {
+    var st = r.standings || r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); }).map(function (p, i) { return { rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive }; });
+    return st.map(function (p) { return '<div style="display:flex;justify-content:space-between;padding:4px 0;' + (p.n === G.me ? 'color:#0369a1;font-weight:900' : '') + '"><span>' + (p.rank === 1 ? '👑' : p.rank + '위') + ' ' + esc(p.name) + '</span><b>' + (p.alive ? '❤️ ' + p.hp : '탈락') + '</b></div>'; }).join('');
+  }
+  function pvpFinish(r, over) {
+    var st = r.standings || [], mine = st.filter(function (x) { return x.n === G.me; })[0];
+    if (over) {
+      if (G.pvpOver) return; G.pvpOver = true; G.finished = true; pvpStop(); document.getElementById('pillTimer').hidden = true;
+      var champ = mine && mine.rank === 1;
+      showModal(champ ? '🏆 우승!' : '🏁 게임 종료', mine ? '최종 ' + mine.rank + '위 / ' + st.length + '명' : '', standHtml(r), [{ label: '🏠 방 화면으로', pri: true, fn: function () { showStart(); } }]);
+    } else {
+      showModal('💥 탈락!', '남은 친구들의 결과를 지켜볼 수 있어요', standHtml(r), [{ label: '👀 관전', pri: true }, { label: '🏠 방 화면으로', fn: function () { pvpStop(); G.pvpOver = true; showStart(); } }]);
+    }
+  }
+
   // ---- 버튼 이벤트 ----
   document.getElementById('btnReroll').addEventListener('click', function () {
     if (fight || G.finished || G.gold < 2) return;
@@ -1011,7 +1306,10 @@
     G.locked = !G.locked; saveState(); renderAll();
   });
   document.getElementById('btnAuto').addEventListener('click', autoDeploy);
-  document.getElementById('btnFight').addEventListener('click', startCombat);
+  document.getElementById('btnFight').addEventListener('click', function () {
+    if (G && G.pvp) { if (G.ready || fight || G.finished) return; if (!G.board.length) autoDeploy(); G.ready = true; this.disabled = true; pvpPoll(); renderAll(); return; }
+    startCombat();
+  });
   document.getElementById('btnSpeed').addEventListener('click', function () {
     speedMul = speedMul === 1 ? 2 : 1;
     this.textContent = speedMul + 'x';
@@ -1046,10 +1344,11 @@
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     var saved = loadState();
     var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
-    if (saved && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed)) {
+    if (saved && !saved.finished && !saved.pvpOver && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed)) {
       G = saved;
       G._rngFn = makeRng(G.rngState || G.seed);
       renderAll();
+      if (G.pvp && !G.pvpOver && !G.finished && G.room) { G.rs = null; G.fightRound = -1; pvpStart(); }
     } else {
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방에서 시작하면 새로 만들어짐)
       if (urlRoom) joinAndLobby(urlRoom); else showStart();
