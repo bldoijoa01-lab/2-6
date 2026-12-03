@@ -122,6 +122,83 @@
     G.gold -= 4; addXp(4); saveState(); renderAll();
   }
 
+
+  // ---- 포탈 시스템: 준비시간엔 내 섬, 전투시간엔 포탈을 타고 친구 섬으로 원정(또는 친구가 내 섬에 방문) ----
+  var retFx = null;
+  function portalSwirl(x, y, size, t, hue) {
+    var cols = hue === 1 ? ['#ff9ad5', '#c77dff', '#ffffff'] : ['#7be0ff', '#6a7bff', '#ffffff'];
+    ctx.fillStyle = 'rgba(10,6,40,.8)'; ctx.beginPath(); ctx.ellipse(x, y, size * 0.8, size * 0.42, 0, 0, 6.283); ctx.fill();
+    for (var ring = 0; ring < 3; ring++) for (var i = 0; i < 26; i++) {
+      var a = i / 26 * 6.283 + t * (2.4 - ring * 0.5) * (ring % 2 ? -1 : 1), rr = size * (1 - ring * 0.22);
+      ctx.fillStyle = cols[(i + ring) % 3]; var px = Math.round((x + Math.cos(a) * rr * 0.92) / 3) * 3, py = Math.round((y + Math.sin(a) * rr * 0.5) / 3) * 3; ctx.fillRect(px, py, 5 - ring, 5 - ring);
+    }
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x / 3) * 3 - 3, Math.round(y / 3) * 3 - 3, 6, 6);
+  }
+  function drawPortalFx(f) {
+    if (f.intro > 0) {
+      var p = 1 - f.intro / f.introMax, t = performance.now() / 1000, big = Math.sin(Math.PI * Math.min(1, p * 1.05)) ;
+      var pos = f.away ? proj(3.5, 6.2) : proj(3.5, 1.8);   // 원정: 내 쪽 / 방문: 상대 쪽에서 포탈이 열린다
+      portalSwirl(pos.x, pos.y, 120 * big + 6, t, f.away ? 0 : 1);
+      var fl = Math.max(0, 1 - Math.abs(p - 0.5) * 5) * (f.away ? 0.8 : 0.3); if (fl > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fl + ')'; ctx.fillRect(0, 0, LW, LH); }
+    }
+  }
+  function drawRetFx(dt) {
+    if (!retFx) return; retFx.t += dt; if (retFx.t > 1.0) { retFx = null; return; }
+    var p = retFx.t / 1.0, pos = proj(3.5, 6.2); portalSwirl(pos.x, pos.y, 110 * Math.sin(Math.PI * p) + 6, performance.now() / 1000, 0);
+    ctx.fillStyle = 'rgba(255,255,255,' + Math.max(0, 0.7 - p * 1.4) + ')'; ctx.fillRect(0, 0, LW, LH);
+    rich('🏠 집으로 귀환!', LW / 2, 140, 22, '#ffffff', 'rgba(20,20,60,.9)', 6);
+  }
+  function awayPlaque() {
+    if (!fight) return; var nm = fight.oppName || (fight.oppN ? '친구' : '이웃 반');
+    var txt = fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 ' + nm + '의 섬 (원정)') : '🌀 ' + nm + ' 님이 놀러왔어요!';
+    ctx.font = '900 16px system-ui,sans-serif'; var w = ctx.measureText(txt).width + 60; ctx.fillStyle = 'rgba(20,16,40,.88)'; ctx.fillRect(LW / 2 - w / 2, 86, w, 26); ctx.strokeStyle = fight.away ? '#a855f7' : '#d9b44a'; ctx.lineWidth = 3; ctx.strokeRect(LW / 2 - w / 2, 86, w, 26);
+    rich(txt, LW / 2, 100, 16, '#ffffff', 'rgba(0,0,0,.6)', 3);
+  }
+
+  // ---- 미니맵: 모든 섬 + 포탈 이동 경로 ----
+  var miniCv = document.getElementById('miniMap'), miniHits = [], miniT = 0;
+  function miniPlayers() {
+    if (G && G.pvp && G.rs && G.rs.players) { var me = G.rs.players.filter(function (p) { return p.n === G.me; }), ot = G.rs.players.filter(function (p) { return p.n !== G.me; }); return me.concat(ot).map(function (p) { return { n: p.n, name: p.name, alive: p.alive, hp: p.hp, me: p.n === G.me }; }); }
+    var names = ['나', '1반', '3반', '4반', '5반', '7반', '8반', '9반'], out = []; names.forEach(function (nm, i) { out.push({ n: i === 0 ? 0 : i, name: i === 0 ? '내 섬' : '2-' + nm.replace('반', '') + '반'.replace('', ''), alive: true, hp: 100, me: i === 0, ai: true }); }); return out;
+  }
+  function drawMini(now) {
+    if (!miniCv || !G) return; if (now - miniT < 66) return; miniT = now;
+    var dpr = window.devicePixelRatio || 1, cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
+    if (miniCv.width !== Math.round(176 * k)) { miniCv.width = Math.round(176 * k); miniCv.height = Math.round(124 * k); }
+    var c = miniCv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
+    var S = SEAS[Math.min(5, G.sem)], t = now / 1000; c.fillStyle = S.sea[1]; c.fillRect(0, 0, 176, 124); c.fillStyle = S.sea[0]; c.fillRect(0, 0, 176, 62);
+    for (var w = 0; w < 40; w++) { c.fillStyle = S.sea[2]; c.fillRect(Math.floor(hsh(w) * 170), Math.floor(hsh(w + 50) * 120), 4, 1); }
+    var pl = miniPlayers(), N = pl.length, pos = [];
+    pl.forEach(function (p, i) { var a = Math.PI / 2 + i / N * 6.283; pos.push({ x: Math.round(88 + Math.cos(a) * 66), y: Math.round(60 + Math.sin(a) * 38) }); });
+    var rivalIdx = -1; if (fight) rivalIdx = fight.oppN ? pl.findIndex(function (p) { return p.n === fight.oppN; }) : Math.min(N - 1, fight.rival || 1);
+    // 포탈 이동선
+    if (fight && rivalIdx > 0) {
+      var A = pos[0], B = pos[rivalIdx], mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 18;
+      for (var i = 0; i <= 18; i++) { var u = i / 18, bx = (1 - u) * (1 - u) * A.x + 2 * (1 - u) * u * mx + u * u * B.x, by = (1 - u) * (1 - u) * A.y + 2 * (1 - u) * u * my + u * u * B.y; c.fillStyle = (i + Math.floor(t * 8)) % 3 === 0 ? '#ffffff' : '#a78bfa'; if (i % 2 === 0) c.fillRect(Math.round(bx), Math.round(by), 2, 2); }
+      var pu = fight.away ? ((t * 0.9) % 1) : 1 - ((t * 0.9) % 1); c.fillStyle = '#ffe14d'; c.fillRect(Math.round((1 - pu) * (1 - pu) * A.x + 2 * (1 - pu) * pu * mx + pu * pu * B.x) - 2, Math.round((1 - pu) * (1 - pu) * A.y + 2 * (1 - pu) * pu * my + pu * pu * B.y) - 2, 5, 5);
+    }
+    miniHits = [];
+    pl.forEach(function (p, i) {
+      var q = pos[i], me = p.me, foe = i === rivalIdx, W = me ? 30 : 24, Hh = me ? 12 : 9;
+      miniHits.push({ x: q.x, y: q.y, r: W / 2 + 3, p: p });
+      var alive = p.alive !== false;
+      for (var yy = -Hh; yy <= Hh; yy++) { var f = Math.sqrt(Math.max(0, 1 - Math.pow(yy / Hh, 2))), hw = Math.round(W / 2 * f); c.fillStyle = !alive ? '#3a4a5a' : yy > 3 ? S.land[2] : yy > -3 ? S.land[1] : S.land[0]; c.fillRect(q.x - hw, q.y + yy, hw * 2, 1); }
+      c.fillStyle = 'rgba(255,255,255,.55)'; for (var xx = -W / 2; xx < W / 2; xx += 3) c.fillRect(Math.round(q.x + xx), q.y + Hh + 1, 2, 1);
+      if (alive) { c.fillStyle = S.can[0]; c.fillRect(q.x - 2, q.y - 6, 4, 4); c.fillStyle = S.can[2]; c.fillRect(q.x - 2, q.y - 6, 2, 2); }
+      if (me) { c.strokeStyle = '#ffe14d'; c.lineWidth = 2; c.strokeRect(q.x - W / 2 - 2, q.y - Hh - 5, W + 4, Hh * 2 + 9); }
+      if (foe) { c.strokeStyle = (Math.floor(t * 4) % 2) ? '#ff4d6d' : '#ff9aa8'; c.lineWidth = 2; c.strokeRect(q.x - W / 2 - 2, q.y - Hh - 5, W + 4, Hh * 2 + 9); }
+      c.font = '7px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#000'; c.fillText((me ? '나' : (p.name || '').slice(0, 4)), q.x + 1, q.y + Hh + 10); c.fillStyle = me ? '#ffe14d' : '#fff'; c.fillText((me ? '나' : (p.name || '').slice(0, 4)), q.x, q.y + Hh + 9);
+      if (G.peek && G.peek.n === p.n) { c.fillStyle = '#7ac8ff'; c.fillRect(q.x - 3, q.y - 14, 6, 6); }
+    });
+    // 원정 중이면 상대 섬 위에 내 말, 방문 중이면 내 섬 위에 상대 말
+    if (fight && rivalIdx > 0) { var at = fight.away ? pos[rivalIdx] : pos[0], col = fight.away ? '#4da3ff' : '#ff4d6d'; c.fillStyle = '#000'; c.fillRect(at.x - 3, at.y - 11, 8, 8); c.fillStyle = col; c.fillRect(at.x - 2, at.y - 10, 6, 6); c.fillStyle = '#fff'; c.fillRect(at.x - 1, at.y - 9, 2, 2); }
+    else if (!fight) { c.fillStyle = '#000'; c.fillRect(pos[0].x - 3, pos[0].y - 11, 8, 8); c.fillStyle = '#4da3ff'; c.fillRect(pos[0].x - 2, pos[0].y - 10, 6, 6); }
+  }
+  if (miniCv) miniCv.addEventListener('click', function (e) {
+    var r = miniCv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 176, y = (e.clientY - r.top) / r.height * 124;
+    miniHits.forEach(function (h) { if (Math.abs(x - h.x) < h.r && Math.abs(y - h.y) < 16 && G && G.pvp && h.p.n !== G.me) peekPlayer(h.p.n); });
+  });
+
   // ---- 라운드 시작 수입: 맵 위에 기본/이자/연승 골드가 차례로 뜬다 ----
   function showIncome(base, intr, stk, streak) {
     var old = document.getElementById('incomeFx'); if (old) old.remove();
@@ -536,6 +613,11 @@
       reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)],
       ai9: [aSyn.aiCount >= 9, bSyn.aiCount >= 9], shake: 0, banner: null, bannerT: 0, done: false
     };
+    // 포탈 시스템: 누가 누구 섬으로 가는지는 두 클라이언트가 같은 값으로 계산 (시드+라운드+번호)
+    var hostH = hashSeed(G.seed, G.sem * 3 + G.round, Math.min(myN, oppN) + 7, Math.max(myN, oppN) + 11) % 2, iLow = myN < oppN;
+    fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
+    fight.rival = oppN || (1 + hashSeed(G.seed, G.sem * 3 + G.round, 5, 9) % 7);
+    fight.intro = fight.introMax = 1.5;
     document.getElementById('fightOverlay').hidden = false;
     document.getElementById('fightLabel').textContent = '⚔️ ' + (fight.oppName ? fight.oppName + ' 님과 전투!' : '전투 중...');
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
@@ -692,6 +774,7 @@
 
   function tickCombat(dtReal) {
     if (!fight) return;
+    if (fight.intro > 0) { fight.intro -= dtReal; return; }
     // 효과(파티클) 시간은 화면 시간으로, 전투는 고정 스텝으로
     fight.acc += dtReal * speedMul;
     var guard = 0;
@@ -713,6 +796,7 @@
 
   function endCombat(won, survivors) {
     var wasFightRound = G.fightRound;
+    if (fight && fight.away) retFx = { t: 0 };
     fight = null;
     document.getElementById('fightOverlay').hidden = true;
     document.getElementById('btnAuto').disabled = false;
@@ -993,7 +1077,7 @@
       });
     }
   }
-  function drawIsland(L, m) {
+  function drawIsland(L, m, away) {
     var cx = ISL.cx, yT = ISL.yT, yB = ISL.yB, P = PS;
     function sn(v) { return Math.round(v / P) * P; }
     function trap(y0, y1, inset, fill) { var h0 = ihw(y0) - inset, h1 = ihw(y1) - inset; L.fillStyle = fill; L.beginPath(); L.moveTo(sn(cx - h0), sn(y0)); L.lineTo(sn(cx + h0), sn(y0)); L.lineTo(sn(cx + h1), sn(y1)); L.lineTo(sn(cx - h1), sn(y1)); L.closePath(); L.fill(); }
@@ -1013,6 +1097,7 @@
     for (var b = 0; b < 2; b++) { var yy2 = sn(yT + 10 + b * 8); L.beginPath(); L.moveTo(cx - ihw(yy2), yy2); L.lineTo(cx + ihw(yy2), yy2); L.stroke(); }
     for (var q = -9; q <= 9; q++) { var xx2 = cx + q * 26 + (q % 2 ? 13 : 0); L.beginPath(); L.moveTo(sn(xx2), yT + 10); L.lineTo(sn(xx2), yT + 18); L.stroke(); }
     trap(yT + 26, yT + 32, 8, 'rgba(0,0,0,.14)');
+    if (away) { trap(yT, yB, 0, 'rgba(120,70,210,.34)'); }
     // 앞쪽 돌 대기 구역
     trap(560, yB - 6, 15, 'rgba(160,150,125,.85)'); trap(560, 566, 15, 'rgba(235,228,205,.9)');
     // 횃불 기둥 4개
@@ -1021,7 +1106,7 @@
       var x = sn(pt[0]), y = sn(pt[1]);
       L.fillStyle = '#6f6753'; L.fillRect(x - 15, y - 3, 30, 30); L.fillStyle = '#c9c1a8'; L.fillRect(x - 12, y - 3, 24, 24); L.fillStyle = '#e7e0c8'; L.fillRect(x - 12, y - 3, 24, 6); L.fillStyle = '#4a4333'; L.fillRect(x - 6, y - 12, 12, 9);
       var f1 = 15 + Math.sin(fl + n) * 3, f2 = 9 + Math.sin(fl * 1.7 + n * 2) * 3;
-      L.fillStyle = '#ff7a1a'; L.fillRect(x - 6, sn(y - 12 - f1), 12, f1); L.fillStyle = '#ffd23a'; L.fillRect(x - 3, sn(y - 12 - f2), 6, f2); L.fillStyle = 'rgba(255,170,40,.18)'; L.fillRect(x - 28, y - 44, 56, 56);
+      L.fillStyle = away ? '#a855f7' : '#ff7a1a'; L.fillRect(x - 6, sn(y - 12 - f1), 12, f1); L.fillStyle = away ? '#e9c6ff' : '#ffd23a'; L.fillRect(x - 3, sn(y - 12 - f2), 6, f2); L.fillStyle = 'rgba(255,170,40,.18)'; L.fillRect(x - 28, y - 44, 56, 56);
     });
   }
   function drawBoardLayer() {
@@ -1030,7 +1115,7 @@
     L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, LW + 200, LH + 200);
     function poly(P, fill, stroke, lw) { L.beginPath(); L.moveTo(P[0].x, P[0].y); for (var i = 1; i < P.length; i++) L.lineTo(P[i].x, P[i].y); L.closePath(); if (fill) { L.fillStyle = fill; L.fill(); } if (stroke) { L.strokeStyle = stroke; L.lineWidth = Math.max(1, Math.round((lw || 3) / PS)) * PS; L.stroke(); } }
     var si = Math.min(5, G ? G.sem : 0); L.imageSmoothingEnabled = false;
-    drawIsland(L, m);
+    drawIsland(L, m, !!(fight && fight.away && fight.intro <= fight.introMax * 0.5));
     drawGoldPiles(L);
     // ── 판 테두리(돌 + 금 장식) + 바닥 흙 ──
     (function () {
@@ -1096,6 +1181,7 @@
     ctx.imageSmoothingEnabled = false; applyMapBg();
     ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 26, 18, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
     drawBoardLayer(); drawBenchUnits();
+    if (fight) awayPlaque();
     if (fight) {
       var f = fight, shx = 0, shy = 0;
       if (f.shake > 0) { var k = Math.min(1, f.shake * 4) * 5; shx = (Math.random() - 0.5) * k; shy = (Math.random() - 0.5) * k; }
@@ -1111,8 +1197,13 @@
       order.forEach(function (u) {
         var p0 = fpos(u), q = scr(p0.x, p0.y), off = 0, odx = 0, ody = 0;
         if (u.atkT > 0) { off = Math.sin((1 - u.atkT / 0.2) * Math.PI) * (u.range >= 2 ? 0.1 : 0.32); odx = u.adx * (fight.flip ? -1 : 1); ody = u.ady * (fight.flip ? -1 : 1); }
+        var trv = fight.intro > 0 && u.team === (fight.away ? fight.myTeam : 1 - fight.myTeam), pz = fight.intro > 0 ? 1 - fight.intro / fight.introMax : 1, ssc = 1;
+        if (fight.intro > 0 && trv) ssc = fight.away ? (pz < 0.5 ? 1 - pz * 2 : pz * 2 - 1) : (pz < 0.5 ? 0 : pz * 2 - 1);
+        if (ssc < 0.98) { var ux = q.x + odx * off * q.w, uy = q.y + ody * off * q.h; ctx.save(); ctx.translate(ux, uy); ctx.scale(Math.max(0.01, ssc), Math.max(0.01, ssc)); ctx.globalAlpha = Math.max(0.05, ssc); ctx.translate(-ux, -uy); }
         drawUnitToken(u, q.x + odx * off * q.w, q.y + ody * off * q.h, q.w * 0.36, true);
+        if (ssc < 0.98) ctx.restore();
       });
+      drawPortalFx(f);
       f.projs.forEach(function (p) {
         if (p.delay > 0) return;
         var p0 = fxy(p.x, p.y), q = scr(p0.x, p0.y);
@@ -1161,7 +1252,7 @@
       } else {
         ctx.font = '900 20px system-ui,sans-serif'; rich('❓ 상대는 전투 시작 때 공개!', LW / 2, 150, 20, '#ffffff', 'rgba(150,30,70,.9)', 5);
       }
-    }
+    }    drawRetFx(0.016);
   }
 
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
@@ -1829,7 +1920,7 @@
     var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016); lastTime = now;
     if (fight) tickCombat(dt);
     if (G) drawArena();
-    drawSeaFx(now);
+    drawSeaFx(now); drawMini(now);
   }
 
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
