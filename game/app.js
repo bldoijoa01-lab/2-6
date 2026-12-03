@@ -1251,6 +1251,7 @@
 
 
   // ---- 알림 토스트 (친구 3성 알림 · 이벤트 · 시너지 단계 상승) ----
+  function isLandscapePhone() { return !!(window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches); }
   function gToast(html, cls, ms) {
     var box = document.getElementById('feedBox');
     if (!box) { box = document.createElement('div'); box.id = 'feedBox'; document.body.appendChild(box); }
@@ -1599,7 +1600,7 @@
     var portraitPhone = innerWidth <= 1100 && innerHeight > innerWidth * 1.05 && innerHeight >= 560, availCss = Math.min(innerHeight - (mobile || portraitPhone ? 190 : 112), (portraitPhone ? innerWidth * 1.12 : availW) * LH / LW);
     var sh = document.querySelector('.os-shop-wrap'); if (sh && sh.offsetHeight) document.documentElement.style.setProperty('--shopH', sh.offsetHeight + 'px');
     var topOff = innerWidth <= 560 ? 66 : 40; document.documentElement.style.setProperty('--arenaB', ((portraitPhone ? topOff : 0) + availCss) + 'px');
-    if (window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches) availCss = Math.min(innerHeight - 24, (innerWidth - (document.body.classList.contains('spec') ? 184 : 296)) * LH / LW);   // 폰 가로: 판을 화면 높이 가득
+    if (window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches) availCss = Math.min(innerHeight - 24 - (document.body.classList.contains('spec') ? 0 : 76), (innerWidth - (document.body.classList.contains('spec') ? 184 : 252)) * LH / LW);   // 폰 가로: 판을 화면 높이 가득
     var k = Math.max(0.3, availCss * dpr / LH), w = Math.round(LW * k), h = Math.round(LH * k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
     AK = k; PD = Math.max(2, Math.round(2 * k)); PS = PD / k;
@@ -1791,6 +1792,7 @@
 
 
   function renderInfoPanel() {
+    if (isLandscapePhone() && !document.body.classList.contains('spec')) document.body.classList.toggle('side-open', !!(typeof selUnit!=='undefined' && selUnit));
     var uiEl = document.getElementById('unitInfo');
     var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
     if (!su && G._prev) { su = G._prev; isPrev = true; }
@@ -1999,14 +2001,14 @@
         var d = document.createElement('div');
         d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
-        d.innerHTML = '<span class="os-syn-n">' + sy.ico + ' ' + sy.name + '</span><span class="os-syn-t">' + sy.n + '/' + sy.tiers.join('·') + '</span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
+        d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">/' + sy.tiers.join('·') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
         var open = !!(window.__synOpen && window.__synOpen[sy.key || sy.name]);
         var det = document.createElement('div'); det.className = 'os-syn-d'; det.style.display = open ? 'block' : 'none';
         var tl = (sy.tiers || []).filter(function (x) { return x < 90; });
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
-        d.classList.add('tap'); d.addEventListener('click', function () { window.__synOpen = window.__synOpen || {}; var k = sy.key || sy.name; window.__synOpen[k] = !window.__synOpen[k]; det.style.display = window.__synOpen[k] ? 'block' : 'none'; });
+        d.classList.add('tap'); d.addEventListener('click', function () { if (isLandscapePhone()) { gToast('<b>' + sy.ico + ' ' + sy.name + ' ' + sy.n + '명 · ' + (sy.tier > 0 ? sy.tier + '단계' : '미발동') + '</b><br><small>' + esc(sy.desc || '') + '<br>필요 인원 ' + tl.join('·') + ((sy.mem || []).length ? '<br>' + esc((sy.mem || []).join(', ')) : '') + '</small>', 'syn', 5500); return; } window.__synOpen = window.__synOpen || {}; var k = sy.key || sy.name; window.__synOpen[k] = !window.__synOpen[k]; det.style.display = window.__synOpen[k] ? 'block' : 'none'; });
         sl.appendChild(d); sl.appendChild(det);
       });
     }
