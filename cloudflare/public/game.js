@@ -1825,7 +1825,7 @@
     var root = el('div', 'gm-root bk-root'), cv = el('canvas', 'gm-cv'), ctx = cv.getContext('2d'), bar = el('div', 'gm-bar'), btnX = el('button', 'gm-btn', '✕ 나가기'), btnP = el('button', 'gm-btn', '⏸ 일시정지'), btnS = el('button', 'gm-btn', '🔇 소리'), btnR = el('button', 'gm-btn', '🔁 다시'); [btnX, btnP, btnS, btnR].forEach(function (b) { b.type = 'button'; bar.appendChild(b); });
     root.appendChild(cv); root.appendChild(bar); document.body.appendChild(root);
     var W = 800, H = 600, SW = 0, SH = 0, SC = 1, OX = 0, OY = 0, DPR = LITE ? 1 : Math.min(1.5, window.devicePixelRatio || 1), alive = true, raf = 0, last = 0, sound = false, ac = null, rank = [], timers = [];
-    var COLS = 10, BW = 72, BH = 24, BG = 4, BX0 = (W - (COLS * (BW + BG) - BG)) / 2, BY0 = 84, PY = H - 36, PH = 14, BR = 8;
+    var COLS = 16, BW = 44, BH = 16, BG = 3, BX0 = (W - (COLS * (BW + BG) - BG)) / 2, BY0 = 76, PY = H - 36, PH = 14, BR = 7;
     var st = null, keys = {}, stars = [], MAXP = LITE ? 65 : 140, MAX_BALLS = 60, lastBeepAt = 0;
     for (var si = 0; si < 46; si++) stars.push([Math.random() * W, Math.random() * H, 0.5 + Math.random() * 1.5, Math.random() * 6.28]);
     function later(fn, ms) { var t = setTimeout(function () { if (alive) fn(); }, ms); timers.push(t); }
@@ -1838,16 +1838,16 @@
     function chord(fs) { fs.forEach(function (f, i) { later(function () { lastBeepAt = 0; beep(f, 0.18, 0.05); }, i * 90); }); }
     var HUES = [350, 22, 45, 140, 190, 220, 265, 300];
     function buildLevel(L) {
-      var rows = Math.min(5 + Math.ceil(L / 1.2), 10), bricks = [], pat = (L - 1) % 5;
+      var rows = Math.min(8 + Math.ceil(L * 1.2), 16), bricks = [], pat = (L - 1) % 5;
       for (var r = 0; r < rows; r++) for (var c = 0; c < COLS; c++) {
         var skip = false;
         if (pat === 1 && (r + c) % 2 === 1) skip = true;                          // 체스판
-        else if (pat === 2 && (c < r - 1 || c > COLS - r)) skip = true;           // 피라미드 느낌
+        else if (pat === 2) { var inset = Math.floor(r * (COLS * 0.42) / rows); if (c < inset || c > COLS - 1 - inset) skip = true; } // 피라미드 느낌
         else if (pat === 3 && r % 3 === 2) skip = true;                           // 가로줄 비움
-        else if (pat === 4 && c >= 3 && c <= 6 && r >= 1 && r <= rows - 2) skip = true;   // 가운데 구멍
+        else if (pat === 4 && c >= 5 && c <= 10 && r >= 2 && r <= rows - 3) skip = true;   // 가운데 구멍
         if (skip) continue;
         var hp = (L >= 2 && (r < Math.min(2, L - 1) || (L >= 4 && (r + c) % 7 === 0))) ? 2 : 1;
-        var rng = Math.random(), kind = rng < 0.09 ? 'multi' : rng < 0.16 ? 'bomb' : 'norm';
+        var rng = Math.random(), kind = rng < 0.06 ? 'multi' : rng < 0.11 ? 'bomb' : 'norm';
         if (kind !== 'norm') hp = 1;
         bricks.push({ x: BX0 + c * (BW + BG), y: BY0 + r * (BH + BG), w: BW, h: BH, hp: hp, max: hp, kind: kind, hue: HUES[r % HUES.length], row: r, flash: 0 });
       }
@@ -1864,7 +1864,7 @@
     function spawnParts(x, y, hue, n) { n = LITE ? Math.ceil(n * 0.6) : n; for (var i = 0; i < n && st.parts.length < MAXP; i++) { var a = Math.random() * 6.283, sp = 60 + Math.random() * 220; st.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70, life: 0.5 + Math.random() * 0.4, max: 0.9, hue: hue, s: 2 + Math.random() * 3 }); } }
     function pop(x, y, text, color) { if (st.pops.length < 14) st.pops.push({ x: x, y: y, text: text, life: 0.9, color: color || '#fff' }); }
     function dropItem(b) {
-      if (Math.random() > 0.28) return; var r = Math.random(), k = r < 0.26 ? 'M' : r < 0.44 ? 'B' : r < 0.58 ? 'W' : r < 0.72 ? 'Z' : r < 0.84 ? 'G' : r < 0.94 ? 'F' : 'L';
+      if (Math.random() > 0.18) return; var r = Math.random(), k = r < 0.26 ? 'M' : r < 0.44 ? 'B' : r < 0.58 ? 'W' : r < 0.72 ? 'Z' : r < 0.84 ? 'G' : r < 0.94 ? 'F' : 'L';
       st.items.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, k: k, vy: 155 });
     }
     function spawnBall(x, y, angle) {
@@ -1914,13 +1914,13 @@
         pop(br.x + br.w / 2, br.y - 10, '💎 +3 BALLS!', '#5eead4');
       } else if (br.kind === 'bomb') {
         var bx = br.x + br.w / 2, by = br.y + br.h / 2;
-        st.rings.push({ x: bx, y: by, r: 10, max: 135, life: 0.38 });
+        st.rings.push({ x: bx, y: by, r: 10, max: 98, life: 0.38 });
         st.shake = Math.min(10, st.shake + 4.5);
         beep(130, 0.16, 0.06, 'sawtooth');
         pop(bx, by - 10, '💣 BOOM!', '#FF8A3D');
         for (var k = st.bricks.length - 1; k >= 0; k--) {
           var nb = st.bricks[k], dx = (nb.x + nb.w / 2) - bx, dy = (nb.y + nb.h / 2) - by;
-          if (dx * dx + dy * dy <= 115 * 115) destroyBrick(nb);
+          if (dx * dx + dy * dy <= 82 * 82) destroyBrick(nb);
         }
       } else {
         dropItem(br);
@@ -2037,9 +2037,9 @@
       st.bricks.forEach(function (b) {
         var hard = b.max > 1, base = b.kind === 'bomb' ? [14, 92, 54] : b.kind === 'multi' ? [178, 86, 52] : hard ? [215, 16, b.hp > 1 ? 60 : 48] : [b.hue, 80, 58], gr = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
         gr.addColorStop(0, 'hsl(' + base[0] + ',' + base[1] + '%,' + (base[2] + 12) + '%)'); gr.addColorStop(1, 'hsl(' + base[0] + ',' + base[1] + '%,' + (base[2] - 10) + '%)');
-        ctx.fillStyle = b.flash > 0 ? '#fff' : gr; rr(b.x, b.y, b.w, b.h, 5); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.26)'; rr(b.x + 3, b.y + 2, b.w - 6, 4, 2); ctx.fill();
-        if (b.kind === 'bomb' || b.kind === 'multi') { ctx.font = '800 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.kind === 'bomb' ? '💣' : '💎', b.x + b.w / 2, b.y + b.h / 2 + 1); }
+        ctx.fillStyle = b.flash > 0 ? '#fff' : gr; rr(b.x, b.y, b.w, b.h, 3.5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.26)'; rr(b.x + 2, b.y + 1.5, b.w - 4, 3, 1.5); ctx.fill();
+        if (b.kind === 'bomb' || b.kind === 'multi') { ctx.font = '800 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.kind === 'bomb' ? '💣' : '💎', b.x + b.w / 2, b.y + b.h / 2 + 1); }
         if (hard && b.hp === 1) { ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(b.x + b.w * 0.3, b.y + 2); ctx.lineTo(b.x + b.w * 0.42, b.y + b.h * 0.5); ctx.lineTo(b.x + b.w * 0.34, b.y + b.h - 2); ctx.moveTo(b.x + b.w * 0.42, b.y + b.h * 0.5); ctx.lineTo(b.x + b.w * 0.62, b.y + b.h * 0.62); ctx.stroke(); }
       });
       // 바닥 보호막 & 레이저 & 폭발 링
