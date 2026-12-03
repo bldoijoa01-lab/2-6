@@ -24,24 +24,24 @@
 
   var GROUP_META = {
     '잡몹': { ico: '👾', col: '#7dd3fc', tiers: [99], skill: '몸통박치기', desc: '' },
-    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 9], skill: '서술형 폭탄', desc: '공속 +15/35/60/90%', fxg: 1, all: 1, fx: [{ aspd: 0.15 }, { aspd: 0.35 }, { aspd: 0.6 }, { aspd: 0.9 }] },
-    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 9], skill: '정답 처리', desc: '치명 +15/30/50/75% · 치명피해↑', fxg: 1, all: 1, fx: [{ crit: 0.15, cd: 0.08 }, { crit: 0.3, cd: 0.16 }, { crit: 0.5, cd: 0.28 }, { crit: 0.75, cd: 0.4 }] },
-    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 9], skill: '원어민 속독', desc: '사거리 +1 · 공격 +12/30/55/90%', fxg: 1, all: 1, fx: [{ atk: 0.12, range: 1 }, { atk: 0.3, range: 1 }, { atk: 0.55, range: 1 }, { atk: 0.9, range: 1 }] },
+    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 8], skill: '서술형 폭탄', desc: '공속 +20/40/60/80% · 공격 +0/5/12/20%', fxg: 1, all: 1, fx: [{ aspd: 0.2 }, { aspd: 0.4, atk: 0.05 }, { aspd: 0.6, atk: 0.12 }, { aspd: 0.8, atk: 0.2 }] },
+    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 8], skill: '정답 처리', desc: '치명 +10/20/32/45% · 치명피해 +5/10/18/25%', fxg: 1, all: 1, fx: [{ crit: 0.1, cd: 0.05 }, { crit: 0.2, cd: 0.1 }, { crit: 0.32, cd: 0.18 }, { crit: 0.45, cd: 0.25 }] },
+    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 8], skill: '원어민 속독', desc: '공격 +5/15/28/40% · 2단계부터 사거리 +1', fxg: 1, all: 1, fx: [{ atk: 0.05 }, { atk: 0.15, range: 1 }, { atk: 0.28, range: 1 }, { atk: 0.4, range: 1 }] },
     '사회': { ico: '🌍', col: '#fbbf24', tiers: [99], skill: '합의 도출', desc: '' },   // 도트·스킬용 큰 교과 (시너지는 아래 세부 그룹)
-    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +25/55% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.25, mana: 4 }, { skill: 0.55, mana: 4 }] },
-    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +15/30/50% · 스킬피해 +15/30/50%', fxg: 1, fx: [{ aspd: .15, skill: .15 }, { aspd: .3, skill: .3 }, { aspd: .5, skill: .5 }] },
-    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +30/60/100% (화상 폭발)', fxg: 1, fx: [{ skill: .3 }, { skill: .6 }, { skill: 1 }] },
-    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/15/25% · 회복 1/2/3.5%', fxg: 1, fx: [{ ls: .08, regen: .01 }, { ls: .15, regen: .02 }, { ls: .25, regen: .035 }] },
-    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +20/40/70 · 보호막 +100/200/350', fxg: 1, fx: [{ def: 20, shield: 100 }, { def: 40, shield: 200 }, { def: 70, shield: 350 }] },
-    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3, 4], skill: '합의 도출', desc: '체력 +15/30/50% · 3명↑ 부활', fxg: 1, fx: [{ hp: .15 }, { hp: .3, revive: .3 }, { hp: .5, revive: .4 }] },
-    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +10/20/30%', fxg: 1, fx: [{ range: 1, aspd: .1 }, { range: 1, aspd: .2 }, { range: 1, aspd: .3 }] },
-    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +150/300/500', fxg: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 500 }] },
-    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/5% · 체력 +10/20/30%', fxg: 1, fx: [{ regen: .015, hp: .1 }, { regen: .03, hp: .2 }, { regen: .05, hp: .3 }] },
-    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +20/35/55%', fxg: 1, all: 1, fx: [{ hp: 0.2 }, { hp: 0.35 }, { hp: 0.55 }] },
+    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +15/35% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.15, mana: 3 }, { skill: 0.35, mana: 3 }] },
+    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +10/18/28% · 스킬피해 +10/18/28%', fxg: 1, fx: [{ aspd: .1, skill: .1 }, { aspd: .18, skill: .18 }, { aspd: .28, skill: .28 }] },
+    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +25/45/70% (화상 폭발)', fxg: 1, fx: [{ skill: .25 }, { skill: .45 }, { skill: .7 }] },
+    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/13/20% · 회복 1/2/3%', fxg: 1, fx: [{ ls: .08, regen: .01 }, { ls: .13, regen: .02 }, { ls: .2, regen: .03 }] },
+    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +15/28/42 · 보호막 +80/150/230', fxg: 1, fx: [{ def: 15, shield: 80 }, { def: 28, shield: 150 }, { def: 42, shield: 230 }] },
+    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3], skill: '합의 도출', desc: '체력 +20/45% · 3명 부활 40%', fxg: 1, fx: [{ hp: .2 }, { hp: .45, revive: .4 }] },
+    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +8/16/24%', fxg: 1, fx: [{ range: 1, aspd: .08 }, { range: 1, aspd: .16 }, { range: 1, aspd: .24 }] },
+    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +200/300/400 · 체력 +6/9/12%', fxg: 1, fx: [{ shield: 200, hp: .06 }, { shield: 300, hp: .09 }, { shield: 400, hp: .12 }] },
+    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/4.5% · 체력 +8/16/24%', fxg: 1, fx: [{ regen: .015, hp: .08 }, { regen: .03, hp: .16 }, { regen: .045, hp: .24 }] },
+    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +18/30/45%', fxg: 1, all: 1, fx: [{ hp: 0.18 }, { hp: 0.3 }, { hp: 0.45 }] },
     '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 150/300/450', fxg: 1, all: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 450 }] },
-    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +50/110/180% · 공격·체력 +10/22/38%', fxg: 1, all: 1, fx: [{ item: 0.5, atk: 0.1, hp: 0.1 }, { item: 1.1, atk: 0.22, hp: 0.22 }, { item: 1.8, atk: 0.38, hp: 0.38, aspd: 0.12 }] },
-    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활' },
-    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~2코 공격·체력 +30/55/85%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.3, hp: 0.3 }, { atk: 0.55, hp: 0.55 }, { atk: 0.85, hp: 0.85 }] }
+    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +30/60/100% · 공격·체력 +4/9/15%', fxg: 1, all: 1, fx: [{ item: 0.3, atk: 0.04, hp: 0.04 }, { item: 0.6, atk: 0.09, hp: 0.09 }, { item: 1.0, atk: 0.15, hp: 0.15, aspd: 0.05 }] },
+    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활 · 체력 +10/20%', fxg: 1, fx: [{ hp: .1 }, { hp: .2 }] },
+    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~3코 공격·체력 +10/20/32%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.1, hp: 0.1 }, { atk: 0.2, hp: 0.2 }, { atk: 0.32, hp: 0.32 }] }
   };
 
   var SERIES_PAIRS = [];   // 숫자 과목을 통합해서 시리즈 시너지는 폐지
@@ -305,9 +305,9 @@
     var rg = !!(s && isRangedGroup(s.group));   // 원딜 버프: 뒤에서 쏘는 대신 공격·체력·공속을 올려 줌
     return {
       cost: c,
-      hp: Math.round((300 + 150 * (c - 1)) * mult * (rg ? 1.12 : 1)),
-      atk: Math.round((30 + 15 * (c - 1)) * mult * (rg ? 1.25 : 1)),
-      aspd: +((0.7 + 0.05 * c) * (rg ? 1.1 : 1)).toFixed(2),
+      hp: Math.round((300 + 150 * (c - 1)) * mult * (rg ? 1.0 : 1)),
+      atk: Math.round((30 + 15 * (c - 1)) * mult * (rg ? 1.0 : 1)),
+      aspd: +((0.7 + 0.05 * c) * (rg ? 1.0 : 1)).toFixed(2),
       range: rg ? 3 : 1,
       def: 10 + c * 4
     };
@@ -476,10 +476,10 @@
       active.push({ key: g, name: g, ico: GROUP_META[g].ico, n: n, tiers: tiers, tier: tier, desc: GROUP_META[g].desc, mem: mem[g] || [] });
     });
     if (aiCount > 0) {
-      var aiT = [3, 5, 7, 9], at = 0;
+      var aiT = [3, 5, 7, 8], at = 0;
       for (var j = 0; j < aiT.length; j++) if (aiCount >= aiT[j]) at = j + 1;
       if (at > 0) maxCount++;
-      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +12~45%, 9시 자율학습', mem: mem['AI'] || [] });
+      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +5/9/13/16%, 8명 자율학습', mem: mem['AI'] || [] });
     }
     var gks = Object.keys(grpCounts);
     if (grpCounts['국어'] && grpCounts['수학'] && grpCounts['영어']) {
@@ -710,7 +710,7 @@
     var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0, lifesteal = 0, regen = 0;
     var gc = syn.grpCounts;
     // 교과 시너지
-    if (syn.aiCount >= 3) { var ab = syn.aiCount >= 9 ? 0.45 : syn.aiCount >= 7 ? 0.3 : syn.aiCount >= 5 ? 0.2 : 0.12; hp *= (1 + ab); atk *= (1 + ab); }
+    if (syn.aiCount >= 3) { var ab = syn.aiCount >= 8 ? 0.16 : syn.aiCount >= 7 ? 0.13 : syn.aiCount >= 5 ? 0.09 : 0.05; hp *= (1 + ab); atk *= (1 + ab); }
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
     if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
     if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.sub || s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
@@ -720,7 +720,7 @@
       if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0) && (s.teacher ? s.grp : (s.sub || s.group)) !== tg) return;
       var tr = 0; for (var q = 0; q < gm0.tiers.length; q++) if (gc[tg] >= gm0.tiers[q]) tr = q + 1;
       var fx = tr > 0 ? gm0.fx[tr - 1] : null; if (!fx) return;
-      if (gm0.low && c > 2) return;
+      if (gm0.low && c > 3) return;
       if (fx.atk) atk *= (1 + fx.atk); if (fx.hp) hp *= (1 + fx.hp); if (fx.aspd) aspd *= (1 + fx.aspd);
       if (fx.crit) crit += fx.crit; if (fx.cd) critDmg += fx.cd; if (fx.def) def += fx.def; if (fx.shield) shield += fx.shield;
       if (fx.range) range += fx.range; if (fx.regen) regen += fx.regen; if (fx.revive) revive = Math.max(revive, fx.revive);
@@ -752,7 +752,7 @@
     if (ps.dr) dr = Math.min(0.35, ps.dr);
     if (u.hs) hp *= u.hs; if (u.as) atk *= u.as;
     if (!s.mob) {   // 밸런스: 탱커(체력·보호막·회복·방어 중첩)가 너무 단단하다 → 방어 계열을 깎고 딜을 올림
-      hp *= 0.86; shield *= 0.65; regen *= 0.65; def = st.def + (def - st.def) * 0.75; atk *= 1.1; if (range >= 3) atk *= 1.1;
+      hp *= 0.86; shield *= 0.65; regen *= 0.65; def = st.def + (def - st.def) * 0.75; atk *= 1.1; 
     }
 
     var evb = eventFor(G.sem, G.round); if (evb) { if (evb.k === 'lunch') hp *= 1.25; else if (evb.k === 'drink') aspd *= 1.25; else if (evb.k === 'sports') atk *= 1.25; }   // 이벤트: 양 팀 모두 같게 적용
@@ -793,7 +793,7 @@
     fight = {
       units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: flip, myTeam: meFirst ? 0 : 1, oppN: oppN, oppName: opp && opp.name || '',
       reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)],
-      ai9: [aSyn.aiCount >= 9, bSyn.aiCount >= 9], shake: 0, banner: null, bannerT: 0, done: false
+      ai9: [aSyn.aiCount >= 8, bSyn.aiCount >= 8], shake: 0, banner: null, bannerT: 0, done: false
     };
     // 포탈 시스템: 누가 누구 섬으로 가는지는 두 클라이언트가 같은 값으로 계산 (시드+라운드+번호)
     var hostH = hashSeed(G.seed, gidx(G.sem, G.round), Math.min(myN, oppN) + 7, Math.max(myN, oppN) + 11) % 2, iLow = myN < oppN;
@@ -932,7 +932,7 @@
     fight.t += dt; fight.aiLearnT += dt;
     if (fight.aiLearnT >= 2) {
       fight.aiLearnT -= 2;
-      fight.units.forEach(function (u) { if (u.alive && fight.ai9[u.team]) { u.atk = Math.round(u.atk * 1.1); u.aspd *= 1.08; } });
+      fight.units.forEach(function (u) { if (u.alive && fight.ai9[u.team]) { u.atk = Math.round(u.atk * 1.03); u.aspd *= 1.02; } });
     }
     // 추가시간: 24초부터 매초 공격력·공속이 폭증 → 36초부터는 양쪽 모두 최대체력 비례 피해(서든데스)로 반드시 끝낸다
     if (fight.t >= FT_OT1) {
@@ -1090,6 +1090,19 @@
     ctx.restore();
   }
   var resCv = null;
+  window.__tftSim = function (A, B, seed, nosyn) {   // 점검용: 헤드리스 전투 시뮬 (밸런스 측정)
+    var keep = fight, ev = G.round; fight = null;
+    var oldSem = G.sem, oldRound = G.round; G.sem = 0; G.round = 0;
+    var aSyn = calcSynergies(A), bSyn = calcSynergies(B), units = [], NS = { grpCounts: {}, aiCount: 0, teachG: {}, seriesActive: [], list: [] }; if (nosyn) { aSyn = NS; bSyn = NS; }
+    A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, { x: u.c + 0.5 + hexOff(4 + u.r), y: 4.5 + u.r }, true, i)); });
+    B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, { x: 7.5 - (u.c + 0.5 + hexOff(4 + u.r)), y: 3.5 - u.r }, false, i + 3)); });
+    fight = { units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: false, myTeam: 0, oppN: 1, oppName: '', specNames: ['A', 'B'],
+      reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)], ai9: [aSyn.aiCount >= 8, bSyn.aiCount >= 8], shake: 0, banner: null, bannerT: 0, done: false };
+    var n = 0; while (!fight.done && n++ < 3000) stepCombat(STEP);
+    var res = { winner: fight.result ? (fight.result.won ? 0 : 1) : -1, surv: fight.result ? fight.result.surv : 0, t: fight.t, as: aSyn.list.filter(function (x) { return x.tier > 0; }).map(function (x) { return x.key + ':' + x.tier; }), bs: bSyn.list.filter(function (x) { return x.tier > 0; }).map(function (x) { return x.key + ':' + x.tier; }) };
+    fight = keep; G.sem = oldSem; G.round = oldRound; return res;
+  };
+  window.__tftPool = function () { return ALL_SUBJECTS.map(function (s) { return { name: s.name, cost: subjectCost(s), group: s.group, sub: s.sub || '', ai: !!s.ai, range: unitStats(s.name, 1).range, ranged: isRangedGroup(s.group) }; }); };
   window.__tftDuel = function (e, won, oppHp) { drawResultOverlay({ bannerT: RES_T - e, bannerWon: won, result: { surv: 2 }, duel: { dmg: 11, meHp: 80, meIsLoser: !won, oppName: '나래', oppHp: oppHp, show: true } }); };   // 점검용
   function drawResultOverlay(f) {   // 승패 연출은 화면 전체(HUD 위)를 덮는 고정 캔버스에 그린다
     if (!resCv) { resCv = document.createElement('canvas'); resCv.id = 'resCv'; resCv.setAttribute('aria-hidden', 'true'); resCv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:60;pointer-events:none'; document.body.appendChild(resCv); }
@@ -2783,7 +2796,7 @@
     G.peek = null;
     fight = {
       units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: false, myTeam: 0, oppN: opN, oppName: nB,
-      reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)], ai9: [aSyn.aiCount >= 9, bSyn.aiCount >= 9],
+      reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)], ai9: [aSyn.aiCount >= 8, bSyn.aiCount >= 8],
       shake: 0, banner: null, bannerT: 0, done: false, away: false, rival: opN || 1, intro: 0, introMax: 0.01, specNames: [nA, nB]
     };
     var el0 = (r.now - (r.phaseEnd - 60000)) / 1000 + (Date.now() - SPEC.rsAt) / 1000 - 1.5;   // 이 라운드 전투가 시작된 뒤 지난 시간 → 그만큼 빨리 감아서 이어서 보여 줌
