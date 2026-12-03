@@ -1,6 +1,8 @@
 // 수강신청 체스 — 방/라운드 진행 (서버 측). Durable Object(메모리)에서 쓰고, Node 테스트에서도 그대로 import 가능.
 // 각 클라이언트가 자기 전투를 같은 시드·같은 보드로 돌려 결과를 보고하고, 서버는 라운드 타이머·상대 배정·체력만 관리한다.
-export const ROUNDS = 18;
+export const ROUNDS = 33;   // 1스테이지 3판(몬스터) + 5스테이지×6판 (x-7 은 몬스터)
+const stageOf = (r) => (r < 3 ? { sem: 0, k: r } : { sem: 1 + Math.floor((r - 3) / 6), k: (r - 3) % 6 });
+const isPve = (r) => { const s = stageOf(r); return s.sem === 0 || s.k === 5; };
 const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 5000, IDLE = 28000;
 
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -26,7 +28,7 @@ function startFight(room, now) {
   room.phase = 'fight'; room.phaseEnd = now + FIGHT; room.res = {}; room.pairs = {}; room.ghost = {};
   room.boards = {}; room.players.forEach((p) => { room.boards[p.n] = p.board || []; });
   const al = alive(room);
-  if (room.round >= 3 && al.length >= 2) {   // 1학년 1학기(0~2)는 AI전(연습), 그 뒤로는 실제 대전
+  if (!isPve(room.round) && al.length >= 2) {   // 몬스터 라운드는 전원 AI전, 나머지는 실제 대전
     const rnd = mulberry(room.seed * 131 + room.round * 977);
     const list = al.map((p) => p.n).sort((a, b) => a - b);
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
@@ -35,7 +37,7 @@ function startFight(room, now) {
   } else al.forEach((p) => { room.pairs[p.n] = 0; });
 }
 function resolve(room, now) {
-  const sem = Math.floor(room.round / 3), last = [];
+  const sem = stageOf(room.round).sem, last = [];
   alive(room).forEach((p) => {
     const r = room.res[p.n] || { won: false, surv: 3 };
     p.hp = Math.max(0, p.hp - Math.max(0, Math.min(36, r.pen | 0)));

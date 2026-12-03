@@ -3319,7 +3319,7 @@
           if (!j.rooms.length) { tftList.appendChild(el('div', 'gm-pp-empty', '지금 열려 있는 체스 방이 없어요.')); return; }
           j.rooms.forEach(function (rm) {
             var c = el('div', 'gm-bc-card');
-            c.appendChild(el('div', 'gm-bc-top', (rm.status === 'playing' ? '🔴 LIVE · 라운드 ' + (rm.round + 1) + '/18' : rm.status === 'lobby' ? '🟡 대기실' : '🏁 종료') + ' · 방 ' + rm.code));
+            c.appendChild(el('div', 'gm-bc-top', (rm.status === 'playing' ? '🔴 LIVE · 라운드 ' + (rm.round + 1) + '/33' : rm.status === 'lobby' ? '🟡 대기실' : '🏁 종료') + ' · 방 ' + rm.code));
             c.appendChild(el('div', 'gm-bc-score', rm.alive + '/' + rm.total + '명 생존'));
             c.appendChild(el('div', 'gm-bc-meta', (rm.names || []).join(' · ')));
             var wb = el('button', 'gm-big', '📺 전투 중계 보기'); wb.type = 'button';

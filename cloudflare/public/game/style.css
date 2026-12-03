@@ -66,7 +66,8 @@ html,body,button,input,select,textarea{font-family:"Galmuri11","Galmuri9","DungG
 
 #itemTray{margin-top:0; padding-top:4px; border-top:2px solid #3a3560; max-height:46%; overflow-y:auto; display:flex; flex-wrap:wrap; gap:5px}
 .os-it{min-height:30px; flex:0 0 auto; padding:2px 6px; font-size:10px; display:flex; align-items:center; gap:5px; text-align:left}
-.os-it small{display:none}
+.os-it small{display:block; font-size:9px; line-height:1.25; color:#c9c2a8; white-space:normal; margin-top:1px}
+.os-it{align-items:flex-start} .os-it>span:last-child{min-width:0; flex:1; white-space:normal; line-height:1.2}
 .os-it.sel{background:#ffe14d !important; color:var(--ink) !important; box-shadow:0 3px 0 var(--ink),0 0 0 3px #fff}
 .os-it.combo{border-color:#a855f7}
 
@@ -350,3 +351,25 @@ body.drag-unit.drag-sell .os-shop-wrap::after{background:rgba(220,38,60,.92); bo
 #timeBar.danger i{background:#ff4d5e; animation:tmBlink .5s steps(2) infinite}
 @keyframes tmBlink{50%{opacity:.35}}
 #timeBar[hidden]{display:none}
+
+/* ===== 순위표 띄우기 (판 모서리) ===== */
+#rankStrip{position:fixed; z-index:6; width:132px; display:flex; flex-direction:column; gap:2px; font-size:11px; pointer-events:auto}
+#rankStrip[hidden]{display:none}
+#rankStrip .rs-i{position:relative; display:flex; align-items:center; gap:4px; padding:2px 5px; background:rgba(23,21,43,.78); color:#fff; border:2px solid #7a6a3a; overflow:hidden; cursor:pointer; min-height:18px}
+#rankStrip .rs-i i{position:absolute; left:0; top:0; bottom:0; background:rgba(239,68,68,.45); pointer-events:none}
+#rankStrip .rs-i>*{position:relative} #rankStrip b{color:#ffe14d; width:12px} #rankStrip span{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} #rankStrip em{font-style:normal; color:#fca5a5}
+#rankStrip .rs-i.me{border-color:#ffe14d} #rankStrip .rs-i.foe{border-color:#f87171} #rankStrip .rs-i.dead{opacity:.45}
+body.spec #rankStrip{display:none}
+@media (orientation:landscape) and (max-height:560px){ #rankStrip{width:104px; font-size:9.5px} #rankStrip .rs-i{min-height:15px; padding:1px 3px} }
+/* 아이템 도감 */
+.idx h4{margin:10px 0 4px; font-size:13px; color:#0369a1} .idx-r{display:grid; grid-template-columns:64px 1fr; gap:0 8px; padding:3px 0; border-bottom:1px solid rgba(0,0,0,.08); font-size:12px; text-align:left}
+.idx-r .ic{grid-row:1/3; font-size:18px; align-self:center; white-space:nowrap} .idx-r small{color:#555}
+
+/* ===== 폰 세로: 양쪽 패널은 🗺 버튼으로 여닫는 서랍, 판을 가득 ===== */
+@media (max-width:760px) and (orientation:portrait){
+  #btnSide{display:inline-flex}
+  .os-left,.os-right{display:none}
+  body.side-open .os-left{display:flex; left:6px; right:calc(50vw + 3px); width:auto; top:50px; bottom:206px; z-index:30}
+  body.side-open .os-right{display:flex; left:calc(50vw + 3px); right:6px; width:auto; top:50px; bottom:206px; z-index:30}
+  #rankStrip{width:104px; font-size:10px}
+}
