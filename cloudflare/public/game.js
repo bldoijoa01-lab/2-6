@@ -2673,9 +2673,9 @@
       var sv = gs.sv, to = sv === 1 ? 2 : 1;
       var fx = (Math.random() - 0.5) * 0.4, tx = (Math.random() - 0.5) * 0.85;
       var fy = sv === 1 ? 0.06 : 0.94, ty = sv === 1 ? 0.92 : 0.08;
-      gs.sh = [fx, fy, tx, ty, 0, 1.15, 0.35, (Math.random() - 0.5) * 0.4, 'serve', to, 1];
+      gs.sh = [fx, fy, tx, ty, 0, 0.82, 0.35, (Math.random() - 0.5) * 0.4, 'serve', to, 1];
       if (sv === 1) { gs.p1x = fx; gs.p1s = 0.22; } else { gs.p2x = fx; gs.p2s = 0.22; }
-      gs.aiDone = false; gs.kmh = 74; gs.mk = Math.max(gs.mk, gs.kmh);
+      gs.aiDone = false; gs.kmh = 92; gs.mk = Math.max(gs.mk, gs.kmh);
       syncBallFromShot();
       playSnd('serve'); lastSnd = '';
     }
@@ -2683,46 +2683,48 @@
       var sh = gs.sh;
       if (!sh[10] || sh[9] !== who) return;
       var p = sh[4] / Math.max(0.2, sh[5]);
-      if (p < 0.55) return;
+      if (p < 0.48) return;
       var err = errOverride !== undefined ? errOverride : Math.abs(p - 1.0);
-      var nextDur = 1.05, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 85;
+      var nextDur = 0.72, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 98;
       if (kind === 'block') {
-        if (err > 0.27) return;
-        nextDur = 1.08; nextArc = 0.34; nextKind = 'block'; nextSpin = 0; nextKmh = 78;
+        if (err > 0.28) return;
+        nextDur = 0.72; nextArc = 0.34; nextKind = 'block'; nextSpin = 0; nextKmh = 98;
         showJudge('BLOCK'); showCallout('🛡️ 블록!', '#5EEAD4'); playSnd('hit'); lastSnd = '';
       } else if (kind === 'cut') {
-        if (err <= 0.14) {
-          nextDur = 1.34; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 68;
+        if (err <= 0.15) {
+          nextDur = 0.92; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 82;
           showJudge('PERFECT!'); showCallout('🌀 퍼펙트 커트!', '#5EEAD4'); playSnd('drive'); lastSnd = '';
-        } else if (err <= 0.26) {
-          nextDur = 1.22; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 74;
+        } else if (err <= 0.27) {
+          nextDur = 0.84; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 88;
           showJudge('GOOD'); showCallout('🌀 커트!', '#5BE7FF'); playSnd('hit'); lastSnd = '';
-        } else {
-          nextDur = 1.28; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 58;
+        } else if (err <= 0.30) {
+          nextDur = 0.88; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 72;
           showJudge(p < 1 ? 'EARLY' : 'LATE'); showCallout('⚠️ 찬스볼!', '#FFE066'); playSnd('hit'); lastSnd = '';
+        } else {
+          return;
         }
       } else {
-        if (err <= 0.095) {
+        if (err <= 0.11) {
           if (sh[8] === 'popup') {
-            nextDur = Math.max(0.46, 0.56 - gs.rl * 0.01); nextArc = 0.22; nextKind = 'smash';
-            nextKmh = Math.round(136 + Math.min(30, gs.rl * 2));
+            nextDur = Math.max(0.32, 0.42 - gs.rl * 0.01); nextArc = 0.22; nextKind = 'smash';
+            nextKmh = Math.round(168 + Math.min(44, gs.rl * 3));
             showJudge('PERFECT!'); showCallout('💥 SMASH!', '#FF5C8A'); playSnd('smash'); lastSnd = '';
           } else if (sh[8] === 'drive' || sh[8] === 'counter' || sh[8] === 'smash') {
-            nextDur = Math.max(0.50, Math.min(0.86, sh[5] * 0.90)); nextArc = 0.26; nextKind = 'counter';
-            nextKmh = Math.round(114 + Math.min(44, gs.rl * 3));
+            nextDur = Math.max(0.35, Math.min(0.56, sh[5] * 0.86)); nextArc = 0.26; nextKind = 'counter';
+            nextKmh = Math.round(146 + Math.min(50, gs.rl * 4));
             showJudge('PERFECT!'); showCallout('🔥 맞드라이브!', '#FF8A3D'); playSnd('smash'); lastSnd = '';
           } else {
-            nextDur = Math.max(0.60, 0.88 - gs.rl * 0.02); nextArc = 0.28; nextKind = 'drive';
-            nextKmh = Math.round(98 + Math.min(28, gs.rl * 2));
+            nextDur = Math.max(0.40, 0.62 - gs.rl * 0.02); nextArc = 0.28; nextKind = 'drive';
+            nextKmh = Math.round(124 + Math.min(38, gs.rl * 3));
             showJudge('PERFECT!'); showCallout('⚡ 퍼펙트 드라이브!', '#FFE066'); playSnd('drive'); lastSnd = '';
           }
           nextSpin = spinIn * 1.25;
-        } else if (err <= 0.19) {
-          nextDur = Math.max(0.68, 0.96 - gs.rl * 0.015); nextArc = 0.33; nextKind = 'drive';
-          nextKmh = Math.round(88 + Math.min(24, gs.rl * 2));
+        } else if (err <= 0.21) {
+          nextDur = Math.max(0.44, 0.68 - gs.rl * 0.018); nextArc = 0.33; nextKind = 'drive';
+          nextKmh = Math.round(110 + Math.min(35, gs.rl * 2));
           showJudge('GOOD'); showCallout('⚡ 드라이브', '#5BE7FF'); playSnd('drive'); lastSnd = '';
-        } else if (err <= 0.29) {
-          nextDur = 1.26; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 56;
+        } else if (err <= 0.30) {
+          nextDur = 0.88; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 72;
           showJudge(p < 1 ? 'EARLY' : 'LATE'); showCallout('⚠️ 뜬 공! 스매시 찬스!', '#FFE066'); playSnd('hit'); lastSnd = '';
         } else {
           return;
@@ -2759,8 +2761,8 @@
       sh[4] += dt;
       var curP = sh[4] / Math.max(0.2, sh[5]);
       if (prevP < 0.72 && curP >= 0.72) { playSnd('bounce'); lastSnd = ''; }
-      if (sh[9] === 1) gs.p1x += (sh[2] - gs.p1x) * Math.min(1, dt * 8);
-      if (sh[9] === 2) gs.p2x += (sh[2] - gs.p2x) * Math.min(1, dt * 8);
+      if (sh[9] === 1) gs.p1x += (sh[2] - gs.p1x) * Math.min(1, dt * 14);
+      if (sh[9] === 2) gs.p2x += (sh[2] - gs.p2x) * Math.min(1, dt * 14);
 
       if (sh[9] === 2 && !gs.aiDone && curP >= 0.95) {
         gs.aiDone = true;
@@ -2785,7 +2787,7 @@
         } else {
           var tot = gs.s1 + gs.s2, deuce = gs.s1 >= gs.tg - 1 && gs.s2 >= gs.tg - 1;
           gs.sv = deuce ? (tot % 2 === 0 ? 1 : 2) : (Math.floor(tot / 2) % 2 === 0 ? 1 : 2);
-          gs.st = 'point'; gs.ptT = 1.15;
+          gs.st = 'point'; gs.ptT = 0.85;
           gs.sh = [0, gs.sv === 1 ? 0.92 : 0.08, 0, gs.sv === 1 ? 0.08 : 0.92, 0, 1.15, 0.34, 0, 'serve', gs.sv === 1 ? 2 : 1, 0];
           syncBallFromShot();
           showJudge('MISS'); showCallout(deuce && gs.s1 === gs.s2 ? '⚖️ 듀스!' : (scorer === 1 ? gs.p1n : gs.p2n) + ' 득점!', '#5BE7FF');
@@ -3022,7 +3024,7 @@
       var tgt = courtToScreen(sh[2], sh[3], 0.02);
       var baseR = (mode === 'spec' ? 30 : 36) * Math.max(0.75, Math.min(1.4, tgt.sc || 1));
       var outerR = baseR * (1 + Math.max(-0.2, 1 - p) * 2.1);
-      var perf = Math.abs(p - 1) <= 0.10, good = Math.abs(p - 1) <= 0.19;
+      var perf = Math.abs(p - 1) <= 0.11, good = Math.abs(p - 1) <= 0.21;
       var col = sh[8] === 'popup' ? '#FF5C8A' : perf ? '#FFE066' : good ? '#5BE7FF' : 'rgba(255,255,255,.82)';
 
       ctx.save();
@@ -3166,8 +3168,8 @@
         if (gs.p2s > 0) gs.p2s = Math.max(0, gs.p2s - dt);
         if (gs.st === 'playing' && gs.sh[10]) {
           gs.sh[4] = Math.min(gs.sh[5] * 1.24, gs.sh[4] + dt);
-          if (gs.sh[9] === 1) gs.p1x += (gs.sh[2] - gs.p1x) * Math.min(1, dt * 8);
-          if (gs.sh[9] === 2) gs.p2x += (gs.sh[2] - gs.p2x) * Math.min(1, dt * 8);
+          if (gs.sh[9] === 1) gs.p1x += (gs.sh[2] - gs.p1x) * Math.min(1, dt * 14);
+          if (gs.sh[9] === 2) gs.p2x += (gs.sh[2] - gs.p2x) * Math.min(1, dt * 14);
         }
         syncBallFromShot();
       }

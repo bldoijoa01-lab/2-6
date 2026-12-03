@@ -716,10 +716,10 @@ export class Board {
     const tx = (Math.random() - 0.5) * 0.85;
     const fy = sv === 1 ? 0.06 : 0.94;
     const ty = sv === 1 ? 0.92 : 0.08;
-    r.shot = { fx, fy, tx, ty, t: 0, dur: 1.15, arc: 0.35, spin: (Math.random() - 0.5) * 0.4, kind: 'serve', to, active: true };
+    r.shot = { fx, fy, tx, ty, t: 0, dur: 0.82, arc: 0.35, spin: (Math.random() - 0.5) * 0.4, kind: 'serve', to, active: true };
     if (sv === 1 && r.p1) { r.p1.x = fx; r.p1.swingT = 0.22; }
     if (sv === 2 && r.p2) { r.p2.x = fx; r.p2.swingT = 0.22; }
-    r.kmh = 74;
+    r.kmh = 92;
     r.maxKmh = Math.max(r.maxKmh, r.kmh);
     r.snd = 'serve';
     r.fx = (sv === 1 ? (r.p1 ? r.p1.name : 'P1') : (r.p2 ? r.p2.name : 'P2')) + ' 서브!';
@@ -818,7 +818,7 @@ export class Board {
         const pName = (typeof msg.name === 'string' && msg.name.trim()) ? msg.name.trim().slice(0, 14) : me.name;
         room.p2 = { ws, n: me.n, name: pName, x: 0, swingT: 0, rematch: false };
         room.status = 'countdown';
-        room.countdownT = 2.6;
+        room.countdownT = 1.8;
         room.s1 = 0; room.s2 = 0; room.rally = 0; room.bestRally = 0; room.kmh = 0; room.maxKmh = 0;
         room.server = 1; room.winner = 0; room.updatedAt = now;
         this.ttResetBall(room, 2);
@@ -875,7 +875,7 @@ export class Board {
           room.p1.rematch = false; room.p2.rematch = false;
           room.s1 = 0; room.s2 = 0; room.rally = 0; room.bestRally = 0; room.kmh = 0; room.maxKmh = 0;
           room.server = 1; room.winner = 0;
-          room.status = 'countdown'; room.countdownT = 2.4;
+          room.status = 'countdown'; room.countdownT = 1.8;
           this.ttResetBall(room, 2);
           room.fx = '재대결 시작!';
         }
@@ -895,51 +895,53 @@ export class Board {
       const cp = Number(msg.p);
       effP = Math.max(srvP - 0.14, Math.min(srvP + 0.14, cp));
     }
-    if (effP < 0.55) return; // 너무 이른 터치 무시
+    if (effP < 0.48) return; // 너무 이른 터치 무시
     const err = Math.abs(effP - 1.0);
     const kind = (msg.kind === 'cut' || msg.kind === 'block') ? msg.kind : 'drive';
     const aim = Math.max(-1, Math.min(1, Number(msg.aim) || 0));
     const spinIn = Math.max(-1, Math.min(1, Number(msg.spin) || 0));
 
-    let nextDur = 1.05, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 85;
+    let nextDur = 0.72, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 98;
     if (kind === 'block') {
-      if (err > 0.27) return;
-      nextDur = 1.08; nextArc = 0.34; nextKind = 'block'; nextSpin = 0;
-      nextKmh = 78;
+      if (err > 0.28) return;
+      nextDur = 0.72; nextArc = 0.34; nextKind = 'block'; nextSpin = 0;
+      nextKmh = 98;
       r.judge = 'BLOCK'; r.fx = '🛡️ 블록!'; r.snd = 'hit';
     } else if (kind === 'cut') {
-      if (err <= 0.14) {
-        nextDur = 1.34; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 68;
+      if (err <= 0.15) {
+        nextDur = 0.92; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 82;
         r.judge = 'PERFECT!'; r.fx = '🌀 퍼펙트 커트!'; r.snd = 'drive';
-      } else if (err <= 0.26) {
-        nextDur = 1.22; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 74;
+      } else if (err <= 0.27) {
+        nextDur = 0.84; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 88;
         r.judge = 'GOOD'; r.fx = '🌀 커트!'; r.snd = 'hit';
-      } else {
-        nextDur = 1.28; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 58;
+      } else if (err <= 0.30) {
+        nextDur = 0.88; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 72;
         r.judge = effP < 1 ? 'EARLY' : 'LATE'; r.fx = '⚠️ 찬스볼!'; r.snd = 'hit';
+      } else {
+        return;
       }
     } else {
-      if (err <= 0.095) {
+      if (err <= 0.11) {
         if (sh.kind === 'popup') {
-          nextDur = Math.max(0.46, 0.56 - r.rally * 0.01); nextArc = 0.22; nextKind = 'smash';
-          nextKmh = Math.round(136 + Math.min(30, r.rally * 2));
+          nextDur = Math.max(0.32, 0.42 - r.rally * 0.01); nextArc = 0.22; nextKind = 'smash';
+          nextKmh = Math.round(168 + Math.min(44, r.rally * 3));
           r.judge = 'PERFECT!'; r.fx = '💥 SMASH!'; r.snd = 'smash';
         } else if (sh.kind === 'drive' || sh.kind === 'counter' || sh.kind === 'smash') {
-          nextDur = Math.max(0.50, Math.min(0.86, sh.dur * 0.90)); nextArc = 0.26; nextKind = 'counter';
-          nextKmh = Math.round(114 + Math.min(44, r.rally * 3));
+          nextDur = Math.max(0.35, Math.min(0.56, sh.dur * 0.86)); nextArc = 0.26; nextKind = 'counter';
+          nextKmh = Math.round(146 + Math.min(50, r.rally * 4));
           r.judge = 'PERFECT!'; r.fx = '🔥 맞드라이브!'; r.snd = 'smash';
         } else {
-          nextDur = Math.max(0.60, 0.88 - r.rally * 0.02); nextArc = 0.28; nextKind = 'drive';
-          nextKmh = Math.round(98 + Math.min(28, r.rally * 2));
+          nextDur = Math.max(0.40, 0.62 - r.rally * 0.02); nextArc = 0.28; nextKind = 'drive';
+          nextKmh = Math.round(124 + Math.min(38, r.rally * 3));
           r.judge = 'PERFECT!'; r.fx = '⚡ 퍼펙트 드라이브!'; r.snd = 'drive';
         }
         nextSpin = spinIn * 1.25;
-      } else if (err <= 0.19) {
-        nextDur = Math.max(0.68, 0.96 - r.rally * 0.015); nextArc = 0.33; nextKind = 'drive';
-        nextKmh = Math.round(88 + Math.min(24, r.rally * 2));
+      } else if (err <= 0.21) {
+        nextDur = Math.max(0.44, 0.68 - r.rally * 0.018); nextArc = 0.33; nextKind = 'drive';
+        nextKmh = Math.round(110 + Math.min(35, r.rally * 2));
         r.judge = 'GOOD'; r.fx = '⚡ 드라이브'; r.snd = 'drive';
-      } else if (err <= 0.29) {
-        nextDur = 1.26; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 56;
+      } else if (err <= 0.30) {
+        nextDur = 0.88; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 72;
         r.judge = effP < 1 ? 'EARLY' : 'LATE'; r.fx = '⚠️ 뜬 공! 스매시 찬스!'; r.snd = 'hit';
       } else {
         return; // 빗나감
@@ -978,7 +980,7 @@ export class Board {
       const deuce = r.s1 >= r.target - 1 && r.s2 >= r.target - 1;
       r.server = deuce ? (total % 2 === 0 ? 1 : 2) : (Math.floor(total / 2) % 2 === 0 ? 1 : 2);
       r.status = 'point';
-      r.pointT = 1.25;
+      r.pointT = 0.85;
       this.ttResetBall(r, r.server === 1 ? 2 : 1);
       const sn = scorer === 1 ? (r.p1 ? r.p1.name : 'P1') : (r.p2 ? r.p2.name : 'P2');
       r.fx = deuce && r.s1 === r.s2 ? '⚖️ 듀스! (' + r.s1 + ':' + r.s2 + ')' : (sn + ' 득점!');
@@ -1026,8 +1028,8 @@ export class Board {
         r.shot.t += dt;
         const curP = r.shot.t / Math.max(0.2, r.shot.dur);
         if (prevP < 0.72 && curP >= 0.72) r.snd = 'bounce';
-        if (r.shot.to === 1 && r.p1) r.p1.x += (r.shot.tx - r.p1.x) * Math.min(1, dt * 8);
-        if (r.shot.to === 2 && r.p2) r.p2.x += (r.shot.tx - r.p2.x) * Math.min(1, dt * 8);
+        if (r.shot.to === 1 && r.p1) r.p1.x += (r.shot.tx - r.p1.x) * Math.min(1, dt * 14);
+        if (r.shot.to === 2 && r.p2) r.p2.x += (r.shot.tx - r.p2.x) * Math.min(1, dt * 14);
         if (curP > 1.24) {
           this.ttScorePoint(r, r.shot.to === 1 ? 2 : 1);
         }
