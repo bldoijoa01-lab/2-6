@@ -143,6 +143,8 @@ public class WatchService extends Service {
         ap.put("annSeen", Cfg.launched(this)); ap.put("ntcSeen", Cfg.launchedNtc(this));
         ap.put("ovErr", lastOverlayErr); ap.put("ovOn", tickerView != null); ap.put("fg", MainActivity.fg);
         ap.put("vol", curVolPct());
+        ap.put("ttsOk", ttsReady);
+        ap.put("ip", localIp());
         pb.put("apk", ap);
         OutputStream os = c.getOutputStream(); os.write(pb.toString().getBytes("UTF-8")); os.close();
         if (c.getResponseCode() != 200) return;
@@ -164,10 +166,14 @@ public class WatchService extends Service {
                     Intent wi = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     try { startActivity(wi); } catch (Exception e) { }
                 }
-                else if ("tts".equals(cmdName) && !MainActivity.fg) {
+                else if ("tts".equals(cmdName)) {
                     JSONObject ar = cm.optJSONObject("args");
                     String tt = ar == null ? "" : ar.optString("text", "").trim();
-                    if (!tt.isEmpty()) { playChime(); speak(tt); }
+                    float rate = ar == null ? 1.0f : (float) ar.optDouble("rate", 1.0);
+                    if (!tt.isEmpty()) { playChime(); speak(tt, rate); }
+                }
+                else if ("ttsstop".equals(cmdName)) {
+                    stopSpeak();
                 }
                 else if ("banner".equals(cmdName)) {
                     JSONObject ar = cm.optJSONObject("args");
@@ -241,6 +247,24 @@ public class WatchService extends Service {
             if (max <= 0) return 0;
             return Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
         } catch (Exception e) { return -1; }
+    }
+
+    private String localIp() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces();
+            while (en != null && en.hasMoreElements()) {
+                java.net.NetworkInterface ni = en.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
+                        return a.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) { }
+        return "";
     }
 
     private void handleVol(JSONObject ar) {
@@ -457,16 +481,81 @@ public class WatchService extends Service {
         }
     }
 
-    // ---- 음성 읽기(TTS): '다른 앱 위에 표시'를 허용할 수 없는 칠판에서도 소리와 알림으로 방송을 전달 ----
-    private TextToSpeech tts; private boolean ttsReady = false; private String pendingSpeech = null;
-    private void speak(final String text) {
-        if (text == null || text.isEmpty()) return;
+    // ---- 음성 읽기(TTS): 포그라운드·백그라운드 모두 미디어 스트림으로 장문(최대 3,000자) 분할 낭독 ----
+    private TextToSpeech tts; private boolean ttsReady = false; private String pendingSpeech = null; private float pendingRate = 1.0f;
+    static void speakNow(final String text, final float rate) {
+        final WatchService s = inst;
+        if (s != null) s.speak(text, rate);
+    }
+    static void stopSpeakNow() {
+        final WatchService s = inst;
+        if (s != null) s.stopSpeak();
+    }
+    private void stopSpeak() {
+        pendingSpeech = null;
+        if (tts != null) { try { tts.stop(); } catch (Exception e) { } }
+    }
+    private void speak(final String text) { speak(text, 1.0f); }
+    private void speak(final String text, final float rate) {
+        if (text == null || text.trim().isEmpty()) return;
+        final String clean = text.trim().length() > 3000 ? text.trim().substring(0, 3000) : text.trim();
+        final float r = Math.max(0.6f, Math.min(1.6f, rate));
         if (tts == null) {
-            pendingSpeech = text;
+            pendingSpeech = clean; pendingRate = r;
             tts = new TextToSpeech(getApplicationContext(), new TextToSpeech.OnInitListener() { @Override public void onInit(int st) {
-                if (st == TextToSpeech.SUCCESS) { try { tts.setLanguage(Locale.KOREAN); } catch (Exception e) { } ttsReady = true; if (pendingSpeech != null) { tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "ann"); pendingSpeech = null; } }
+                if (st == TextToSpeech.SUCCESS) {
+                    try { tts.setLanguage(Locale.KOREAN); } catch (Exception e) { }
+                    if (Build.VERSION.SDK_INT >= 21) {
+                        try {
+                            tts.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build());
+                        } catch (Exception e) { }
+                    }
+                    ttsReady = true;
+                    if (pendingSpeech != null) {
+                        String ps = pendingSpeech; float pr = pendingRate; pendingSpeech = null;
+                        enqueueChunks(ps, pr);
+                    }
+                }
             } });
-        } else if (ttsReady) { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ann"); } else { pendingSpeech = text; }
+        } else if (ttsReady) {
+            enqueueChunks(clean, r);
+        } else {
+            pendingSpeech = clean; pendingRate = r;
+        }
+    }
+    private void enqueueChunks(String text, float rate) {
+        try { tts.setSpeechRate(rate); } catch (Exception e) { }
+        android.os.Bundle params = new android.os.Bundle();
+        params.putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC);
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+        int len = text.length(), pos = 0, idx = 0;
+        while (pos < len) {
+            int end = Math.min(len, pos + 180);
+            if (end < len) {
+                int cut = -1;
+                for (int i = end - 1; i > pos + 40; i--) {
+                    char ch = text.charAt(i);
+                    if (ch == '\n' || ch == '.' || ch == '!' || ch == '?') { cut = i + 1; break; }
+                }
+                if (cut < 0) {
+                    for (int i = end - 1; i > pos + 60; i--) {
+                        char ch = text.charAt(i);
+                        if (ch == ',' || ch == ' ') { cut = i + 1; break; }
+                    }
+                }
+                if (cut > pos) end = cut;
+            }
+            String part = text.substring(pos, end).trim();
+            if (!part.isEmpty()) {
+                int qMode = idx == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
+                tts.speak(part, qMode, params, "ann_" + idx);
+                idx++;
+            }
+            pos = end;
+        }
     }
 
     private void notifyOnly(String title, String text, String speech) {

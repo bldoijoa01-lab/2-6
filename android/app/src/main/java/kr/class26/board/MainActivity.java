@@ -105,6 +105,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void testOverlay() {
             runOnUiThread(() -> WatchService.testOverlay("다른 앱 위 상단 공지 테스트입니다 · 정상 작동 중!"));
         }
+        @JavascriptInterface public void speak(String text, float rate) {
+            WatchService.speakNow(text, rate);
+        }
+        @JavascriptInterface public void stopSpeak() {
+            WatchService.stopSpeakNow();
+        }
     }
 
     private void startWatch() {

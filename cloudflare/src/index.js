@@ -273,10 +273,25 @@ async function saveOfficial(env, roster, rows) {
 // ---------- 수업 의견 보드 (Durable Object: 여러 학생이 동시에 올려도 순서·개수가 꼬이지 않게 한 곳에서 처리) ----------
 const BOARD_COLORS = 8;
 export class Board {
-  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; }
+  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
   async fetch(request) {
+    const u = new URL(request.url);
+    if (u.searchParams.get('op') === 'tt_ws' && request.headers.get('Upgrade') === 'websocket') {
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      server.accept();
+      this.handleTtSocket(server, {
+        n: Number(u.searchParams.get('n')) || 0,
+        name: (u.searchParams.get('name') || '학생').slice(0, 14),
+        role: u.searchParams.get('role') || 'student'
+      });
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const b = await request.json(), s = await this.load(), me = b.me || {}, power = !!(me.admin || me.role === 'teacher' || me.role === 'board');
+    if (b.op === 'tt_rooms') {
+      return new Response(JSON.stringify({ ok: true, rooms: this.ttRoomList() }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     const view = () => ({
       open: s.open, topic: s.topic, seq: s.seq, mine: s.counts[me.n] || 0, max: 0, power,
       msgs: s.msgs.map((m) => ({ id: m.id, text: m.text, name: m.anon ? '익명' : m.name, c: m.c, at: m.at, ...(power ? { by: m.name, anon: m.anon } : {}) })),
@@ -343,7 +358,7 @@ export class Board {
       }
       if (b.op === 'kpoll') {
         if (me.role !== 'board') return out({ error: 'forbidden' }, 403);
-        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, annSeen: Number(b.apk.annSeen) || 0, ntcSeen: Number(b.apk.ntcSeen) || 0, ovErr: typeof b.apk.ovErr === 'string' ? b.apk.ovErr.slice(0, 120) : '', ovOn: !!b.apk.ovOn, fg: !!b.apk.fg, vol: typeof b.apk.vol === 'number' ? b.apk.vol : null, at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
+        if (b.apk && typeof b.apk === 'object') k.apk = { ov: !!b.apk.ov, fsi: !!b.apk.fsi, v: Number(b.apk.v) || 0, annSeen: Number(b.apk.annSeen) || 0, ntcSeen: Number(b.apk.ntcSeen) || 0, ovErr: typeof b.apk.ovErr === 'string' ? b.apk.ovErr.slice(0, 120) : '', ovOn: !!b.apk.ovOn, fg: !!b.apk.fg, vol: typeof b.apk.vol === 'number' ? b.apk.vol : null, ip: typeof b.apk.ip === 'string' ? b.apk.ip.slice(0, 45) : '', at: Date.now() };   // 칠판 앱(APK)이 보고하는 권한 상태 (다른 앱이 떠 있을 땐 웹 화면이 멈춰도 앱은 계속 보고함)
         if (b.apk && typeof b.apk === 'object' && (b.apk.annSeen || b.apk.ntcSeen)) {   // 다른 앱이 떠 있어 칠판 웹 화면이 멈춰 있어도, 앱이 방송을 띄웠으면 '표시됨'으로 기록
           if (!this.hist) this.hist = (await this.state.storage.get('khist')) || [];
           let hc2 = false; this.hist.forEach((h) => { if (!h.seenAt && ((h.type === 'ann' && Number(b.apk.annSeen) >= h.id) || (h.type === 'ntc' && Number(b.apk.ntcSeen) >= h.id))) { h.seenAt = Date.now(); hc2 = true; } });
@@ -612,6 +627,389 @@ export class Board {
       }
     }
     return out({ error: 'bad' }, 400);
+  }
+
+  // ---- 맞드라이브 탁구: 실시간 1:1 패드 대전 + 전자칠판 중계 방 관리 ----
+  ttRoomList() {
+    const list = [];
+    const now = Date.now();
+    for (const r of this.ttRooms.values()) {
+      if (now - r.updatedAt > 900000) continue;
+      list.push({
+        id: r.id,
+        status: r.status,
+        target: r.target,
+        p1: r.p1 ? r.p1.name : '',
+        p2: r.p2 ? r.p2.name : '',
+        s1: r.s1,
+        s2: r.s2,
+        rally: r.rally,
+        bestRally: r.bestRally,
+        maxKmh: r.maxKmh,
+        specs: r.specs.size,
+        updatedAt: r.updatedAt
+      });
+    }
+    return list.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  ttSend(ws, obj) {
+    if (!ws) return;
+    try { ws.send(JSON.stringify(obj)); } catch {}
+  }
+
+  ttSnapshot(r) {
+    const sh = r.shot;
+    return {
+      t: 'st',
+      id: r.id,
+      st: r.status,
+      tg: r.target,
+      p1n: r.p1 ? r.p1.name : '대기 중',
+      p2n: r.p2 ? r.p2.name : '상대 기다리는 중...',
+      s1: r.s1,
+      s2: r.s2,
+      sv: r.server,
+      rl: r.rally,
+      br: r.bestRally,
+      kmh: Math.round(r.kmh),
+      mk: Math.round(r.maxKmh),
+      p1x: +((r.p1 ? r.p1.x : 0).toFixed(3)),
+      p2x: +((r.p2 ? r.p2.x : 0).toFixed(3)),
+      p1s: r.p1 && r.p1.swingT > 0 ? 1 : 0,
+      p2s: r.p2 && r.p2.swingT > 0 ? 1 : 0,
+      sh: [
+        +(sh.fx.toFixed(3)), +(sh.fy.toFixed(3)),
+        +(sh.tx.toFixed(3)), +(sh.ty.toFixed(3)),
+        +(sh.t.toFixed(3)), +(sh.dur.toFixed(3)),
+        +(sh.arc.toFixed(3)), +(sh.spin.toFixed(2)),
+        sh.kind, sh.to, sh.active ? 1 : 0
+      ],
+      jg: r.judge || '',
+      fx: r.fx || '',
+      snd: r.snd || '',
+      spc: r.specs.size,
+      ct: r.countdownT > 0 ? Math.ceil(r.countdownT) : 0,
+      w: r.winner || 0,
+      r1: r.p1 ? !!r.p1.rematch : false,
+      r2: r.p2 ? !!r.p2.rematch : false
+    };
+  }
+
+  ttBroadcast(r, extra) {
+    const snap = extra || this.ttSnapshot(r);
+    if (r.p1) this.ttSend(r.p1.ws, snap);
+    if (r.p2) this.ttSend(r.p2.ws, snap);
+    for (const sws of r.specs) this.ttSend(sws, snap);
+    r.fx = '';
+    r.snd = '';
+    r.judge = '';
+  }
+
+  ttResetBall(r, toward) {
+    const sy = toward === 2 ? 0.08 : 0.92;
+    const ty = toward === 2 ? 0.92 : 0.08;
+    r.shot = { fx: 0, fy: sy, tx: 0, ty, t: 0, dur: 1.15, arc: 0.34, spin: 0, kind: 'serve', to: toward, active: false };
+    r.judge = '';
+  }
+
+  ttLaunchServe(r) {
+    const sv = r.server;
+    const to = sv === 1 ? 2 : 1;
+    const fx = (Math.random() - 0.5) * 0.4;
+    const tx = (Math.random() - 0.5) * 0.85;
+    const fy = sv === 1 ? 0.06 : 0.94;
+    const ty = sv === 1 ? 0.92 : 0.08;
+    r.shot = { fx, fy, tx, ty, t: 0, dur: 1.15, arc: 0.35, spin: (Math.random() - 0.5) * 0.4, kind: 'serve', to, active: true };
+    if (sv === 1 && r.p1) { r.p1.x = fx; r.p1.swingT = 0.22; }
+    if (sv === 2 && r.p2) { r.p2.x = fx; r.p2.swingT = 0.22; }
+    r.kmh = 74;
+    r.maxKmh = Math.max(r.maxKmh, r.kmh);
+    r.snd = 'serve';
+    r.fx = (sv === 1 ? (r.p1 ? r.p1.name : 'P1') : (r.p2 ? r.p2.name : 'P2')) + ' 서브!';
+    r.judge = '';
+  }
+
+  ttStartLoop() {
+    if (this.ttTimer) return;
+    this.ttTimer = setInterval(() => {
+      try { this.ttTick(1 / 30); } catch {}
+    }, 33);
+  }
+
+  ttStopLoopIfEmpty() {
+    if (this.ttRooms.size === 0 && this.ttTimer) {
+      clearInterval(this.ttTimer);
+      this.ttTimer = null;
+    }
+  }
+
+  ttCleanupSocket(ws, ctx) {
+    const r = ctx.roomId ? this.ttRooms.get(ctx.roomId) : null;
+    if (!r) return;
+    if (ctx.role === 0) {
+      r.specs.delete(ws);
+    } else if (ctx.role === 1 && r.p1 && r.p1.ws === ws) {
+      r.p1 = null;
+      if (r.status === 'waiting') {
+        for (const sws of r.specs) this.ttSend(sws, { t: 'closed', msg: '방장이 나갔어요' });
+        this.ttRooms.delete(r.id);
+      } else if (r.status !== 'over') {
+        r.status = 'over';
+        r.winner = 2;
+        r.fx = '상대방이 나가서 승리!';
+        this.ttBroadcast(r);
+      }
+    } else if (ctx.role === 2 && r.p2 && r.p2.ws === ws) {
+      r.p2 = null;
+      if (r.status !== 'over') {
+        r.status = 'over';
+        r.winner = 1;
+        r.fx = '상대방이 나가서 승리!';
+        this.ttBroadcast(r);
+      }
+    }
+    if (!r.p1 && !r.p2 && r.specs.size === 0) {
+      this.ttRooms.delete(r.id);
+    }
+    ctx.roomId = null;
+    ctx.role = 0;
+    this.ttStopLoopIfEmpty();
+  }
+
+  handleTtSocket(ws, me) {
+    const ctx = { roomId: null, role: 0 };
+    ws.addEventListener('message', (ev) => {
+      let msg = null;
+      try { msg = JSON.parse(typeof ev.data === 'string' ? ev.data : ''); } catch { return; }
+      if (!msg || typeof msg.t !== 'string') return;
+      const now = Date.now();
+      if (msg.t === 'create') {
+        this.ttCleanupSocket(ws, ctx);
+        const id = 'tt' + (++this.ttSeq).toString(36) + Math.random().toString(36).slice(2, 5);
+        const target = msg.target === 11 ? 11 : 7;
+        const pName = (typeof msg.name === 'string' && msg.name.trim()) ? msg.name.trim().slice(0, 14) : me.name;
+        const room = {
+          id, target, status: 'waiting',
+          p1: { ws, n: me.n, name: pName, x: 0, swingT: 0, rematch: false },
+          p2: null, specs: new Set(),
+          s1: 0, s2: 0, server: 1, rally: 0, bestRally: 0, kmh: 0, maxKmh: 0,
+          shot: { fx: 0, fy: 0.08, tx: 0, ty: 0.92, t: 0, dur: 1.15, arc: 0.34, spin: 0, kind: 'serve', to: 2, active: false },
+          judge: '', fx: '상대를 기다리는 중...', snd: '', countdownT: 0, pointT: 0, winner: 0,
+          createdAt: now, updatedAt: now
+        };
+        this.ttRooms.set(id, room);
+        ctx.roomId = id;
+        ctx.role = 1;
+        this.ttStartLoop();
+        this.ttSend(ws, { t: 'joined', role: 1, id, snap: this.ttSnapshot(room) });
+        return;
+      }
+      if (msg.t === 'join') {
+        const room = this.ttRooms.get(String(msg.id || ''));
+        if (!room || room.status !== 'waiting' || room.p2) {
+          this.ttSend(ws, { t: 'err', msg: '이미 시작되었거나 찾을 수 없는 방이에요' });
+          return;
+        }
+        this.ttCleanupSocket(ws, ctx);
+        const pName = (typeof msg.name === 'string' && msg.name.trim()) ? msg.name.trim().slice(0, 14) : me.name;
+        room.p2 = { ws, n: me.n, name: pName, x: 0, swingT: 0, rematch: false };
+        room.status = 'countdown';
+        room.countdownT = 2.6;
+        room.s1 = 0; room.s2 = 0; room.rally = 0; room.bestRally = 0; room.kmh = 0; room.maxKmh = 0;
+        room.server = 1; room.winner = 0; room.updatedAt = now;
+        this.ttResetBall(room, 2);
+        room.fx = '경기 시작!';
+        ctx.roomId = room.id;
+        ctx.role = 2;
+        this.ttSend(ws, { t: 'joined', role: 2, id: room.id, snap: this.ttSnapshot(room) });
+        this.ttBroadcast(room);
+        return;
+      }
+      if (msg.t === 'spectate') {
+        const room = this.ttRooms.get(String(msg.id || ''));
+        if (!room) {
+          this.ttSend(ws, { t: 'err', msg: '종료되었거나 없는 경기예요' });
+          return;
+        }
+        this.ttCleanupSocket(ws, ctx);
+        room.specs.add(ws);
+        room.updatedAt = now;
+        ctx.roomId = room.id;
+        ctx.role = 0;
+        this.ttSend(ws, { t: 'joined', role: 0, id: room.id, snap: this.ttSnapshot(room) });
+        return;
+      }
+      if (msg.t === 'leave') {
+        this.ttCleanupSocket(ws, ctx);
+        return;
+      }
+      const room = ctx.roomId ? this.ttRooms.get(ctx.roomId) : null;
+      if (!room) return;
+      const player = ctx.role === 1 ? room.p1 : ctx.role === 2 ? room.p2 : null;
+      if (!player) return;
+      if (msg.t === 'shot' && room.status === 'playing' && room.shot.active && ctx.role === room.shot.to) {
+        this.ttProcessShot(room, ctx.role, player, msg);
+      } else if (msg.t === 'rematch' && room.status === 'over' && room.p1 && room.p2) {
+        player.rematch = true;
+        if (room.p1.rematch && room.p2.rematch) {
+          room.p1.rematch = false; room.p2.rematch = false;
+          room.s1 = 0; room.s2 = 0; room.rally = 0; room.bestRally = 0; room.kmh = 0; room.maxKmh = 0;
+          room.server = 1; room.winner = 0;
+          room.status = 'countdown'; room.countdownT = 2.4;
+          this.ttResetBall(room, 2);
+          room.fx = '재대결 시작!';
+        }
+        room.updatedAt = now;
+        this.ttBroadcast(room);
+      }
+    });
+    ws.addEventListener('close', () => this.ttCleanupSocket(ws, ctx));
+    ws.addEventListener('error', () => this.ttCleanupSocket(ws, ctx));
+  }
+
+  ttProcessShot(r, who, player, msg) {
+    const sh = r.shot;
+    const srvP = sh.t / Math.max(0.2, sh.dur);
+    let effP = srvP;
+    if (Number.isFinite(Number(msg.p))) {
+      const cp = Number(msg.p);
+      effP = Math.max(srvP - 0.14, Math.min(srvP + 0.14, cp));
+    }
+    if (effP < 0.55) return; // 너무 이른 터치 무시
+    const err = Math.abs(effP - 1.0);
+    const kind = (msg.kind === 'cut' || msg.kind === 'block') ? msg.kind : 'drive';
+    const aim = Math.max(-1, Math.min(1, Number(msg.aim) || 0));
+    const spinIn = Math.max(-1, Math.min(1, Number(msg.spin) || 0));
+
+    let nextDur = 1.05, nextArc = 0.34, nextKind = 'drive', nextSpin = spinIn * 0.85, nextKmh = 85;
+    if (kind === 'block') {
+      if (err > 0.27) return;
+      nextDur = 1.08; nextArc = 0.34; nextKind = 'block'; nextSpin = 0;
+      nextKmh = 78;
+      r.judge = 'BLOCK'; r.fx = '🛡️ 블록!'; r.snd = 'hit';
+    } else if (kind === 'cut') {
+      if (err <= 0.14) {
+        nextDur = 1.34; nextArc = 0.24; nextKind = 'cut'; nextSpin = -0.8; nextKmh = 68;
+        r.judge = 'PERFECT!'; r.fx = '🌀 퍼펙트 커트!'; r.snd = 'drive';
+      } else if (err <= 0.26) {
+        nextDur = 1.22; nextArc = 0.32; nextKind = 'cut'; nextSpin = -0.45; nextKmh = 74;
+        r.judge = 'GOOD'; r.fx = '🌀 커트!'; r.snd = 'hit';
+      } else {
+        nextDur = 1.28; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 58;
+        r.judge = effP < 1 ? 'EARLY' : 'LATE'; r.fx = '⚠️ 찬스볼!'; r.snd = 'hit';
+      }
+    } else {
+      if (err <= 0.095) {
+        if (sh.kind === 'popup') {
+          nextDur = Math.max(0.46, 0.56 - r.rally * 0.01); nextArc = 0.22; nextKind = 'smash';
+          nextKmh = Math.round(136 + Math.min(30, r.rally * 2));
+          r.judge = 'PERFECT!'; r.fx = '💥 SMASH!'; r.snd = 'smash';
+        } else if (sh.kind === 'drive' || sh.kind === 'counter' || sh.kind === 'smash') {
+          nextDur = Math.max(0.50, Math.min(0.86, sh.dur * 0.90)); nextArc = 0.26; nextKind = 'counter';
+          nextKmh = Math.round(114 + Math.min(44, r.rally * 3));
+          r.judge = 'PERFECT!'; r.fx = '🔥 맞드라이브!'; r.snd = 'smash';
+        } else {
+          nextDur = Math.max(0.60, 0.88 - r.rally * 0.02); nextArc = 0.28; nextKind = 'drive';
+          nextKmh = Math.round(98 + Math.min(28, r.rally * 2));
+          r.judge = 'PERFECT!'; r.fx = '⚡ 퍼펙트 드라이브!'; r.snd = 'drive';
+        }
+        nextSpin = spinIn * 1.25;
+      } else if (err <= 0.19) {
+        nextDur = Math.max(0.68, 0.96 - r.rally * 0.015); nextArc = 0.33; nextKind = 'drive';
+        nextKmh = Math.round(88 + Math.min(24, r.rally * 2));
+        r.judge = 'GOOD'; r.fx = '⚡ 드라이브'; r.snd = 'drive';
+      } else if (err <= 0.29) {
+        nextDur = 1.26; nextArc = 0.64; nextKind = 'popup'; nextSpin = 0; nextKmh = 56;
+        r.judge = effP < 1 ? 'EARLY' : 'LATE'; r.fx = '⚠️ 뜬 공! 스매시 찬스!'; r.snd = 'hit';
+      } else {
+        return; // 빗나감
+      }
+    }
+
+    r.rally++;
+    if (r.rally > r.bestRally) r.bestRally = r.rally;
+    r.kmh = nextKmh;
+    if (r.kmh > r.maxKmh) r.maxKmh = r.kmh;
+    player.x = sh.tx;
+    player.swingT = 0.26;
+    const nextTo = who === 1 ? 2 : 1;
+    const nextTy = nextTo === 2 ? 0.92 : 0.08;
+    const nextTx = Math.max(-0.82, Math.min(0.82, aim * 0.78));
+    r.shot = { fx: sh.tx, fy: sh.ty, tx: nextTx, ty: nextTy, t: 0, dur: nextDur, arc: nextArc, spin: nextSpin, kind: nextKind, to: nextTo, active: true };
+    r.updatedAt = Date.now();
+    this.ttBroadcast(r);
+  }
+
+  ttScorePoint(r, scorer) {
+    if (scorer === 1) r.s1++; else r.s2++;
+    r.rally = 0; r.kmh = 0;
+    r.shot.active = false;
+    r.updatedAt = Date.now();
+    const winLead = Math.abs(r.s1 - r.s2) >= 2;
+    if ((r.s1 >= r.target || r.s2 >= r.target) && winLead) {
+      r.status = 'over';
+      r.winner = r.s1 > r.s2 ? 1 : 2;
+      const wn = r.winner === 1 ? (r.p1 ? r.p1.name : 'P1') : (r.p2 ? r.p2.name : 'P2');
+      r.fx = '🏆 ' + wn + ' 승리!';
+      r.snd = 'win';
+      r.judge = '';
+    } else {
+      const total = r.s1 + r.s2;
+      const deuce = r.s1 >= r.target - 1 && r.s2 >= r.target - 1;
+      r.server = deuce ? (total % 2 === 0 ? 1 : 2) : (Math.floor(total / 2) % 2 === 0 ? 1 : 2);
+      r.status = 'point';
+      r.pointT = 1.25;
+      this.ttResetBall(r, r.server === 1 ? 2 : 1);
+      const sn = scorer === 1 ? (r.p1 ? r.p1.name : 'P1') : (r.p2 ? r.p2.name : 'P2');
+      r.fx = deuce && r.s1 === r.s2 ? '⚖️ 듀스! (' + r.s1 + ':' + r.s2 + ')' : (sn + ' 득점!');
+      r.snd = 'point';
+      r.judge = 'MISS';
+    }
+  }
+
+  ttTick(dt) {
+    const now = Date.now();
+    for (const [id, r] of this.ttRooms) {
+      if (now - r.updatedAt > 900000) {
+        this.ttRooms.delete(id);
+        continue;
+      }
+      if (r.p1 && r.p1.swingT > 0) r.p1.swingT = Math.max(0, r.p1.swingT - dt);
+      if (r.p2 && r.p2.swingT > 0) r.p2.swingT = Math.max(0, r.p2.swingT - dt);
+      if (r.status === 'waiting' || r.status === 'over') continue;
+      if (r.status === 'countdown') {
+        r.countdownT -= dt;
+        if (r.countdownT <= 0) {
+          r.countdownT = 0; r.status = 'playing'; r.updatedAt = now;
+          this.ttLaunchServe(r);
+        }
+        this.ttBroadcast(r);
+        continue;
+      }
+      if (r.status === 'point') {
+        r.pointT -= dt;
+        if (r.pointT <= 0) {
+          r.pointT = 0; r.status = 'playing'; r.updatedAt = now;
+          this.ttLaunchServe(r);
+        }
+        this.ttBroadcast(r);
+        continue;
+      }
+      if (r.shot && r.shot.active) {
+        const prevP = r.shot.t / Math.max(0.2, r.shot.dur);
+        r.shot.t += dt;
+        const curP = r.shot.t / Math.max(0.2, r.shot.dur);
+        if (prevP < 0.72 && curP >= 0.72) r.snd = 'bounce';
+        if (r.shot.to === 1 && r.p1) r.p1.x += (r.shot.tx - r.p1.x) * Math.min(1, dt * 8);
+        if (r.shot.to === 2 && r.p2) r.p2.x += (r.shot.tx - r.p2.x) * Math.min(1, dt * 8);
+        if (curP > 1.24) {
+          this.ttScorePoint(r, r.shot.to === 1 ? 2 : 1);
+        }
+      }
+      this.ttBroadcast(r);
+    }
+    this.ttStopLoopIfEmpty();
   }
 }
 
@@ -1038,6 +1436,29 @@ export default {
       await env.CLASS_KV.put('pins:' + tok.w, JSON.stringify(pins));
       return json({ ok: true, pins });
     }
+    if (url.pathname === '/api/tt/ws' && env.BOARD) {   // 맞드라이브 탁구 실시간 WebSocket (방 생성/참가/관전)
+      if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'upgrade_required' }, 426);
+      const qtok = url.searchParams.get('token') || '';
+      const tok = await verifyToken(env, qtok, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      const du = new URL('https://board/');
+      du.searchParams.set('op', 'tt_ws');
+      du.searchParams.set('n', String(me0.n));
+      du.searchParams.set('name', me0.name || '학생');
+      du.searchParams.set('role', me0.role || 'student');
+      return stub.fetch(du.toString(), { headers: request.headers });
+    }
+    if (url.pathname === '/api/tt/rooms' && request.method === 'GET' && env.BOARD) {
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'tt_rooms' }) });
+      return new Response(await r.text(), { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     if ((url.pathname.startsWith('/api/board/') || url.pathname.startsWith('/api/kiosk/') || url.pathname.startsWith('/api/ca/')) && env.BOARD) {   // 수업 의견 보드 · 전자칠판 리모컨 · 교실 알림
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
@@ -1344,7 +1765,8 @@ export default {
     }
     if (url.pathname === '/api/version') return new Response(JSON.stringify({ v: BUILD }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });   // 새 버전 배포 확인용
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname];
+    if (url.pathname === '/game') return Response.redirect(url.origin + '/game/' + url.search, 302);
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/game/' ? '/game/index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
     if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });

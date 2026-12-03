@@ -2837,8 +2837,15 @@
       btn('▶ 시작', function () { var m = Math.max(1, Math.min(120, parseInt(tMin.value, 10) || 5)); send('timer', { secs: m * 60, label: tLbl.value.trim() || (m + '분 타이머') }, m + '분 타이머'); }, 'rc-on'),
       btn('✕ 닫기', function () { send('timer', { secs: 0 }, '타이머 닫기'); })
     ]));
-    var ttsIn = h('input', { type: 'text', class: 'rc-in wide', maxlength: '300', placeholder: '칠판 스피커로 바로 읽을 말 (다른 앱 위에서도 작동)' });
-    body.appendChild(sec('🗣 칠판으로 말하기 (TTS)', [ttsIn, btn('🗣 읽어 주기', function () { var t = ttsIn.value.trim(); if (!t) return; send('tts', { text: t }, '음성 읽기').then(function () { ttsIn.value = ''; }); }, 'rc-on')]));
+    var ttsIn = h('textarea', { class: 'rc-in wide', rows: '4', maxlength: '3000', placeholder: '칠판 스피커로 읽을 긴 안내문이나 공지를 입력하세요 (최대 3,000자 · 다른 앱 위에서도 작동)' });
+    var ttsCnt = h('span', { class: 'note-sm', text: '0 / 3,000자' });
+    ttsIn.addEventListener('input', function () { ttsCnt.textContent = ttsIn.value.length + ' / 3,000자'; });
+    var ttsRate = h('select', { class: 'rc-in' }, [h('option', { value: '0.8', text: '천천히 (0.8×)' }), h('option', { value: '1.0', selected: 'selected', text: '보통 (1.0×)' }), h('option', { value: '1.2', text: '빠르게 (1.2×)' })]);
+    body.appendChild(sec('🗣 칠판으로 말하기 (TTS · 장문 지원)', [
+      ttsIn, ttsRate, ttsCnt,
+      btn('🗣 읽어 주기', function () { var t = ttsIn.value.trim(); if (!t) return; send('tts', { text: t, rate: parseFloat(ttsRate.value) || 1.0 }, '음성 읽기 (' + t.length + '자)'); }, 'rc-on'),
+      btn('🔇 말하기 중지', function () { send('ttsstop', {}, '말하기 중지'); })
+    ]));
     body.appendChild(sec('기타', [btn('🔔 딩동', function () { send('chime', {}, '딩동'); }), btn('🔄 화면 새로고침', function () { if (confirm('전자칠판 화면을 새로고침할까요?')) send('reload', {}, '새로고침'); })]));
     var outBox = h('div', { class: 'rc-out' }), outSel = h('select', { class: 'rc-in wide' }), outWhy = h('input', { type: 'text', class: 'rc-in wide', maxlength: '25', placeholder: '자세한 내용 (선택)' }), outRs = h('select', { class: 'rc-in wide' }, [h('option', { value: '📖 밖에서 공부', text: '📖 밖에서 공부' }), h('option', { value: '기타', text: '기타' })]), outList = [];
     function oapi(b) { return fetch('/api/out', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json(); }); }

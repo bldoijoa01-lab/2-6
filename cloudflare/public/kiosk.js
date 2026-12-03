@@ -1749,7 +1749,42 @@
     function annSync(a) { if (!a) { if (annEl) annClose(annSeen); return; } if (a.id !== annSeen) annShow(a); }   // 방송이 서버에서 사라지면(교사가 내림) 칠판에서도 닫음
     // ---- 알림 방송: 위쪽 노란 띠에 글이 오른쪽으로 흘러가며(기본 2분) 처음에 딩동 소리 후 한 번만 읽어 줌. 긴급 방송과 별개 ----
     var ntcCa = false, ntcEl = null, ntcRaf = 0, ntcTimer = 0, ntcSeen = 0; try { ntcSeen = parseInt(load('ks_ntc') || '0', 10) || 0; } catch (e) {}
-    function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
+    function stopSpeakWeb() {
+      try { if (window.AndroidApp && window.AndroidApp.stopSpeak) window.AndroidApp.stopSpeak(); } catch (e) {}
+      try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    }
+    function speakWeb(text, rate) {
+      if (!text) return;
+      var clean = String(text).trim().slice(0, 3000), r = Math.max(0.6, Math.min(1.6, parseFloat(rate) || 0.95));
+      if (!clean) return;
+      if (window.AndroidApp && window.AndroidApp.speak) {
+        try { window.AndroidApp.speak(clean, r); return; } catch (e) {}
+      }
+      try {
+        if (!window.speechSynthesis) return;
+        speechSynthesis.cancel();
+        var ko = null;
+        try { var vs = speechSynthesis.getVoices() || []; for (var vi = 0; vi < vs.length; vi++) { if (/^ko/i.test(vs[vi].lang)) { ko = vs[vi]; break; } } } catch (e) {}
+        var pos = 0, len = clean.length;
+        while (pos < len) {
+          var end = Math.min(len, pos + 140);
+          if (end < len) {
+            var cut = -1;
+            for (var i = end - 1; i > pos + 30; i--) { if ('\n.!?'.indexOf(clean[i]) >= 0) { cut = i + 1; break; } }
+            if (cut < 0) { for (var j = end - 1; j > pos + 45; j--) { if (clean[j] === ',' || clean[j] === ' ') { cut = j + 1; break; } } }
+            if (cut > pos) end = cut;
+          }
+          var part = clean.slice(pos, end).trim();
+          if (part) {
+            var u = new SpeechSynthesisUtterance(part);
+            u.lang = 'ko-KR'; u.rate = r; if (ko) u.voice = ko;
+            speechSynthesis.speak(u);
+          }
+          pos = end;
+        }
+      } catch (e) {}
+    }
+    function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); stopSpeakWeb(); if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
     function openFullText(title, text, meta, imgId) {   // 흐르는 띠·기록을 눌렀을 때 전체 내용을 큰 글씨로
       var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); card.appendChild(el('div', 'ks-fullt', text)); if (imgId) card.appendChild(annPhoto(imgId, 'ks-full-img')); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
       var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
@@ -1773,7 +1808,7 @@
       var x = -uw, last = 0, end = Date.now() + totalMs, spd = Math.max(220, Wd / 6);   // 오른쪽으로 흐름: 화면 폭을 약 6초에 건넘 (px/초)
       (function step(t) { if (!ntcEl) return; var rem = end - Date.now(); if (rem <= 0) { ntcClose(n.id); return; } var dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; x += spd * dt; if (x >= 0) x -= uw; tx.style.transform = 'translateX(' + x + 'px)'; bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, rem / totalMs)) + ')'; ntcRaf = requestAnimationFrame(step); })(0);
       if (n.img) { var pv = document.getElementById('ks-ntcphoto'); if (pv) pv.remove(); openFullText('🔔 ' + (n.by ? n.by + ' 선생님 공지' : '알림'), n.text, '', n.img); var fo = root.querySelector('.ks-fulltx:last-child'); if (fo) { fo.id = 'ks-ntcphoto'; setTimeout(function () { if (fo.isConnected) fo.remove(); }, 90000); } }
-      chime(); if (n.tts !== false) later2(function () { try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(n.text); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }, 1700);
+      chime(); if (n.tts !== false) later2(function () { speakWeb(n.text, 0.95); }, 1700);
     }
     function later2(fn, ms) { ntcTimer = setTimeout(fn, ms); }
     function ntcSync(n) { if (!n) { if (ntcEl && !ntcCa) ntcClose(ntcSeen); return; }   // 교실 알림 띠(ca-)는 서버 방송이 없어도 2분간 유지
@@ -1927,7 +1962,8 @@
       else if (c.cmd === 'lock') { if (a.on) closeOverlays(); setLocked(!!a.on); }
       else if (c.cmd === 'blackout') { if (a.on) closeOverlays(); setBlackout(!!a.on, a.text); }
       else if (c.cmd === 'timer') setRemoteTimer(parseInt(a.secs, 10) || 0, a.label || '');
-      else if (c.cmd === 'tts' && a.text) { chime(); try { if (window.speechSynthesis) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(a.text).slice(0, 300)); u.lang = 'ko-KR'; u.rate = 0.95; speechSynthesis.speak(u); } } catch (e) {} }
+      else if (c.cmd === 'tts' && a.text) { if (!(window.AndroidApp && window.AndroidApp.speak)) { chime(); speakWeb(String(a.text).slice(0, 3000), a.rate || 1.0); } }
+      else if (c.cmd === 'ttsstop') stopSpeakWeb();
       else if (c.cmd === 'theme' && a.theme) applyTheme(a.theme);
       else if (c.cmd === 'annclear') annClose(0);
       else if (c.cmd === 'banner') showAlert(a.text ? String(a.text).slice(0, 120) : '');

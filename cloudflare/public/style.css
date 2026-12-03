@@ -1513,6 +1513,33 @@ body.kiosk{overflow:hidden}
 .gm-hubc .gm-big{animation:ksReveal .5s cubic-bezier(.22,1,.36,1) 220ms both; transition:transform .2s cubic-bezier(.22,1,.36,1),background .2s ease}
 .gm-hubc .gm-big:hover{transform:translateY(-2px)} .gm-hubc .gm-big:active{transform:scale(.96)}
 .gm-hube{font-size:64px} .gm-hubb b{font-size:24px} .gm-hubb small{color:#9BA8BC; font-size:14px; line-height:1.4}
+.gm-hub{overflow-y:auto}
+.gm-tabs{display:inline-flex; gap:8px; padding:5px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); margin:0 auto 20px}
+.gm-tab{border:0; border-radius:999px; padding:10px 20px; font:inherit; font-weight:800; font-size:15px; background:transparent; color:#9BA8BC; cursor:pointer; display:inline-flex; align-items:center; gap:7px; transition:background .18s,color .18s}
+.gm-tab.on{background:#5BE7FF; color:#06303d}
+.gm-live-badge{background:#ef4444; color:#fff; border-radius:99px; padding:1px 7px; font-size:12px; font-weight:900}
+.gm-bc-list{display:none; gap:16px; flex-wrap:wrap; justify-content:center; margin-bottom:22px; max-width:920px}
+.gm-bc-card{width:min(380px,88vw); padding:20px; border-radius:20px; border:1px solid rgba(255,255,255,.16); background:linear-gradient(145deg,rgba(24,29,56,.88),rgba(14,18,38,.82)); display:flex; flex-direction:column; gap:10px; align-items:center; box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.gm-bc-top{font-size:13px; font-weight:800; color:#FFE08A}
+.gm-bc-score{font-size:22px; font-weight:900; color:#fff}
+.gm-bc-meta{font-size:13px; color:#9BA8BC}
+.gm-pp-lob{position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center; padding:16px; background:radial-gradient(60vmax 46vmax at 50% 20%,rgba(50,110,255,.22),rgba(5,7,26,.92))}
+.gm-pp-card{width:min(560px,94vw); max-height:86vh; overflow:auto; background:rgba(18,23,48,.94); border:1px solid rgba(255,255,255,.18); border-radius:24px; padding:24px; color:#EAEEFB; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.gm-pp-card h2{margin:0 0 6px; font-size:26px}
+.gm-pp-sub{font-size:14px; color:#9BA8BC; margin-bottom:16px}
+.gm-pp-row{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; margin-bottom:14px}
+.gm-pp-sec{font-size:13px; font-weight:800; color:#9BA8BC; text-transform:uppercase; letter-spacing:.5px; margin:14px 0 8px}
+.gm-pp-rooms{display:flex; flex-direction:column; gap:8px; margin-bottom:12px}
+.gm-pp-room{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); text-align:left}
+.gm-pp-rinfo{display:flex; flex-direction:column; gap:2px}
+.gm-pp-rinfo b{font-size:15px; color:#fff}
+.gm-pp-rinfo small{font-size:12px; color:#9BA8BC}
+.gm-pp-empty{padding:16px; color:#9BA8BC; font-size:14px}
+.gm-btn.pri{background:#5BE7FF; color:#06303d; border-color:#5BE7FF}
+.gm-pp-acts{position:fixed; right:16px; bottom:20px; z-index:4; display:flex; gap:10px; align-items:center}
+.gm-pp-act{min-height:54px; padding:0 16px; border-radius:999px; border:1px solid rgba(255,255,255,.32); background:rgba(18,24,52,.85); color:#fff; font:inherit; font-weight:900; font-size:15px; cursor:pointer; box-shadow:0 8px 22px rgba(0,0,0,.45); touch-action:manipulation; user-select:none}
+.gm-pp-act.hot{background:radial-gradient(circle at 30% 30%,#ff9a44,#ff416c); border-color:rgba(255,255,255,.5); padding:0 20px; min-height:60px; font-size:16px}
+.gm-pp-act:active{transform:scale(.93)}
 
 /* 원 그리기 · 랭킹 */
 .cg-msg{position:absolute; left:50%; bottom:7%; transform:translateX(-50%); font-size:clamp(18px,2.4vw,34px); font-weight:800; color:#fff; text-align:center; pointer-events:none; text-shadow:0 2px 12px rgba(0,0,0,.6); width:90%}
