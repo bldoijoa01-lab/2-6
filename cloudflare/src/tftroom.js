@@ -76,7 +76,7 @@ function resolve(room, now) {
     if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; releaseHold(room, p); }
   });
   room.last = last;
-  if (alive(room).length <= 1 || room.round >= ROUNDS - 1) { room.status = 'over'; room.phase = 'over'; return; }
+  if (alive(room).length <= 1 || room.round >= ROUNDS - 1) { room.status = 'over'; room.phase = 'over'; room.overAt = now; return; }
   room.round++; startPrep(room, now);
   if (isCarRound(room.round) && alive(room).length >= 2) { carInit(room, now); room.phaseEnd += CAR_HOLD + CAR_RUN + CAR_TAIL; }   // 중간 캐러셀: 준비 시간을 그만큼 늘림
 }
@@ -115,7 +115,7 @@ function view(room, me, now) {
 
 export function tftRoomOp(rooms, me, b, now) {
   for (const [k, r] of rooms) {
-    if (now - r.updatedAt > 3 * 3600 * 1000) { rooms.delete(k); continue; }
+    if (now - r.updatedAt > 20 * 60 * 1000 || (r.status === 'over' && now - (r.overAt || r.updatedAt) > 3 * 60 * 1000)) { rooms.delete(k); continue; }   // 끝난 방은 3분 뒤(결과 볼 시간), 아무도 안 쓰는 방은 20분 뒤 삭제
     if (r.status === 'lobby') {   // 대기실: 60초 이상 응답 없는 사람은 자동 퇴장, 빈 방은 삭제 (방 목록에 유령 방이 안 남게)
       r.players = r.players.filter((p) => now - p.seen < 60000);
       if (!r.players.length) { rooms.delete(k); continue; }
@@ -134,7 +134,7 @@ export function tftRoomOp(rooms, me, b, now) {
   const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
   if (b.op === 'list') {   // 방 목록: 공개방은 누구나, 비공개방은 선생님·관리자·칠판만 (탁구처럼 코드 없이 목록에서 바로 참가·구경)
     const list = [];
-    for (const r of rooms.values()) if (r.pub !== false || me.power) list.push(listRoom(r));
+    for (const r of rooms.values()) if (r.status !== 'over' && (r.pub !== false || me.power)) list.push(listRoom(r));   // 끝난 방은 목록에서 바로 숨김
     list.sort((a2, b2) => (a2.status === 'lobby' ? 0 : a2.status === 'playing' ? 1 : 2) - (b2.status === 'lobby' ? 0 : b2.status === 'playing' ? 1 : 2));
     return { status: 200, body: { ok: true, rooms: list, me: me.n } };
   }
