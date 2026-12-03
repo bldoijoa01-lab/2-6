@@ -777,19 +777,31 @@
   }
 
   // ---- 캔버스 그리기 & 포인터 입력 ----
-  function cellRect(r, c) {
-    var padX = 24, padY = 18, gw = (cv.width - padX * 2) / 6, gh = (cv.height - padY * 2) / 6;
-    return { x: padX + c * gw, y: padY + r * gh, w: gw, h: gh };
+  // 원근감 있는 3D 느낌 판: 위쪽(상대)은 좁고 아래쪽(내 쪽)은 넓다
+  var GEO = (function () {
+    var cx = 360, y0 = 92, H = 372, topW = 392, botW = 648, B = [y0], wsum = 0, ws = [];
+    for (var i = 0; i < 6; i++) { var w = 0.6 + 0.4 * (i + 0.5) / 6; ws.push(w); wsum += w; }
+    for (var j = 0; j < 6; j++) B.push(B[j] + H * ws[j] / wsum);
+    return { cx: cx, y0: y0, H: H, topW: topW, botW: botW, B: B, T: 30 };
+  })();
+  function proj(gx, gy) {   // 격자좌표(0~6) → 화면
+    var B = GEO.B, i = Math.max(0, Math.min(5, Math.floor(gy))), fr = gy - i;
+    var y = B[i] + (B[i + 1] - B[i]) * fr, Wy = GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H);
+    return { x: GEO.cx - Wy / 2 + gx / 6 * Wy, y: y, s: Wy / GEO.botW, w: Wy / 6, h: B[i + 1] - B[i] };
+  }
+  function cellGeo(r, c) {
+    var a = proj(c, r), b = proj(c + 1, r), d = proj(c + 1, r + 1), e = proj(c, r + 1), m = proj(c + 0.5, r + 0.5);
+    return { p: [a, b, d, e], cx: m.x, cy: m.y, w: m.w, h: m.h, s: m.s };
   }
 
   // 학기마다 맵이 바뀜 (포트리스처럼 스테이지 느낌)
   var MAPS = [
-    { name: '🌵 사막', top: ['rgba(255,150,120,.32)', 'rgba(255,128,100,.32)', 'rgba(190,70,60,.5)'], bot: ['rgba(255,244,200,.32)', 'rgba(255,232,170,.32)', 'rgba(200,140,60,.5)'] },
-    { name: '🌳 초원', top: ['rgba(255,170,190,.32)', 'rgba(255,148,172,.32)', 'rgba(200,80,110,.5)'], bot: ['rgba(200,255,170,.32)', 'rgba(170,240,130,.32)', 'rgba(60,150,50,.5)'] },
-    { name: '❄ 설원', top: ['rgba(255,180,200,.32)', 'rgba(255,160,185,.32)', 'rgba(200,90,120,.5)'], bot: ['rgba(235,248,255,.5)', 'rgba(210,235,252,.5)', 'rgba(110,160,210,.5)'] },
-    { name: '🌴 해변', top: ['rgba(255,160,140,.32)', 'rgba(255,140,120,.32)', 'rgba(200,80,70,.5)'], bot: ['rgba(255,245,200,.34)', 'rgba(250,230,170,.34)', 'rgba(200,160,90,.5)'] },
-    { name: '🌋 화산', top: ['rgba(255,110,70,.32)', 'rgba(235,85,50,.32)', 'rgba(130,30,20,.65)'], bot: ['rgba(120,90,110,.5)', 'rgba(95,70,90,.5)', 'rgba(50,30,45,.7)'] },
-    { name: '🌙 우주 (졸업 앞!)', top: ['rgba(255,120,170,.5)', 'rgba(230,95,150,.5)', 'rgba(130,40,90,.65)'], bot: ['rgba(130,170,255,.5)', 'rgba(105,145,245,.5)', 'rgba(50,70,170,.65)'] }
+    { name: '🌵 사막', mat: { a: '#f2d596', b: '#e8c47e', side: '#c08a45', side2: '#a8733a', edge: '#fbe9b8' } },
+    { name: '🌳 초원', mat: { a: '#86e05f', b: '#72d150', side: '#9a6a36', side2: '#7f5328', edge: '#c0f595' } },
+    { name: '❄ 설원', mat: { a: '#f4fcff', b: '#dcedf9', side: '#8db6dc', side2: '#7aa3cc', edge: '#ffffff' } },
+    { name: '🌴 해변', mat: { a: '#dca861', b: '#cb9350', side: '#8f5d2d', side2: '#774a22', edge: '#f4cd90' } },
+    { name: '🌋 화산', mat: { a: '#6a4c5a', b: '#563b48', side: '#2e1c26', side2: '#241620', edge: '#ff7a1a' } },
+    { name: '🌙 우주 (졸업 앞!)', mat: { a: '#8590d8', b: '#707cc6', side: '#363d86', side2: '#2c3272', edge: '#8ff0ff' } }
   ];
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = -1;
@@ -818,7 +830,7 @@
   }
 
   function lerp(a, b, t) { return a + (b - a) * t; }
-  function scr(x, y) { var cr = cellRect(0, 0); return { x: 24 + x * cr.w, y: 18 + y * cr.h, w: cr.w, h: cr.h }; }
+  function scr(x, y) { return proj(x, y); }
   function fpos(u) {
     var al = Math.min(1, fight.acc / STEP), x = lerp(u.px, u.x, al), y = lerp(u.py, u.y, al);
     if (fight.flip) { x = 6 - x; y = 6 - y; }
@@ -826,25 +838,38 @@
   }
   function fxy(x, y) { return fight.flip ? { x: 6 - x, y: 6 - y } : { x: x, y: y }; }
 
+  var lowCv = null, lowCtx = null, PS = 3;
+  function drawBoardLayer() {
+    if (!lowCv) { lowCv = document.createElement('canvas'); lowCv.width = cv.width / PS; lowCv.height = cv.height / PS; lowCtx = lowCv.getContext('2d'); }
+    var L = lowCtx, mp = curMap(), m = mp.mat, T = GEO.T, B = GEO.B;
+    L.setTransform(1 / PS, 0, 0, 1 / PS, 0, 0); L.clearRect(0, 0, cv.width, cv.height);
+    var tl = proj(0, 0), tr = proj(6, 0), bl = proj(0, 6), br = proj(6, 6);
+    function poly(pts, col) { L.fillStyle = col; L.beginPath(); L.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) L.lineTo(pts[i][0], pts[i][1]); L.closePath(); L.fill(); }
+    // 바닥 그림자
+    L.fillStyle = 'rgba(20,20,50,.28)'; L.beginPath(); L.ellipse(GEO.cx, br.y + T + 6, GEO.botW * 0.56, 22, 0, 0, 6.283); L.fill();
+    // 두께(옆면·앞면)
+    poly([[bl.x, bl.y], [br.x, br.y], [br.x, br.y + T], [bl.x, bl.y + T]], m.side);
+    poly([[bl.x, bl.y], [bl.x, bl.y + T], [tl.x, tl.y + T], [tl.x, tl.y]], m.side2);
+    poly([[br.x, br.y], [br.x, br.y + T], [tr.x, tr.y + T], [tr.x, tr.y]], m.side2);
+    L.fillStyle = m.edge; L.fillRect(bl.x, bl.y + T - 5, br.x - bl.x, 5); L.globalAlpha = 0.5; L.fillRect(bl.x, bl.y + 2, br.x - bl.x, 3); L.globalAlpha = 1;
+    for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
+      var g = cellGeo(r, c), alt = (r + c) % 2 === 0, col = alt ? m.a : m.b;
+      poly(g.p.map(function (q) { return [q.x, q.y]; }), col);
+      poly(g.p.map(function (q) { return [q.x, q.y]; }), r >= 3 ? 'rgba(70,150,255,.11)' : 'rgba(255,70,90,.2)');
+      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) poly(g.p.map(function (q) { return [q.x, q.y]; }), 'rgba(255,226,90,.65)');
+      L.strokeStyle = 'rgba(30,30,70,.22)'; L.lineWidth = 2; L.beginPath(); L.moveTo(g.p[3].x, g.p[3].y); L.lineTo(g.p[0].x, g.p[0].y); L.lineTo(g.p[1].x, g.p[1].y); L.stroke();
+    }
+    L.strokeStyle = 'rgba(255,255,255,.9)'; L.lineWidth = 3; L.setLineDash([10, 8]); var m3a = proj(0, 3), m3b = proj(6, 3); L.beginPath(); L.moveTo(m3a.x, m3a.y); L.lineTo(m3b.x, m3b.y); L.stroke(); L.setLineDash([]);
+    L.strokeStyle = m.edge; L.lineWidth = 3; L.beginPath(); L.moveTo(bl.x, bl.y); L.lineTo(tl.x, tl.y); L.lineTo(tr.x, tr.y); L.lineTo(br.x, br.y); L.stroke();
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(lowCv, 0, 0, cv.width, cv.height);
+  }
+
   function drawArena() {
     var W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = false; applyMapBg();
     ctx.font = '900 13px system-ui,sans-serif'; rich('📍 ' + SEM_NAMES[Math.min(5, G.sem)] + ' · ' + curMap().name, 28, H - 32, 14, 'rgba(30,42,85,.85)', 'rgba(255,255,255,.8)', 3, 'left');
-    for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
-      var cr = cellRect(r, c), isPlayer = r >= 3, alt = (r + c) % 2 === 0;
-      var mp = curMap(), cc = isPlayer ? mp.bot : mp.top;
-      var top = alt ? cc[0] : cc[1], side = cc[2];
-      if (!fight && hoverCell && hoverCell.r === r - 3 && hoverCell.c === c) top = '#ffe27a';
-      var x = Math.round(cr.x + 1), y = Math.round(cr.y + 1), w = Math.round(cr.w - 2), h = Math.round(cr.h - 2), d = 6;
-      ctx.fillStyle = side; ctx.fillRect(x, y + h - d, w, d);
-      ctx.fillStyle = top; ctx.fillRect(x, y, w, h - d);
-      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h - d);
-      ctx.fillStyle = 'rgba(40,50,110,.14)'; ctx.fillRect(x + w - 2, y, 2, h - d);
-    }
-    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.moveTo(24, H / 2); ctx.lineTo(W - 24, H / 2); ctx.stroke(); ctx.setLineDash([]);
-
+    drawBoardLayer();
     if (fight) {
       var f = fight, shx = 0, shy = 0;
       if (f.shake > 0) { var k = Math.min(1, f.shake * 4) * 5; shx = (Math.random() - 0.5) * k; shy = (Math.random() - 0.5) * k; }
@@ -890,20 +915,19 @@
       }
     } else {
       G.board.forEach(function (u, idx) {
-        var cr = cellRect(3 + u.r, u.c);
+        var cr = cellGeo(3 + u.r, u.c);
         var isSel = selUnit && selUnit.loc === 'board' && selUnit.idx === idx;
-        drawUnitToken(u, cr.x + cr.w / 2, cr.y + cr.h / 2, cr.w * 0.36, false, isSel);
+        drawUnitToken(u, cr.cx, cr.cy, cr.w * 0.36, false, isSel);
       });
       if (!G.pvp || G.pvpRound < 3) {   // 상대 미리보기 (AI전일 때만)
         buildEnemyTeam().forEach(function (e) {
-          var cr = cellRect(e.r, e.c);
-          ctx.globalAlpha = 0.6;
-          drawUnitToken({ foe: true, name: e.name, star: e.star, id: e.id }, cr.x + cr.w / 2, cr.y + cr.h / 2, cr.w * 0.32, false);
+          var cr = cellGeo(e.r, e.c);
+          ctx.globalAlpha = 0.65;
+          drawUnitToken({ foe: true, name: e.name, star: e.star, id: e.id }, cr.cx, cr.cy, cr.w * 0.34, false);
           ctx.globalAlpha = 1;
         });
       } else {
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 20px system-ui,sans-serif'; ctx.fillStyle = 'rgba(190,40,90,.75)';
-        ctx.fillText('❓ 상대는 전투 시작 때 공개!', W / 2, H * 0.25);
+        ctx.font = '900 20px system-ui,sans-serif'; rich('❓ 상대는 전투 시작 때 공개!', W / 2, 150, 20, '#ffffff', 'rgba(150,30,70,.9)', 5);
       }
     }
   }
@@ -953,10 +977,12 @@
     var rect = cv.getBoundingClientRect();
     var x = (e.clientX - rect.left) * (cv.width / rect.width);
     var y = (e.clientY - rect.top) * (cv.height / rect.height);
-    var padX = 24, padY = 18, gw = (cv.width - padX * 2) / 6, gh = (cv.height - padY * 2) / 6;
-    var c = Math.floor((x - padX) / gw), r = Math.floor((y - padY) / gh) - 3;
-    if (c < 0 || c > 5 || r < 0 || r > 2) return null;
-    return { r: r, c: c };
+    var B = GEO.B, row = -1;
+    for (var i = 0; i < 6; i++) if (y >= B[i] && y < B[i + 1]) row = i;
+    if (row < 3) return null;
+    var Wy = GEO.topW + (GEO.botW - GEO.topW) * ((y - GEO.y0) / GEO.H), c = Math.floor((x - (GEO.cx - Wy / 2)) / Wy * 6);
+    if (c < 0 || c > 5) return null;
+    return { r: row - 3, c: c };
   }
 
   cv.addEventListener('pointerdown', function (e) {
