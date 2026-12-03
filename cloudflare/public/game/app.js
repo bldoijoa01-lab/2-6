@@ -121,6 +121,17 @@
     if (fight || G.finished || G.gold < 4 || lvOf() >= 9) return;
     G.gold -= 4; addXp(4); saveState(); renderAll();
   }
+
+  // ---- 라운드 시작 수입: 맵 위에 기본/이자/연승 골드가 차례로 뜬다 ----
+  function showIncome(base, intr, stk, streak) {
+    var old = document.getElementById('incomeFx'); if (old) old.remove();
+    var rows = [['기본', base]]; if (intr) rows.push(['이자', intr]); if (stk) rows.push([(streak > 0 ? '연승 ' + streak : '연패 ' + (-streak)), stk]);
+    var el = document.createElement('div'); el.id = 'incomeFx'; el.className = 'inc-fx';
+    var total = base + intr + stk;
+    el.innerHTML = rows.map(function (r, i) { return '<div class="inc-r" style="animation-delay:' + (i * 0.35) + 's"><span>' + r[0] + '</span><b>💰 +' + r[1] + '</b></div>'; }).join('') + '<div class="inc-t" style="animation-delay:' + (rows.length * 0.35) + 's">합계 💰 +' + total + '</div>';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3200 + rows.length * 350);
+  }
   function streakGold() { var n = Math.abs(G.streak || 0); return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0; }
   function interestOf() { return Math.min(G.interestCap || 5, Math.floor(G.gold / 10)); }
   function curOdds() {
@@ -759,8 +770,9 @@
   }
 
   function startRoundEconomy() {
-    var streakBonus = streakGold();
-    G.gold += 5 + interestOf() + streakBonus; addXp(3);
+    var streakBonus = streakGold(), intr = interestOf();
+    G.gold += 5 + intr + streakBonus; addXp(3);
+    showIncome(5, intr, streakBonus, G.streak || 0);
     if (!G.locked) rollShopSlots(); else G.locked = false;
   }
 
@@ -1193,7 +1205,7 @@
     document.getElementById('hudRound').textContent = ROUND_NAMES[G.round] + ' (' + (G.sem * 3 + G.round + 1) + '/18)';
     document.getElementById('hudGold').textContent = G.gold;
     document.getElementById('hudInt').textContent = '+' + interestOf();
-    var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' on' : '') + '></i>'; ip.innerHTML = hh; }
+    var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' class="on"' : '') + '></i>'; ip.innerHTML = hh; }
     var gp = document.querySelector('.sh-gold'); if (gp) gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + interestOf() + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold();
     var sk = document.getElementById('hudStreak'); if (sk) { var sv = G.streak || 0; sk.hidden = Math.abs(sv) < 2; sk.className = 'sh-streak ' + (sv > 0 ? 'win' : 'lose'); sk.textContent = sv > 0 ? '🔥 ' + sv + '연승 +' + streakGold() : '💧 ' + (-sv) + '연패 +' + streakGold(); sk.title = '연승/연패 보너스: 2~3 +1 · 4 +2 · 5이상 +3 골드'; }
     document.getElementById('hudPop').textContent = 'Lv' + lvOf() + ' · ' + G.board.length + '/' + popCap();

@@ -375,3 +375,10 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 .sh-pips{display:inline-flex; gap:2px; margin-left:6px} .sh-pips i{width:6px; height:10px; background:#000; border:1px solid #5a4a22; display:block} .sh-pips i.on{background:var(--gd); border-color:#fff3b0}
 .sh-gold{margin:0 !important} .sh-streak{padding:3px 8px; font-size:12px; font-weight:700; background:var(--d1); border:2px solid #000; box-shadow:0 0 0 2px #7a6a3a; color:var(--tx)} .sh-streak.win{color:#ff9a3a} .sh-streak.lose{color:#7ac8ff} .sh-streak[hidden]{display:none}
 .sh-bar .os-odds{margin-left:auto}
+
+.inc-fx{position:fixed; left:50%; top:46%; transform:translateX(-50%); z-index:20; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none; animation:incOut .5s 2.7s forwards}
+.inc-r,.inc-t{display:flex; gap:14px; justify-content:space-between; min-width:190px; padding:5px 12px; background:var(--d1); color:var(--tx); border:2px solid #000; box-shadow:0 0 0 2px #7a6a3a,0 3px 0 2px #000; font-size:14px; opacity:0; animation:incIn .35s forwards}
+.inc-r b{color:var(--gd)} .inc-t{background:var(--gd); color:#1a1530; font-weight:900; justify-content:center; box-shadow:0 0 0 2px #000,0 3px 0 2px #000}
+@keyframes incIn{from{opacity:0; transform:translateY(14px)}to{opacity:1; transform:none}}
+@keyframes incOut{to{opacity:0; transform:translateX(-50%) translateY(-30px)}}
+.os-card{transition:transform .08s} .os-card:hover{transform:translateY(-4px); box-shadow:0 0 0 2px #000,0 0 12px 2px rgba(255,225,120,.5) !important}
