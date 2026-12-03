@@ -2494,6 +2494,13 @@
     var mode = specMode ? 'spec' : 'lobby'; // 'lobby' | 'online' | 'spec' | 'ai'
     var myRole = 0, roomId = '', targetPts = 7, aiDiff = 1;
     var lobEl = null, driveBtn = null, overEl = null, lobRoomsEl = null;
+    var p3d = null, p3dTried = false;   // 3D 뷰 (three.js를 처음 쓸 때 내려받고, WebGL을 못 쓰면 기존 2D 그대로)
+    function load3D() {
+      if (p3dTried || specMode || LITE) return; p3dTried = true;
+      function add(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = function () {}; document.head.appendChild(s); }
+      function go() { if (!alive) return; try { p3d = window.PP3D && window.PP3D.create(root, { lite: LITE }); } catch (e) { p3d = null; } if (p3d) { cv.style.background = 'transparent'; resize(); } }
+      if (window.PP3D && window.THREE) go(); else add('three.min.js?v=149', function () { add('pp3d.js?v=2', go); });
+    }
     var lastSend = 0, dragStartY = 0, dragSwung = false, keys = {};
     var trail = [], sparks = [], rings = [], callout = { txt: '', t: 0, col: '#FFE066' }, lastFx = '', lastSnd = '';
 
@@ -2547,6 +2554,7 @@
       cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
       SC = Math.min(SW / W, (SH - 8) / H);
       OX = (SW - W * SC) / 2; OY = (SH - H * SC) / 2;
+      if (p3d) p3d.resize(SW, SH, DPR);
     }
     function setViewMode(m) {
       mode = m;
@@ -2741,7 +2749,9 @@
 
     // ---- 좌표 변환 (플레이어 2.5D 원근 / 칠판 16:9 중계) ----
     function lerp(a, b, t) { return a + (b - a) * t; }
+    function use3D() { return !!p3d && (mode === 'online' || mode === 'ai'); }
     function courtToScreen(cx, cy, cz) {
+      if (use3D()) { var q = p3d.project(cx, cy, cz); return { x: (q.x - OX) / SC, y: (q.y - OY) / SC, sc: q.sc }; }
       if (mode === 'spec') {
         // 가로 중계 코트: P1 왼쪽(y=0 -> x=160), P2 오른쪽(y=1 -> x=960)
         var x = 160 + cy * 800;
@@ -2776,6 +2786,7 @@
       }
     }
     function pointerToCourtX(e) {
+      if (use3D()) return p3d.pointerX(e.clientX);
       var x = (e.clientX - OX) / SC;
       return (x - 400) / 310;
     }
@@ -2922,6 +2933,7 @@
     }
 
     function drawPlayerView() {
+      if (use3D()) { p3d.render(gs, myRole, 1 / 60); drawPlayerHud(); return; }
       var g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#070b1f'); g.addColorStop(1, '#10183a');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -2965,6 +2977,10 @@
       ctx.beginPath(); ctx.arc(bp.x, bp.y, 10 * bp.sc, 0, 6.283); ctx.fill();
       ctx.shadowBlur = 0;
 
+      drawPlayerHud();
+    }
+
+    function drawPlayerHud() {
       // 상단 스코어보드
       ctx.fillStyle = 'rgba(10,14,34,.82)'; ctx.fillRect(0, 0, W, 58);
       ctx.fillStyle = '#5BE7FF'; ctx.font = '800 18px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -3032,7 +3048,7 @@
     }
 
     function draw() {
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#05071a'; ctx.fillRect(0, 0, SW, SH);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); if (use3D()) ctx.clearRect(0, 0, SW, SH); else { ctx.fillStyle = '#05071a'; ctx.fillRect(0, 0, SW, SH); }
       ctx.save(); ctx.translate(OX, OY); ctx.scale(SC, SC);
       if (mode === 'spec') drawSpecView(); else drawPlayerView();
       sparks.forEach(function (p) { ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, 4, 4); });
@@ -3092,7 +3108,7 @@
     function ku(e) { keys[e.key.toLowerCase()] = false; }
     function close() {
       if (!alive) return; alive = false;
-      cancelAnimationFrame(raf); clearInterval(pollT); clearTimeout(rcTimer); closeWs();
+      cancelAnimationFrame(raf); clearInterval(pollT); clearTimeout(rcTimer); closeWs(); if (p3d) { p3d.dispose(); p3d = null; }
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku);
       window.removeEventListener('resize', resize);
@@ -3107,7 +3123,7 @@
     btnL.addEventListener('click', backToLobby);
     btnS.addEventListener('click', function () { sound = !sound; btnS.textContent = sound ? (mode === 'spec' ? '🔊 중계음' : '🔊 소리') : (mode === 'spec' ? '🔇 음소거' : '🔇 소리'); beep(520, 0.08, 0.05); });
 
-    resize();
+    resize(); load3D();
     if (opts.spectate) {
       connectWs(function (sock) { sock.send(JSON.stringify({ t: 'spectate', id: opts.spectate })); });
     } else {
