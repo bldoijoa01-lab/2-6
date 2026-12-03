@@ -5,27 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="./style.css?v=16">
+<link rel="stylesheet" href="./style.css?v=19">
 </head>
 <body>
 <canvas id="bgScene" aria-hidden="true"></canvas>
 <div id="app" class="os-app">
   <header class="os-top">
-    <div class="os-brand">
-      <a class="os-back" href="/" title="2-6 알림장으로">← 반 홈</a>
-      <strong>♟️ 수강신청 체스</strong>
-      <span id="seedBadge" class="os-seed" title="시드 URL 복사"></span>
+    <div class="os-brand"><a class="os-back" href="/" title="2-6 알림장으로">← 나가기</a><span id="seedBadge" class="os-seed"></span></div>
+    <div class="hud-round">
+      <span class="hud-stage"><span id="hudSem">1-1</span> <b id="hudRound">수업 (1/18)</b></span>
+      <span id="pillTimer" class="os-pill timer" hidden><span id="timerPh">⏱️</span><b id="hudTimer">0</b></span>
+      <span class="os-pill hp" title="내신 체력"><span>❤️</span><b id="hudHp">100</b></span>
+      <span class="os-pill pop" title="필드 배치 인원"><span>👥</span><b id="hudPop">0/3</b></span>
     </div>
-    <div class="os-hud">
-      <div class="os-pill hp" title="내신 체력"><span>❤️</span><b id="hudHp">100</b></div>
-      <div class="os-pill round"><span id="hudSem">1-1</span> <b id="hudRound">수업 (1/18)</b></div>
-      <div class="os-pill gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small></div>
-      <div id="pillTimer" class="os-pill timer" hidden><span id="timerPh">⏱️</span><b id="hudTimer">0</b></div>
-      <div class="os-pill pop" title="필드 배치 인원"><span>👥</span><b id="hudPop">0/3</b></div>
+    <div class="hud-tools">
       <button id="btnPet" class="os-tbtn" type="button" title="리틀 레전드"><img id="petImg" class="px-pet" alt=""></button>
       <button id="btnSpeed" class="os-tbtn" type="button">1x</button>
       <button id="btnGuide" class="os-tbtn" type="button">❓</button>
-      <button id="btnNew" class="os-tbtn" type="button">🔁 새 판</button>
+      <button id="btnNew" class="os-tbtn" type="button">🔁</button>
     </div>
   </header>
 
@@ -61,8 +58,6 @@
       <div id="unitInfo" class="os-uinfo">
         <div class="os-uinfo-empty">필드나 대기석에서 과목 유닛을 탭하면 상세 스탯·스킬·판매가 표시돼요.</div>
       </div>
-      <div class="os-panel-h" style="margin-top:10px">🎲 상점 코스트 확률</div>
-      <div id="oddsBar" class="os-odds"></div>
       <div id="rankPanel" hidden>
         <div class="os-panel-h" style="margin-top:10px">🏆 방 순위</div>
         <div id="pvpRank" class="os-rk"></div>
@@ -73,12 +68,19 @@
   </main>
 
   <footer class="os-shop-wrap">
-    <div class="os-shop-ctl">
-      <button id="btnReroll" class="os-sbtn" type="button">🎲 리롤<br><small>2학점</small></button>
-      <button id="btnXp" class="os-sbtn" type="button">📈 레벨업</button>
-      <button id="btnLock" class="os-sbtn" type="button">🔓 잠금</button>
+    <div class="sh-bar">
+      <div class="sh-lv"><b id="hudLv">Lv3</b><span class="sh-xp"><i id="xpFill"></i></span><small id="xpTxt">0/4</small></div>
+      <div class="os-pill gold sh-gold" title="학점 골드"><span>💰</span><b id="hudGold">10</b><small id="hudInt">+0</small></div>
+      <div id="oddsBar" class="os-odds"></div>
+      <button id="btnLock" class="os-sbtn sh-lock" type="button">🔓</button>
     </div>
-    <div id="shop" class="os-shop"></div>
+    <div class="sh-main">
+      <div class="os-shop-ctl">
+        <button id="btnXp" class="os-sbtn" type="button">📈 레벨업</button>
+        <button id="btnReroll" class="os-sbtn" type="button">🎲 리롤<br><small>2학점</small></button>
+      </div>
+      <div id="shop" class="os-shop"></div>
+    </div>
   </footer>
 </div>
 
@@ -109,6 +111,6 @@
 <script src="./sprites.js?v=2"></script>
 <script src="./icons.js?v=1"></script>
 <script src="./scenes.js?v=6"></script>
-<script src="./app.js?v=18"></script>
+<script src="./app.js?v=21"></script>
 </body>
 </html>

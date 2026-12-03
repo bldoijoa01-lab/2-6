@@ -306,3 +306,66 @@ body{font-smooth:never; -webkit-font-smoothing:none}
 
 #bgScene{display:block !important; position:fixed; inset:0; width:100vw; height:100dvh; z-index:-1}
 #arena{-webkit-mask-image:none !important; mask-image:none !important}
+
+/* ═══ 롤체식 배치 (다크 도트 HUD) ═══ */
+:root{--d1:#17152b; --d2:#25224a; --gd:#f0c14b; --tx:#f4efe0}
+.os-top .os-pill,.os-top .os-tbtn,.os-top .os-back,.os-shop-wrap .os-pill,.os-shop-wrap .os-sbtn,.os-abtn,.os-it,.os-syn,.os-rk-i,.os-uinfo-card{
+  background:var(--d1) !important; color:var(--tx) !important; border:2px solid #000 !important; box-shadow:0 0 0 2px #7a6a3a,0 3px 0 2px #000 !important}
+.os-pill b,.os-pill span,.os-syn-n,.os-rk-i span,.os-rk-i b{color:var(--tx)} .os-pill.gold b{color:var(--gd) !important} .os-pill.hp b{color:#ff7a8a !important}
+.os-abtn.pri,.os-sbtn.on{background:var(--gd) !important; color:#1a1530 !important}
+.os-hint,.os-syn-t,.os-ugrp,.os-it small,.os-uinfo-card *{color:#c9c2a8 !important}
+/* 위: 중앙 라운드 배너 */
+.os-top{display:block !important; position:fixed; left:0; right:0; top:6px; height:40px; z-index:6}
+.os-brand{position:absolute; left:8px; top:0} .os-seed{display:none !important}
+.hud-tools{position:absolute; right:8px; top:0; display:flex; gap:6px}
+.hud-round{position:absolute; left:50%; top:0; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:4px 14px; background:var(--d1); border:2px solid #000; box-shadow:0 0 0 2px #7a6a3a,0 3px 0 2px #000; color:var(--tx); pointer-events:auto; white-space:nowrap}
+.hud-stage{font-size:13px} .hud-stage b{color:var(--gd)}
+.hud-round .os-pill{box-shadow:none !important; border:0 !important; background:transparent !important; min-height:0; padding:0 4px}
+.os-top .os-tbtn{min-width:34px}
+/* 왼쪽: 시너지(위) + 아이템(아래) */
+.os-left{position:fixed !important; left:8px; top:56px; bottom:150px; width:156px !important; display:flex !important; flex-direction:column; max-height:none !important; overflow:visible; z-index:4}
+.os-syn-list{display:flex; flex-direction:column; gap:5px; overflow-y:auto; max-height:100%}
+.os-syn{display:flex !important; justify-content:space-between; align-items:center; padding:3px 6px !important; font-size:11px; margin:0 !important; box-shadow:0 0 0 2px #4a4268,0 2px 0 2px #000 !important}
+.os-syn.on{box-shadow:0 0 0 2px #52c4ff,0 2px 0 2px #000 !important} .os-syn.max{box-shadow:0 0 0 2px var(--gd),0 2px 0 2px #000 !important}
+#itemTray{margin-top:auto; display:flex; flex-wrap:wrap; gap:5px}
+.os-it{min-height:30px !important; flex:0 0 auto !important; padding:2px 6px !important}
+/* 오른쪽: 순위 / 유닛 정보 */
+.os-right{position:fixed !important; right:8px; top:56px; width:196px !important; max-height:calc(100dvh - 280px) !important; z-index:4; overflow-y:auto}
+#unitInfo:not(:has(.os-uinfo-empty)){position:fixed; right:8px; bottom:150px; width:220px}
+.os-uinfo-card{padding:8px !important; font-size:11px}
+.os-rk-i{margin:0 0 4px !important; box-shadow:0 0 0 2px #4a4268,0 2px 0 2px #000 !important}
+.os-rk-i.me{box-shadow:0 0 0 2px var(--gd),0 2px 0 2px #000 !important}
+/* 판: 상점 위에 */
+#arena{height:min(calc(100dvh - 112px),calc(100vw * 23 / 24)) !important}
+/* 아래 중앙: 상점 */
+.os-shop-wrap{position:fixed !important; left:50%; right:auto !important; bottom:6px; transform:translateX(-50%); width:min(880px,calc(100vw - 16px)); display:block !important; z-index:6; padding:0 !important; background:none !important}
+.sh-bar{display:flex; align-items:center; gap:10px; margin:0 0 8px; padding:0 4px}
+.sh-lv{display:flex; align-items:center; gap:6px; color:var(--tx); font-size:12px; padding:3px 8px; background:var(--d1); border:2px solid #000; box-shadow:0 0 0 2px #7a6a3a}
+.sh-xp{display:block; width:84px; height:10px; background:#000; border:2px solid #4a4268; position:relative} .sh-xp i{display:block; height:100%; background:#52c4ff; width:0}
+.sh-gold{margin:0 auto 0 0; font-size:15px !important} .sh-gold b{font-size:16px}
+.sh-bar .os-odds{display:flex; gap:3px; margin-left:auto; position:static !important; max-width:none !important} .os-odd{font-size:11px; background:var(--d1) !important; border:2px solid #000 !important; padding:1px 5px; color:var(--tx)}
+.sh-lock{min-height:30px !important; min-width:34px; padding:0 6px !important}
+.sh-main{display:flex; gap:8px; align-items:stretch; padding:8px; background:var(--d1); border:3px solid #000; box-shadow:0 0 0 3px #7a6a3a,0 6px 0 3px #000}
+.os-shop-ctl{display:flex; flex-direction:column; gap:6px; width:92px; flex:none} .os-shop-ctl .os-sbtn{flex:1; font-size:12px; line-height:1.2; box-shadow:0 0 0 2px #7a6a3a !important}
+.os-shop{display:grid !important; grid-template-columns:repeat(5,1fr); gap:6px; flex:1; min-width:0}
+.os-card{width:auto !important; min-height:118px !important; height:118px; margin:0 !important; padding:4px 4px 0 !important; background:var(--d2) !important; border:3px solid var(--c1) !important; box-shadow:0 0 0 2px #000 !important; color:var(--tx) !important; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; text-align:center}
+.os-card.c1{border-color:#8c93a3 !important}.os-card.c2{border-color:#3ed49a !important}.os-card.c3{border-color:#4aa3ff !important}.os-card.c4{border-color:#c07bff !important}.os-card.c5{border-color:#ffc23a !important}
+.os-card-top{position:absolute; top:2px; right:4px; left:auto} .os-card-cost{color:var(--gd) !important; font-size:13px; text-shadow:1px 1px 0 #000}
+.os-card .os-spr-card{position:static !important; width:60px !important; height:60px !important; margin:10px auto 2px; opacity:1}
+.os-card-name{padding:0 !important; font-size:12px; font-weight:700; color:var(--tx) !important; line-height:1.1}
+.os-card-tags{width:calc(100% + 8px); margin:3px -4px 0; padding:2px 0; background:#000; color:#c9c2a8 !important; font-size:10px; display:flex; justify-content:center; gap:5px} .os-card-tags span{color:#c9c2a8 !important}
+.os-card.bought{opacity:.25}
+/* 오른쪽 아래 전투 버튼 */
+.os-bench-wrap{position:fixed !important; right:10px; bottom:12px; z-index:7}
+.os-bench-h{flex-direction:column; align-items:stretch; gap:6px} .os-actions{flex-direction:column}
+.os-abtn{min-height:38px !important; min-width:120px; font-size:14px}
+.os-fight-ov{top:54px !important}
+@media (max-width:760px){
+  .os-left{width:108px !important; bottom:210px} .os-right{width:150px !important}
+  .os-shop{grid-template-columns:repeat(5,1fr)} .os-card{height:96px; min-height:96px !important} .os-card .os-spr-card{width:40px !important; height:40px !important; margin-top:12px} .os-card-name{font-size:10px}
+  .os-shop-ctl{width:62px} .sh-bar .os-odds{display:none}
+  .os-bench-wrap{bottom:150px} #arena{height:min(calc(100dvh - 190px),calc(100vw * 23 / 24)) !important}
+  #unitInfo:not(:has(.os-uinfo-empty)){bottom:210px}
+}
+.sh-bar #oddsBar{position:static !important; left:auto !important; bottom:auto !important; max-width:none !important; flex-wrap:nowrap}
+.sh-bar .os-odd{background:var(--d1) !important; border:2px solid #000 !important}
