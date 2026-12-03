@@ -757,7 +757,7 @@
       crit: Math.min(0.95, crit), critDmg: critDmg, skillMul: skillMul, manaRate: manaRate, lifesteal: lifesteal, regen: regen,
       items: (u.items || []).slice(0, 3), ps: ps, dr: dr, rampN: 0, shredN: 0, bers: 0, lowDone: 0, auraT: 3, pulseT: 3,
       mana: ps.startMana || 0, cd: 0.35 + col * 0.05, revive: revive, alive: true, flash: 0,
-      stun: 0, silence: 0, buffAsp: 0, buffAtk: 0, burnT: 0, burnDps: 0, burnSrc: null, atkT: 0, adx: 0, ady: 0, hitT: 0, dieT: 0, castT: 0, spawnT: 0.45, dash: 0
+      dmgDone: 0, dmgTaken: 0, healDone: 0, stun: 0, silence: 0, buffAsp: 0, buffAtk: 0, burnT: 0, burnDps: 0, burnSrc: null, atkT: 0, adx: 0, ady: 0, hitT: 0, dieT: 0, castT: 0, spawnT: 0.45, dash: 0
     };
   }
 
@@ -816,6 +816,7 @@
     var dmg = raw * (isCrit ? src.critDmg : 1) * (100 / (100 + tgt.def));
     if (tgt.dr) dmg *= 1 - tgt.dr;
     dmg = Math.max(5, Math.round(dmg));
+    src.dmgDone = (src.dmgDone || 0) + dmg; tgt.dmgTaken = (tgt.dmgTaken || 0) + dmg;
     var rem = dmg;
     if (tgt.shield > 0) { var ab = Math.min(tgt.shield, rem); tgt.shield -= ab; rem -= ab; }
     tgt.hp -= rem;
@@ -832,7 +833,7 @@
       if (tp.thorns && src.alive) { src.hp -= dmg * tp.thorns; if (src.hp <= 0) { src.hp = 0; src.alive = false; src.dieT = 0.55; } }
     }
     if (tp.lowShield && !tgt.lowDone && tgt.hp > 0 && tgt.hp < tgt.maxHp * 0.35) { tgt.lowDone = 1; tgt.shield += tgt.maxHp * tp.lowShield; ring(tgt.x, tgt.y, 0.9, '#7dd3fc', 0.4); pop(tgt, '🛡️', '#7dd3fc', false); }
-    if (src.lifesteal > 0) src.hp = Math.min(src.maxHp, src.hp + Math.round(dmg * src.lifesteal));
+    if (src.lifesteal > 0) { var lsv = Math.round(dmg * src.lifesteal); src.hp = Math.min(src.maxHp, src.hp + lsv); src.healDone = (src.healDone || 0) + lsv; }
     var col = GROUP_META[src.group] ? GROUP_META[src.group].col : '#fff';
     sparks(tgt.x, tgt.y, isCrit ? '#fde047' : col, isCrit ? 9 : 4, isCrit ? 4 : 2.5);
     if (window.Sfx26) Sfx26.play(isCrit ? 'crit' : 'hit');
@@ -949,8 +950,8 @@
       if (!u.alive) { if (u.dieT > 0) u.dieT -= dt; return; }
       if (u.flash > 0) u.flash -= dt; if (u.hitT > 0) u.hitT -= dt; if (u.atkT > 0) u.atkT -= dt; if (u.castT > 0) u.castT -= dt; if (u.spawnT > 0) u.spawnT -= dt;
       if (u.silence > 0) u.silence -= dt; if (u.buffAsp > 0) u.buffAsp -= dt; if (u.buffAtk > 0) u.buffAtk -= dt;
-      if (u.regen > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.regen * dt);
-      if (u.burnT > 0) { u.burnT -= dt; u.hp -= u.burnDps * dt; if (u.hp <= 0) { u.hp = 0; u.alive = false; u.dieT = 0.55; sparks(u.x, u.y, '#fb923c', 10, 3); } }
+      if (u.regen > 0) { var rg = u.maxHp * u.regen * dt; u.hp = Math.min(u.maxHp, u.hp + rg); u.healDone = (u.healDone || 0) + rg; }
+      if (u.burnT > 0) { u.burnT -= dt; u.hp -= u.burnDps * dt; u.dmgTaken = (u.dmgTaken || 0) + u.burnDps * dt; if (u.burnSrc) u.burnSrc.dmgDone = (u.burnSrc.dmgDone || 0) + u.burnDps * dt; if (u.hp <= 0) { u.hp = 0; u.alive = false; u.dieT = 0.55; sparks(u.x, u.y, '#fb923c', 10, 3); } }
       if (u.stun > 0) { u.stun -= dt; return; }
       if (u.spawnT > 0) return;
       var enemies = (u.team === 0 ? t1 : t0).filter(function (e) { return e.alive; });
@@ -1098,6 +1099,7 @@
     if (t0.length !== t1.length) winner = t0.length > t1.length ? 0 : 1;
     else { var h0 = 0, h1 = 0; t0.forEach(function (u) { h0 += u.hp; }); t1.forEach(function (u) { h1 += u.hp; }); winner = h0 >= h1 ? 0 : 1; }
     var won = winner === fight.myTeam, surv = (winner === 0 ? t0 : t1).length;
+    if (!fight.specNames && !G.spec) G.lastStats = fight.units.map(function (u) { return { name: u.name, star: u.star, mine: !!u.mine, d: u.dmgDone || 0, t: u.dmgTaken || 0, h: u.healDone || 0, alive: !!u.alive }; });
     fight.banner = won ? 'VICTORY' : 'DEFEAT'; fight.bannerT = RES_T; fight.bannerWon = won; fight.result = { won: won, surv: surv };
     if (won && fight.lowPoint && !fight.specNames) fight.sub = '🔥 역전승! 마지막 1명의 기적!';
     (function () { var sm = G.sem < 2, dmg = (sm ? 4 : 7) + surv * (sm ? 2 : 3), op = G.pvp && fight.oppN && G.rs && G.rs.players ? G.rs.players.filter(function (p) { return p.n === fight.oppN; })[0] : null;
@@ -1117,6 +1119,7 @@
     var guard = 0;
     while (fight.acc >= STEP && !fight.done && guard++ < 12) { stepCombat(STEP); fight.acc -= STEP; }
     if (fight.shake > 0) fight.shake -= dtReal;
+    fight.infoT = (fight.infoT || 0) - dtReal; if (fight.infoT <= 0 && !fight.specNames && !G.spec) { fight.infoT = 0.4; if (fight.sel || !selUnit) renderFightInfo(); }
     for (var i = fight.fx.length - 1; i >= 0; i--) {
       var f = fight.fx[i]; f.l -= dtReal;
       if (f.k === 'sp') { f.x += f.vx * dtReal; f.y += f.vy * dtReal; f.vy += 4 * dtReal; } else if (f.k === 'ring') f.r = f.max * (1 - f.l / f.m);
@@ -1734,8 +1737,76 @@
   function sameT(a, t) { return a && t && a.loc === t.loc && (a.loc === 'board' ? a.r === t.r && a.c === t.c : a.idx === t.idx); }
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
+
+  function renderInfoPanel() {
+    var uiEl = document.getElementById('unitInfo');
+    var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
+    if (!su && G._prev) { su = G._prev; isPrev = true; }
+    if (fight && !fight.specNames && (fight.sel || !su)) { renderFightInfo(); }
+    else if (!su) {
+      uiEl.innerHTML = (G.lastStats ? statsHtml(G.lastStats, '📊 지난 전투 통계') : '') + '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 끌어서 옮기고, 상점 쪽에 놓으면 판매돼요.</div>';
+    } else {
+      var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
+      var gm = GROUP_META[ss.group] || {};
+      var rl = roleOf(su.name), tgs = [], mainG = ss.sub || (ss.teacher ? ss.grp : '') || ss.group;
+      if (ss.teacher) { if (ss.grp) tgs.push(ss.grp); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
+      else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); }
+      var chips = tgs.map(function (t) { var gmx = GROUP_META[t]; return '<span class="os-chip">' + (gmx ? gmx.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('');
+      var extra = ss.teacher ? '<div class="os-uinfo-sub">' + [ss.pos, ss.cls ? ss.cls + ' 담임' : '', ss.subj, ss.duty].filter(Boolean).join(' · ') + '</div>' : '';
+      uiEl.innerHTML = '<div class="os-uinfo-card">' +
+        '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>💰' + st.cost + '</span></div>' +
+        (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
+        '<div class="os-chips">' + chips + '</div>' + extra +
+        '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
+        '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
+        (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
+        (isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');
+      Array.prototype.forEach.call(uiEl.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
+      var bsl = document.getElementById('btnSell'); if (bsl) bsl.addEventListener('click', sellSelected);
+    }
+  }
+  // ---- 전투 통계 · 전투 중 유닛 정보 ----
+  function statsHtml(list, title) {
+    var rows = list.filter(function (u) { return (u.d || 0) + (u.t || 0) + (u.h || 0) > 0 || true; });
+    var mx = 1; rows.forEach(function (u) { mx = Math.max(mx, u.d || 0, u.t || 0); });
+    function grp(mine, lab) {
+      var g = rows.filter(function (u) { return u.mine === mine; }).sort(function (a, b) { return (b.d || 0) - (a.d || 0); });
+      if (!g.length) return '';
+      var td = 0, tt = 0; g.forEach(function (u) { td += u.d || 0; tt += u.t || 0; });
+      return '<div class="os-st-g"><b>' + lab + '</b> <small>딜 ' + Math.round(td) + ' · 받은 피해 ' + Math.round(tt) + '</small></div>' + g.map(function (u) {
+        return '<div class="os-st-r' + (u.alive ? '' : ' dead') + '"><span class="n">' + esc(u.name) + (u.star > 1 ? '★' + u.star : '') + '</span><span class="b"><i class="d" style="width:' + Math.round((u.d || 0) / mx * 100) + '%"></i><em>⚔ ' + Math.round(u.d || 0) + '</em></span><span class="b"><i class="t" style="width:' + Math.round((u.t || 0) / mx * 100) + '%"></i><em>🛡 ' + Math.round(u.t || 0) + '</em></span></div>';
+      }).join('');
+    }
+    return '<div class="os-stats"><div class="os-st-h">' + title + ' <small>⚔ 딜량 · 🛡 받은 피해</small></div>' + grp(true, '🟦 우리 팀') + grp(false, '🟥 상대 팀') + '</div>';
+  }
+  function fightUnitAt(e) {
+    if (!fight) return null;
+    var rect = cv.getBoundingClientRect(), x = (e.clientX - rect.left) * (LW / rect.width), y = (e.clientY - rect.top) * (LH / rect.height), best = null, bd = 1e9;
+    fight.units.forEach(function (u) {
+      if (!u.alive) return;
+      var p0 = fpos(u), q = scr(p0.x, p0.y), rad = q.w * 0.36, dx = x - q.x, dy = y - (q.y - rad * 0.9), d = dx * dx + dy * dy;
+      if (d < rad * rad * 2.2 && d < bd) { bd = d; best = u; }
+    });
+    return best;
+  }
+  function renderFightInfo() {
+    var uiEl = document.getElementById('unitInfo'); if (!uiEl || !fight || fight.specNames) return;
+    var u = fight.sel && fight.units.indexOf(fight.sel) >= 0 ? fight.sel : null;
+    if (!u) { fight.sel = null; uiEl.innerHTML = statsHtml(fight.units.map(function (x) { return { name: x.name, star: x.star, mine: !!x.mine, d: x.dmgDone, t: x.dmgTaken, h: x.healDone, alive: x.alive }; }), '📊 실시간 전투 통계') + '<div class="os-uinfo-empty" style="margin-top:6px">전투 중에도 유닛을 누르면 정보가 나와요.</div>'; return; }
+    var ss = SUB_MAP[u.name] || {}, rl = roleOf(u.name), gm = GROUP_META[u.group] || {}, hpP = Math.max(0, Math.round(u.hp / u.maxHp * 100));
+    uiEl.innerHTML = '<div class="os-uinfo-card"><div class="os-uinfo-top"><b>' + (u.mine ? '🟦 ' : '🟥 ') + esc(u.name) + ' <span style="color:#fbbf24">' + '★'.repeat(u.star) + '</span></b><span>💰' + u.cost + '</span></div>' +
+      (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
+      '<div class="os-hpbar"><i style="width:' + hpP + '%"></i><em>❤ ' + Math.max(0, Math.round(u.hp)) + ' / ' + u.maxHp + (u.shield > 0 ? ' · 🛡' + Math.round(u.shield) : '') + '</em></div>' +
+      '<div class="os-uinfo-stats"><span>⚔️ 공격 ' + u.atk + '</span><span>⚡ 공속 ' + (Math.round(u.aspd * 100) / 100) + '</span><span>🎯 사거리 ' + u.range + '</span><span>🛡 방어 ' + Math.round(u.def) + '</span><span>💥 치명 ' + Math.round(u.crit * 100) + '%</span><span>🔷 마나 ' + Math.round(u.mana) + '/100</span></div>' +
+      '<div class="os-uinfo-stats"><span>⚔ 딜량 ' + Math.round(u.dmgDone || 0) + '</span><span>🛡 받은 피해 ' + Math.round(u.dmgTaken || 0) + '</span><span>💚 회복 ' + Math.round(u.healDone || 0) + '</span></div>' +
+      '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[u.group] || '') + '</div>' +
+      (u.items && u.items.length ? '<div class="os-eq">' + u.items.map(function (k) { return '<span class="os-eqb" title="' + ITEMS[k].desc + '">' + ITEMS[k].ico + ' ' + ITEMS[k].name + '</span>'; }).join('') + '</div>' : '') +
+      '<button type="button" class="os-sell" id="btnStatBack">📊 통계 보기</button></div>';
+    var bk = document.getElementById('btnStatBack'); if (bk) bk.addEventListener('click', function () { fight.sel = null; renderFightInfo(); });
+  }
   cv.addEventListener('pointerdown', function (e) {
     if (G.finished || G.peek) return;
+    if (fight && !fight.specNames) { var fu = fightUnitAt(e); if (fu) { fight.sel = fu; selUnit = null; if (window.Sfx26) Sfx26.play('equip'); renderFightInfo(); return; } }
     var t = targetAt(e); if (!t) return;
     var u = unitAt(t);
     if (fight) {
@@ -1897,6 +1968,7 @@
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { dragBind('item', idx, e); });
+        b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);
@@ -1935,34 +2007,21 @@
         '<div class="os-card-name">' + sl0.name + '</div>' +
         '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.grp || s.group] ? GROUP_META[s.sub || s.grp || s.group].ico : '') + ' ' + (s.sub || s.grp || s.group) + '</span>' + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
       if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
+      (function (nm) {
+        var lp = null;
+        function showPrev() { G._prev = { id: -1, name: nm, star: 1, items: [] }; renderInfoPanel(); }
+        function hidePrev() { if (G._prev) { G._prev = null; renderInfoPanel(); } }
+        card.addEventListener('mouseenter', function (e) { if (e.pointerType === 'touch' || (DRAG && DRAG.moved)) return; showPrev(); });
+        card.addEventListener('mouseleave', hidePrev);
+        card.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'touch') return; lp = setTimeout(function () { if (DRAG && DRAG.moved) return; dragSuppress = true; setTimeout(function () { dragSuppress = false; }, 400); showPrev(); setTimeout(hidePrev, 5000); }, 380); });
+        ['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) { card.addEventListener(ev, function () { if (ev !== 'pointermove' || (DRAG && DRAG.moved)) clearTimeout(lp); if (ev !== 'pointermove') clearTimeout(lp); }); });
+      })(sl0.name);
       card.addEventListener('click', function () { buySlot(i); });
       shEl.appendChild(card);
     });
 
     // 선택 유닛 정보 & 확률
-    var uiEl = document.getElementById('unitInfo');
-    var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null;
-    if (!su) {
-      uiEl.innerHTML = '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 끌어서 옮기고, 상점 쪽에 놓으면 판매돼요.</div>';
-    } else {
-      var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
-      var gm = GROUP_META[ss.group] || {};
-      var rl = roleOf(su.name), tgs = [], mainG = ss.sub || (ss.teacher ? ss.grp : '') || ss.group;
-      if (ss.teacher) { if (ss.grp) tgs.push(ss.grp); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
-      else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); }
-      var chips = tgs.map(function (t) { var gmx = GROUP_META[t]; return '<span class="os-chip">' + (gmx ? gmx.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('');
-      var extra = ss.teacher ? '<div class="os-uinfo-sub">' + [ss.pos, ss.cls ? ss.cls + ' 담임' : '', ss.subj, ss.duty].filter(Boolean).join(' · ') + '</div>' : '';
-      uiEl.innerHTML = '<div class="os-uinfo-card">' +
-        '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>💰' + st.cost + '</span></div>' +
-        (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
-        '<div class="os-chips">' + chips + '</div>' + extra +
-        '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
-        '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
-        (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
-        '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>';
-      Array.prototype.forEach.call(uiEl.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
-      document.getElementById('btnSell').addEventListener('click', sellSelected);
-    }
+    renderInfoPanel();
     var odds = curOdds();
     document.getElementById('oddsBar').innerHTML = odds.map(function (p, idx) {
       return '<span class="os-odd" style="color:' + COST_COLS[idx + 1] + '">' + (idx + 1) + '코 ' + p + '%</span>';
@@ -2569,6 +2628,9 @@
       if (!m) Sfx26.play('buy');
     });
   }
+  [['.os-pill.hp', '❤️ 내신 체력', '0이 되면 탈락해요. 지면 상대 생존 유닛 수만큼 더 깎여요.'], ['.os-pill.pop', '👥 필드 인원', '필드에 낼 수 있는 과목 수예요. 레벨이 오르면 늘어나요.'], ['.sh-gold', '💰 학점(골드)', '10골드마다 이자 +1 (최대 5). 연승·연패 보너스도 받아요.'], ['#oddsBar', '🎲 상점 확률', '내 레벨에서 1~5코스트 과목이 나올 확률이에요. 레벨이 오르면 비싼 과목이 잘 나와요.'], ['.sh-lv', '📈 레벨 / 경험치', '경험치를 사거나 매 라운드 +3 얻으면 레벨업해요. 레벨이 높을수록 필드 인원이 늘어요.'], ['#pillTimer', '⏱️ 남은 시간', '준비 시간이 끝나면 자동으로 전투가 시작돼요.']].forEach(function (h) {
+    var el = document.querySelector(h[0]); if (el) { el.addEventListener('click', function () { gToast('<b>' + h[1] + '</b><br><small>' + h[2] + '</small>', '', 4500); }); el.style.cursor = 'help'; }
+  });
   document.getElementById('btnReroll').addEventListener('click', function () {
     if (G.finished || G.gold < 2) return;
     G.gold -= 2; rollShopSlots(); if (window.Sfx26) Sfx26.play('reroll'); saveState(); renderAll();

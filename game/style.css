@@ -453,3 +453,20 @@ body.spec #rankStrip{display:none}
 .os-flash{position:fixed; inset:0; z-index:57; pointer-events:none; background:radial-gradient(circle at 50% 55%, var(--fc) 0%, transparent 62%); opacity:0; animation:flashA .45s ease-out}
 .os-flash.big{background:radial-gradient(circle at 50% 55%, #fff 0%, var(--fc) 30%, transparent 70%); animation-duration:.6s}
 @keyframes flashA{0%{opacity:0} 18%{opacity:.55} 100%{opacity:0}}
+/* 전투 통계 / 전투 중 유닛 정보 */
+.os-stats{font-size:11px; color:#e5e7eb}
+.os-st-h{font-weight:800; margin-bottom:3px; color:#fde68a} .os-st-h small{font-weight:500; color:#94a3b8}
+.os-st-g{margin:5px 0 2px; font-size:11px} .os-st-g small{color:#94a3b8}
+.os-st-r{display:grid; grid-template-columns:minmax(52px,26%) 1fr 1fr; gap:4px; align-items:center; margin:2px 0}
+.os-st-r.dead{opacity:.55}
+.os-st-r .n{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:700}
+.os-st-r .b{position:relative; height:13px; background:#1e293b; border-radius:3px; overflow:hidden}
+.os-st-r .b i{position:absolute; left:0; top:0; bottom:0} .os-st-r .b i.d{background:#3b82f6} .os-st-r .b i.t{background:#ef4444}
+.os-st-r .b em{position:relative; font-style:normal; font-size:10px; padding-left:3px; line-height:13px; color:#fff; text-shadow:0 1px 0 #000}
+.os-hpbar{position:relative; height:16px; margin:4px 0; background:#1e293b; border-radius:3px; overflow:hidden}
+.os-hpbar i{position:absolute; left:0; top:0; bottom:0; background:#22c55e}
+.os-hpbar em{position:relative; font-style:normal; font-size:11px; line-height:16px; padding-left:5px; color:#fff; text-shadow:0 1px 0 #000}
+.os-st-r{display:block !important; margin:4px 0 !important}
+.os-st-r .n{display:block; margin-bottom:1px}
+.os-st-r .b{display:block; margin:1px 0; height:13px}
+#unitInfo{overflow-y:auto; max-height:100%; min-height:0}
