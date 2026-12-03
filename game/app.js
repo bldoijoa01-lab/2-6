@@ -151,8 +151,8 @@
   function awayPlaque() {
     if (!fight) return; var nm = fight.oppName || (fight.oppN ? '친구' : '이웃 반');
     var txt = fight.away ? (fight.intro > fight.introMax * 0.5 ? '🌀 포탈 이동 중…' : '🏝 ' + nm + '의 섬 (원정)') : '🌀 ' + nm + ' 님이 놀러왔어요!';
-    ctx.font = '900 16px system-ui,sans-serif'; var w = ctx.measureText(txt).width + 60; ctx.fillStyle = 'rgba(20,16,40,.88)'; ctx.fillRect(LW / 2 - w / 2, 86, w, 26); ctx.strokeStyle = fight.away ? '#a855f7' : '#d9b44a'; ctx.lineWidth = 3; ctx.strokeRect(LW / 2 - w / 2, 86, w, 26);
-    rich(txt, LW / 2, 100, 16, '#ffffff', 'rgba(0,0,0,.6)', 3);
+    ctx.font = '900 16px system-ui,sans-serif'; var w = ctx.measureText(txt).width + 60; ctx.fillStyle = 'rgba(20,16,40,.88)'; ctx.fillRect(LW / 2 - w / 2, 106, w, 26); ctx.strokeStyle = fight.away ? "#a855f7" : "#d9b44a"; ctx.lineWidth = 3; ctx.strokeRect(LW / 2 - w / 2, 106, w, 26);
+    rich(txt, LW / 2, 120, 16, '#ffffff', 'rgba(0,0,0,.6)', 3);
   }
 
   // ---- 미니맵: 모든 섬 + 포탈 이동 경로 ----
