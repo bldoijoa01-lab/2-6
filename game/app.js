@@ -27,8 +27,16 @@
     '국어': { ico: '📖', col: '#fb7185', tiers: [2, 4, 6], skill: '서술형 폭탄', desc: '공속 +18/40/75%' },
     '수학': { ico: '📐', col: '#60a5fa', tiers: [2, 4, 6], skill: '정답 처리', desc: '치명타 +20/40/65%' },
     '영어': { ico: '🔤', col: '#34d399', tiers: [2, 4, 6], skill: '원어민 속독', desc: '사거리+1, 공격 +15/35/65%' },
-    '사회': { ico: '🌍', col: '#fbbf24', tiers: [3, 5, 7], skill: '합의 도출', desc: '방어력 +18/40/75' },
-    '과학': { ico: '🔬', col: '#a78bfa', tiers: [3, 5, 7], skill: '화학 폭발', desc: '스킬피해 +25/55/100%, 마나+' },
+    '사회': { ico: '🌍', col: '#fbbf24', tiers: [99], skill: '합의 도출', desc: '' },   // 도트·스킬용 큰 교과 (시너지는 아래 세부 그룹)
+    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3, 5], skill: '화학 폭발', desc: '스킬피해 +25/55/100%, 마나+' },
+    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +15/30/50% · 스킬피해 +15/30/50%', fxg: 1, fx: [{ aspd: .15, skill: .15 }, { aspd: .3, skill: .3 }, { aspd: .5, skill: .5 }] },
+    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +30/60/100% (화상 폭발)', fxg: 1, fx: [{ skill: .3 }, { skill: .6 }, { skill: 1 }] },
+    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/15/25% · 회복 1/2/3.5%', fxg: 1, fx: [{ ls: .08, regen: .01 }, { ls: .15, regen: .02 }, { ls: .25, regen: .035 }] },
+    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +20/40/70 · 보호막 +100/200/350', fxg: 1, fx: [{ def: 20, shield: 100 }, { def: 40, shield: 200 }, { def: 70, shield: 350 }] },
+    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3, 4], skill: '합의 도출', desc: '체력 +15/30/50% · 3명↑ 부활', fxg: 1, fx: [{ hp: .15 }, { hp: .3, revive: .3 }, { hp: .5, revive: .4 }] },
+    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +10/20/30%', fxg: 1, fx: [{ range: 1, aspd: .1 }, { range: 1, aspd: .2 }, { range: 1, aspd: .3 }] },
+    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +150/300/500', fxg: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 500 }] },
+    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/5% · 체력 +10/20/30%', fxg: 1, fx: [{ regen: .015, hp: .1 }, { regen: .03, hp: .2 }, { regen: .05, hp: .3 }] },
     '체육': { ico: '⚽', col: '#f97316', tiers: [2, 4], skill: '전력 질주', desc: '체력 +22/50%, 이속+' },
     '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 180/420' },
     '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 3, 4], skill: '알고리즘', desc: '아이템 효과 +35/75/130%' },
@@ -36,7 +44,8 @@
     '교양': { ico: '🌱', col: '#a3e635', tiers: [2, 3, 4, 5], skill: '인성 격려', desc: '1~2코 공격/체력 +20~75%' }
   };
 
-  var SERIES_PAIRS = [
+  var SERIES_PAIRS = [];   // 숫자 과목을 통합해서 시리즈 시너지는 폐지
+  var SERIES_OLD = [
     ['공통국어1', '공통국어2'], ['공통수학1', '공통수학2'], ['공통영어1', '공통영어2'],
     ['한국사1', '한국사2'], ['통합사회1', '통합사회2'], ['통합과학1', '통합과학2'],
     ['과학탐구실험1', '과학탐구실험2'], ['체육1', '체육2'], ['스포츠 생활1', '스포츠 생활2']
@@ -249,7 +258,7 @@
     return o;
   }
   function subjectCost(s) { return COST_MAP[s.type] || 2; }
-  function isRangedGroup(g) { return g === '영어' || g === '수학' || g === '과학'; }
+  function isRangedGroup(g) { return g === '영어' || g === '수학' || g === '과학'; }   // (물리·화학 등은 s.group 이 과학이라 포함)
   function unitStats(subName, star) {
     var s = SUB_MAP[subName];
     var c = s ? subjectCost(s) : 1;
@@ -369,7 +378,7 @@
       var s = SUB_MAP[u.name];
       if (!s) return;
       if (s.teacher) { if (s.grp) { grpCounts[s.grp] = (grpCounts[s.grp] || 0) + 1; teachG[s.grp] = true; } (s.tags || []).forEach(function (tg) { grpCounts[tg] = (grpCounts[tg] || 0) + 1; }); return; }
-      grpCounts[s.group] = (grpCounts[s.group] || 0) + 1;
+      var sk = s.sub || s.group; grpCounts[sk] = (grpCounts[sk] || 0) + 1;
       if (s.ai) aiCount++;
     });
     var active = [], maxCount = 0;
@@ -395,8 +404,8 @@
       active.push({ key: 'TRIO', name: '수능 트리오', ico: '👑', n: 3, tiers: [3], tier: 1, desc: '전 유닛 공/체 +15%' });
     }
     var subjGks = gks.filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; });
-    if (subjGks.length >= 7) {
-      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: subjGks.length, tiers: [7], tier: 1, desc: '전 유닛 올스탯 +20%' });
+    if (subjGks.length >= 8) {
+      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: subjGks.length, tiers: [8], tier: 1, desc: '전 유닛 올스탯 +20%' });
     }
     var seriesActive = [];
     SERIES_PAIRS.forEach(function (pr) {
@@ -615,19 +624,18 @@
     if (gc['국어']) { var kt = gc['국어'] >= 6 ? 0.75 : gc['국어'] >= 4 ? 0.4 : gc['국어'] >= 2 ? 0.18 : 0; aspd *= (1 + kt); }
     if (gc['수학']) { var mt = gc['수학'] >= 6 ? 0.65 : gc['수학'] >= 4 ? 0.4 : gc['수학'] >= 2 ? 0.2 : 0; crit += mt; critDmg += mt * 0.5; }
     if (gc['영어']) { var et = gc['영어'] >= 6 ? 0.65 : gc['영어'] >= 4 ? 0.35 : gc['영어'] >= 2 ? 0.15 : 0; if (gc['영어'] >= 2) range += 1; atk *= (1 + et); }
-    if (gc['사회']) { var st0 = gc['사회'] >= 7 ? 75 : gc['사회'] >= 5 ? 40 : gc['사회'] >= 3 ? 18 : 0; def += st0; }
-    if (gc['과학']) { var sc = gc['과학'] >= 7 ? 1.0 : gc['과학'] >= 5 ? 0.55 : gc['과학'] >= 3 ? 0.25 : 0; skillMul += sc; if (sc > 0) manaRate += 4; }
+    if (gc['과학']) { var sc = gc['과학'] >= 5 ? 1.0 : gc['과학'] >= 3 ? 0.55 : gc['과학'] >= 2 ? 0.25 : 0; skillMul += sc; if (sc > 0) manaRate += 4; }
     if (gc['체육']) { var pt = gc['체육'] >= 4 ? 0.5 : gc['체육'] >= 2 ? 0.22 : 0; hp *= (1 + pt); }
     if (gc['예술']) { var art = gc['예술'] >= 4 ? 420 : gc['예술'] >= 2 ? 180 : 0; shield += art; }
     if (gc['교양'] && c <= 2) { var ky = gc['교양'] >= 5 ? 0.75 : gc['교양'] >= 4 ? 0.5 : gc['교양'] >= 3 ? 0.32 : gc['교양'] >= 2 ? 0.2 : 0; hp *= (1 + ky); atk *= (1 + ky); }
     if (syn.aiCount >= 3) { var ab = syn.aiCount >= 9 ? 0.45 : syn.aiCount >= 7 ? 0.3 : syn.aiCount >= 5 ? 0.2 : 0.12; hp *= (1 + ab); atk *= (1 + ab); }
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
-    if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 7) { hp *= 1.2; atk *= 1.2; }
-    if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
+    if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
+    if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.sub || s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
     var tagItem = 0;
     Object.keys(gc).forEach(function (tg) {
-      var gm0 = GROUP_META[tg]; if (!gm0 || !gm0.tag) return;
-      if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0)) return;
+      var gm0 = GROUP_META[tg]; if (!gm0 || !(gm0.tag || gm0.fxg)) return;
+      if (!gm0.all && !(s.tags && s.tags.indexOf(tg) >= 0) && (s.teacher ? s.grp : (s.sub || s.group)) !== tg) return;
       var tr = 0; for (var q = 0; q < gm0.tiers.length; q++) if (gc[tg] >= gm0.tiers[q]) tr = q + 1;
       var fx = tr > 0 ? gm0.fx[tr - 1] : null; if (!fx) return;
       if (fx.atk) atk *= (1 + fx.atk); if (fx.hp) hp *= (1 + fx.hp); if (fx.aspd) aspd *= (1 + fx.aspd);
@@ -1698,7 +1706,7 @@
       card.innerHTML = '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
-        '<div class="os-card-tags"><span>' + (GROUP_META[s.group] ? GROUP_META[s.group].ico : '') + ' ' + s.group + '</span>' + (s.teacher ? '<span>🧑‍🏫 쌤</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
+        '<div class="os-card-tags"><span>' + (GROUP_META[s.sub || s.group] ? GROUP_META[s.sub || s.group].ico : '') + ' ' + (s.sub || s.group) + '</span>' + (s.teacher ? '<span>🧑‍🏫 쌤</span>' : '') + (s.ai ? '<span class="os-tag-ai">🤖AI</span>' : '') + '</div>';
       if (!sl0.bought) card.addEventListener('pointerdown', function (e) { dragBind('card', i, e); });
       card.addEventListener('click', function () { buySlot(i); });
       shEl.appendChild(card);
@@ -1713,8 +1721,8 @@
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
       var gm = GROUP_META[ss.group] || {};
       uiEl.innerHTML = '<div class="os-uinfo-card">' +
-        '<div class="os-uinfo-top"><b>' + su.name + (ss.teacher ? ' 쌤' : '') + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>' + (gm.ico || '') + ' ' + ss.group + '</span></div>' +
-        (ss.teacher ? '<div style="font-size:12px">🧑‍🏫 ' + ss.pos + (ss.cls ? ' · ' + ss.cls + ' 담임' : '') + (ss.sub ? ' · ' + ss.sub : '') + '<br>태그: ' + [ss.grp].concat(ss.tags || []).filter(Boolean).map(function (t) { return (GROUP_META[t] ? GROUP_META[t].ico : '') + t; }).join(' · ') + '</div>' : '') +
+        '<div class="os-uinfo-top"><b>' + su.name + (ss.teacher ? ' 쌤' : '') + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>' + (((GROUP_META[ss.sub || (ss.teacher ? ss.grp : '') || ss.group] || gm).ico) || '') + ' ' + (ss.sub || (ss.teacher && ss.grp) || ss.group) + '</span></div>' +
+        (ss.teacher ? '<div style="font-size:12px">🧑‍🏫 ' + ss.pos + (ss.cls ? ' · ' + ss.cls + ' 담임' : '') + (ss.subj ? ' · ' + ss.subj : '') + '<br>태그: ' + [ss.grp].concat(ss.tags || []).filter(Boolean).map(function (t) { return (GROUP_META[t] ? GROUP_META[t].ico : '') + t; }).join(' · ') + '</div>' : '') +
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
         '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div style="font-size:12px">장착: ' + su.items.map(function (k) { return ITEMS[k].ico + ' ' + ITEMS[k].name; }).join(', ') + '</div>' : '') +
@@ -2387,6 +2395,13 @@
       }
       merged.push(s);
     });
+    var SUBMAP = {
+      '물리': ['물리학', '역학과 에너지', '전자기와 양자', '물리 과제연구'], '화학': ['화학', '물질과 에너지', '화학 반응의 세계', '화학 세미나'],
+      '생명': ['생명과학', '세포와 물질대사', '생물의 유전', '생명과학세미나'], '지구': ['지구과학', '지구시스템과학', '행성우주과학', '천문학 세미나'],
+      '역사': ['한국사', '세계사', '동아시아 역사 기행', '역사로 탐구하는 현대 세계'], '지리': ['세계시민과 지리', '한국지리 탐구', '여행지리', '기후변화와 지속가능한 세계'],
+      '일반사회': ['통합사회', '정치', '경제', '사회문제 탐구', '사회와 문화', '법과 사회', '금융과 경제생활'], '윤리': ['윤리와 사상', '인문학과 윤리', '현대사회와 윤리', '윤리문제 탐구']
+    };
+    merged.forEach(function (s) { Object.keys(SUBMAP).forEach(function (k) { if (SUBMAP[k].indexOf(s.name) >= 0) s.sub = k; }); });   // 시너지용 세부 그룹 (도트·스킬은 s.group 그대로)
     ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     if (window.SECRET) {   // 비밀모드: 쌤 유닛 + 태그 시너지
