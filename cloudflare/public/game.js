@@ -2560,6 +2560,19 @@
     function closeWs() {
       if (ws) { try { ws.send(JSON.stringify({ t: 'leave' })); ws.close(); } catch (e) {} ws = null; }
     }
+    var rcTry = 0, rcTimer = 0, rcActive = false;
+    function scheduleReconnect() {   // 와이파이가 잠깐 끊겨도 같은 방으로 자동 복귀 (서버가 20초 기다려 줌)
+      if (!alive || !roomId || myRole === 0 || mode !== 'online' || rcTimer || gs.st === 'over') return;
+      if (rcTry >= 12) { showCallout('연결할 수 없어요', '#FF7C9C'); return; }
+      rcTry++; rcActive = true; showCallout('연결 끊김 · 다시 연결 중… (' + rcTry + ')', '#FF7C9C');
+      rcTimer = setTimeout(function () {
+        rcTimer = 0; if (!alive) return;
+        ws = null;   // 죽은 소켓에는 leave를 보내지 않음 (보내면 몰수패)
+        connectWs(function (sock) { sock.send(JSON.stringify({ t: 'rejoin', id: roomId })); });
+      }, 1200);
+    }
+    document.addEventListener('visibilitychange', onVis);
+    function onVis() { if (alive && !document.hidden && mode === 'online' && (!ws || ws.readyState > 1)) scheduleReconnect(); }
     function connectWs(onReady) {
       closeWs();
       var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -2569,10 +2582,10 @@
       sock.addEventListener('message', function (ev) {
         if (!alive || ws !== sock) return;
         var m = null; try { m = JSON.parse(ev.data); } catch (e) { return; }
-        if (m.t === 'err') { showCallout(m.msg || '오류', '#FF7C9C'); if (mode === 'spec') setTimeout(backToLobby, 1200); return; }
+        if (m.t === 'err') { showCallout(m.msg || '오류', '#FF7C9C'); if (mode === 'spec' || rcActive) { rcActive = false; setTimeout(backToLobby, 1500); } return; }
         if (m.t === 'closed') { showCallout(m.msg || '방이 닫혔어요', '#FF7C9C'); return; }
         if (m.t === 'joined') {
-          myRole = m.role; roomId = m.id;
+          myRole = m.role; roomId = m.id; rcTry = 0; rcActive = false;
           if (lobEl) { lobEl.remove(); lobEl = null; }
           if (overEl) { overEl.remove(); overEl = null; }
           setViewMode(myRole === 0 ? 'spec' : 'online');
@@ -2583,7 +2596,7 @@
       });
       sock.addEventListener('close', function () {
         if (alive && ws === sock && (mode === 'online' || mode === 'spec')) {
-          showCallout('연결이 끊어졌어요', '#FF7C9C');
+          if (mode === 'online' && myRole !== 0) scheduleReconnect(); else showCallout('연결이 끊어졌어요', '#FF7C9C');
         }
       });
     }
@@ -3050,7 +3063,8 @@
     function ku(e) { keys[e.key.toLowerCase()] = false; }
     function close() {
       if (!alive) return; alive = false;
-      cancelAnimationFrame(raf); clearInterval(pollT); closeWs();
+      cancelAnimationFrame(raf); clearInterval(pollT); clearTimeout(rcTimer); closeWs();
+      document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku);
       window.removeEventListener('resize', resize);
       root.remove(); curP = null;

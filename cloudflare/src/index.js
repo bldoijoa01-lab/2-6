@@ -736,9 +736,16 @@ export class Board {
     }
   }
 
-  ttCleanupSocket(ws, ctx) {
+  ttCleanupSocket(ws, ctx, soft) {   // soft: 소켓만 끊긴 경우(와이파이 순간 끊김 등) → 경기 중이면 20초 동안 자리를 비워 두고 재접속을 기다림
     const r = ctx.roomId ? this.ttRooms.get(ctx.roomId) : null;
     if (!r) return;
+    const pl = ctx.role === 1 ? r.p1 : ctx.role === 2 ? r.p2 : null;
+    if (soft && pl && pl.ws === ws && r.status !== 'waiting' && r.status !== 'over') {
+      pl.ws = null; pl.dcAt = Date.now(); r.fx = pl.name + ' 연결 끊김… 기다리는 중';
+      this.ttBroadcast(r);
+      ctx.roomId = null; ctx.role = 0;
+      return;
+    }
     if (ctx.role === 0) {
       r.specs.delete(ws);
     } else if (ctx.role === 1 && r.p1 && r.p1.ws === ws) {
@@ -832,6 +839,22 @@ export class Board {
         this.ttSend(ws, { t: 'joined', role: 0, id: room.id, snap: this.ttSnapshot(room) });
         return;
       }
+      if (msg.t === 'rejoin') {   // 끊겼던 선수가 같은 방·같은 자리로 복귀
+        const room = this.ttRooms.get(String(msg.id || ''));
+        const role = room && room.p1 && room.p1.n === me.n ? 1 : room && room.p2 && room.p2.n === me.n ? 2 : 0;
+        if (!room || !role || room.status === 'waiting' || room.status === 'over') {
+          this.ttSend(ws, { t: 'err', msg: '돌아갈 경기가 없어요 (이미 끝났거나 자리가 없어요)' });
+          return;
+        }
+        const pl = role === 1 ? room.p1 : room.p2;
+        if (pl.ws && pl.ws !== ws) { try { pl.ws.close(); } catch {} }
+        pl.ws = ws; delete pl.dcAt; pl.tx = pl.x;
+        ctx.roomId = room.id; ctx.role = role; room.updatedAt = now;
+        room.fx = pl.name + ' 다시 연결됐어요!';
+        this.ttSend(ws, { t: 'joined', role, id: room.id, snap: this.ttSnapshot(room) });
+        this.ttBroadcast(room);
+        return;
+      }
       if (msg.t === 'leave') {
         this.ttCleanupSocket(ws, ctx);
         return;
@@ -863,8 +886,8 @@ export class Board {
         this.ttBroadcast(room);
       }
     });
-    ws.addEventListener('close', () => this.ttCleanupSocket(ws, ctx));
-    ws.addEventListener('error', () => this.ttCleanupSocket(ws, ctx));
+    ws.addEventListener('close', () => this.ttCleanupSocket(ws, ctx, true));
+    ws.addEventListener('error', () => this.ttCleanupSocket(ws, ctx, true));
   }
 
   ttTick(dt) {
@@ -883,6 +906,12 @@ export class Board {
         if (r.p2.swingT > 0) r.p2.swingT = Math.max(0, r.p2.swingT - dt);
       }
       if (r.status === 'waiting' || r.status === 'over') continue;
+      const dcP = r.p1 && !r.p1.ws ? r.p1 : r.p2 && !r.p2.ws ? r.p2 : null;
+      if (dcP) {
+        if (now - dcP.dcAt > 20000) { r.status = 'over'; r.winner = dcP === r.p1 ? 2 : 1; r.fx = '연결이 끊겨서 상대가 승리!'; this.ttBroadcast(r); }
+        else if (((now - dcP.dcAt) / 1000 | 0) !== (((now - dcP.dcAt - 33) / 1000) | 0)) { r.fx = dcP.name + ' 연결 끊김… ' + (20 - ((now - dcP.dcAt) / 1000 | 0)) + '초'; this.ttBroadcast(r); }
+        continue;
+      }
       if (r.status === 'countdown') {
         r.countdownT -= dt;
         if (r.countdownT <= 0) {
