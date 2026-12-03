@@ -35,7 +35,7 @@
     else tags.push('비담임');
     for (var i = 0; i < DUTY.length; i++) if (duty.indexOf(DUTY[i][0]) >= 0) { if (tags.indexOf(DUTY[i][1]) < 0) tags.push(DUTY[i][1]); break; }
     if (pos === '교장' || pos === '전교장' || pos === '사감') { cost = 5; type = '진로(고시외)'; } else if (pos === '교감') { cost = 4; type = '융합'; } else if (pos === '부장') { cost = 3; type = '진로'; } else if (cls) { cost = 2; type = '일반'; } else { cost = 1; type = '공통'; }
-    if (pos !== '사감' && tags.indexOf('생활안전') >= 0) tags.push('오송학사');   // 생활안전 담당 쌤은 오송학사 식구
+    if (nm === '김주열') tags.push('오송학사');   // 오송학사 = 사감 김광직 + 김주열
     TEACHERS.push({ name: nm, group: ART[grp] || grp || tags[0], grp: grp, tags: tags, type: type, ai: false, teacher: true, pos: pos === '전교장' ? '전 교장' : pos, cls: cls, subj: sub, duty: duty });
   });
   // 태그 시너지: tiers = 발동 인원, fx = 단계별 효과(해당 태그를 가진 유닛에게), all=true 면 전원에게
@@ -56,7 +56,7 @@
     '방과후창체': { ico: '🎒', col: '#fb923c', tiers: [2,4,6], desc: '공격 +12/25/40%', fx: [{ atk: 0.12 }, { atk: 0.25 }, { atk: 0.4 }] },
     '방송사서': { ico: '📻', col: '#67e8f9', tiers: [2], desc: '사거리 +1 · 공속 +10%', fx: [{ range: 1, aspd: .1 }] },
     '교무기획': { ico: '🗂️', col: '#a3e635', tiers: [2, 3], desc: '전원 공격·체력 +6/12%', all: true, fx: [{ atk: .06, hp: .06 }, { atk: .12, hp: .12 }] },
-    '오송학사': { ico: '🏠', col: '#fb7185', tiers: [1, 2, 4], desc: '사감 김광직 + 생활안전 쌤 — 전원 방어 +30/50/80 · 보호막 +300/500/800 · 4명이면 체력 +20%', all: true, fx: [{ def: 30, shield: 300 }, { def: 50, shield: 500, regen: .01 }, { def: 80, shield: 800, regen: .015, hp: .2 }] },
+    '오송학사': { ico: '🏠', col: '#fb7185', tiers: [1, 2], desc: '김광직 · 김주열 — 전원 방어 +30/80 · 보호막 +300/800 · 둘이 함께면 체력 +20%·회복', all: true, fx: [{ def: 30, shield: 300 }, { def: 80, shield: 800, regen: .015, hp: .2 }] },
     '교무실회의': { ico: '🪑', col: '#fcd34d', tiers: [1], desc: '부장 5명↑ — 전원 공격·체력 +15%', all: true, special: 1, fx: [{ atk: .15, hp: .15 }] },
     '학년협의': { ico: '🤝', col: '#5eead4', tiers: [1], desc: '1·2·3학년부 모두 — 전원 +12%', all: true, special: 1, fx: [{ atk: .12, hp: .12 }] },
     '담임어벤저스': { ico: '🦸', col: '#fdba74', tiers: [1], desc: '담임 4명↑ — 전원 체력 +20%', all: true, special: 1, fx: [{ hp: .2 }] }
