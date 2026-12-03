@@ -341,3 +341,12 @@ body.drag-unit .os-shop-wrap{position:fixed}
 body.drag-unit .os-shop-wrap::after{content:"💰 여기에 놓으면 판매"; position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:900; font-size:16px; color:#fff; background:rgba(120,20,40,.78); border:3px dashed #ff9aa8; pointer-events:none; animation:dgPulse .9s ease-in-out infinite alternate}
 body.drag-unit.drag-sell .os-shop-wrap::after{background:rgba(220,38,60,.92); border-color:#fff; content:"💰 놓으면 판매!"}
 @keyframes dgPulse{from{opacity:.82}to{opacity:1}}
+
+/* ===== 시간 제한 바 (롤체 스타일: 위에서 줄어드는 바) ===== */
+#timeBar{position:fixed; left:0; right:0; top:0; height:6px; z-index:50; background:rgba(0,0,0,.55); pointer-events:none}
+#timeBar i{display:block; height:100%; width:100%; background:#52c4ff; transition:width .12s linear; box-shadow:0 0 8px currentColor}
+#timeBar.tm-fight i{background:#ff7a3a}
+#timeBar.warn i{background:#ffd23a}
+#timeBar.danger i{background:#ff4d5e; animation:tmBlink .5s steps(2) infinite}
+@keyframes tmBlink{50%{opacity:.35}}
+#timeBar[hidden]{display:none}

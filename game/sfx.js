@@ -178,6 +178,10 @@
       } else if (name === 'equip') {
         noteAt(t, 523.25, 0.05, 'square', 0.15, sfxGain);
         noteAt(t + 0.04, 1046.5, 0.10, 'sine', 0.2, sfxGain);
+      } else if (name === 'tick') {
+        noteAt(t, 880, 0.05, 'square', 0.12, sfxGain);
+      } else if (name === 'tickEnd') {
+        noteAt(t, 1318.5, 0.09, 'square', 0.16, sfxGain); noteAt(t + 0.09, 1760, 0.12, 'square', 0.14, sfxGain);
       } else if (name === 'income') {
         noteAt(t, 987.77, 0.07, 'sine', 0.18, sfxGain);
         noteAt(t + 0.07, 1318.5, 0.14, 'sine', 0.2, sfxGain);

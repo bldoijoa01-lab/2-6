@@ -972,6 +972,7 @@
   }
 
   function startRoundEconomy() {
+    G.soloLeft = null; G.soloTotal = 0; G.prepTotal = 0;
     var streakBonus = streakGold(), intr = interestOf();
     G.gold += 5 + intr + streakBonus; addXp(3);
     showIncome(5, intr, streakBonus, G.streak || 0);
@@ -2255,10 +2256,45 @@
   }
   var specCode = (new URLSearchParams(location.search).get('spec') || '').replace(/\D/g, '').slice(0, 4);
 
+  // ---- 시간 제한 (롤체처럼): 준비 30초(초반 3라운드)·40초, 시간이 끝나면 자동으로 전투 시작. 전투도 38초 제한(시간 끝나면 남은 체력으로 판정) ----
+  var tmLast = -1;
+  function prepTotalSec() { return (G.sem * 3 + G.round) < 3 ? 30 : 40; }
+  function timerTick(dt) {
+    var bar = document.getElementById('timeBar'); if (!bar) return;
+    var show = false, frac = 0, left = 0, kind = 'prep';
+    var blocked = !G || G.spec || G.finished || car || !document.getElementById('home').hidden || !document.getElementById('modal').hidden || lobbyEl;
+    if (G && !blocked) {
+      if (fight) {
+        if (!fight.intro || fight.intro <= 0) { kind = 'fight'; show = true; left = Math.max(0, 38 - fight.t); frac = left / 38; }
+      } else if (G.pvp) {
+        if (G.rs && G.rs.phase === 'prep' && !G.out) {
+          left = Math.max(0, (G.phaseEndLocal - Date.now()) / 1000); G.prepTotal = Math.max(G.prepTotal || 0, left);
+          show = true; frac = G.prepTotal ? Math.min(1, left / G.prepTotal) : 0;
+        } else G.prepTotal = 0;
+      } else {
+        if (G.soloLeft == null) { G.soloTotal = prepTotalSec(); G.soloLeft = G.soloTotal; }
+        if (!G.soloTotal) G.soloTotal = prepTotalSec();
+        G.soloLeft = Math.max(0, G.soloLeft - dt); left = G.soloLeft; frac = left / G.soloTotal; show = true;
+        if (G.soloLeft <= 0) { G.soloLeft = null; G.soloTotal = 0; if (!G.board.length) autoDeploy(); if (G.board.length) startCombat(); else { G.soloLeft = prepTotalSec(); G.soloTotal = G.soloLeft; } show = false; }
+        var pill = document.getElementById('pillTimer'), ph = document.getElementById('timerPh'), ht = document.getElementById('hudTimer');
+        if (show) { pill.hidden = false; ph.textContent = '🛒'; ht.textContent = Math.ceil(left); pill.classList.toggle('calm', left > 10); }
+      }
+    }
+    bar.hidden = !show;
+    if (!show) { tmLast = -1; if (G && !G.pvp && !G.spec) document.getElementById('pillTimer').hidden = true; return; }
+    var i = bar.firstElementChild; i.style.width = (frac * 100).toFixed(1) + '%';
+    var danger = kind === 'prep' && left <= 5, warn = left <= 10;
+    bar.className = 'tm-' + kind + (danger ? ' danger' : warn ? ' warn' : '');
+    var sec = Math.ceil(left);
+    if (kind === 'prep' && sec !== tmLast) { if (sec <= 5 && sec > 0 && window.Sfx26) Sfx26.play(sec <= 3 ? 'tickEnd' : 'tick'); }
+    tmLast = sec;
+  }
+
   function loop(now) {
     rafId = requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016); lastTime = now;
     if (fight) tickCombat(dt);
+    timerTick(dt);
     if (G) drawArena(dt);
     drawSeaFx(now); drawMini(now);
   }
