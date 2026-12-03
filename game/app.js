@@ -118,7 +118,7 @@
     if (G.lv >= 9) G.xp = 0;
   }
   function buyXp() {
-    if (fight || G.finished || G.gold < 4 || lvOf() >= 9) return;
+    if (G.finished || G.gold < 4 || lvOf() >= 9) return;
     G.gold -= 4; addXp(4); saveState(); renderAll();
   }
 
@@ -194,9 +194,26 @@
     if (fight && rivalIdx > 0) { var at = fight.away ? pos[rivalIdx] : pos[0], col = fight.away ? '#4da3ff' : '#ff4d6d'; c.fillStyle = '#000'; c.fillRect(at.x - 3, at.y - 11, 8, 8); c.fillStyle = col; c.fillRect(at.x - 2, at.y - 10, 6, 6); c.fillStyle = '#fff'; c.fillRect(at.x - 1, at.y - 9, 2, 2); }
     else if (!fight) { c.fillStyle = '#000'; c.fillRect(pos[0].x - 3, pos[0].y - 11, 8, 8); c.fillStyle = '#4da3ff'; c.fillRect(pos[0].x - 2, pos[0].y - 10, 6, 6); }
   }
+  var miniHintTimer = null;
   if (miniCv) miniCv.addEventListener('click', function (e) {
     var r = miniCv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 176, y = (e.clientY - r.top) / r.height * 124;
-    miniHits.forEach(function (h) { if (Math.abs(x - h.x) < h.r && Math.abs(y - h.y) < 16 && G && G.pvp && h.p.n !== G.me) peekPlayer(h.p.n); });
+    for (var i = 0; i < miniHits.length; i++) {
+      var h = miniHits[i];
+      if (Math.abs(x - h.x) < h.r && Math.abs(y - h.y) < 16) {
+        if (G && G.pvp) {
+          if (h.p.n === G.me) { if (G.peek) { stopPeek(); renderAll(); } }
+          else peekPlayer(h.p.n);
+        } else if (h.p.n !== 0) {
+          var mh = document.getElementById('miniHint');
+          if (mh) {
+            mh.textContent = '방 대전에서만 구경 가능';
+            clearTimeout(miniHintTimer);
+            miniHintTimer = setTimeout(function () { miniHintTimer = null; var el = document.getElementById('miniHint'); if (el && G) el.textContent = G.pvp ? '섬을 누르면 구경' : '포탈 원정 경로'; }, 1600);
+          }
+        }
+        break;
+      }
+    }
   });
 
   // ---- 라운드 시작 수입: 맵 위에 기본/이자/연승 골드가 차례로 뜬다 ----
@@ -316,6 +333,7 @@
       lv: 3, xp: 0, augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: []
     };
     G._rngFn = makeRng(seed);
+    enemyCacheKey = ''; enemyCache = null;
     rollShopSlots();
     selUnit = null; selItemIdx = -1; fight = null;
     saveState();
@@ -367,12 +385,12 @@
   }
 
   // ---- 자동 3성 합성 ----
-  function checkMerges() {
+  function checkMerges(benchOnly) {
     var merged = true;
     while (merged) {
       merged = false;
       var all = [];
-      G.board.forEach(function (u, i) { all.push({ loc: 'board', idx: i, u: u }); });
+      if (!benchOnly) G.board.forEach(function (u, i) { all.push({ loc: 'board', idx: i, u: u }); });
       G.bench.forEach(function (u, i) { if (u) all.push({ loc: 'bench', idx: i, u: u }); });
       var groups = {};
       all.forEach(function (e) {
@@ -408,32 +426,45 @@
   }
 
   // ---- 구매 / 판매 / 배치 ----
-  function canAutoMerge(name) {
+  function canAutoMerge(name, benchOnly) {
     var cnt = 0;
-    G.board.forEach(function (u) { if (u.name === name && u.star === 1) cnt++; });
+    if (!benchOnly) G.board.forEach(function (u) { if (u.name === name && u.star === 1) cnt++; });
     G.bench.forEach(function (u) { if (u && u.name === name && u.star === 1) cnt++; });
     return cnt >= 2;
   }
 
   function buySlot(i) {
-    if (fight || G.finished) return;
+    if (G.finished) return;
     var sl = G.shop[i];
     if (!sl || sl.bought) return;
     var s = SUB_MAP[sl.name], cost = subjectCost(s);
     if (G.gold < cost) return;
-    var emptyBench = G.bench.indexOf(null);
-    if (emptyBench < 0 && !canAutoMerge(sl.name)) return;
+    var emptyBench = G.bench.indexOf(null), benchOnly = !!fight;
+    if (emptyBench < 0 && !canAutoMerge(sl.name, benchOnly)) return;
     G.gold -= cost;
     sl.bought = true;
     var u = { id: G.nextId++, name: sl.name, star: 1, items: [] };
-    if (emptyBench >= 0) G.bench[emptyBench] = u;
-    else { u.r = 0; u.c = 0; G.board.push(u); } // temporary before immediate merge
-    checkMerges();
+    if (emptyBench >= 0) {
+      G.bench[emptyBench] = u;
+      checkMerges(benchOnly);
+    } else if (benchOnly) {
+      var idxs = [];
+      G.bench.forEach(function (bu, bi) { if (bu && bu.name === sl.name && bu.star === 1 && idxs.length < 2) idxs.push(bi); });
+      var keep = G.bench[idxs[0]], rm = G.bench[idxs[1]];
+      var items = [].concat(keep.items || [], rm.items || []);
+      keep.star++; keep.items = items.slice(0, 3);
+      if (items.length > 3) G.items = G.items.concat(items.slice(3));
+      G.bench[idxs[1]] = null;
+      checkMerges(true);
+    } else {
+      u.r = 0; u.c = 0; G.board.push(u); // temporary before immediate merge
+      checkMerges(false);
+    }
     saveState(); renderAll();
   }
 
   function sellSelected() {
-    if (fight || !selUnit) return;
+    if (G.finished || !selUnit || (fight && selUnit.loc === 'board')) return;
     var u = selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx];
     if (!u) return;
     G.gold += sellValue(u);
@@ -515,7 +546,10 @@
   function snapshotBoard() { var ag = { atk: G.augStats.atk || 0, hp: G.augStats.hp || 0 }; return G.board.map(function (u) { return { name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
 
   // ---- AI 상대 생성 (학기·라운드별 난이도 + 중간/기말 보스) ----
+  var enemyCacheKey = '', enemyCache = null;
   function buildEnemyTeam() {
+    var key = G.sem + ':' + G.round;
+    if (enemyCacheKey === key && enemyCache) return enemyCache;
     var pool = getPoolForSem(G.sem);
     var isBoss = G.round > 0;
     var count = Math.min(8, POP_CAPS[G.sem] + (G.round === 2 ? 1 : 0));
@@ -528,6 +562,7 @@
       while (enemies.some(function (e) { return e.r === row && e.c === col; })) col = (col + 1) % 7;
       enemies.push({ id: 900 + i, name: pick.name, star: star, items: [], r: row, c: col });
     }
+    enemyCacheKey = key; enemyCache = enemies;
     return enemies;
   }
 
@@ -618,11 +653,8 @@
     fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
     fight.rival = oppN || (1 + hashSeed(G.seed, G.sem * 3 + G.round, 5, 9) % 7);
     fight.intro = fight.introMax = 1.5;
-    document.getElementById('fightOverlay').hidden = false;
-    document.getElementById('fightLabel').textContent = '⚔️ ' + (fight.oppName ? fight.oppName + ' 님과 전투!' : '전투 중...');
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
-    document.getElementById('btnReroll').disabled = true;
     renderAll();
   }
 
@@ -798,6 +830,7 @@
     var wasFightRound = G.fightRound;
     if (fight && fight.away) retFx = { t: 0 };
     fight = null;
+    checkMerges(false);
     document.getElementById('fightOverlay').hidden = true;
     document.getElementById('btnAuto').disabled = false;
     document.getElementById('btnReroll').disabled = false;
@@ -1169,13 +1202,15 @@
   var AK = 1, PD = 3, LW = 1000, LH = 690;
   function fitArena() {
     var dpr = window.devicePixelRatio || 1, mobile = innerWidth <= 760;
-    var availCss = Math.min(innerHeight - (mobile ? 190 : 112), innerWidth * LH / LW);
+    var sidePad = mobile ? 0 : (innerWidth <= 1100 ? 276 : 404);
+    var availW = Math.max(320, innerWidth - sidePad);
+    var availCss = Math.min(innerHeight - (mobile ? 190 : 112), availW * LH / LW);
     var k = Math.max(0.3, availCss * dpr / LH), w = Math.round(LW * k), h = Math.round(LH * k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; lowCv = null; }
     AK = k; PD = Math.max(2, Math.round(2 * k)); PS = PD / k;
     cv.style.setProperty('width', (w / dpr) + 'px', 'important'); cv.style.setProperty('height', (h / dpr) + 'px', 'important');
   }
-  function drawArena() {
+  function drawArena(dt) {
     fitArena();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(AK, 0, 0, AK, 0, 0);
     ctx.imageSmoothingEnabled = false; applyMapBg();
@@ -1252,7 +1287,7 @@
       } else {
         ctx.font = '900 20px system-ui,sans-serif'; rich('❓ 상대는 전투 시작 때 공개!', LW / 2, 150, 20, '#ffffff', 'rgba(150,30,70,.9)', 5);
       }
-    }    drawRetFx(0.016);
+    }    drawRetFx(dt || 0.016);
   }
 
   function drawUnitToken(u, px, py, rad, inCombat, isSel) {
@@ -1316,9 +1351,13 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
   cv.addEventListener('pointerdown', function (e) {
-    if (fight || G.finished || G.peek) return;
+    if (G.finished || G.peek) return;
     var t = targetAt(e); if (!t) return;
     var u = unitAt(t);
+    if (fight) {
+      if (t.loc === 'bench' && u) { selUnit = { loc: 'bench', idx: t.idx }; renderAll(); }
+      return;
+    }
     if (selItemIdx >= 0 && u) { equipItem(u); return; }
     if (u) {
       if (selUnit && !sameT(selUnit, t)) moveUnit(selUnit, t);
@@ -1363,7 +1402,9 @@
     if (!G.pvp) { var bf = document.getElementById('btnFight'); bf.textContent = '⚔️ 전투 시작'; bf.disabled = !!fight || G.finished; }
     var xl = document.getElementById('hudLv'); if (xl) { xl.textContent = 'Lv' + lvOf(); var need = XP_NEED[lvOf()] || 1; document.getElementById('xpFill').style.width = (lvOf() >= 9 ? 100 : Math.min(100, (G.xp || 0) / need * 100)) + '%'; document.getElementById('xpTxt').textContent = lvOf() >= 9 ? 'MAX' : (G.xp || 0) + '/' + need; }
     var bx = document.getElementById('btnXp');
-    if (bx) { bx.innerHTML = lvOf() >= 9 ? '📈 MAX' : '📈 경험치<br><small>4학점</small>'; bx.disabled = lvOf() >= 9 || G.gold < 4; }
+    if (bx) { bx.innerHTML = lvOf() >= 9 ? '📈 MAX' : '📈 경험치<br><small>4학점</small>'; bx.disabled = G.finished || lvOf() >= 9 || G.gold < 4; }
+    var br = document.getElementById('btnReroll'); if (br) br.disabled = G.finished || G.gold < 2;
+    var mh = document.getElementById('miniHint'); if (mh && !miniHintTimer) mh.textContent = G.pvp ? '섬을 누르면 구경' : '포탈 원정 경로';
     document.getElementById('btnLock').textContent = G.locked ? '🔒' : '🔓';
     document.getElementById('btnLock').classList.toggle('on', G.locked);
 
@@ -1882,7 +1923,7 @@
 
   // ---- 버튼 이벤트 ----
   document.getElementById('btnReroll').addEventListener('click', function () {
-    if (fight || G.finished || G.gold < 2) return;
+    if (G.finished || G.gold < 2) return;
     G.gold -= 2; rollShopSlots(); saveState(); renderAll();
   });
   document.getElementById('btnLock').addEventListener('click', function () {
@@ -1919,7 +1960,7 @@
     rafId = requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016); lastTime = now;
     if (fight) tickCombat(dt);
-    if (G) drawArena();
+    if (G) drawArena(dt);
     drawSeaFx(now); drawMini(now);
   }
 
