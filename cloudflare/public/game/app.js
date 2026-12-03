@@ -315,9 +315,9 @@
   function sellValue(u) {
     var s = SUB_MAP[u.name];
     var c = s ? subjectCost(s) : 1;
-    if (u.star === 1) return c;
-    if (u.star === 2) return Math.max(2, c * 3 - 1);
-    return Math.max(4, c * 7);
+    if (u.star === 1) return c;                      // 롤체 표: 1성=코스트 · 2성 3(1코)/3c-1 · 3성 9(1코)/9c-1
+    if (u.star === 2) return c === 1 ? 3 : c * 3 - 1;
+    return c === 1 ? 9 : c * 9 - 1;
   }
 
   // ---- 학기별 수강 풀 ----
@@ -1631,16 +1631,12 @@
       if (t.loc === 'bench' && u) { selUnit = { loc: 'bench', idx: t.idx }; renderAll(); }
       return;
     }
-    if (selItemIdx >= 0 && u) { equipItem(u); return; }
-    if (u) {
-      if (selUnit && !sameT(selUnit, t)) moveUnit(selUnit, t);
-      else { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragBind('unit', { loc: selUnit.loc, idx: selUnit.idx, r: selUnit.r, c: selUnit.c }, e, u); renderAll(); }
-    } else if (selUnit) moveUnit(selUnit, t);
+    if (u) { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragBind('unit', { loc: selUnit.loc, idx: selUnit.idx, r: selUnit.r, c: selUnit.c }, e, u); renderAll(); }   // 탭=정보 보기, 끌기=이동
   });
   // ---- 드래그로 옮기기: 유닛(필드↔대기석 이동·교체) · 아이템(유닛에 끌어 장착, 아이템끼리 합성) · 상점 카드(끌어서 사고 바로 배치) · 유닛을 상점 쪽으로 끌면 판매 ----
   var DRAG = null, dragSuppress = false, dragGhost = null;
   function dragBind(kind, data, e, unit, extra) {
-    if (e.button || e.pointerType === 'touch') return;   // 터치는 드래그 없이 탭으로만 (설명 보려다 옮겨지는 혼란 방지)
+    if (e.button) return;
     DRAG = { kind: kind, data: data, unit: unit || null, extra: extra || null, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, moved: false };
   }
   function dragBegin() {
@@ -1765,19 +1761,12 @@
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { dragBind('item', idx, e); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
-        b.addEventListener('click', function () {
-          if (selItemIdx >= 0 && selItemIdx !== idx) {
-            var cb = combineItems(G.items[selItemIdx], G.items[idx]);
-            if (cb) { var hi = Math.max(selItemIdx, idx), lo = Math.min(selItemIdx, idx); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; saveState(); renderAll(); return; }
-          }
-          selItemIdx = selItemIdx === idx ? -1 : idx; renderAll();
-          if (selItemIdx >= 0 && window.matchMedia && matchMedia('(orientation:portrait) and (max-width:760px)').matches) document.body.classList.remove('side-open');
-        });
+        // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);
       });
     }
 
-    var hint = document.createElement('div'); hint.className = 'os-hint'; hint.textContent = '💡 아이템을 탭 → 유닛 탭으로 장착 (PC는 끌어서도 OK), 아이템 두 개를 차례로 탭하면 합성! 빼려면 유닛을 탭해서 🧲 버튼.'; itEl.appendChild(hint); var dx = document.createElement('button'); dx.type = 'button'; dx.className = 'os-abtn'; dx.id = 'btnItemDex'; dx.textContent = '📖 아이템 도감'; dx.style.cssText = 'min-height:28px;font-size:11px;width:100%'; dx.addEventListener('click', showItemDex); itEl.appendChild(dx);
+    var hint = document.createElement('div'); hint.className = 'os-hint'; hint.textContent = '💡 아이템을 끌어서 유닛에 놓으면 장착, 아이템끼리 포개면 합성! 빼려면 유닛을 탭해서 🧲 버튼.'; itEl.appendChild(hint); var dx = document.createElement('button'); dx.type = 'button'; dx.className = 'os-abtn'; dx.id = 'btnItemDex'; dx.textContent = '📖 아이템 도감'; dx.style.cssText = 'min-height:28px;font-size:11px;width:100%'; dx.addEventListener('click', showItemDex); itEl.appendChild(dx);
 
     // 대기석
     var bnEl = document.getElementById('bench'); bnEl.innerHTML = '';
@@ -1792,13 +1781,7 @@
       }
       slot.addEventListener('click', function () {
         if (fight) return;
-        if (selItemIdx >= 0 && u) { equipItem(u); return; }
-        if (selUnit) {
-          if (selUnit.loc === 'bench' && selUnit.idx === idx) { selUnit = null; renderAll(); }
-          else moveUnit(selUnit, { loc: 'bench', idx: idx });
-        } else if (u) {
-          selUnit = { loc: 'bench', idx: idx }; renderAll();
-        }
+        if (u) { selUnit = { loc: 'bench', idx: idx }; renderAll(); }
       });
       bnEl.appendChild(slot);
     });
@@ -1823,7 +1806,7 @@
     var uiEl = document.getElementById('unitInfo');
     var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null;
     if (!su) {
-      uiEl.innerHTML = '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 탭한 뒤 옮길 칸을 탭하면 이동!</div>';
+      uiEl.innerHTML = '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 끌어서 옮기고, 상점 쪽에 놓으면 판매돼요.</div>';
     } else {
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
       var gm = GROUP_META[ss.group] || {};
