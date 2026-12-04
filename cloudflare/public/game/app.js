@@ -2212,7 +2212,7 @@
   function carEnd() {
     if (!car) return;
     cancelAnimationFrame(car.raf); window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
-    car.el.remove();
+    var cel = car.el; cel.classList.add('out'); setTimeout(function () { cel.remove(); }, 520);
     var mine = (car.me && car.me.got) || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0] || carCands(1)[0];
     car = null; carGive(mine);
     if (G.carRd > 0) maybeAugment();
@@ -2319,12 +2319,16 @@
     function itemIc(k) { var nm = Icons.nameOf(ITEMS[k].ico); return nm ? Icons.canvas(nm) : null; }
     function draw(now) {
       var c = cvc.getContext('2d'); c.imageSmoothingEnabled = false;
-      var m = 0, bgc = Scenes.bg(m), lw = st.lw, lh = st.lh, hzY = lh * 0.4;
-      var g = c.createLinearGradient(0, 0, 0, hzY); g.addColorStop(0, bgc[0]); g.addColorStop(1, bgc[1]); c.fillStyle = g; c.fillRect(0, 0, lw, lh);
-      var k = Math.max(lw / Scenes.W, (lh * 0.6) / (Scenes.H - Scenes.HZ)), offY = hzY - Scenes.HZ * k, sw = Scenes.W * k;
-      c.fillStyle = bgc[2]; c.fillRect(0, hzY, lw, lh); c.drawImage(Scenes.canvas(m), (lw - sw) / 2, offY, sw, Scenes.H * k);
+      var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'];
+      if (!st.bgi || st.bgi.width !== lw || st.bgi.height !== lh) {   // 본 게임 배경(바다·하늘)을 그대로 가져와 이어 붙인다
+        var bo = document.createElement('canvas'); bo.width = lw; bo.height = lh; var bx2 = bo.getContext('2d'), bs = document.getElementById('bgScene');
+        bx2.imageSmoothingEnabled = false; if (bs && bs.width > 0 && bs.height > 0) bx2.drawImage(bs, 0, 0, bs.width, bs.height, 0, 0, lw, lh); else { bx2.fillStyle = SE.sea ? SE.sea[0] : '#2a6fb0'; bx2.fillRect(0, 0, lw, lh); }
+        st.bgi = bo;
+      }
+      c.drawImage(st.bgi, 0, 0);
       function ell(rx, ry, col) { c.fillStyle = col; for (var y = -ry; y <= ry; y++) { var hw = Math.round(rx * Math.sqrt(1 - (y / ry) * (y / ry))); c.fillRect(Math.round(st.cx - hw), Math.round(st.cy + y), hw * 2, 1); } }
-      ell(st.rx + 26, st.ry + 16 + 5, '#6b4a2a'); ell(st.rx + 26, st.ry + 16, '#e8c47e'); ell(st.rx + 12, st.ry + 8, '#f6dca0'); ell(st.rx - 16, st.ry * 0.55, '#e8c47e'); ell(st.rx - 22, st.ry * 0.45, '#f2d596');
+      c.fillStyle = 'rgba(0,10,30,.3)'; c.fillRect(Math.round(st.cx - st.rx - 22), Math.round(st.cy + st.ry + 24), Math.round((st.rx + 22) * 2), 3);
+      ell(st.rx + 26, st.ry + 16 + 7, LD[2]); ell(st.rx + 26, st.ry + 16, LD[1]); ell(st.rx + 12, st.ry + 8, LD[0]); ell(st.rx - 16, st.ry * 0.55, LD[1]); ell(st.rx - 22, st.ry * 0.45, LD[0]);
       if (!st.ready) { c.font = '8px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#4a2f8a'; c.fillText('연결 중…', st.cx, st.cy); return; }
       var list = [];
       st.cs.forEach(function (cc) { if (cc.by) return; var q = cpos(cc); list.push({ y: q.y, d: function () {
