@@ -333,7 +333,7 @@
   function attrsOf(name) {   // 챔피언이 가진 속성 전부 (교과·세부과목·계열·AI·쌤 태그)
     var ss = SUB_MAP[name] || { group: '교양' }, tgs = [], mainG = ss.sub || (ss.teacher ? ss.grp : '') || ss.group;
     if (ss.teacher) { if (ss.grp) tgs.push(ss.grp); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
-    else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); }
+    else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
     return tgs;
   }
   function roleOf(name) { var s = SUB_MAP[name]; if (!s) return null; var r = ROLE_BY[s.group] || ['🗡️', '근접 딜러', '']; return { ico: r[0], txt: r[1], sk: r[2], sh: /원거리/.test(r[1]) ? '원딜' : /탱커/.test(r[1]) ? '탱커' : /서포터/.test(r[1]) ? '서폿' : /방해/.test(r[1]) ? '방해' : '근딜', ranged: unitStats(name, 1).range >= 3 }; }
@@ -479,6 +479,7 @@
       if (!s) return;
       if (s.teacher) { if (s.grp) { grpCounts[s.grp] = (grpCounts[s.grp] || 0) + 1; teachG[s.grp] = true; addMem(s.grp, u.name); } (s.tags || []).forEach(function (tg) { grpCounts[tg] = (grpCounts[tg] || 0) + 1; addMem(tg, u.name); }); return; }
       var sk = s.sub || s.group; grpCounts[sk] = (grpCounts[sk] || 0) + 1; addMem(sk, u.name);
+      (s.tags || []).forEach(function (tg) { grpCounts[tg] = (grpCounts[tg] || 0) + 1; addMem(tg, u.name); });   // 계열·역할 속성
       if (s.ai) { aiCount++; addMem('AI', u.name); }
     });
     var active = [], maxCount = 0;
@@ -1131,7 +1132,7 @@
     var res = { winner: fight.result ? (fight.result.won ? 0 : 1) : -1, surv: fight.result ? fight.result.surv : 0, t: fight.t, as: aSyn.list.filter(function (x) { return x.tier > 0; }).map(function (x) { return x.key + ':' + x.tier; }), bs: bSyn.list.filter(function (x) { return x.tier > 0; }).map(function (x) { return x.key + ':' + x.tier; }) };
     fight = keep; G.sem = oldSem; G.round = oldRound; return res;
   };
-  window.__tftPool = function () { return ALL_SUBJECTS.map(function (s) { return { name: s.name, cost: subjectCost(s), group: s.group, sub: s.sub || '', ai: !!s.ai, range: unitStats(s.name, 1).range, ranged: isRangedGroup(s.group) }; }); };
+  window.__tftPool = function () { return ALL_SUBJECTS.map(function (s) { return { tags: (s.tags || []).slice(), name: s.name, cost: subjectCost(s), group: s.group, sub: s.sub || '', ai: !!s.ai, range: unitStats(s.name, 1).range, ranged: isRangedGroup(s.group) }; }); };
   window.__tftDuel = function (e, won, oppHp) { drawResultOverlay({ bannerT: RES_T - e, bannerWon: won, result: { surv: 2 }, duel: { dmg: 11, meHp: 80, meIsLoser: !won, oppName: '나래', oppHp: oppHp, show: true } }); };   // 점검용
   function drawResultOverlay(f) {   // 승패 연출은 화면 전체(HUD 위)를 덮는 고정 캔버스에 그린다
     if (!resCv) { resCv = document.createElement('canvas'); resCv.id = 'resCv'; resCv.setAttribute('aria-hidden', 'true'); resCv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:60;pointer-events:none'; document.body.appendChild(resCv); }
@@ -1917,7 +1918,7 @@
       var gm = GROUP_META[ss.group] || {};
       var rl = roleOf(su.name), tgs = [], mainG = ss.sub || (ss.teacher ? ss.grp : '') || ss.group;
       if (ss.teacher) { if (ss.grp) tgs.push(ss.grp); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
-      else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); }
+      else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
       var chips = tgs.map(function (t) { var gmx = GROUP_META[t]; return '<span class="os-chip">' + (gmx ? gmx.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('');
       var extra = ss.teacher ? '<div class="os-uinfo-sub">' + [ss.pos, ss.cls ? ss.cls + ' 담임' : '', ss.subj, ss.duty].filter(Boolean).join(' · ') + '</div>' : '';
       uiEl.innerHTML = '<div class="os-uinfo-card">' +
@@ -3164,6 +3165,27 @@
       '일반사회': ['통합사회', '정치', '경제', '사회문제 탐구', '사회와 문화', '법과 사회', '금융과 경제생활'], '윤리': ['윤리와 사상', '인문학과 윤리', '현대사회와 윤리', '윤리문제 탐구']
     };
     merged.forEach(function (s) { Object.keys(SUBMAP).forEach(function (k) { if (SUBMAP[k].indexOf(s.name) >= 0) s.sub = k; }); });   // 시너지용 세부 그룹 (도트·스킬은 s.group 그대로)
+    // 챔피언 정리: 비슷한 과목을 합쳐 수를 줄임 (예전 저장·보드는 가까운 챔피언으로 자동 교체)
+    var MERGE = { '인공지능 수학': '경제 수학', '전문 수학': '경제 수학', '수학과 문화': '수학과제 탐구', '심화 영어 독해와 작문': '심화 영어', '금융과 경제생활': '사회문제 탐구', '법과 사회': '정치',
+      '음악과 미디어': '음악 연주와 창작', '미술과 매체': '미술 창작', '지식 재산 일반': '소프트웨어와 생활', '창의 공학 설계': '소프트웨어와 생활', '중국 문화': '중국어 회화', '일본 문화': '일본어 회화',
+      '인간과 경제활동': '인간과 심리', '논술': '논리와 사고', '과학의 역사와 문화': '융합과학 탐구' };
+    Object.keys(MERGE).forEach(function (k) { NAME_ALIAS[k] = MERGE[k]; });
+    merged = merged.filter(function (s) { return !MERGE[s.name]; });
+    // 계열·역할 속성: 모든 챔피언이 (교과 + 계열 + 역할) 2~3개 속성을 가짐. AI 챔피언은 (교과 + AI + 역할)
+    var CAT = { '국어': '인문계', '영어': '인문계', '역사': '인문계', '윤리': '인문계', '제2외국어': '인문계', '일반사회': '사회계', '지리': '사회계', '수학': '자연계', '과학': '자연계', '물리': '자연계', '화학': '자연계', '생명': '자연계', '지구': '자연계', '체육': '예체능계', '예술': '예체능계' };
+    var ROLE_T = { '영어': '원딜', '수학': '원딜', '과학': '원딜', '국어': '근딜', '기술가정정보': '근딜', '체육': '탱커', '사회': '탱커', '예술': '서포터', '교양': '서포터', '제2외국어': '서포터' };
+    merged.forEach(function (s) { var k = s.sub || s.group, t = []; if (!s.ai && CAT[k]) t.push(CAT[k]); if (ROLE_T[s.group]) t.push(ROLE_T[s.group]); s.tags = t; });
+    var NT = {
+      '인문계': { ico: '📜', col: '#fb7185', tiers: [4, 6, 8], desc: '공격·체력 +4/9/15%', fx: [{ atk: .04, hp: .04 }, { atk: .09, hp: .09 }, { atk: .15, hp: .15 }] },
+      '사회계': { ico: '🌍', col: '#fbbf24', tiers: [3, 5], desc: '방어 +8/16 · 보호막 +60/130', fx: [{ def: 8, shield: 60 }, { def: 16, shield: 130 }] },
+      '자연계': { ico: '🧬', col: '#a78bfa', tiers: [4, 6, 8], desc: '치명 +4/8/13% · 스킬피해 +8/16/26%', fx: [{ crit: .04, skill: .08 }, { crit: .08, skill: .16 }, { crit: .13, skill: .26 }] },
+      '예체능계': { ico: '🏆', col: '#f97316', tiers: [3, 5], desc: '체력 +8/15% · 공속 +5/10%', fx: [{ hp: .08, aspd: .05 }, { hp: .15, aspd: .1 }] },
+      '탱커': { ico: '🛡️', col: '#60a5fa', tiers: [3, 5, 7], desc: '체력 +8/16/26% · 방어 +8/18/30', fx: [{ hp: .08, def: 8 }, { hp: .16, def: 18 }, { hp: .26, def: 30 }] },
+      '근딜': { ico: '⚔️', col: '#f87171', tiers: [3, 5, 7], desc: '공격 +8/16/26%', fx: [{ atk: .08 }, { atk: .16 }, { atk: .26 }] },
+      '원딜': { ico: '🎯', col: '#34d399', tiers: [3, 5, 7], desc: '공속 +8/16/26%', fx: [{ aspd: .08 }, { aspd: .16 }, { aspd: .26 }] },
+      '서포터': { ico: '💚', col: '#f472b6', tiers: [3, 5, 7], desc: '회복 1/2/3% · 보호막 +40/90/150', fx: [{ regen: .01, shield: 40 }, { regen: .02, shield: 90 }, { regen: .03, shield: 150 }] }
+    };
+    Object.keys(NT).forEach(function (k) { var t = NT[k]; GROUP_META[k] = { ico: t.ico, col: t.col, tiers: t.tiers, skill: '속성', desc: t.desc, tag: true, fx: t.fx, all: false }; });
     ALL_SUBJECTS = merged;
     ALL_SUBJECTS.forEach(function (s) { SUB_MAP[s.name] = s; });
     if (window.SECRET) {   // 비밀모드: 쌤 유닛 + 태그 시너지
