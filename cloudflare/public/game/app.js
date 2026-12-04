@@ -355,7 +355,7 @@
 
   // ---- 공용 챔피언 풀 (롤체 방식): 코스트별 장수 제한, 누가 사 가면 모두의 상점에서 줄고 팔면 돌아온다 ----
   var POOL_CAP = { 1: 29, 2: 22, 3: 18, 4: 12, 5: 10 };
-  function capOf(name) { var s = SUB_MAP[name]; return POOL_CAP[s ? subjectCost(s) : 1] || 10; }
+  function capOf(name) { var s = SUB_MAP[name], base = POOL_CAP[s ? subjectCost(s) : 1] || 10, np = G && G.pvp && G.rs && G.rs.players ? G.rs.players.length : 0; return np > 8 ? Math.round(base * np / 8) : base; }   // 사람이 많으면 챔피언 풀도 비례해서 늘림 (20명이어도 3성 가능)
   function takenOf(name) { return (G.taken && G.taken[name]) || 0; }
   function remainOf(name) { return Math.max(0, capOf(name) - takenOf(name)); }
   function poolSync(body) {
@@ -2482,7 +2482,7 @@
     document.getElementById('hmTitle').addEventListener('click', function () { hm.map = (hm.map + 1) % 6; });
     document.getElementById('hmCreate').addEventListener('click', function () {
       showModal('🏠 방 만들기', '이름과 인원을 정해요', '<div class="cr-f"><label>방 이름 <small>(선택)</small></label><input id="crTitle" class="hm-in cr-in" maxlength="14" placeholder="예: 점심시간 한판" autocomplete="off"></div>' +
-        '<div class="cr-f"><label>최대 인원</label><select id="crMax" class="hm-in cr-in">' + [2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return '<option value="' + n + '"' + (n === 8 ? ' selected' : '') + '>' + n + '명</option>'; }).join('') + '</select></div>' +
+        '<div class="cr-f"><label>최대 인원</label><select id="crMax" class="hm-in cr-in">' + [2, 3, 4, 5, 6, 8, 10, 12, 16, 20].map(function (n) { return '<option value="' + n + '"' + (n === 8 ? ' selected' : '') + '>' + n + '명</option>'; }).join('') + '</select></div>' +
         '<label class="cr-chk"><input id="crPub" type="checkbox" checked> 목록에 공개 <small>(끄면 코드를 아는 친구만 들어와요)</small></label>' +
         '<label class="cr-chk"><input id="crSec" type="checkbox"> 🔒 비밀모드 <small>(비밀번호 필요)</small></label><div class="cr-f" id="crPwBox" hidden><input id="crPw" class="hm-in cr-in" type="password" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off"></div>',
         [{ label: '만들기', pri: true, fn: function () {
@@ -2921,7 +2921,7 @@
         '<div class="hp"><i style="width:' + pct + '%;background:' + col + '"></i><em>' + Math.max(0, p.hp) + '</em></div>' +
         '<div class="sub"><span>' + (p.streak >= 2 ? '🔥' + p.streak + '연승' : p.streak <= -2 ? '💧' + (-p.streak) + '연패' : '') + '</span><span>' + (op === undefined ? '' : op ? (r.ghost[p.n] ? '👻 ' : 'vs ') + esc((specPlayer(op) || {}).name || '?') : '👾 몬스터') + '</span><span class="sy">' + bcSynIcons(p.board) + '</span></div></div>';
     });
-    BC.score.innerHTML = hh;
+    BC.score.innerHTML = hh; BC.score.classList.toggle('many', r.players.length > 10);
     Array.prototype.forEach.call(BC.score.querySelectorAll('.bc-sc-r'), function (e) { e.addEventListener('click', function () { BC.auto = false; BC.btn.classList.remove('on'); BC.btn.textContent = '🎬 자동 중계 OFF'; specFocus(Number(e.dataset.n)); }); });
     // ---- 해설 (변화 감지) ----
     var pv = BC.prev, lastSig = JSON.stringify(r.last || []), feedMax = 0; (r.feed || []).forEach(function (f) { if (f.id > feedMax) feedMax = f.id; });

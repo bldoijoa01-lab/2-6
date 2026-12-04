@@ -622,3 +622,9 @@ body.spec .bc-lobby[hidden]{display:none}
 @media (max-width:760px){ body.spec .bc-score{display:none} body.spec .bc-vs,body.spec .bc-cap{left:50%; width:calc(100vw - 16px); min-width:0} }
 .bc-score,.bc-vs,.bc-cap,.bc-lobby,.bc-auto{color:#fff}
 body.bc-vs-on #fightLabel{visibility:hidden}
+
+.bc-score.many .bc-sc-r{padding:2px 4px; margin-bottom:2px}
+.bc-score.many .bc-sc-r .sub{display:none}
+.bc-score.many .bc-sc-r .hp{height:9px; margin-top:1px}
+.bc-score.many .bc-sc-r .hp em{font-size:8px; line-height:9px}
+@media (orientation:landscape) and (max-height:560px){ #rankStrip{max-height:calc(100vh - 215px); overflow:hidden} }

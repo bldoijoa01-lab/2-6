@@ -30,7 +30,7 @@ const CAR_HOLD = 7000, CAR_RUN = 14000, CAR_TAIL = 3000, CAR_ROT = 0.5, CAR_RING
 function carSpawn(car, i) { const a = Math.PI / 2 + i / car.N * 2 * Math.PI; return { x: Math.cos(a) * CAR_SPAWN, y: Math.sin(a) * CAR_SPAWN }; }
 function carChamp(car, i, t) { const a = i / car.N * 2 * Math.PI + (t - car.t0) / 1000 * CAR_ROT - Math.PI / 2; return { x: Math.cos(a) * CAR_RING, y: Math.sin(a) * CAR_RING }; }
 function carInit(room, now) {
-  const al = room.players.filter((p) => p.alive), N = Math.max(2, Math.min(12, al.length));
+  const al = room.players.filter((p) => p.alive), N = Math.max(2, Math.min(20, al.length));
   room.car = { t0: now, goAt: now + CAR_HOLD, endAt: now + CAR_HOLD + CAR_RUN, N, by: new Array(N).fill(0), order: al.map((p) => p.n), pos: {}, done: false, rd: room.round | 0 };
   al.forEach((p, i) => { const sp = carSpawn(room.car, i); room.car.pos[p.n] = { x: sp.x, y: sp.y, tx: null, ty: null, got: -1, t: now }; });
 }
@@ -145,7 +145,7 @@ export function tftRoomOp(rooms, me, b, now) {
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
-    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(12, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
     rooms.set(code, room); return ok(room);
   }
   const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
