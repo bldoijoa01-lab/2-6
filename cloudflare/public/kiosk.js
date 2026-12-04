@@ -371,7 +371,30 @@
         });
         cols.appendChild(gb);
       });
-      card.appendChild(cols);
+      // 탭: 📋 점검 / 🪑 책걸상 배치 (시험실 402호·406호, 5열 6-6-6-7-6)
+      var tabs = el('div', 'ks-chktabs'), desks = el('div', 'ks-dkwrap'), tabBtns = [], names = {};
+      function deskRoom(title, tag, owners) {
+        var r = el('div', 'ks-dkroom'), h2 = el('div', 'ks-dkh'); h2.appendChild(el('b', null, title)); h2.appendChild(el('span', null, tag)); r.appendChild(h2); r.appendChild(el('div', 'ks-dkpod', '교탁 · 칠판 (앞)'));
+        var g = el('div', 'ks-dkgrid'), RW = [6, 6, 6, 7, 6];
+        RW.forEach(function (n, ci) {
+          var col = el('div', 'ks-dkcol'), own = owners[ci]; col.appendChild(el('div', 'ks-dkch' + (own ? ' me' : ''), (ci + 1) + '열 ' + (own ? '우리 반' : '1학년')));
+          for (var ri = 0; ri < 7; ri++) { var d = el('div', 'ks-dk' + (ri >= n ? ' empty' : own ? ' me' : ' org')); if (ri < n) { if (own) { var no = own[ri]; d.appendChild(el('small', null, no + '번')); d.appendChild(el('b', null, names[no] || '')); } else d.appendChild(el('small', null, '1학년')); } col.appendChild(d); }
+          g.appendChild(col);
+        });
+        r.appendChild(g); return r;
+      }
+      function seq(a, b2) { var o = []; for (var i = a; i <= b2; i++) o.push(i); return o; }
+      function paintDesks() {
+        clear(desks);
+        desks.appendChild(deskRoom('4층 406호 (표찰 1-6)', '앞번호 1~13번 · 1학년 18명 + 우리 반 13명', [null, seq(1, 6), null, seq(7, 13), null]));
+        desks.appendChild(deskRoom('4층 402호 (표찰 2-6)', '뒷번호 14~31번 · 우리 반 18명 + 1학년 13명', [seq(14, 19), null, seq(20, 25), null, seq(26, 31)]));
+      }
+      fetch('/api/classmates', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { (j.students || []).forEach(function (s0) { names[s0.n] = s0.name; }); if (card.isConnected) paintDesks(); }).catch(function () {});
+      paintDesks();
+      var curTab = 'chk'; try { curTab = load('ks_chktab') === 'desk' ? 'desk' : 'chk'; } catch (e) {}
+      function showTab(t) { curTab = t; store('ks_chktab', t); cols.hidden = t !== 'chk'; desks.hidden = t !== 'desk'; tabBtns.forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); }
+      [['chk', '📋 점검 체크리스트'], ['desk', '🪑 책걸상 배치']].forEach(function (x) { var b = el('button', 'ks-chip', x[1]); b.type = 'button'; b.dataset.t = x[0]; b.addEventListener('click', function () { showTab(x[0]); }); tabBtns.push(b); tabs.appendChild(b); });
+      card.appendChild(tabs); card.appendChild(cols); card.appendChild(desks); showTab(curTab);
       function paint() { var n = 0; items.forEach(function (r) { var on = !!CL['chk:' + r.dataset.id]; r.classList.toggle('on', on); r.firstChild.textContent = on ? '✓' : ''; if (on) n++; }); badge.textContent = n + ' / ' + tot; ttl.textContent = '📋 고사 직전 최종 점검  ' + n + ' / ' + tot + (n === tot ? '  ✅ 완료!' : ''); card.classList.toggle('alldone', n === tot); }
       paint(); var iv2 = setInterval(function () { if (card.isConnected) paint(); }, 2000); cleanups.push(function () { clearInterval(iv2); });
       return card;
