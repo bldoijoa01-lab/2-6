@@ -1657,7 +1657,7 @@
   function drawBenchUnits() {
     G.bench.forEach(function (u, i) {
       if (!u) return; var bp = benchPos(i), isSel = selUnit && selUnit.loc === 'bench' && selUnit.idx === i;
-      drawUnitToken(u, bp.x, bp.y - 4, 24, false, isSel);
+      drawUnitToken(u, bp.x, bp.y + 6, 24, false, isSel);
     });
   }
 
@@ -1807,7 +1807,7 @@
     else if (u.spawnT > 0) { k = 1 - (u.spawnT / 0.45) * 0.45; alpha = 1 - (u.spawnT / 0.45) * 0.5; }
     if (u.hitT > 0) { px += (Math.random() - 0.5) * 3; }
     ctx.save();
-    ctx.globalAlpha = alpha; ctx.translate(px, py); ctx.scale(k, k); ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha; ctx.translate(px, py - sw * 0.36); ctx.scale(k, k); ctx.imageSmoothingEnabled = false;
     // 시전 오라
     if (u.castT > 0) { var ca = u.castT / 0.4, gm = GROUP_META[u.group]; ctx.globalAlpha = alpha * ca * 0.6; ctx.fillStyle = gm ? gm.col : '#fff'; ctx.beginPath(); ctx.arc(0, 0, sw * (0.5 + (1 - ca) * 0.5), 0, 6.283); ctx.fill(); ctx.globalAlpha = alpha; }
     // 발밑 받침
@@ -2127,10 +2127,11 @@
     var shEl = document.getElementById('shop'); shEl.innerHTML = '';
     G.shop.forEach(function (sl0, i) {
       var s = SUB_MAP[sl0.name], c = s ? subjectCost(s) : 1;
-      var pair = !sl0.bought && (G.board.some(function (u) { return u.name === sl0.name; }) || G.bench.some(function (u) { return u && u.name === sl0.name; }));
+      var own = 0, own1 = 0; G.board.concat(G.bench).forEach(function (u) { if (u && u.name === sl0.name) { own++; if ((u.star || 1) === 1) own1++; } });
+      var merge = !sl0.bought && own1 >= 2, pair = !sl0.bought && own > 0;
       var card = document.createElement('button'); card.type = 'button';
-      card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (pair ? ' pair' : '') + (!sl0.bought && remainOf(sl0.name) <= 0 ? ' soldout' : '');
-      card.innerHTML = (roleOf(sl0.name) ? '<span class="os-card-role">' + roleOf(sl0.name).ico + '<em>' + roleOf(sl0.name).sh + '</em></span>' : '') + '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
+      card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (merge ? ' merge' : (pair ? ' pair' : '')) + (!sl0.bought && remainOf(sl0.name) <= 0 ? ' soldout' : '');
+      card.innerHTML = (merge ? '<span class="os-card-flag mg">✨ 합성!</span>' : (pair ? '<span class="os-card-flag ow">보유 ×' + own + '</span>' : '')) + (roleOf(sl0.name) ? '<span class="os-card-role">' + roleOf(sl0.name).ico + '<em>' + roleOf(sl0.name).sh + '</em></span>' : '') + '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
         '<div class="os-card-tags">' + attrsOf(sl0.name).map(function (t) { var g = GROUP_META[t]; return '<span>' + (g ? g.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('') + '</div>';

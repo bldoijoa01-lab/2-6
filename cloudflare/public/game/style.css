@@ -671,3 +671,9 @@ body.bc-vs-on #fightLabel{visibility:hidden}
 .os-card-tags{background:#000 !important}
 .os-left>*,.os-right>*{max-width:calc(100% - 10px); margin-left:5px !important; margin-right:5px !important}
 .os-left .os-it,.os-left .os-syn{width:auto; min-width:0}
+/* 상점: 보유 / 합성 표시 */
+.os-card-flag{position:absolute; left:50%; top:-9px; transform:translateX(-50%); z-index:5; white-space:nowrap; padding:1px 6px; font:900 10px/1.3 'Galmuri11',system-ui,sans-serif; color:#1b1300; background:#ffd84a; box-shadow:0 -2px 0 #000,0 2px 0 #000,-2px 0 0 #000,2px 0 0 #000}
+.os-card-flag.ow{background:#7fd0ff; color:#021a2b}
+.os-card.pair{outline:3px solid #7fd0ff; outline-offset:-3px}
+.os-card.merge{outline:3px solid #ffd84a; outline-offset:-3px; animation:mgGlow .9s steps(2) infinite}
+@keyframes mgGlow{0%{filter:brightness(1)}100%{filter:brightness(1.35) saturate(1.3)}}
