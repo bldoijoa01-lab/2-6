@@ -2317,6 +2317,14 @@
       else if (!net && !st.cs.some(function (c) { return !c.by; })) { if (!me.got) { st.over = st.over || 0.9; } }
     }
     function itemIc(k) { var nm = Icons.nameOf(ITEMS[k].ico); return nm ? Icons.canvas(nm) : null; }
+    function drawLabels(LB) {   // 이름표는 화면 실제 해상도로 따로 그려 또렷하게
+      var dpr = window.devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr), tc = st.txc;
+      if (!tc) { tc = st.txc = document.createElement('canvas'); tc.style.pointerEvents = 'none'; cvc.parentNode.insertBefore(tc, cvc.nextSibling); }
+      if (tc.width !== W || tc.height !== H) { tc.width = W; tc.height = H; }
+      var t = tc.getContext('2d'); t.setTransform(dpr, 0, 0, dpr, 0, 0); t.clearRect(0, 0, innerWidth, innerHeight);
+      t.font = (small ? 11 : 13) + 'px "Galmuri11","Galmuri9",sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.lineJoin = 'round';
+      LB.forEach(function (l) { var x = Math.round(l.x * PSz), y = Math.round(l.y * PSz); if (l.o) { t.lineWidth = 4; t.strokeStyle = l.o; t.strokeText(l.t, x, y); } t.fillStyle = l.c; t.fillText(l.t, x, y); });
+    }
     function draw(now) {
       var c = cvc.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
       var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], T = now / 1000;
@@ -2362,14 +2370,14 @@
         Rr(tpx - 1, tpy - 6, 2, 7, '#5a3a1e'); Rr(tpx - 1, tpy - 6, 0.5, 7, '#8a5d30'); Rr(tpx - 1.5, tpy - 7, 3, 1.5, '#3a2a1a');
         var fl = Math.sin(T * 9 + ti * 2) > 0 ? 1 : 0; Rr(tpx - 1, tpy - 10 - fl, 2, 3 + fl, '#ff8a1a'); Rr(tpx - 0.5, tpy - 9.5 - fl, 1, 2 + fl, '#ffe27a'); c.globalAlpha = 0.14; Rr(tpx - 5, tpy - 12, 10, 8, '#ffcf6a'); c.globalAlpha = 1; }
       if (!st.ready) { c.font = '8px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#4a2f8a'; c.fillText('연결 중…', st.cx, st.cy); return; }
-      var list = [];
+      var list = [], LB = [];
       st.cs.forEach(function (cc) { if (cc.by) return; var q = cpos(cc); list.push({ y: q.y, d: function () {
         var s = SUB_MAP[cc.name] || { group: '교양' };
         var cc0 = COST_COLS[subjectCost(SUB_MAP[cc.name] || { type: '' })] || '#ffe14d';
         c.fillStyle = '#2b2347'; c.fillRect(Math.round(q.x - 12), Math.round(q.y + 6), 24, 5); c.fillStyle = cc0; c.fillRect(Math.round(q.x - 11), Math.round(q.y + 6), 22, 3);
         Sprites.draw(c, cc.name, s.group, Math.round(q.x), Math.round(q.y - 3), st.sc, { bob: now / 150 + cc.i });
         var ic = itemIc(cc.item); if (ic) { c.fillStyle = 'rgba(43,35,71,.75)'; c.fillRect(Math.round(q.x - 7), Math.round(q.y - 33 + Math.sin(now / 200 + cc.i) * 1.5), 14, 14); c.drawImage(ic, Math.round(q.x - 5), Math.round(q.y - 31 + Math.sin(now / 200 + cc.i) * 1.5), 10, 10); }
-        c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].forEach(function (o) { c.fillText(cc.name, Math.round(q.x) + o[0], Math.round(q.y + 16) + o[1]); }); c.fillStyle = '#2b2347'; c.fillText(cc.name, Math.round(q.x), Math.round(q.y + 16));
+        LB.push({ t: cc.name, x: q.x, y: q.y + 14.5, c: '#2b2347', o: '#fff' });
       } }); });
       st.ps.forEach(function (p) { var q = U2S(p.x, p.y); list.push({ y: q.y, d: function () {
         var s = SUB_MAP[p.spr] || { group: '교양' }, px = q.x, py = q.y;
@@ -2377,11 +2385,12 @@
         Sprites.draw(c, p.spr, s.group, 0, Math.round(py - 3), st.sc, { team: p.me ? 0 : 1, bob: (p.tx != null || p.moving) && !p.got ? now / 70 : 0 });
         c.restore();
         if (!st.goDone) { var bx = Math.round(px), by = Math.round(py); c.fillStyle = 'rgba(70,60,110,.92)'; [-9, -4, 1, 6].forEach(function (kk) { c.fillRect(bx + kk, by - 20, 2, 25); }); c.fillRect(bx - 10, by - 21, 21, 2); c.fillRect(bx - 10, by + 3, 21, 2); c.fillStyle = (p.on || p.me || !net) ? '#ffe14d' : '#8d86a8'; c.fillRect(bx - 2, by - 8, 5, 5); }
-        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(px - 8), Math.round(py - 28), 16, 8); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(px - 7), Math.round(py - 27), 14, 6); c.fillStyle = '#2b2347'; c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(px), Math.round(py - 22)); }
-        else { c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(p.name.slice(0, 6), Math.round(px) + 1, Math.round(py + 13)); c.fillStyle = '#4a2f8a'; c.fillText(p.name.slice(0, 6), Math.round(px), Math.round(py + 12)); }
+        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(px - 8), Math.round(py - 28), 16, 8); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(px - 7), Math.round(py - 27), 14, 6); LB.push({ t: '나', x: px, y: py - 24.5, c: '#2b2347' }); }
+        else { LB.push({ t: p.name.slice(0, 6), x: px, y: py + 11, c: '#4a2f8a', o: '#fff' }); }
         if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(px - 5), Math.round(py - 38), 10, 10); }
       } }); });
       list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
+      drawLabels(LB);
       st.fx.forEach(function (f) { c.fillStyle = 'rgba(255,255,255,' + (1 - f.t * 2) + ')'; var r = 4 + f.t * 26; for (var i = 0; i < 8; i++) { var a = i / 8 * 2 * Math.PI; c.fillRect(Math.round(f.x + Math.cos(a) * r), Math.round(f.y + Math.sin(a) * r * 0.6), 2, 2); } });
     }
     function loop(now) { st.raf = requestAnimationFrame(loop); var dt = Math.min(0.05, (now - st.last) / 1000); st.last = now; if (step(dt)) return; draw(now); }
