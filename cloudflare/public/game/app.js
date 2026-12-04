@@ -1432,7 +1432,7 @@
       if (clear) lanes.push(ly);
     }
     seaBoats = []; for (var bi = 0; bi < 6 && lanes.length; bi++) { var ln = lanes.splice(Math.floor(hsh(bi + 210) * lanes.length), 1)[0]; lanes = lanes.filter(function (v) { return Math.abs(v - ln) > P * 12; }); seaBoats.push({ x: hsh(bi + 200) * W, y: ln, v: (bi % 2 ? -1 : 1) * (8 + hsh(bi + 220) * 12), big: bi % 3 === 0, ph: hsh(bi) * 6 }); }
-    seaFxMeta = { P: P, S: S, W: W, H: H, si: si };
+    seaFxMeta = { P: P, S: S, W: W, H: H, si: si, hz: hz, cx: cxs, hw: hwAt((r.top + 100 * sc)) }; seaFxSt = null;
     // 섬 아래 물 그림자
     x.fillStyle = 'rgba(0,10,30,.3)'; x.fillRect(Math.round((r.left + 10 * sc) / P) * P, Math.round((r.top + (ISL.yB + ISL.front + 4) * sc) / P) * P, Math.round((r.width - 20 * sc) / P) * P, P * 3);
     // 비네트(가장자리를 어둡게 → 분위기)
@@ -1455,7 +1455,48 @@
   }
 
   // ---- 바다 위를 지나다니는 배 (움직이는 레이어) ----
-  var seaBoats = [], seaFxMeta = null;
+  var seaBoats = [], seaFxMeta = null, seaFxSt = null;
+
+  // ---- 배경 생기: 흘러가는 구름 · 갈매기 · 반짝이는 물결 · 학기별 날씨 입자 (보드 뒤에서 계속 움직임) ----
+  function drawSeaAmbient(c, M, t, R) {
+    var P = M.P, W = M.W, H = M.H, hz = M.hz, si = M.si, S = M.S;
+    if (!seaFxSt) {
+      var o = { clouds: [], gulls: [], parts: [], twinkle: [] }, i;
+      for (i = 0; i < 5; i++) o.clouds.push({ x: hsh(i * 7 + 1) * W, y: hz * (0.12 + hsh(i * 7 + 2) * 0.55), s: 0.8 + hsh(i * 7 + 3) * 1.2, v: 3 + hsh(i * 7 + 4) * 6 });
+      for (i = 0; i < 3; i++) o.gulls.push({ x: hsh(i * 11 + 5) * W, y: hz * (0.2 + hsh(i * 11 + 6) * 0.5), v: 14 + hsh(i * 11 + 7) * 12, ph: hsh(i) * 6 });
+      var n = Math.round(W * H / (P * P * 1300)); for (i = 0; i < n; i++) o.parts.push({ x: hsh(i * 5 + 31) * W, y: hsh(i * 5 + 32) * H, v: 0.5 + hsh(i * 5 + 33), ph: hsh(i * 5 + 34) * 6.28 });
+      for (i = 0; i < 40; i++) o.twinkle.push({ x: hsh(i * 3 + 51) * W, y: hz + P * 4 + hsh(i * 3 + 52) * (H - hz - P * 6), ph: hsh(i * 3 + 53) * 6.28, f: 0.6 + hsh(i * 3 + 54) * 1.2 });
+      seaFxSt = o;
+    }
+    var st = seaFxSt, cloudC = si === 4 ? 'rgba(90,40,40,.55)' : si === 5 ? 'rgba(120,130,230,.28)' : si === 0 ? 'rgba(255,245,215,.8)' : 'rgba(255,255,255,.78)', cloudD = si === 4 ? 'rgba(60,25,30,.5)' : si === 5 ? 'rgba(80,90,190,.25)' : 'rgba(205,225,245,.6)';
+    // 구름 (하늘 영역)
+    st.clouds.forEach(function (cl) {
+      cl.x += cl.v * 0.016 * (P / 3); if (cl.x > W + P * 40) cl.x = -P * 40; var u = P * 2 * cl.s;
+      R(cl.x - u * 3, cl.y + u, u * 9, u, cloudC); R(cl.x - u * 4, cl.y + u * 2, u * 11, u, cloudC); R(cl.x - u * 1, cl.y, u * 5, u, cloudC); R(cl.x - u * 4, cl.y + u * 3, u * 11, u * 0.8, cloudD);
+    });
+    // 갈매기 (낮 학기만)
+    if (si !== 4 && si !== 5) st.gulls.forEach(function (g) {
+      g.x += g.v * 0.016 * (P / 3); if (g.x > W + P * 20) { g.x = -P * 20; g.y = hz * (0.15 + hsh(Math.floor(t) + g.ph) * 0.55); }
+      var fl = Math.sin(t * 6 + g.ph) > 0 ? -1 : 1, u = P; R(g.x - u * 2, g.y + fl * u, u * 2, u, '#ffffff'); R(g.x, g.y, u * 2, u, '#ffffff'); R(g.x + u * 2, g.y + fl * u, u * 2, u, '#ffffff');
+    });
+    // 반짝이는 물결
+    var sp = si === 4 ? '#ffd27a' : si === 5 ? '#d8ffff' : '#ffffff';
+    st.twinkle.forEach(function (w) { var a = Math.sin(t * w.f * 2 + w.ph); if (a > 0.82) R(w.x, w.y, P * 2, P, sp); else if (a > 0.7) R(w.x, w.y, P, P, 'rgba(255,255,255,.55)'); });
+    // 흐르는 물결 줄무늬
+    for (var k = 0; k < 14; k++) { var wy = hz + P * 6 + hsh(k * 17 + 3) * (H - hz - P * 12), wx = ((hsh(k * 17 + 4) * W) + t * (6 + (k % 4) * 3) * (P / 3)) % (W + P * 16) - P * 8, ww = P * (3 + (k % 4)); R(wx, wy, ww, P, 'rgba(255,255,255,.16)'); }
+    // 학기별 날씨/분위기 입자
+    st.parts.forEach(function (p) {
+      var x, y;
+      if (si === 0) { x = (p.x + t * 40 * p.v * (P / 3)) % W; y = p.y + Math.sin(t + p.ph) * P * 2; R(x, y, P * 3, P, 'rgba(255,225,160,.3)'); }   // 모래바람
+      else if (si === 1) { x = (p.x + t * 8 * p.v + Math.sin(t * 1.2 + p.ph) * P * 4 + W) % W; y = (p.y + t * 14 * p.v * (P / 3)) % H; R(x, y, P, P, p.ph > 3 ? '#9be37a' : '#ffd0e0'); }   // 나뭇잎·꽃잎
+      else if (si === 2) { x = (p.x + Math.sin(t * 0.8 + p.ph) * P * 5 + W) % W; y = (p.y + t * 20 * p.v * (P / 3)) % H; R(x, y, P, P, '#ffffff'); }   // 눈
+      else if (si === 3) { x = (p.x + t * 12 * p.v) % W; y = hz + P * 8 + ((p.y * 0.4 + Math.sin(t * 0.9 + p.ph) * P * 2) % (H - hz - P * 10)); R(x, y, P, P, 'rgba(255,255,255,.35)'); }   // 물보라
+      else if (si === 4) { x = (p.x + Math.sin(t + p.ph) * P * 3 + W) % W; y = H - ((H - p.y + t * 24 * p.v * (P / 3)) % H); R(x, y, P, P, p.ph > 3 ? '#ffb23a' : '#ff5a1a'); }   // 불씨
+      else { x = p.x; y = p.y * 0.8; var a2 = Math.sin(t * 1.5 + p.ph); if (a2 > 0.2) R(x, y, P, P, a2 > 0.8 ? '#ffffff' : '#8ff0ff'); }   // 반짝이는 별가루
+    });
+    if (si === 5) { var ph2 = (t % 9) / 9; if (ph2 < 0.12) { var sx = W * 0.2 + W * 0.6 * hsh(Math.floor(t / 9)), q = ph2 / 0.12; for (var m = 0; m < 6; m++) R(sx + q * W * 0.2 - m * P * 2, hz * 0.2 + q * hz * 0.3 - m * P, P * 2, P, 'rgba(200,255,255,' + (0.9 - m * 0.15) + ')'); } }   // 유성
+    if (si === 4) { var gl = c.createLinearGradient(0, H * 0.7, 0, H); gl.addColorStop(0, 'rgba(255,90,20,0)'); gl.addColorStop(1, 'rgba(255,90,20,' + (0.18 + Math.sin(t * 2) * 0.05) + ')'); c.fillStyle = gl; c.fillRect(0, H * 0.7, W, H * 0.3); }
+  }
   function drawSeaFx(now) {
     var fc = document.getElementById('seaFx'); if (!fc || !seaFxMeta) return;
     var M = seaFxMeta, P = M.P;
@@ -1463,6 +1504,7 @@
     var c = fc.getContext('2d'); c.clearRect(0, 0, M.W, M.H); c.imageSmoothingEnabled = false;
     function R(px, py, pw, ph, col) { c.fillStyle = col; c.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, Math.max(P, Math.round(pw / P) * P), Math.max(P, Math.round(ph / P) * P)); }
     var t = now / 1000, sailC = M.si === 4 ? '#ff7a1a' : M.si === 5 ? '#8ff0ff' : '#ffffff';
+    drawSeaAmbient(c, M, t, R);
     seaBoats.forEach(function (b) {
       b.x += b.v * 0.016 * (P / 3); if (b.x > M.W + P * 30) b.x = -P * 30; if (b.x < -P * 30) b.x = M.W + P * 30;
       var bob = Math.round(Math.sin(t * 1.6 + b.ph)) * P, u = P * 1.5 * (b.big ? 1.5 : 1), x0 = b.x, y0 = b.y + bob, d = b.v < 0 ? -1 : 1;
