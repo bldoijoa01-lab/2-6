@@ -126,6 +126,7 @@
   window.__tftG = function () { return G; };   // 점검용
   window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
   window.__tftSel = function (loc, idx) { selUnit = { loc: loc, idx: idx }; renderAll(); };
+  var COMBO_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].combo; });
   var ARTIFACTS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].art; });
   function combineItems(a, b) { var A = ITEMS[a], B = ITEMS[b]; if (!A || !B || !A.base || !B.base) return null; return COMBOS[[a, b].sort().join('+')] || null; }
   var BASE_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].base; });
@@ -1844,7 +1845,8 @@
     if (isSel) { ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3; ctx.strokeRect(-sw / 2 - 3, -sw / 2 - 3, sw + 6, sw + 12); }
     Sprites.draw(ctx, u.name, s.group, 0, 0, sc, { team: u.foe ? 1 : 0, flash: u.flash > 0, bob: now + (u.id || u.uid || 0) });
     // 장착 아이템을 겉에 표시
-    if (u.items && u.items.length) { var isz = Math.max(14, Math.round(sw * 0.3)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (var qi = 0; qi < u.items.length && qi < 3; qi++) { var itx = ITEMS[u.items[qi]]; if (!itx) continue; var iy = -sw / 2 + qi * (isz + 1) + 1; ctx.fillStyle = 'rgba(20,24,60,.85)'; ctx.fillRect(sw / 2, iy, isz, isz); ctx.strokeStyle = itx.art ? '#fbbf24' : itx.combo ? '#a78bfa' : '#94a3b8'; ctx.lineWidth = 1.5; ctx.strokeRect(sw / 2 + 0.5, iy + 0.5, isz - 1, isz - 1); ctx.font = (isz - 4) + 'px system-ui'; rich(itx.ico, sw / 2 + isz / 2, iy + isz / 2, isz - 4, '#fff'); } }
+    if (u.items && u.items.length) { var isz = Math.max(14, Math.round(sw * 0.3)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (var qi = 0; qi < u.items.length && qi < 3; qi++) { var itx = ITEMS[u.items[qi]]; if (!itx) continue; var iy = -sw / 2 + qi * (isz + 1) + 1; if (itx.art) { var pu = (Math.sin(now * 0.8 + qi) + 1) / 2; ctx.fillStyle = '#000'; ctx.fillRect(sw / 2 - 2, iy - 2, isz + 4, isz + 4); ctx.fillStyle = '#ffd84a'; ctx.fillRect(sw / 2 - 1, iy - 1, isz + 2, isz + 2); ctx.fillStyle = '#5b1f86'; ctx.fillRect(sw / 2 + 1, iy + 1, isz - 2, isz - 2); ctx.fillStyle = '#c05cff'; ctx.fillRect(sw / 2 + 1, iy + 1, isz - 2, 3); ctx.fillStyle = 'rgba(255,255,255,' + (0.5 + pu * 0.5) + ')'; ctx.fillRect(sw / 2 + isz - 4, iy + 2, 2, 2); ctx.fillRect(sw / 2 + 2, iy + isz - 4, 2, 2); }
+      else { ctx.fillStyle = 'rgba(20,24,60,.85)'; ctx.fillRect(sw / 2, iy, isz, isz); ctx.strokeStyle = itx.combo ? '#a78bfa' : '#94a3b8'; ctx.lineWidth = 1.5; ctx.strokeRect(sw / 2 + 0.5, iy + 0.5, isz - 1, isz - 1); } ctx.font = (isz - 4) + 'px system-ui'; rich(itx.ico, sw / 2 + isz / 2, iy + isz / 2, isz - 4, '#fff'); } }
     // 별
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = 'rgba(20,24,60,.8)'; ctx.lineWidth = 3; ctx.font = '900 12px system-ui,sans-serif';
@@ -2127,7 +2129,7 @@
       G.items.forEach(function (ik, idx) {
         var it = ITEMS[ik];
         var b = document.createElement('button'); b.type = 'button';
-        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '');
+        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
         b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
@@ -2193,11 +2195,11 @@
   // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
   var car = null;
   function carCands(n) {
-    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 2 + G.sem) : 3, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
+    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
     while (out.length < (n || 8)) {
       var sp = pool[Math.floor(rf() * pool.length)];
       if (used[sp.name]) continue; used[sp.name] = 1;
-      out.push({ name: sp.name, item: BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
+      var cl = COMBO_ITEMS.length && (mid || out.length % 2 === 1); out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
     }
     return out;
   }
@@ -2207,6 +2209,7 @@
     poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
+    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 2 + (G.carRd || 0);   // 캐러셀 보너스: 재료템 1개 + 골드
     saveState(); renderAll();
   }
   function carEnd() {

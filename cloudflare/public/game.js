@@ -3260,7 +3260,7 @@
   function onTftMsg(ev) { if (ev.origin === location.origin && ev.data === 'tft-exit') closeTft(tftOpts); }
   function openTft(qs, opts) {
     if (tftFrame) return; closeAll(); tftOpts = opts || null;
-    var f = document.createElement('iframe'); f.src = '/game/?embed=1' + (qs || ''); f.allow = 'autoplay; fullscreen'; f.title = '수강신청 체스';
+    var f = document.createElement('iframe'); f.src = '/game/?embed=1&b=' + (window.BUILD || Date.now()) + (qs || ''); f.allow = 'autoplay; fullscreen'; f.title = '수강신청 체스';
     f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#0b0b1a'; document.body.appendChild(f); tftFrame = f;
     window.addEventListener('message', onTftMsg);
   }
