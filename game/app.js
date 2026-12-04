@@ -24,25 +24,40 @@
 
   var GROUP_META = {
     '잡몹': { ico: '👾', col: '#7dd3fc', tiers: [99], skill: '몸통박치기', desc: '' },
-    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 8], skill: '서술형 폭탄', desc: '공속 +20/40/60/80% · 공격 +0/5/12/20%', fxg: 1, all: 1, fx: [{ aspd: 0.2 }, { aspd: 0.4, atk: 0.05 }, { aspd: 0.6, atk: 0.12 }, { aspd: 0.8, atk: 0.2 }] },
-    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 8], skill: '정답 처리', desc: '치명 +10/20/32/45% · 치명피해 +5/10/18/25%', fxg: 1, all: 1, fx: [{ crit: 0.1, cd: 0.05 }, { crit: 0.2, cd: 0.1 }, { crit: 0.32, cd: 0.18 }, { crit: 0.45, cd: 0.25 }] },
-    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 8], skill: '원어민 속독', desc: '공격 +5/15/28/40% · 2단계부터 사거리 +1', fxg: 1, all: 1, fx: [{ atk: 0.05 }, { atk: 0.15, range: 1 }, { atk: 0.28, range: 1 }, { atk: 0.4, range: 1 }] },
+    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 8], skill: '서술형 폭탄', desc: '공속 +20/40/60/80% · 공격 +0/5/12/20%', fxg: 1, all: 1, fx: [{ aspd: 0.3 }, { aspd: 0.6, atk: 0.08 }, { aspd: 0.9, atk: 0.18 }, { aspd: 1.2, atk: 0.3 }] },
+    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 8], skill: '정답 처리', desc: '치명 +10/20/32/45% · 치명피해 +5/10/18/25%', fxg: 1, all: 1, fx: [{ crit: 0.15, cd: 0.08 }, { crit: 0.3, cd: 0.15 }, { crit: 0.48, cd: 0.27 }, { crit: 0.68, cd: 0.38 }] },
+    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 8], skill: '원어민 속독', desc: '공격 +5/15/28/40% · 2단계부터 사거리 +1', fxg: 1, all: 1, fx: [{ atk: 0.1 }, { atk: 0.29, range: 1 }, { atk: 0.55, range: 1 }, { atk: 0.78, range: 1 }] },
     '사회': { ico: '🌍', col: '#fbbf24', tiers: [99], skill: '합의 도출', desc: '' },   // 도트·스킬용 큰 교과 (시너지는 아래 세부 그룹)
-    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +15/35% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.15, mana: 3 }, { skill: 0.35, mana: 3 }] },
-    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +10/18/28% · 스킬피해 +10/18/28%', fxg: 1, fx: [{ aspd: .1, skill: .1 }, { aspd: .18, skill: .18 }, { aspd: .28, skill: .28 }] },
-    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +25/45/70% (화상 폭발)', fxg: 1, fx: [{ skill: .25 }, { skill: .45 }, { skill: .7 }] },
-    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/13/20% · 회복 1/2/3%', fxg: 1, fx: [{ ls: .08, regen: .01 }, { ls: .13, regen: .02 }, { ls: .2, regen: .03 }] },
-    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +15/28/42 · 보호막 +80/150/230', fxg: 1, fx: [{ def: 15, shield: 80 }, { def: 28, shield: 150 }, { def: 42, shield: 230 }] },
-    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3], skill: '합의 도출', desc: '체력 +20/45% · 3명 부활 40%', fxg: 1, fx: [{ hp: .2 }, { hp: .45, revive: .4 }] },
-    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +8/16/24%', fxg: 1, fx: [{ range: 1, aspd: .08 }, { range: 1, aspd: .16 }, { range: 1, aspd: .24 }] },
-    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +200/300/400 · 체력 +6/9/12%', fxg: 1, fx: [{ shield: 200, hp: .06 }, { shield: 300, hp: .09 }, { shield: 400, hp: .12 }] },
-    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/4.5% · 체력 +8/16/24%', fxg: 1, fx: [{ regen: .015, hp: .08 }, { regen: .03, hp: .16 }, { regen: .045, hp: .24 }] },
-    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +18/30/45%', fxg: 1, all: 1, fx: [{ hp: 0.18 }, { hp: 0.3 }, { hp: 0.45 }] },
-    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 150/300/450', fxg: 1, all: 1, fx: [{ shield: 150 }, { shield: 300 }, { shield: 450 }] },
-    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +30/60/100% · 공격·체력 +4/9/15%', fxg: 1, all: 1, fx: [{ item: 0.3, atk: 0.04, hp: 0.04 }, { item: 0.6, atk: 0.09, hp: 0.09 }, { item: 1.0, atk: 0.15, hp: 0.15, aspd: 0.05 }] },
-    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활 · 체력 +10/20%', fxg: 1, fx: [{ hp: .1 }, { hp: .2 }] },
-    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~3코 공격·체력 +10/20/32%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.1, hp: 0.1 }, { atk: 0.2, hp: 0.2 }, { atk: 0.32, hp: 0.32 }] }
+    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +15/35% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.22, mana: 4 }, { skill: 0.52, mana: 4 }] },
+    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +10/18/28% · 스킬피해 +10/18/28%', fxg: 1, fx: [{ aspd: 0.15, skill: 0.15 }, { aspd: 0.27, skill: 0.27 }, { aspd: 0.42, skill: 0.42 }] },
+    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +25/45/70% (화상 폭발)', fxg: 1, fx: [{ skill: 0.49 }, { skill: 0.88 }, { skill: 1.37 }] },
+    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/13/20% · 회복 1/2/3%', fxg: 1, fx: [{ ls: 0.16, regen: 0.019 }, { ls: 0.26, regen: 0.039 }, { ls: 0.39, regen: 0.058 }] },
+    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +15/28/42 · 보호막 +80/150/230', fxg: 1, fx: [{ def: 20, shield: 120 }, { def: 40, shield: 220 }, { def: 65, shield: 340 }] },
+    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3], skill: '합의 도출', desc: '체력 +20/45% · 3명 부활 40%', fxg: 1, fx: [{ hp: 0.39 }, { hp: 0.88, revive: .4 }] },
+    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +8/16/24%', fxg: 1, fx: [{ range: 1, aspd: 0.16 }, { range: 1, aspd: 0.31 }, { range: 1, aspd: 0.47 }] },
+    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +200/300/400 · 체력 +6/9/12%', fxg: 1, fx: [{ shield: 390, hp: 0.12 }, { shield: 580, hp: 0.18 }, { shield: 780, hp: 0.23 }] },
+    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/4.5% · 체력 +8/16/24%', fxg: 1, fx: [{ regen: 0.029, hp: 0.16 }, { regen: 0.058, hp: 0.31 }, { regen: 0.088, hp: 0.47 }] },
+    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +18/30/45%', fxg: 1, all: 1, fx: [{ hp: 0.27 }, { hp: 0.45 }, { hp: 0.68 }] },
+    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 150/300/450', fxg: 1, all: 1, fx: [{ shield: 220 }, { shield: 450 }, { shield: 680 }] },
+    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +30/60/100% · 공격·체력 +4/9/15%', fxg: 1, all: 1, fx: [{ item: 0.45, atk: 0.06, hp: 0.06 }, { item: 0.9, atk: 0.14, hp: 0.14 }, { item: 1.5, atk: 0.22, hp: 0.22, aspd: 0.08 }] },
+    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활 · 체력 +10/20%', fxg: 1, fx: [{ hp: 0.2 }, { hp: 0.39 }] },
+    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~3코 공격·체력 +10/20/32%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.2, hp: 0.2 }, { atk: 0.39, hp: 0.39 }, { atk: 0.62, hp: 0.62 }] }
   };
+  (function () {   // 시너지 설명은 실제 효과 수치(fx)에서 자동 생성 — 수치를 바꿔도 설명이 어긋나지 않게
+    var LAB = [['aspd', '공속', 1], ['atk', '공격', 1], ['hp', '체력', 1], ['crit', '치명', 1], ['cd', '치명피해', 1], ['skill', '스킬피해', 1], ['ls', '흡혈', 1], ['regen', '회복', 1], ['def', '방어', 0], ['shield', '보호막', 0], ['item', '아이템 효과', 1], ['mana', '마나', 0]];
+    var NOTE = { '영어': '2단계부터 사거리 +1', '역사': '3명이면 부활 40%', '제2외국어': '첫 사망 아군 1회 부활', '교양': '1~3코 유닛만', '화학': '화상 폭발', '지리': '사거리 +1', '과학': '마나 회복 ↑' };
+    Object.keys(GROUP_META).forEach(function (g) {
+      var m = GROUP_META[g]; if (!m.fx || m.tag || !m.fxg) return;
+      var parts = [];
+      LAB.forEach(function (l) {
+        var vs = m.fx.map(function (f) { return f[l[0]] || 0; }); if (!vs.some(function (v) { return v; })) return;
+        var n = vs.map(function (v) { var x = l[2] ? Math.round(v * 100) : Math.round(v * (l[0] === 'regen' ? 1000 : 1) / (l[0] === 'regen' ? 10 : 1)); return l[0] === 'regen' ? (Math.round(v * 1000) / 10) : x; });
+        parts.push(l[1] + ' +' + n.join('/') + (l[2] ? '%' : ''));
+      });
+      if (NOTE[g]) parts.push(NOTE[g]);
+      m.desc = parts.join(' · ');
+    });
+  })();
 
   var SERIES_PAIRS = [];   // 숫자 과목을 통합해서 시리즈 시너지는 폐지
   var SERIES_OLD = [
@@ -479,7 +494,7 @@
       var aiT = [3, 5, 7, 8], at = 0;
       for (var j = 0; j < aiT.length; j++) if (aiCount >= aiT[j]) at = j + 1;
       if (at > 0) maxCount++;
-      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +5/9/13/16%, 8명 자율학습', mem: mem['AI'] || [] });
+      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +8/14/20/26%, 8명 자율학습', mem: mem['AI'] || [] });
     }
     var gks = Object.keys(grpCounts);
     if (grpCounts['국어'] && grpCounts['수학'] && grpCounts['영어']) {
@@ -710,7 +725,7 @@
     var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0, lifesteal = 0, regen = 0;
     var gc = syn.grpCounts;
     // 교과 시너지
-    if (syn.aiCount >= 3) { var ab = syn.aiCount >= 8 ? 0.16 : syn.aiCount >= 7 ? 0.13 : syn.aiCount >= 5 ? 0.09 : 0.05; hp *= (1 + ab); atk *= (1 + ab); }
+    if (syn.aiCount >= 3) { var ab = syn.aiCount >= 8 ? 0.26 : syn.aiCount >= 7 ? 0.2 : syn.aiCount >= 5 ? 0.14 : 0.08; hp *= (1 + ab); atk *= (1 + ab); }
     if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
     if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
     if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.sub || s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
