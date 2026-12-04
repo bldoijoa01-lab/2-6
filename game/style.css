@@ -690,3 +690,11 @@ body.bc-vs-on #fightLabel{visibility:hidden}
 .os-it.art::after{content:"★"; position:absolute; right:3px; top:0; font-size:10px; color:#fff3b0; text-shadow:1px 1px 0 #000; animation:artTw 1s steps(2) infinite}
 @keyframes artGlow{0%{filter:brightness(1)}100%{filter:brightness(1.22)}}
 @keyframes artTw{0%{opacity:1}100%{opacity:.25}}
+/* 컴퓨터 화면: 선택한 챔피언의 자세히 보기를 오른쪽에 떠 있는 카드로 */
+@media (min-width:761px) and (min-height:561px){
+  body.has-sel #unitInfo{position:fixed !important; top:84px; right:222px; left:auto !important; bottom:auto !important; width:290px; max-height:calc(100dvh - 240px); overflow-y:auto; z-index:60; padding:0 !important; margin:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important}
+  body.has-sel #unitInfo .os-uinfo-card{margin:10px; background:#1d1f4d !important}
+  body.has-sel #selX{display:block; position:fixed; z-index:61; top:86px; right:236px; padding:3px 10px; font:12px "Galmuri11",sans-serif; background:#2b2750; color:#fff; border:2px solid #f5c542; cursor:pointer}
+}
+.os-mag{display:flex; align-items:center; gap:6px; margin:2px 5px 6px !important; padding:3px 8px; font-size:11px; color:#ffd2d8; background:#3a1630; box-shadow:0 -2px 0 #f43f5e,0 2px 0 #f43f5e,-2px 0 0 #f43f5e,2px 0 0 #f43f5e,0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000}
+.os-mag b{color:#fff; margin-left:auto}

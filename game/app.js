@@ -318,6 +318,7 @@
     var c = s ? subjectCost(s) : 1;
     var mult = (star || 1) >= 3 ? 3.24 : (star || 1) === 2 ? 1.8 : 1;
     if (s && s.mob) return { cost: 1, hp: Math.round(300 * mult * s.mob.hpm), atk: Math.round(30 * mult * s.mob.atkm), aspd: s.mob.aspd, range: s.mob.ranged ? 3 : 1, def: s.mob.def };
+    if (G && G.secret && s && !s.teacher) mult *= 1.15;   // 비밀모드: 과목(교과) 유닛의 지위를 높여 쌤 유닛과 균형
     var rg = !!(s && isRangedGroup(s.group));   // 원딜 버프: 뒤에서 쏘는 대신 공격·체력·공속을 올려 줌
     return {
       cost: c,
@@ -423,7 +424,7 @@
       var raw = localStorage.getItem('osong_tft_v1');
       if (!raw) return null;
       var obj = JSON.parse(raw);
-      if (obj && Array.isArray(obj.bench) && Array.isArray(obj.board) && !obj.finished) return obj;
+      if (obj && Array.isArray(obj.bench) && Array.isArray(obj.board) && !obj.finished) { if (obj.magnets == null) obj.magnets = 1; return obj; }
     } catch (e) {}
     return null;
   }
@@ -443,6 +444,7 @@
       rngState: seed,
       hp: 100,
       gold: 10,
+      magnets: 2,
       sem: 0,      // 0..5
       round: 0,    // 0..2
       streak: 0,   // +win, -loss
@@ -1182,6 +1184,7 @@
     return r < 0.04 && G.sem >= 2 ? 'watch' : r < 0.1 && G.sem >= 1 ? 'sharpener' : r < 0.13 && G.sem >= 2 ? ARTIFACTS[randInt(ARTIFACTS.length)] : BASE_ITEMS[randInt(BASE_ITEMS.length)];
   }
   function dropItem() {
+    if (Math.random() < 0.18) { G.magnets = (G.magnets || 0) + 1; gToast('<b>🧲 자석 제거기 +1</b>', 'syn', 2200); return; }
     if (G.items.length >= 10) { G.gold += 2; return; }
     G.items.push(rollItemKey());
   }
@@ -1191,12 +1194,13 @@
     for (var i = 0; i < n; i++) {
       var p = pos[i] || pos[0] || { gx: 3.5, gy: 2 }, r = rng(), o = { gx: p.gx, gy: p.gy };
       if (i === 0) { o.k = 'item'; o.v = rollItemKey(); }
-      else if (r < 0.55) { o.k = 'gold'; o.v = 1 + randInt(3); }
-      else if (r < 0.8) { o.k = 'item'; o.v = rollItemKey(); }
+      else if (r < 0.48) { o.k = 'gold'; o.v = 1 + randInt(3); }
+      else if (r < 0.7) { o.k = 'item'; o.v = rollItemKey(); }
+      else if (r < 0.84) { o.k = 'mag'; o.v = 1; }
       else { o.k = 'xp'; o.v = 2; }
       orbs.push(o);
     }
-    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); }   // 스테이지 보스: 유물 구슬
+    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: 'mag', v: 1 }); }   // 스테이지 보스: 유물 구슬
     G.orbs = orbs;
     gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
   }
@@ -1205,10 +1209,11 @@
     var msg;
     if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
     else if (o.k === 'xp') { addXp(o.v); msg = '📈 경험치 +' + o.v; }
+    else if (o.k === 'mag') { G.magnets = (G.magnets || 0) + 1; msg = '🧲 자석 제거기 +1'; }
     else if (G.items.length >= 10) { G.gold += 2; msg = '🎒 가방이 가득 차서 💰 +2'; }
     else { G.items.push(o.v); msg = (ITEMS[o.v] ? ITEMS[o.v].ico + ' ' + ITEMS[o.v].name : '아이템') + ' 획득!'; }
     gToast('<b>' + msg + '</b>', 'syn', 2200);
-    if (window.Sfx26) Sfx26.play(o.k === 'item' ? 'equip' : 'buy');
+    if (window.Sfx26) Sfx26.play(o.k === 'item' || o.k === 'mag' ? 'equip' : 'buy');
     saveState(); renderAll();
   }
   function collectAllOrbs() { while (G && G.orbs && G.orbs.length) collectOrb(0); }
@@ -1217,7 +1222,7 @@
     var t = performance.now() / 1000;
     G.orbs.forEach(function (o, i) {
       var q = proj(o.gx, o.gy), r = Math.max(9, q.w * 0.28) * (o.big ? 1.4 : 1), bob = Math.sin(t * 3 + i * 1.7) * 3, cy = q.y - r * 0.7 - bob;
-      var col = o.k === 'gold' ? '#fbbf24' : o.k === 'xp' ? '#34d399' : '#60a5fa';
+      var col = o.k === 'gold' ? '#fbbf24' : o.k === 'xp' ? '#34d399' : o.k === 'mag' ? '#f43f5e' : '#60a5fa';
       ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 2, r * 0.8, r * 0.25, 0, 0, 6.283); ctx.fill();
       ctx.shadowColor = col; ctx.shadowBlur = 16 + Math.sin(t * 5 + i) * 6;
       var g = ctx.createRadialGradient(q.x - r * 0.3, cy - r * 0.3, r * 0.1, q.x, cy, r); g.addColorStop(0, '#fff'); g.addColorStop(0.45, col); g.addColorStop(1, 'rgba(0,0,0,.4)');
@@ -1896,7 +1901,7 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
 
-  function updSelClass() { var on = !!(selUnit || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
+  function updSelClass() { var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
   setInterval(updSelClass, 150);
   (function () { var b = document.createElement('button'); b.type = 'button'; b.id = 'selX'; b.textContent = '✕ 닫기'; b.addEventListener('click', function () { selUnit = null; if (fight) fight.sel = null; updSelClass(); renderAll(); }); document.body.appendChild(b); })();
   function renderInfoPanel() {
@@ -2041,6 +2046,8 @@
   // 🧲 자석제거기: 장착한 아이템을 다시 빼서 가방으로
   function unequipItem(u, qi) {
     if (fight || G.finished || !u || !u.items || !u.items[qi]) return;
+    if (!(G.magnets > 0)) { gToast('<b>🧲 자석 제거기가 없어요</b><br><small>몬스터 구슬·캐러셀·승리 보상으로 얻어요</small>', '', 3000); return; }
+    G.magnets--;
     var ik = u.items.splice(qi, 1)[0]; G.items.push(ik);
     if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll();
   }
@@ -2123,8 +2130,9 @@
 
     // 아이템
     var itEl = document.getElementById('itemTray'); itEl.innerHTML = '';
+    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '장착한 아이템을 빼려면 필요해요 (유닛을 눌러 아이템 옆 ✕). 몬스터 구슬·캐러셀·승리 보상으로 얻어요'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>'; itEl.appendChild(mg);
     if (!G.items.length) {
-      itEl.innerHTML = '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>';
+      itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
       G.items.forEach(function (ik, idx) {
         var it = ITEMS[ik];
@@ -2209,7 +2217,7 @@
     poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
-    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 2 + (G.carRd || 0);   // 캐러셀 보너스: 재료템 1개 + 골드
+    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 2 + (G.carRd || 0); G.magnets = (G.magnets || 0) + 1;   // 캐러셀 보너스: 재료템 1개 + 골드
     saveState(); renderAll();
   }
   function carEnd() {
