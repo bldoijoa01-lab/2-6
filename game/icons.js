@@ -74,7 +74,15 @@
     clover: ['.gg..gg.', 'gggggggg', '.gggggg.', 'gggggggg', '.gg..gg.', '...gg...', '...g....', '...g....'],
     pill: ['......rr', '.....rrr', '....rrrw', '...rrrww', '..rwwww.', '.wwwww..', 'wwwww...', 'www.....'],
     safe: ['xxxxxxxx', 'xXXXXXXx', 'xXyyyyXx', 'xXyYYyXx', 'xXyyyyXx', 'xXXXXXXx', 'xxxxxxxx', '.x....x.'],
-    dot: ['..rrrr..', '.rrrrrr.', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..']
+    dot: ['..rrrr..', '.rrrrrr.', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..'],
+    alien: ['..c..c..', '..cccc..', '.cwkcwkc', '.cccccc.', '.cckkcc.', '..cccc..', '.c.cc.c.', 'c......c'],
+    atom: ['..b..b..', '.bbbbbb.', 'b..yy..b', 'b.yyyy.b', 'b..yy..b', '.bbbbbb.', '..b..b..', '........'],
+    volcano: ['...oy...', '..oyoo..', '...rr...', '..rrrr..', '.nnrrnn.', '.nnnnnn.', 'nnnnnnnn', 'nnnnnnnn'],
+    temple: ['...ww...', '..wwww..', '.wwwwww.', 'wwwwwwww', '.w.w.w.w', '.w.w.w.w', '.w.w.w.w', 'wwwwwwww'],
+    compass: ['..xxxx..', '.xwwwwx.', 'xwwrrwwx', 'xwwrrwwx', 'xwwbbwwx', 'xwwbbwwx', '.xwwwwx.', '..xxxx..'],
+    scale: ['...yy...', 'yyyyyyyy', '.y..y..y', '.y..y..y', 'yyy.yyyy', '....y...', '...yyy..', '..yyyyy.'],
+    yin: ['..kwww..', '.kkwwww.', 'kkkkwwww', 'kkwkwwww', 'kkkkkwww', 'kkkkkkww', '.kkkkkk.', '..kkkk..'],
+    glove: ['..rrrr..', '.rrrrrr.', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrr.', '.rrrrR..', '.wwwww..', '.wwwww..']
   };
   var EMO = {};
   function reg(name, chars) { Array.from(chars).forEach(function (ch) { EMO[ch.codePointAt(0)] = name; }); }
@@ -87,7 +95,7 @@
   reg('chair', '🪑🛏'); reg('bell', '🔔'); reg('scope', '🔭'); reg('candle', '🕯'); reg('scroll', '📜'); reg('feather', '🪶'); reg('bento', '🍱');
   reg('rice', '🍙'); reg('milk', '🥛'); reg('apple', '🍎'); reg('moon', '🌙🌃'); reg('cap', '🎓'); reg('pin', '📍'); reg('trophy', '🏆'); reg('eye', '👀');
   reg('house', '🏠'); reg('key', '🔑'); reg('clip', '📋'); reg('bulb', '💡'); reg('flag', '🏁🚩'); reg('refresh', '🔁🔄'); reg('q', '❓❔'); reg('target', '🎯');
-  reg('boom', '💥'); reg('gift', '🎁'); reg('clover', '🍀'); reg('safe', '🏦'); reg('dot', '🔴');
+  reg('boom', '💥'); reg('gift', '🎁'); reg('clover', '🍀'); reg('safe', '🏦'); reg('dot', '🔴'); reg('alien', '👾'); reg('atom', '⚛'); reg('volcano', '🌋'); reg('temple', '🏛'); reg('compass', '🧭'); reg('scale', '⚖'); reg('yin', '☯'); reg('glove', '🥊');
   EMO[0x25B6] = 'sword';   // 시작 화살표는 쓰지 않음(▶ → 칼)
   delete EMO[0x25B6];
 
