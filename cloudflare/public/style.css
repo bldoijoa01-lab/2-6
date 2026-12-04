@@ -1792,3 +1792,8 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .sw-dbtn.on{background:#4F46E5; color:#fff}
 .sw-dbtn.skip{background:rgba(251,113,133,.18); color:#FDA4AF}
 .sw-dbtn.skip:hover{background:rgba(251,113,133,.3)}
+
+.ks-chkcard{grid-column:1/-1; margin-bottom:.9em; border:1.5px solid rgba(240,186,92,.5); background:linear-gradient(145deg,rgba(240,186,92,.12),rgba(255,255,255,.04))} .ks-chkcard.alldone{border-color:rgba(79,209,161,.7); background:linear-gradient(145deg,rgba(79,209,161,.18),rgba(255,255,255,.04))}
+.ks-chkcols{display:grid; grid-template-columns:1fr 1.15fr 1.25fr; gap:1em; align-items:start} .ks-chkg{display:flex; flex-direction:column; gap:.4em} .ks-chkt{font-weight:900; font-size:1.1em; color:#FFD27A; margin-bottom:.1em}
+.ks-chki{display:flex; gap:.6em; align-items:flex-start; text-align:left; padding:.45em .6em; border-radius:.8em; border:1px solid var(--k-line); background:var(--k-card); color:inherit; font:inherit; font-size:.95em; line-height:1.35; cursor:pointer; word-break:keep-all} .ks-chki b{color:#FFD27A} .ks-chkr{color:#FF9BB4; font-weight:800}
+.ks-chkb{flex:none; width:1.5em; height:1.5em; border-radius:.4em; border:2px solid rgba(255,255,255,.5); display:grid; place-items:center; font-weight:900; font-size:1em; color:#fff; margin-top:.05em} .ks-chki.on{background:rgba(79,209,161,.16); border-color:rgba(79,209,161,.55); opacity:.85} .ks-chki.on .ks-chkb{background:#2FC28F; border-color:#2FC28F} .ks-chki.on .ks-chkx{text-decoration:line-through; text-decoration-color:rgba(255,255,255,.4)}

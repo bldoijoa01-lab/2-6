@@ -1163,7 +1163,7 @@ export default {
       if (!me0 || !(me0.role === 'board' || me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
       const today = env.TODAY_OVERRIDE || kstISO();
       if (request.method === 'POST') {
-        const b = await request.json().catch(() => ({})), st = roster.find((x) => isStu(x) && x.name === b.name);
+        const b = await request.json().catch(() => ({})), st = roster.find((x) => isStu(x) && x.name === b.name) || (/^chk:\d{1,2}$/.test(String(b.name)) ? { name: String(b.name) } : null);   // 'chk:번호' = 시험 전 점검 체크리스트 항목
         if (!st) return json({ error: 'bad' }, 400);
         const key = 'cleanlog:' + today;
         let log;
@@ -1188,6 +1188,7 @@ export default {
         const dj = await dr.json();
         if (dj && dj.log) { if (Object.keys(dj.log).length) logs[today] = dj.log; else delete logs[today]; }
       }
+      if (me0.role !== 'board') Object.keys(logs).forEach((d) => { const l = {}; Object.keys(logs[d]).forEach((n) => { if (!n.startsWith('chk:')) l[n] = logs[d][n]; }); if (Object.keys(l).length) logs[d] = l; else delete logs[d]; });   // 점검 체크리스트 기록은 칠판에서만 사용(교사 청소 기록에 섞이지 않게)
       return json({ today, logs });
     }
     if (url.pathname === '/api/out' && (request.method === 'GET' || request.method === 'POST')) {   // 자습 중 교실 이탈 기록: 전자칠판·교사·관리자

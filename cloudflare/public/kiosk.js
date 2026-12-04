@@ -346,6 +346,36 @@
         if (cleanBusy === 0 && seq === cleanSeq && j && j.logs) { CL = j.logs[j.today] || {}; paintChips(); }
       }).catch(function () {});
     }
+    // ---- 고사 직전 최종 점검 체크리스트(학교 안내): 청소 화면 맨 위 카드. 눌러서 ✓ 하면 서버에 저장돼 새로고침해도 유지(그날 기준) ----
+    var EXAM_CHECK = { from: '2026-12-04', until: '2026-12-07', groups: [
+      ['1. 책상 배열 확인', ['고사 계획에 따라 각 학급 실정에 맞게 배치 (4열~5열 등)', '전체 이동 학생 수를 고려해 <b>책걸상 31개 반드시 확보</b>']],
+      ['2. 학급 환경 정돈', ['모든 <b>게시판</b>의 모든 부착물 제거', '<b>책상</b> 위 오염(낙서·스티커 등) 제거 및 <b>서랍 속 비우기</b>', '<b>측면 책꽂이</b> 정리 및 개인 사물 비우기', '학급에 비치된 전자기기 <b>충전함 내부 모두 비우기</b>', '전자칠판 <b>전원 슬립모드</b> 후 <b>미닫이 칠판</b>으로 닫아두기']],
+      ['3. 고사 관련 안내지 부착', ['학급 표지판에 <b>고사실(원반)-이동반 표찰</b> 부착 <span class="ks-chkr">※ 변경된 학급 배치도 참고</span>', '학급 LED 전광판 전원 OFF (혹은 고사실 표시)', '<b>정기시험 학생 유의사항</b> 및 <b>고사 시간표(A3)</b> 부착', '<b>선택과목 응시 현황</b> 부착 (교탁 위 혹은 칠판)', '시험 당일 칠판에 고사 정보 작성 (교시별·학년별 고사 정보, 학급별 재적-응시-결시 현황)', '<1학년-2학년> 자리 배치를 <b>열만 간단히</b> 칠판에 표시 (예: 1,3,5열 2학년 / 2,4열 1학년)']]
+    ] };
+    function chkCard() {
+      var iso = isoOf(kst()); if (iso < EXAM_CHECK.from || iso > EXAM_CHECK.until) return null;
+      var card = el('div', 'ks-zone ks-chkcard'), hdr = el('div', 'ks-zhdr'), tot = 0, items = [];
+      var ttl = el('div', 'ks-zn', '📋 고사 직전 최종 점검'); hdr.appendChild(ttl); var badge = el('span', 'ks-zbadge', '0 / 0'); hdr.appendChild(badge); card.appendChild(hdr);
+      var cols = el('div', 'ks-chkcols');
+      EXAM_CHECK.groups.forEach(function (g) {
+        var gb = el('div', 'ks-chkg'); gb.appendChild(el('div', 'ks-chkt', g[0]));
+        g[1].forEach(function (t) {
+          var id = ++tot, row = el('button', 'ks-chki'); row.type = 'button'; row.dataset.id = id;
+          row.appendChild(el('span', 'ks-chkb', '')); var tx = el('span', 'ks-chkx'); tx.innerHTML = t; row.appendChild(tx);   // 고정 문구라 HTML 안전
+          row.addEventListener('click', function () {
+            var now = Date.now(); if (now - (row._tap || 0) < 350) return; row._tap = now;
+            var key = 'chk:' + id, done = !CL[key]; if (done) CL[key] = now; else delete CL[key]; cleanSeq++; paint();
+            cleanBusy++; cleanChain = cleanChain.then(function () { return api('POST', { name: key, done: done }); }).then(function () { cleanBusy--; }).catch(function () { cleanBusy--; });
+          });
+          items.push(row); gb.appendChild(row);
+        });
+        cols.appendChild(gb);
+      });
+      card.appendChild(cols);
+      function paint() { var n = 0; items.forEach(function (r) { var on = !!CL['chk:' + r.dataset.id]; r.classList.toggle('on', on); r.firstChild.textContent = on ? '✓' : ''; if (on) n++; }); badge.textContent = n + ' / ' + tot; ttl.textContent = '📋 고사 직전 최종 점검  ' + n + ' / ' + tot + (n === tot ? '  ✅ 완료!' : ''); card.classList.toggle('alldone', n === tot); }
+      paint(); var iv2 = setInterval(function () { if (card.isConnected) paint(); }, 2000); cleanups.push(function () { clearInterval(iv2); });
+      return card;
+    }
     function paintClean() {
       chips = []; zoneCards = []; var box = el('div', 'ks-cleanbox'), zs = cleanZones();
       box.appendChild(banner('clean', 'clean', '차분하게 청소 시간', SCe().cs + ' ~ ' + SCe().js + ' · 맡은 구역을 조용히 정리해요', SCe().js, '종례까지'));
@@ -373,6 +403,7 @@
         zoneCards.push({ el: c, btns: zBtns });
         grid.appendChild(c);
       });
+      var cc = chkCard(); if (cc) box.appendChild(cc);
       box.appendChild(sumEl); box.appendChild(grid); main.appendChild(box); paintChips(); pullLog();
       var iv = setInterval(pullLog, 15000); cleanups.push(function () { clearInterval(iv); sumEl = null; chips = []; zoneCards = []; });
     }
