@@ -2226,7 +2226,7 @@
     var small = innerWidth < 600, cvc = el.querySelector('canvas'), PSz = small ? 2 : 3;
     var rf = makeRng((G.seed || 1) * 17 + 3), names = ALL_SUBJECTS.map(function (x) { return x.name; });
     var st = { raf: 0, el: el, net: net, cs: [], ps: [], t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, lw: 0, lh: 0, keys: {}, fx: [], off: null, snap: null, snapAt: 0, busy: false, sendT: 0, N: 8, phi: 0, ready: !net, goDone: false, rt: 0, lastBy: {} };
-    function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * (small ? 0.56 : 0.48); st.rx = small ? Math.min(st.lw * 0.33, 80) : Math.min(st.lw * 0.33, 150); st.ry = small ? st.rx * 0.95 : st.rx * 0.48; st.sc = small ? 1.1 : 1.5; cvc.width = st.lw; cvc.height = st.lh; }
+    function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * (small ? 0.56 : 0.48); st.rx = small ? Math.min(st.lw * 0.33, 80) : Math.min(st.lw * 0.33, 150); st.ry = small ? st.rx * 0.95 : st.rx * 0.48; st.sc = small ? 1.1 : 1.5; cvc.width = st.lw * 2; cvc.height = st.lh * 2; st.bgi = null; st.stg = null; }
     geom();
     // 무대 단위좌표(타원 반지름 = 1) ↔ 화면. 내 자리가 항상 화면 아래쪽에 오도록 무대를 돌려서 본다.
     function U2S(ux, uy) { var c = Math.cos(st.phi), s = Math.sin(st.phi); return { x: st.cx + (ux * c - uy * s) * st.rx, y: st.cy + (ux * s + uy * c) * st.ry }; }
@@ -2318,17 +2318,49 @@
     }
     function itemIc(k) { var nm = Icons.nameOf(ITEMS[k].ico); return nm ? Icons.canvas(nm) : null; }
     function draw(now) {
-      var c = cvc.getContext('2d'); c.imageSmoothingEnabled = false;
-      var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'];
-      if (!st.bgi || st.bgi.width !== lw || st.bgi.height !== lh) {   // 본 게임 배경(바다·하늘)을 그대로 가져와 이어 붙인다
-        var bo = document.createElement('canvas'); bo.width = lw; bo.height = lh; var bx2 = bo.getContext('2d'), bs = document.getElementById('bgScene');
-        bx2.imageSmoothingEnabled = false; if (bs && bs.width > 0 && bs.height > 0) bx2.drawImage(bs, 0, 0, bs.width, bs.height, 0, 0, lw, lh); else { bx2.fillStyle = SE.sea ? SE.sea[0] : '#2a6fb0'; bx2.fillRect(0, 0, lw, lh); }
-        st.bgi = bo;
+      var c = cvc.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
+      var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], T = now / 1000;
+      c.clearRect(0, 0, lw, lh);
+      if (!st.bgi) {   // 본 게임 배경(바다·하늘)을 원본 해상도 그대로 깔아 이어 붙인다
+        var bs = document.getElementById('bgScene'), bg2 = st.bgc || (st.bgc = document.createElement('canvas'));
+        if (bs && bs.width > 0) { bg2.width = bs.width; bg2.height = bs.height; bg2.getContext('2d').drawImage(bs, 0, 0); } else { bg2.width = 4; bg2.height = 4; bg2.getContext('2d').fillStyle = SE.sea ? SE.sea[0] : '#2a6fb0'; bg2.getContext('2d').fillRect(0, 0, 4, 4); }
+        bg2.style.cssText = 'pointer-events:none'; if (!bg2.parentNode) el.insertBefore(bg2, cvc); st.bgi = 1;
       }
-      c.drawImage(st.bgi, 0, 0);
-      function ell(rx, ry, col) { c.fillStyle = col; for (var y = -ry; y <= ry; y++) { var hw = Math.round(rx * Math.sqrt(1 - (y / ry) * (y / ry))); c.fillRect(Math.round(st.cx - hw), Math.round(st.cy + y), hw * 2, 1); } }
-      c.fillStyle = 'rgba(0,10,30,.3)'; c.fillRect(Math.round(st.cx - st.rx - 22), Math.round(st.cy + st.ry + 24), Math.round((st.rx + 22) * 2), 3);
-      ell(st.rx + 26, st.ry + 16 + 7, LD[2]); ell(st.rx + 26, st.ry + 16, LD[1]); ell(st.rx + 12, st.ry + 8, LD[0]); ell(st.rx - 16, st.ry * 0.55, LD[1]); ell(st.rx - 22, st.ry * 0.45, LD[0]);
+      var H5 = function (v) { return Math.round(v * 2) / 2; };
+      function Rr(x, y, w, h, col) { c.fillStyle = col; var x0 = H5(x), y0 = H5(y); c.fillRect(x0, y0, Math.max(0.5, H5(x + w) - x0), Math.max(0.5, H5(y + h) - y0)); }
+      function ell(rx, ry, col, dy) { c.fillStyle = col; dy = dy || 0; for (var y = -ry; y <= ry; y += 0.5) { var hw = H5(rx * Math.sqrt(Math.max(0, 1 - (y / ry) * (y / ry)))); c.fillRect(H5(st.cx - hw), H5(st.cy + y + dy), hw * 2, 0.5); } }
+      function ring(rx, ry, col, step, len, ph) { c.fillStyle = col; for (var a = ph || 0; a < 6.2832; a += step) { Rr(st.cx + Math.cos(a) * rx, st.cy + Math.sin(a) * ry, len, len * 0.6, col); } }
+      function dk(col, f) { var n = parseInt(col.slice(1), 16); return 'rgb(' + Math.round((n >> 16) * f) + ',' + Math.round(((n >> 8) & 255) * f) + ',' + Math.round((n & 255) * f) + ')'; }
+      var RX = st.rx + 26, RY = st.ry + 16;
+      // 물결(잔물결 고리) + 그림자
+      for (var wv = 0; wv < 3; wv++) { c.globalAlpha = 0.22 - wv * 0.06; var ph = (T * 0.5 + wv * 0.33) % 1; ring(RX + 8 + ph * 16, RY + 6 + ph * 10, '#ffffff', 0.09, 2, wv); }
+      c.globalAlpha = 1;
+      if (!st.stg) {   // 정적인 섬은 한 번만 그려 두고 재사용
+        var sgc = document.createElement('canvas'); sgc.width = lw * 2; sgc.height = lh * 2; var c00 = c; c = sgc.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
+      ell(RX + 4, RY + 4, 'rgba(0,10,30,.32)', 20);
+      // 섬 옆면(절벽): 층층이 줄무늬
+      for (var d = 18; d >= 0; d -= 0.5) ell(RX, RY, (Math.floor(d / 3) % 2) ? dk(LD[2], 0.8) : LD[2], d);
+      for (var d2 = 17; d2 >= 3; d2 -= 6) { c.fillStyle = dk(LD[2], 0.6); for (var a2 = 0.2; a2 < 3.1; a2 += 0.55) Rr(st.cx + Math.cos(a2) * (RX - 3), st.cy + Math.sin(a2) * (RY - 2) + d2, 1.5, 3, dk(LD[2], 0.6)); }
+      // 윗면: 풀/돌 테두리 → 판자 길 → 안쪽 잔디
+      ell(RX, RY, dk(LD[1], 0.6)); ell(RX - 1, RY - 1, LD[0]); ell(RX - 3, RY - 2, LD[1]);
+      ring(RX - 2, RY - 1.5, dk(LD[1], 0.75), 0.07, 1.5, 0.3);
+      ell(st.rx + 12, st.ry + 8, dk(LD[1], 0.7)); ell(st.rx + 11, st.ry + 7, LD[0]);
+      for (var a3 = 0; a3 < 6.2832; a3 += 0.1) { var tx = st.cx + Math.cos(a3) * (st.rx + 4), ty = st.cy + Math.sin(a3) * (st.ry + 2.5); Rr(tx, ty, 2, 1, (Math.round(a3 * 10) % 2) ? dk(LD[0], 0.9) : dk(LD[0], 1.08)); }   // 도는 길의 판자결
+      ell(st.rx - 16, st.ry * 0.55, dk(LD[1], 0.85)); ell(st.rx - 17, st.ry * 0.55 - 1, LD[1]); ell(st.rx - 22, st.ry * 0.45, LD[0]);
+      // 가운데 나침반 문양
+      c.globalAlpha = 0.5; for (var q = -8; q <= 8; q += 0.5) { Rr(st.cx + q, st.cy, 0.5, 0.5, dk(LD[1], 0.6)); } for (var q2 = -4; q2 <= 4; q2 += 0.5) { Rr(st.cx, st.cy + q2, 0.5, 0.5, dk(LD[1], 0.6)); }
+      Rr(st.cx - 1, st.cy - 1, 2, 2, dk(LD[2], 0.9)); c.globalAlpha = 1;
+      // 돌·풀 장식
+      for (var pi = 0; pi < 44; pi++) { var pa = hsh(pi * 3 + 1) * 6.2832, pr = 0.62 + hsh(pi * 3 + 2) * 0.34, ppx = st.cx + Math.cos(pa) * (st.rx * pr * 1.28), ppy = st.cy + Math.sin(pa) * (st.ry * pr * 1.28);
+        if (pr < 0.8 && Math.abs(Math.cos(pa)) < 0.9) continue;
+        if (pi % 3 === 0) { Rr(ppx, ppy, 2, 1, '#9aa0ac'); Rr(ppx, ppy, 1, 0.5, '#d5d9e0'); } else { Rr(ppx, ppy - 1, 0.5, 1.5, '#3f9a45'); Rr(ppx + 1, ppy - 0.5, 0.5, 1, '#6fcf6a'); Rr(ppx - 1, ppy - 0.5, 0.5, 1, '#2d7a36'); } }
+        c = c00; st.stg = sgc;
+      }
+      c.drawImage(st.stg, 0, 0, lw, lh);
+      // 둘레 횃불 8개 (불꽃 일렁임)
+      for (var ti = 0; ti < 8; ti++) { var ta = ti / 8 * 6.2832 + 0.39, tpx = st.cx + Math.cos(ta) * (RX - 2), tpy = st.cy + Math.sin(ta) * (RY - 1.5);
+        Rr(tpx - 1, tpy - 6, 2, 7, '#5a3a1e'); Rr(tpx - 1, tpy - 6, 0.5, 7, '#8a5d30'); Rr(tpx - 1.5, tpy - 7, 3, 1.5, '#3a2a1a');
+        var fl = Math.sin(T * 9 + ti * 2) > 0 ? 1 : 0; Rr(tpx - 1, tpy - 10 - fl, 2, 3 + fl, '#ff8a1a'); Rr(tpx - 0.5, tpy - 9.5 - fl, 1, 2 + fl, '#ffe27a'); c.globalAlpha = 0.14; Rr(tpx - 5, tpy - 12, 10, 8, '#ffcf6a'); c.globalAlpha = 1; }
       if (!st.ready) { c.font = '8px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#4a2f8a'; c.fillText('연결 중…', st.cx, st.cy); return; }
       var list = [];
       st.cs.forEach(function (cc) { if (cc.by) return; var q = cpos(cc); list.push({ y: q.y, d: function () {
@@ -2337,7 +2369,7 @@
         c.fillStyle = '#2b2347'; c.fillRect(Math.round(q.x - 12), Math.round(q.y + 6), 24, 5); c.fillStyle = cc0; c.fillRect(Math.round(q.x - 11), Math.round(q.y + 6), 22, 3);
         Sprites.draw(c, cc.name, s.group, Math.round(q.x), Math.round(q.y - 3), st.sc, { bob: now / 150 + cc.i });
         var ic = itemIc(cc.item); if (ic) { c.fillStyle = 'rgba(43,35,71,.75)'; c.fillRect(Math.round(q.x - 7), Math.round(q.y - 33 + Math.sin(now / 200 + cc.i) * 1.5), 14, 14); c.drawImage(ic, Math.round(q.x - 5), Math.round(q.y - 31 + Math.sin(now / 200 + cc.i) * 1.5), 10, 10); }
-        c.font = '6px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(cc.name, Math.round(q.x) + 1, Math.round(q.y + 17)); c.fillStyle = '#2b2347'; c.fillText(cc.name, Math.round(q.x), Math.round(q.y + 16));
+        c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].forEach(function (o) { c.fillText(cc.name, Math.round(q.x) + o[0], Math.round(q.y + 16) + o[1]); }); c.fillStyle = '#2b2347'; c.fillText(cc.name, Math.round(q.x), Math.round(q.y + 16));
       } }); });
       st.ps.forEach(function (p) { var q = U2S(p.x, p.y); list.push({ y: q.y, d: function () {
         var s = SUB_MAP[p.spr] || { group: '교양' }, px = q.x, py = q.y;
@@ -2345,8 +2377,8 @@
         Sprites.draw(c, p.spr, s.group, 0, Math.round(py - 3), st.sc, { team: p.me ? 0 : 1, bob: (p.tx != null || p.moving) && !p.got ? now / 70 : 0 });
         c.restore();
         if (!st.goDone) { var bx = Math.round(px), by = Math.round(py); c.fillStyle = 'rgba(70,60,110,.92)'; [-9, -4, 1, 6].forEach(function (kk) { c.fillRect(bx + kk, by - 20, 2, 25); }); c.fillRect(bx - 10, by - 21, 21, 2); c.fillRect(bx - 10, by + 3, 21, 2); c.fillStyle = (p.on || p.me || !net) ? '#ffe14d' : '#8d86a8'; c.fillRect(bx - 2, by - 8, 5, 5); }
-        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(px - 8), Math.round(py - 28), 16, 8); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(px - 7), Math.round(py - 27), 14, 6); c.fillStyle = '#2b2347'; c.font = '6px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(px), Math.round(py - 22)); }
-        else { c.font = '5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(p.name.slice(0, 6), Math.round(px) + 1, Math.round(py + 13)); c.fillStyle = '#4a2f8a'; c.fillText(p.name.slice(0, 6), Math.round(px), Math.round(py + 12)); }
+        if (p.me) { c.fillStyle = '#2b2347'; c.fillRect(Math.round(px - 8), Math.round(py - 28), 16, 8); c.fillStyle = '#ffe14d'; c.fillRect(Math.round(px - 7), Math.round(py - 27), 14, 6); c.fillStyle = '#2b2347'; c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillText('나', Math.round(px), Math.round(py - 22)); }
+        else { c.font = '5.5px Galmuri11, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(p.name.slice(0, 6), Math.round(px) + 1, Math.round(py + 13)); c.fillStyle = '#4a2f8a'; c.fillText(p.name.slice(0, 6), Math.round(px), Math.round(py + 12)); }
         if (p.got) { var ic = itemIc(p.got.item); if (ic) c.drawImage(ic, Math.round(px - 5), Math.round(py - 38), 10, 10); }
       } }); });
       list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
