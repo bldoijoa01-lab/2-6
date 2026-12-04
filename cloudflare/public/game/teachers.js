@@ -44,7 +44,7 @@
     '2학년부': { ico: '🌿', col: '#4ade80', tiers: [2,4,6], desc: '공격·체력 +12/25/40%', fx: [{ atk: 0.12, hp: 0.12 }, { atk: 0.25, hp: 0.25 }, { atk: 0.4, hp: 0.4 }] },
     '3학년부': { ico: '🌳', col: '#16a34a', tiers: [2,4,6], desc: '방어 +20/45/70 · 치명 +10/25/40%', fx: [{ def: 20, crit: 0.1 }, { def: 45, crit: 0.25 }, { def: 70, crit: 0.4 }] },
     '부장': { ico: '🎖️', col: '#f59e0b', tiers: [3,5,7,9], desc: '스킬피해 +20/45/80/130% · 마나+', fx: [{ skill: 0.2, mana: 2 }, { skill: 0.45, mana: 3 }, { skill: 0.8, mana: 4 }, { skill: 1.3, mana: 6 }] },
-    '담임': { ico: '📒', col: '#fb923c', tiers: [3,6,9,12], desc: '체력 +15/30/50/80%', fx: [{ hp: 0.15 }, { hp: 0.3 }, { hp: 0.5 }, { hp: 0.8 }] },
+    '담임': { ico: '📒', col: '#fb923c', tiers: [3,5,7,9], desc: '체력 +15/30/50/80%', fx: [{ hp: 0.15 }, { hp: 0.3 }, { hp: 0.5 }, { hp: 0.8 }] },
     '비담임': { ico: '🕶️', col: '#94a3b8', tiers: [2,4,6], desc: '초당 체력 회복 1.5/3/5%', fx: [{ regen: 0.015 }, { regen: 0.03 }, { regen: 0.05 }] },
     '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +4/9/16% · 보호막 +30/80/150', all: true, fx: [{ atk: .04, hp: .04, shield: 30 }, { atk: .09, hp: .09, shield: 80 }, { atk: .16, hp: .16, shield: 150, aspd: .03 }] },
     '생활안전': { ico: '🦺', col: '#38bdf8', tiers: [2, 3], desc: '보호막 +120/260', fx: [{ shield: 120 }, { shield: 260 }] },
