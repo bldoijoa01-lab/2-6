@@ -555,3 +555,11 @@ body.spec #rankStrip{display:none}
   .os-left .os-it.dex,#btnDex,.os-left [id*=dex],.os-left .os-link{display:none !important}
 }
 @media (orientation:landscape) and (max-height:560px){ #btnItemDex,.os-hint{display:none !important} }
+
+/* 폰 세로: 유닛 정보는 선택하면 보드 위 팝업 카드로 크게 (작은 폰에서 아래 패널이 잘려 안 보임) */
+#selX{display:none}
+@media (max-width:560px) and (orientation:portrait){
+  body.has-sel #unitInfo{position:fixed !important; top:70px; left:8px; right:8px; bottom:auto !important; z-index:60; max-height:40vh; overflow-y:auto; padding:0; margin:0; background:transparent; border:0; box-shadow:0 8px 24px rgba(0,0,0,.55)}
+  body.has-sel #unitInfo .os-uinfo-card{margin:0; background:rgba(20,18,40,.98); zoom:.74}
+  body.has-sel #selX{display:block; position:fixed; z-index:61; top:76px; right:14px; padding:4px 10px; font-size:12px; font-weight:800; background:#2b2750; color:#fff; border:1px solid #f5c542; border-radius:8px}
+}

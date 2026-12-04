@@ -1819,6 +1819,9 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
 
+  function updSelClass() { var on = !!(selUnit || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
+  setInterval(updSelClass, 150);
+  (function () { var b = document.createElement('button'); b.type = 'button'; b.id = 'selX'; b.textContent = '✕ 닫기'; b.addEventListener('click', function () { selUnit = null; if (fight) fight.sel = null; updSelClass(); renderAll(); }); document.body.appendChild(b); })();
   function renderInfoPanel() {
     if (isLandscapePhone() && !document.body.classList.contains('spec')) document.body.classList.toggle('side-open', !!(typeof selUnit!=='undefined' && selUnit));
     var uiEl = document.getElementById('unitInfo');
