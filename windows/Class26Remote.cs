@@ -411,6 +411,10 @@ namespace Class26Remote
             btnMirrorStart.Click += delegate { StartMirror(); };
             Button btnPair = MakeButton("🔗 무선 페어링", BgInput, 114, 34);
             btnPair.Click += delegate { ShowPairDialog(); };
+            Button btnAutoFind = MakeButton("🔍 자동 찾기", BgInput, 110, 34);
+            btnAutoFind.Click += delegate { AutoFindAdb(); };
+            Button btnPin5555 = MakeButton("📌 5555 고정", BgInput, 110, 34);
+            btnPin5555.Click += delegate { PinPort5555(); };
             Button btnMirrorStop = MakeButton("🔌 미러링 종료", BgInput, 114, 34);
             btnMirrorStop.Click += delegate { StopMirror(); };
             Button btnMirrorHelp = MakeButton("❓ 1회 설정 방법", BgInput, 120, 34);
@@ -420,14 +424,15 @@ namespace Class26Remote
                     "전자칠판에서 딱 한 번만 설정하면 PC에서 마우스·키보드로 100% 조종할 수 있습니다.\n\n" +
                     "1) 전자칠판 [설정 → 태블릿/기기 정보 → 빌드 번호] 7번 터치 (개발자 옵션 활성화)\n" +
                     "2) [설정 → 개발자 옵션] 에서 '무선 디버깅' 또는 '네트워크 ADB' 켜기\n" +
-                    "   (Android 11 이상은 '무선 디버깅' 안의 IP:포트 입력, 처음 1회는 '무선 페어링' 버튼으로 6자리 코드 입력)\n" +
-                    "3) 위 '화면 미러링 시작' 클릭! (최초 1회 scrcpy 공식 파일을 자동 다운로드합니다)",
+                    "   (Android 11 이상은 처음 1회만 '무선 페어링' 버튼으로 6자리 코드 입력)\n" +
+                    "3) 다음날 칠판을 다시 켰을 땐 포트가 바뀌어도 [🔍 자동 찾기] 또는 [🖥 화면 미러링 시작]만 누르면 자동으로 새 포트를 찾습니다!\n" +
+                    "   (연결 후 [📌 5555 고정]을 누르면 그날 동안은 포트가 :5555로 고정됩니다)",
                     "칠판 화면 실시간 미러링 설정 안내",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
                 );
             };
-            pMirror.Controls.AddRange(new Control[] { tbAdbAddr, cbMirrorQual, btnMirrorStart, btnPair, btnMirrorStop, btnMirrorHelp });
+            pMirror.Controls.AddRange(new Control[] { tbAdbAddr, cbMirrorQual, btnMirrorStart, btnAutoFind, btnPin5555, btnPair, btnMirrorStop, btnMirrorHelp });
 
             // 2. Modes
             FlowLayoutPanel pModes = AddSection("📺 화면 전환");
@@ -987,25 +992,109 @@ namespace Class26Remote
             });
         }
 
-        private async void StartMirror()
+        private async Task<string> DiscoverMdnsAdb(string adb)
+        {
+            string outTxt = await RunCmdCapture(adb, "mdns services");
+            if (string.IsNullOrEmpty(outTxt)) return null;
+            string[] lines = outTxt.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string line in lines)
+            {
+                if (line.IndexOf("_adb-tls-connect._tcp", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                var m = System.Text.RegularExpressions.Regex.Match(line, @"(\d{1,3}(?:\.\d{1,3}){3}:\d{2,5})");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            return null;
+        }
+
+        private async void AutoFindAdb()
+        {
+            if (!await EnsureScrcpy()) return;
+            string adb = FindTool("adb.exe");
+            SetToast("🔍 같은 Wi-Fi에서 전자칠판 ADB 포트 찾는 중...", true);
+            await Task.Run(delegate { EnsureAdbServer(adb); });
+            string found = await DiscoverMdnsAdb(adb);
+            if (!string.IsNullOrEmpty(found))
+            {
+                tbAdbAddr.Text = found;
+                try { File.WriteAllText(adbPath, found, Encoding.UTF8); } catch { }
+                SetToast("✅ 전자칠판 자동 발견: " + found, true);
+            }
+            else
+            {
+                SetToast("⚠ 자동 탐색 실패 (칠판 무선 디버깅이 켜져 있는지 확인하세요)", false);
+            }
+        }
+
+        private async void PinPort5555()
         {
             string addr = tbAdbAddr != null ? tbAdbAddr.Text.Trim() : "";
             if (string.IsNullOrEmpty(addr))
             {
-                SetToast("⚠ 전자칠판 IP:포트(예: 192.168.0.50:5555)를 입력하세요", false);
+                SetToast("⚠ 먼저 IP:포트를 입력하거나 [자동 찾기]를 누르세요", false);
                 return;
             }
             if (addr.IndexOf(':') < 0) addr = addr + ":5555";
+            if (!await EnsureScrcpy()) return;
+            string adb = FindTool("adb.exe");
+            SetToast("📌 포트를 5555로 고정하는 중...", true);
+            await Task.Run(delegate { EnsureAdbServer(adb); });
+            await RunCmdCapture(adb, "connect " + addr);
+            string outTxt = await RunCmdCapture(adb, "-s " + addr + " tcpip 5555");
+            string ipOnly = addr.Split(':')[0];
+            string fixedAddr = ipOnly + ":5555";
+            await Task.Delay(1200);
+            string conn = await RunCmdCapture(adb, "connect " + fixedAddr);
+            if (conn.IndexOf("connected", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                conn.IndexOf("already", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                tbAdbAddr.Text = fixedAddr;
+                try { File.WriteAllText(adbPath, fixedAddr, Encoding.UTF8); } catch { }
+                SetToast("✅ 5555 포트 고정 완료 (" + fixedAddr + ")", true);
+            }
+            else
+            {
+                SetToast("⚠ 5555 고정 실패: " + (string.IsNullOrEmpty(outTxt) ? conn : outTxt).Replace("\r", " ").Replace("\n", " "), false);
+            }
+        }
+
+        private async void StartMirror()
+        {
+            string addr = tbAdbAddr != null ? tbAdbAddr.Text.Trim() : "";
             btnMirrorStart.Enabled = false;
             try
             {
                 if (!await EnsureScrcpy()) return;
-                try { File.WriteAllText(adbPath, addr, Encoding.UTF8); } catch { }
                 string adb = FindTool("adb.exe");
                 string scrcpy = FindTool("scrcpy.exe");
-                SetToast("🔗 전자칠판 ADB 연결 중 (" + addr + ")...", true);
                 await Task.Run(delegate { EnsureAdbServer(adb); });
+                if (string.IsNullOrEmpty(addr))
+                {
+                    SetToast("🔍 전자칠판 주소 자동 탐색 중...", true);
+                    addr = await DiscoverMdnsAdb(adb) ?? "";
+                    if (string.IsNullOrEmpty(addr))
+                    {
+                        SetToast("⚠ 전자칠판 IP:포트(예: 192.168.0.50:5555)를 입력하세요", false);
+                        return;
+                    }
+                    tbAdbAddr.Text = addr;
+                }
+                if (addr.IndexOf(':') < 0) addr = addr + ":5555";
+                try { File.WriteAllText(adbPath, addr, Encoding.UTF8); } catch { }
+                SetToast("🔗 전자칠판 ADB 연결 중 (" + addr + ")...", true);
                 string res = await RunCmdCapture(adb, "connect " + addr);
+                if (res.IndexOf("connected", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    res.IndexOf("already", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    SetToast("🔍 기존 포트 연결 안 됨 → 새 포트 자동 탐색 중...", true);
+                    string found = await DiscoverMdnsAdb(adb);
+                    if (!string.IsNullOrEmpty(found) && found != addr)
+                    {
+                        addr = found;
+                        tbAdbAddr.Text = addr;
+                        try { File.WriteAllText(adbPath, addr, Encoding.UTF8); } catch { }
+                        res = await RunCmdCapture(adb, "connect " + addr);
+                    }
+                }
                 if (res.IndexOf("connected", StringComparison.OrdinalIgnoreCase) < 0 &&
                     res.IndexOf("already", StringComparison.OrdinalIgnoreCase) < 0)
                 {
