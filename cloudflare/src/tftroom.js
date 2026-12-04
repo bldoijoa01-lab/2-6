@@ -141,11 +141,13 @@ export function tftRoomOp(rooms, me, b, now) {
   }
   const nm = String(me.name || me.n).slice(0, 10), ok = (room) => ({ status: 200, body: { ok: true, room: view(room, me, now), me: me.n } });
   if (b.op === 'create') {
+    if (b.rid) { for (const r0 of rooms.values()) if (r0.rid === String(b.rid) && r0.host === me.n) return ok(r0); }   // 재시도로 같은 요청이 두 번 와도 방은 하나만
     const secret = !!b.secret; if (secret && String(b.pw || '') !== '0411') return { status: 200, body: { error: 'bad_pw' } };
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
     const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
+    if (b.rid) room.rid = String(b.rid).slice(0, 24);
     rooms.set(code, room); return ok(room);
   }
   const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });

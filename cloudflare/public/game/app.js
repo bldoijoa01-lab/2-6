@@ -2501,11 +2501,12 @@
       .catch(function () { clearTimeout(tm); return { error: 'net', _st: 0 }; });
   }
   function roomApi(body) {
+    if (body && body.op === 'create' && !body.rid) body.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     wsConnect();
     if (!(WS.ready && WS.s && WS.s.readyState === 1)) return httpRoom(body);
     return new Promise(function (res) {
       var id = ++WS.seq;
-      var t = setTimeout(function () { if (WS.pend[id]) { delete WS.pend[id]; wsKill(); httpRoom(body).then(res); } }, 3500);   // 답이 없으면 끊긴 연결로 보고 버리고 새로 연결
+      var t = setTimeout(function () { if (WS.pend[id]) { delete WS.pend[id]; wsKill(); httpRoom(body).then(res); } }, body.op === 'create' || body.op === 'start' ? 7000 : 3500);   // 답이 없으면 끊긴 연결로 보고 버리고 새로 연결
       WS.pend[id] = { res: res, t: t, body: body };
       try { WS.s.send(JSON.stringify({ id: id, body: body })); } catch (e) { delete WS.pend[id]; clearTimeout(t); httpRoom(body).then(res); }
     });
