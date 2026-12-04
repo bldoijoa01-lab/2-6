@@ -1021,54 +1021,65 @@
 
   // ---------- 승리 / 패배 연출 ----------
   var RES_T = 4.0;
+  var resOc = null;
   function drawResultBanner(f, ctx, LW, LH) {
-    var e = RES_T - f.bannerT, won = f.bannerWon;
+    var e = RES_T - f.bannerT, won = f.bannerWon, PX = 4, w = Math.ceil(LW / PX), h = Math.ceil(LH / PX);
     var ease = function (x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); };
     var back = function (x) { x = Math.max(0, Math.min(1, x)); var c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
-    var cx = LW / 2, cy = LH / 2 - 10, fa = ease(e / 0.35);
-    ctx.save();
-    if (won) {
-      ctx.fillStyle = 'rgba(40,24,0,' + 0.38 * fa + ')'; ctx.fillRect(0, 0, LW, LH);
-      // 회전 광선
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(e * 0.35); ctx.globalAlpha = 0.5 * ease(e / 0.6) * Math.max(0, 1 - Math.max(0, e - 2.1) / 0.5);
-      for (var i = 0; i < 14; i++) { ctx.rotate(6.283 / 14); var g = ctx.createLinearGradient(0, 0, 760, 0); g.addColorStop(0, 'rgba(255,236,150,.9)'); g.addColorStop(1, 'rgba(255,200,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(760, -42); ctx.lineTo(760, 42); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-    } else {
-      ctx.fillStyle = 'rgba(8,10,28,' + 0.62 * fa + ')'; ctx.fillRect(0, 0, LW, LH);
-      var vg = ctx.createRadialGradient(cx, cy, 160, cx, cy, 720); vg.addColorStop(0, 'rgba(120,0,20,0)'); vg.addColorStop(1, 'rgba(120,0,20,' + 0.55 * fa + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, LW, LH);
+    var cxL = LW / 2, cyL = LH / 2 - 10, fa = ease(e / 0.35);
+    if (!resOc) resOc = document.createElement('canvas');
+    if (resOc.width !== w || resOc.height !== h) { resOc.width = w; resOc.height = h; }
+    var o = resOc.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, w, h); o.imageSmoothingEnabled = false;
+    var cx = Math.round(w / 2), cy = Math.round(cyL / PX), FONT = '"Galmuri11","Galmuri9",system-ui,sans-serif';
+    function R(x, y, ww, hh, c) { o.fillStyle = c; o.fillRect(Math.round(x), Math.round(y), Math.round(ww), Math.round(hh)); }
+    // 배경 톤 (단색)
+    o.globalAlpha = (won ? 0.4 : 0.62) * fa; R(0, 0, w, h, won ? '#281800' : '#080a1c'); o.globalAlpha = 1;
+    if (won) {   // 회전 광선: 단색 삼각형 (도트 해상도)
+      o.save(); o.translate(cx, cy); o.rotate(e * 0.35); o.globalAlpha = 0.34 * ease(e / 0.6) * Math.max(0, 1 - Math.max(0, e - 2.1) / 0.5); o.fillStyle = '#ffe98a';
+      for (var i = 0; i < 12; i++) { o.rotate(6.283 / 12); o.beginPath(); o.moveTo(0, 0); o.lineTo(190, -9); o.lineTo(190, 9); o.closePath(); o.fill(); }
+      o.restore();
+    } else {   // 가장자리 붉은 테두리 (디더 느낌의 단계)
+      o.globalAlpha = 0.28 * fa; for (var vi = 0; vi < 4; vi++) { o.strokeStyle = '#78001a'; o.lineWidth = 3; o.strokeRect(vi * 3 + 1, vi * 3 + 1, w - vi * 6 - 2, h - vi * 6 - 2); } o.globalAlpha = 1;
     }
-    // 리본 띠
-    var bandH = 170 * ease(e / 0.3), bg = ctx.createLinearGradient(0, cy - 85, 0, cy + 85);
-    if (won) { bg.addColorStop(0, 'rgba(120,53,15,.0)'); bg.addColorStop(0.18, 'rgba(146,64,14,.92)'); bg.addColorStop(0.5, 'rgba(202,138,4,.95)'); bg.addColorStop(0.82, 'rgba(146,64,14,.92)'); bg.addColorStop(1, 'rgba(120,53,15,.0)'); }
-    else { bg.addColorStop(0, 'rgba(15,23,42,0)'); bg.addColorStop(0.2, 'rgba(15,23,42,.94)'); bg.addColorStop(0.5, 'rgba(30,41,59,.96)'); bg.addColorStop(0.8, 'rgba(15,23,42,.94)'); bg.addColorStop(1, 'rgba(15,23,42,0)'); }
-    ctx.fillStyle = bg; ctx.fillRect(0, cy - bandH / 2, LW, bandH);
-    ctx.fillStyle = won ? 'rgba(254,240,138,.9)' : 'rgba(148,163,184,.6)'; ctx.fillRect(0, cy - bandH / 2 + 12, LW, 3); ctx.fillRect(0, cy + bandH / 2 - 15, LW, 3);
-    // 글자
-    var ts = won ? back((e - 0.15) / 0.45) : 0, dropY = won ? 0 : (1 - ease((e - 0.1) / 0.4)) * -260, bounce = (!won && e > 0.5 && e < 0.8) ? Math.sin((e - 0.5) * 40) * 6 * (0.8 - e) / 0.3 : 0;
-    ctx.save(); ctx.translate(cx, cy + dropY + bounce);
-    if (won) ctx.scale(Math.max(0.01, ts), Math.max(0.01, ts)); else ctx.rotate(-0.025);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 104px system-ui,sans-serif';
-    var txt = won ? 'VICTORY!' : 'DEFEAT', tg = ctx.createLinearGradient(0, -52, 0, 52);
-    if (won) { tg.addColorStop(0, '#fffbeb'); tg.addColorStop(0.45, '#fde047'); tg.addColorStop(1, '#f59e0b'); } else { tg.addColorStop(0, '#e2e8f0'); tg.addColorStop(0.5, '#94a3b8'); tg.addColorStop(1, '#475569'); }
-    ctx.lineJoin = 'round'; ctx.lineWidth = 18; ctx.strokeStyle = won ? '#78350f' : '#020617'; ctx.strokeText(txt, 0, 2);
-    ctx.shadowColor = won ? 'rgba(255,220,80,.95)' : 'rgba(239,68,68,.7)'; ctx.shadowBlur = won ? 28 : 16; ctx.fillStyle = tg; ctx.fillText(txt, 0, 0); ctx.shadowBlur = 0;
-    if (!won) { // 금(균열)
-      ctx.strokeStyle = 'rgba(2,6,23,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30, -52); ctx.lineTo(-12, -18); ctx.lineTo(-34, 6); ctx.lineTo(-10, 54); ctx.moveTo(120, -50); ctx.lineTo(98, -10); ctx.lineTo(126, 20); ctx.lineTo(104, 52); ctx.stroke();
+    // 리본 띠 (단색 줄무늬 + 검은 외곽)
+    var bandH = Math.round(44 * ease(e / 0.3)), by = cy - Math.round(bandH / 2);
+    if (bandH > 2) {
+      R(0, by - 1, w, bandH + 2, '#000');
+      R(0, by, w, bandH, won ? '#92400e' : '#0f172a'); R(0, by + 3, w, bandH - 6, won ? '#ca8a04' : '#1e293b');
+      R(0, by + 3, w, 1, won ? '#fde68a' : '#475569'); R(0, by + bandH - 4, w, 1, won ? '#78350f' : '#020617');
+      for (var sx = 0; sx < w; sx += 6) R(sx, by + 1, 3, 1, won ? '#fcd34d' : '#334155');
     }
-    ctx.restore();
+    // 글자 (14px 도트 폰트 2배)
+    var ts = won ? back((e - 0.15) / 0.45) : 1, dropY = won ? 0 : Math.round((1 - ease((e - 0.1) / 0.4)) * -65), bounce = (!won && e > 0.5 && e < 0.8) ? Math.round(Math.sin((e - 0.5) * 40) * 2 * (0.8 - e) / 0.3) : 0;
+    var txt = won ? 'VICTORY!' : 'DEFEAT';
+    o.save(); o.translate(cx, cy + dropY + bounce); var sc = Math.max(0.05, Math.round(ts * 8) / 8); o.scale(sc, sc);
+    o.font = '33px ' + FONT; o.textAlign = 'center'; o.textBaseline = 'middle';
+    var offs = [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]], ol = won ? '#5a2a06' : '#020617';
+    o.fillStyle = '#000'; o.fillText(txt, 0, 5); o.fillText(txt, 2, 5);
+    o.fillStyle = ol; offs.forEach(function (d) { o.fillText(txt, d[0], d[1] + 1); });
+    o.fillStyle = won ? '#fff3b0' : '#e2e8f0'; o.fillText(txt, 0, 0);
+    o.save(); o.beginPath(); o.rect(-200, 1, 400, 40); o.clip(); o.fillStyle = won ? '#f5a30a' : '#8896ab'; o.fillText(txt, 0, 0); o.restore();
+    o.save(); o.beginPath(); o.rect(-200, -2, 400, 3); o.clip(); o.fillStyle = won ? '#fde047' : '#cbd5e1'; o.fillText(txt, 0, 0); o.restore();
+    if (!won) { var cr = [[-8, -13], [-3, -6], [-9, 1], [-2, 13], [29, -12], [25, -3], [32, 5], [27, 13]]; for (var ci = 0; ci < cr.length; ci++) R(cr[ci][0], cr[ci][1], 2, 4, '#020617'); }
+    o.restore();
     // 부제
-    var sa = ease((e - 0.6) / 0.35), sub = f.sub ? f.sub : won ? '⭐ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요';
-    ctx.globalAlpha = sa; ctx.font = '800 30px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = won ? '#78350f' : '#020617'; ctx.strokeText(sub, cx, cy + 82 - (1 - sa) * 10); ctx.fillStyle = won ? '#fff7d6' : '#cbd5e1'; ctx.fillText(sub, cx, cy + 82 - (1 - sa) * 10);
-    ctx.globalAlpha = 1;
-    // 파티클: 승리=색종이, 패배=회색 재/비
-    var N = won ? 70 : 60;
-    for (var k = 0; k < N; k++) {
-      var r1 = (Math.sin(k * 127.1) * 43758.5) % 1, r2 = (Math.sin(k * 311.7) * 12543.1) % 1, r3 = (Math.sin(k * 74.7) * 9871.3) % 1; r1 = Math.abs(r1); r2 = Math.abs(r2); r3 = Math.abs(r3);
-      if (won) { var py = ((e * (160 + r2 * 160) + r1 * LH * 2) % (LH + 40)) - 20, px = r3 * LW + Math.sin(e * 3 + k) * 26; ctx.save(); ctx.translate(px, py); ctx.rotate(e * 4 + k); ctx.fillStyle = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#fff'][k % 5]; ctx.globalAlpha = Math.min(1, e * 2); ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
-      else { var qy = ((e * (120 + r2 * 140) + r1 * LH * 2) % (LH + 40)) - 20, qx = r3 * LW; ctx.globalAlpha = 0.5 * Math.min(1, e * 2); ctx.fillStyle = k % 3 ? '#94a3b8' : '#64748b'; ctx.fillRect(qx, qy, 2, 12 + r2 * 10); }
+    var sa = ease((e - 0.6) / 0.35), sub = (f.sub ? f.sub : won ? '★ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요').replace(new RegExp(Icons.src, 'gu'), '★');
+    if (sa > 0.02) {
+      o.globalAlpha = sa; o.font = '11px ' + FONT; o.textAlign = 'center'; o.textBaseline = 'middle'; var sy = cy + 31 - Math.round((1 - sa) * 3);
+      o.fillStyle = '#000'; [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, 1], [1, 1]].forEach(function (d) { o.fillText(sub, cx + d[0], sy + d[1]); });
+      o.fillStyle = won ? '#fff7d6' : '#cbd5e1'; o.fillText(sub, cx, sy); o.globalAlpha = 1;
     }
-    drawDuel(f, ctx, LW, cy, e, ease);
-    ctx.restore(); ctx.globalAlpha = 1;
+    // 파티클: 승리=네모 색종이, 패배=회색 재/비 (회전 없음)
+    var N = won ? 60 : 50;
+    for (var k = 0; k < N; k++) {
+      var r1 = Math.abs((Math.sin(k * 127.1) * 43758.5) % 1), r2 = Math.abs((Math.sin(k * 311.7) * 12543.1) % 1), r3 = Math.abs((Math.sin(k * 74.7) * 9871.3) % 1);
+      if (won) { var py = ((e * (40 + r2 * 40) + r1 * h * 2) % (h + 10)) - 5, px = r3 * w + Math.round(Math.sin(e * 3 + k) * 6); o.globalAlpha = Math.min(1, e * 2); R(px, py, 2 + (k % 3 === 0 ? 1 : 0), 2, ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#fff'][k % 5]); }
+      else { var qy = ((e * (30 + r2 * 35) + r1 * h * 2) % (h + 10)) - 5, qx = r3 * w; o.globalAlpha = 0.6 * Math.min(1, e * 2); R(qx, qy, 1, 3 + Math.round(r2 * 3), k % 3 ? '#94a3b8' : '#64748b'); }
+    }
+    o.globalAlpha = 1;
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(resOc, 0, 0, LW, LH); ctx.restore();
+    drawDuel(f, ctx, LW, cyL, e, ease);
+    ctx.globalAlpha = 1;
   }
 
   function drawDuel(f, ctx, LW, cy, e, ease) {   // 승패 뒤 "상대를 때려 체력이 깎이는" 연출
@@ -1079,17 +1090,17 @@
     ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = 'middle';
     function bar(x, name, hp0, lose, isMe) {
       var hp1 = Math.max(0, hp0 - d.dmg), cur = lose ? hp0 + (hp1 - hp0) * drain : hp0, shake = lose && e > 1.55 && e < 2.0 ? Math.sin(e * 90) * 5 * (2.0 - e) / 0.45 : 0, bx = x + shake;
-      ctx.font = '800 20px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 5; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#f8fafc';
+      ctx.font = '16px "Galmuri11",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 5; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#f8fafc';
       ctx.strokeText(name, bx, y - 22); ctx.fillText(name, bx, y - 22);
       ctx.fillStyle = '#020617'; ctx.fillRect(bx - 3, y - 3, bw + 6, bh + 6); ctx.fillStyle = '#334155'; ctx.fillRect(bx, y, bw, bh);
       if (lose && drain > 0 && drain < 1) { ctx.fillStyle = '#fca5a5'; ctx.fillRect(bx, y, bw * Math.min(1, hp0 / 100), bh); }   // 깎인 만큼 잠깐 남는 붉은 잔상
       ctx.fillStyle = cur > 50 ? '#4ade80' : cur > 25 ? '#fbbf24' : '#ef4444'; ctx.fillRect(bx, y, bw * Math.max(0, Math.min(1, cur / 100)), bh);
-      ctx.font = '900 16px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#fff';
+      ctx.font = '14px "Galmuri11",system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.strokeStyle = '#020617'; ctx.fillStyle = '#fff';
       ctx.strokeText('❤ ' + Math.round(cur), bx + bw - 6, y + bh / 2 + 1); ctx.fillText('❤ ' + Math.round(cur), bx + bw - 6, y + bh / 2 + 1);
       if (lose && e > 1.55) {
         var fl = Math.max(0, 1 - (e - 1.55) / 0.25); if (fl > 0) { ctx.globalAlpha = a * fl * 0.8; ctx.fillStyle = '#fff'; ctx.fillRect(bx, y, bw, bh); ctx.globalAlpha = a; }
         var py = y - 30 - Math.min(1, (e - 1.55) / 0.9) * 34, pa = Math.max(0, 1 - Math.max(0, e - 2.3) / 0.6);
-        ctx.globalAlpha = a * pa; ctx.font = '900 34px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#450a0a'; ctx.fillStyle = '#f87171';
+        ctx.globalAlpha = a * pa; ctx.font = '30px "Galmuri11",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#450a0a'; ctx.fillStyle = '#f87171';
         ctx.strokeText('-' + d.dmg, bx + bw / 2, py); ctx.fillText('-' + d.dmg, bx + bw / 2, py); ctx.globalAlpha = a;
       }
     }
