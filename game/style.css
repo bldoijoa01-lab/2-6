@@ -563,3 +563,62 @@ body.spec #rankStrip{display:none}
   body.has-sel #unitInfo .os-uinfo-card{margin:0; background:rgba(20,18,40,.98); zoom:.74}
   body.has-sel #selX{display:block; position:fixed; z-index:61; top:76px; right:14px; padding:4px 10px; font-size:12px; font-weight:800; background:#2b2750; color:#fff; border:1px solid #f5c542; border-radius:8px}
 }
+
+/* ===== 중계 방송 화면 (이스포츠 느낌) ===== */
+body.spec #rankPanel{display:none !important}
+.bc-score,.bc-vs,.bc-cap,.bc-lobby,.bc-auto{display:none}
+body.spec .bc-score{display:block; position:fixed; right:4px; top:52px; bottom:12px; width:230px; overflow-y:auto; z-index:6; background:rgba(15,13,32,.92); border:2px solid #3b3566; border-radius:10px; padding:6px}
+body.spec .bc-score[hidden]{display:none}
+.bc-sc-h{font-weight:900; font-size:13px; color:#fbbf24; padding:2px 4px 6px; display:flex; justify-content:space-between}
+.bc-sc-h small{color:#9ca3d4; font-weight:700}
+.bc-sc-r{display:grid; grid-template-columns:20px 1fr 22px; gap:0 4px; padding:5px 4px; border-radius:8px; margin-bottom:3px; cursor:pointer; background:#1b1838; border:1px solid transparent; align-items:center}
+.bc-sc-r.foc{border-color:#f5c542; background:#262050}
+.bc-sc-r.dead{opacity:.45}
+.bc-sc-r .rk{font-weight:900; color:#fbbf24; font-size:13px; text-align:center}
+.bc-sc-r .nm{font-weight:800; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.bc-sc-r .stt{text-align:center; font-size:13px}
+.bc-sc-r .hp{grid-column:1/4; position:relative; height:12px; background:#0b0a1c; border-radius:6px; overflow:hidden; margin-top:3px}
+.bc-sc-r .hp i{position:absolute; left:0; top:0; bottom:0; transition:width .6s}
+.bc-sc-r .hp em{position:absolute; inset:0; text-align:center; font:800 10px/12px inherit; font-style:normal; color:#fff; text-shadow:0 1px 2px #000}
+.bc-sc-r .sub{grid-column:1/4; display:flex; justify-content:space-between; gap:4px; font-size:10.5px; color:#b8b4e0; margin-top:2px}
+.bc-sc-r .sy{letter-spacing:1px}
+body.spec .bc-vs{display:flex; position:fixed; left:calc(50% - 115px); transform:translateX(-50%); top:50px; z-index:7; gap:10px; align-items:center; background:rgba(15,13,32,.88); border:2px solid #f5c542; border-radius:12px; padding:6px 12px; min-width:min(560px,calc(100vw - 300px))}
+body.spec .bc-vs[hidden]{display:none}
+.bc-vs .s{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.bc-vs .s.b{text-align:right}
+.bc-vs .s b{font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.bc-vs .s small{font-size:11px; color:#c9c5ee}
+.bc-vs .s em{font-style:normal; font-size:10.5px; color:#9ca3d4}
+.bc-vs .bar{height:10px; background:#0b0a1c; border-radius:5px; overflow:hidden; position:relative}
+.bc-vs .bar i{position:absolute; top:0; bottom:0; transition:width .3s}
+.bc-vs .a .bar i{left:0; background:linear-gradient(90deg,#38bdf8,#60a5fa)}
+.bc-vs .b .bar i{right:0; background:linear-gradient(270deg,#f87171,#fb923c)}
+.bc-vs .vs{font-weight:900; font-size:18px; color:#f5c542; text-align:center; line-height:1}
+.bc-vs .vs small{display:block; font-size:10px; color:#9ca3d4; font-weight:700}
+body.spec .bc-cap{display:flex; flex-direction:column; gap:4px; position:fixed; left:calc(50% - 115px); transform:translateX(-50%); bottom:14px; z-index:7; width:min(720px,calc(100vw - 300px)); pointer-events:none}
+body.spec .bc-cap[hidden]{display:none}
+.bc-line{background:rgba(15,13,32,.9); border:1px solid #3b3566; border-left:4px solid #60a5fa; border-radius:8px; padding:6px 12px; font-size:15px; font-weight:700; color:#fff}
+.bc-line.big{border-left-color:#f5c542; font-size:17px; background:rgba(60,40,10,.92)}
+.bc-line.new{animation:bcIn .4s ease-out}
+@keyframes bcIn{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
+body.spec .bc-auto{display:block; position:fixed; left:8px; top:52px; z-index:7; padding:5px 10px; font-size:12px; font-weight:800; background:#2b2750; color:#fff; border:1px solid #6b64a8; border-radius:8px}
+body.spec .bc-auto[hidden]{display:none}
+.bc-auto.on{border-color:#f5c542; color:#fde68a}
+body.spec .bc-lobby{display:flex; position:fixed; inset:0; z-index:40; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; background:radial-gradient(circle at 50% 30%,#2a2160,#0b0a1c 70%); text-align:center}
+body.spec .bc-lobby[hidden]{display:none}
+.bc-lb-h{font-size:clamp(26px,5vw,52px); font-weight:900; color:#fbbf24}
+.bc-lb-h small{font-size:.45em; color:#a5b4fc; margin-left:8px}
+.bc-lb-t{font-size:clamp(16px,2.6vw,28px); font-weight:800}
+.bc-lb-code{font-size:clamp(14px,2vw,22px); color:#cbd5ff} .bc-lb-code b{font-size:2.2em; letter-spacing:.12em; color:#fff; background:#1b1838; padding:0 .3em; border-radius:10px; border:2px solid #f5c542}
+.bc-lb-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,160px)); justify-content:center; gap:10px; width:min(900px,100%); margin-top:6px}
+.bc-lb-p{background:#1b1838; border:2px solid #3b3566; border-radius:14px; padding:10px 6px; display:flex; flex-direction:column; align-items:center; gap:3px}
+.bc-lb-p .av{font-size:34px; line-height:1.1} .bc-lb-p b{font-size:15px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .bc-lb-p i{font-style:normal; font-size:11px; color:#fde68a}
+.bc-lb-p.host{border-color:#f5c542} .bc-lb-p.new{animation:bcPop .6s ease-out}
+.bc-lb-p.empty{opacity:.35; border-style:dashed}
+@keyframes bcPop{0%{transform:scale(.4); opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1); opacity:1}}
+.bc-lb-f{font-size:clamp(13px,1.8vw,18px); color:#e5e7ff; margin-top:8px} .bc-lb-f .dot{display:inline-block; width:10px; height:10px; border-radius:50%; background:#34d399; margin-right:6px; animation:bcBl 1.2s infinite}
+@keyframes bcBl{50%{opacity:.25}}
+.bc-lb-tip{font-size:clamp(12px,1.6vw,16px); color:#a5b4fc; min-height:1.4em}
+@media (max-width:760px){ body.spec .bc-score{display:none} body.spec .bc-vs,body.spec .bc-cap{left:50%; width:calc(100vw - 16px); min-width:0} }
+.bc-score,.bc-vs,.bc-cap,.bc-lobby,.bc-auto{color:#fff}
+body.bc-vs-on #fightLabel{visibility:hidden}
