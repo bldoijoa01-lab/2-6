@@ -119,7 +119,7 @@
     var g = c.getContext('2d'); paint(g, size);
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || rx || 1);
-    t.anisotropy = 4; return t;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.anisotropy = 1; return t;
   }
   function gray(v, a) { v = Math.max(0, Math.min(255, v | 0)); return 'rgba(' + v + ',' + v + ',' + v + ',' + (a == null ? 1 : a) + ')'; }
   function grain(g, s, n, lo, hi, szMax, a) {
@@ -146,34 +146,35 @@
       g.strokeStyle = gray(255, 0.22); g.lineWidth = 1; g.beginPath(); g.moveTo(x + 1, y + 1); g.lineTo(x + 3, y + 2); g.stroke();
     }
   }
-  var texStone = mkTex(256, function (g, s) {   // 타일: 거친 돌/모래결
-    g.fillStyle = gray(236); g.fillRect(0, 0, s, s);
-    blotches(g, s, 18, 0.1); grain(g, s, 1400, 205, 255, 2, 0.3); cracks(g, s, 2);
-  }, 0.95, 0.95);
-  var texRock = mkTex(256, function (g, s) {    // 절벽: 지층 + 균열
-    g.fillStyle = gray(225); g.fillRect(0, 0, s, s);
-    for (var y = 0; y < s; y += 10 + (rnd() * 14 | 0)) { g.fillStyle = gray(150 + rnd() * 90, 0.18); g.fillRect(0, y, s, 2 + rnd() * 4); }
-    blotches(g, s, 18, 0.16); grain(g, s, 900, 150, 255, 3, 0.3); cracks(g, s, 6);
+  function pxl(g, x, y, v, w, h) { g.fillStyle = gray(v); g.fillRect(x | 0, y | 0, w || 1, h || 1); }
+  var texStone = mkTex(32, function (g, s) {   // 도트 돌바닥: 3단계 명암 + 점 얼룩 + 균열
+    g.fillStyle = gray(232); g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 90; i++) pxl(g, rnd() * s, rnd() * s, rnd() < 0.5 ? 208 : 255, rnd() < 0.25 ? 2 : 1, 1);
+    for (var k = 0; k < 3; k++) { var x = rnd() * s | 0, y = rnd() * s | 0; for (var j = 0; j < 5; j++) { pxl(g, x, y, 170); x += rnd() < 0.5 ? 1 : 0; y += 1; } }
+  }, 1, 1);
+  var texRock = mkTex(32, function (g, s) {    // 도트 절벽: 가로 지층
+    g.fillStyle = gray(222); g.fillRect(0, 0, s, s);
+    for (var y = 0; y < s; y += 5 + (rnd() * 4 | 0)) { pxl(g, 0, y, 170, s, 1); pxl(g, 0, y + 1, 250, s, 1); }
+    for (var i = 0; i < 70; i++) pxl(g, rnd() * s, rnd() * s, rnd() < 0.5 ? 185 : 245);
+    for (var k = 0; k < 4; k++) { var x = rnd() * s | 0, y = rnd() * s | 0; for (var j = 0; j < 6; j++) { pxl(g, x, y, 130); y += 1; x += rnd() < 0.4 ? 1 : 0; } }
   }, 3, 2);
-  var texBrick = mkTex(256, function (g, s) {   // 갑판: 벽돌 패턴
-    g.fillStyle = gray(120); g.fillRect(0, 0, s, s);
-    var rows = 8, bh = s / rows;
-    for (var r = 0; r < rows; r++) {
-      var bw = s / 4, off = (r % 2) * bw / 2;
-      for (var c = -1; c < 5; c++) {
-        g.fillStyle = gray(205 + rnd() * 50); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
-        g.fillStyle = gray(255, 0.18); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, 2);
+  var texBrick = mkTex(32, function (g, s) {   // 도트 벽돌
+    g.fillStyle = gray(105); g.fillRect(0, 0, s, s);
+    for (var r = 0; r < 4; r++) {
+      var off = (r % 2) * 8;
+      for (var c = -1; c < 3; c++) {
+        var bx = c * 16 + off, by = r * 8, v = [215, 232, 246][rnd() * 3 | 0];
+        pxl(g, bx + 1, by + 1, v, 14, 6);
+        pxl(g, bx + 1, by + 1, 255, 14, 1);
+        pxl(g, bx + 1, by + 6, v - 28, 14, 1);
+        for (var q = 0; q < 3; q++) pxl(g, bx + 2 + rnd() * 12, by + 2 + rnd() * 4, v - 22);
       }
     }
-    grain(g, s, 600, 180, 255, 2, 0.25);
   }, 2.5, 2.5);
-  var texSea = mkTex(256, function (g, s) {     // 바다: 잔물결 하이라이트
-    g.fillStyle = gray(150); g.fillRect(0, 0, s, s);
-    for (var i = 0; i < 160; i++) {
-      var x = rnd() * s, y = rnd() * s, w = 6 + rnd() * 22;
-      g.strokeStyle = gray(255, 0.25 + rnd() * 0.3); g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2 - rnd() * 3, x + w, y); g.stroke();
-    }
-    blotches(g, s, 14, 0.18);
+  var texSea = mkTex(32, function (g, s) {     // 도트 물결
+    g.fillStyle = gray(165); g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 26; i++) { var x = rnd() * s, y = rnd() * s; pxl(g, x, y, 255, 3, 1); pxl(g, x + 3, y + 1, 255, 2, 1); }
+    for (var j = 0; j < 20; j++) pxl(g, rnd() * s, rnd() * s, 125, 3, 1);
   }, 14, 14);
 
   function jitter(geo, amt, seed) {   // 정점을 흔들어 울퉁불퉁한 바위로
@@ -206,7 +207,7 @@
 
   // Distant floating islands & clouds
   var distIslands = [];
-  var cliffMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].cliff, roughness: 0.95, flatShading: true, map: texRock, bumpMap: texRock, bumpScale: 0.5 });
+  var cliffMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].cliff, roughness: 0.95, flatShading: true, map: texRock });
   var grassTopMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.9, flatShading: true, map: texStone });
   var foliageMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.85, flatShading: true });
   var trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b3b24, roughness: 0.95, flatShading: true });
@@ -281,24 +282,50 @@
     for (var t = 0; t < 40; t++) {
       var x = (rnd() - 0.5) * 28, z = (rnd() - 0.5) * 23.5 + 0.2;
       if (Math.abs(x) < 6.9 && z > -6.4 && z < 7.4) continue;
-      if (z > 8.2) continue;
+      if (z > 6.8) continue;
       return [x, z];
     }
     return [12, 0];
   }
-  var NT_ = 46, trunkIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), trunkM2, NT_);
-  var t1IM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.5, 1), foliageMat, NT_), t2IM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 0.5, 0.72), foliageMat, NT_), t3IM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), foliageMat, NT_);
-  for (var tr = 0; tr < NT_; tr++) {
-    var tp = ringPos(), ts = 0.55 + rnd() * 0.6, ty = -0.2;
-    putInst(trunkIM, tr, tp[0], ty + 0.4 * ts, tp[1], ts, ts, ts, 0, 0, 0);
-    putInst(t1IM, tr, tp[0], ty + 0.95 * ts, tp[1], ts, ts, ts, 0, 0, 0);
-    putInst(t2IM, tr, tp[0], ty + 1.42 * ts, tp[1], ts, ts, ts, 0, 0, 0);
-    putInst(t3IM, tr, tp[0], ty + 1.86 * ts, tp[1], ts, ts, ts, 0, 0, 0);
+  // ── 도트 소품: 캔버스에 손으로 찍은 나무/바위를 세워 둔 빌보드 ──
+  function shadeCss(hex, f) { var c = new THREE.Color(hex); c.multiplyScalar(f); return '#' + c.getHexString(); }
+  function pxDisc(g, cx, cy, r, col) { g.fillStyle = col; for (var y = -r; y <= r; y++) for (var x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.fillRect(cx + x, cy + y, 1, 1); }
+  var treeCv = document.createElement('canvas'); treeCv.width = 24; treeCv.height = 32;
+  var treeTex = new THREE.CanvasTexture(treeCv);
+  treeTex.magFilter = THREE.NearestFilter; treeTex.minFilter = THREE.NearestFilter; treeTex.generateMipmaps = false;
+  if (THREE.SRGBColorSpace) treeTex.colorSpace = THREE.SRGBColorSpace;
+  function paintTree(hex) {
+    var g = treeCv.getContext('2d'); g.clearRect(0, 0, 24, 32);
+    var dk = shadeCss(hex, 0.42), md = shadeCss(hex, 0.78), lt = shadeCss(hex, 1.12), hl = shadeCss(hex, 1.45);
+    g.fillStyle = '#2a1a12'; g.fillRect(10, 20, 4, 12); g.fillStyle = '#5b3b24'; g.fillRect(11, 20, 2, 11); g.fillStyle = '#7a5434'; g.fillRect(11, 21, 1, 9);
+    [[12, 12, 9, dk], [7, 15, 6, dk], [17, 15, 6, dk], [12, 12, 8, md], [7, 15, 5, md], [17, 15, 5, md], [10, 10, 5, lt], [6, 13, 3, lt], [16, 13, 3, lt]].forEach(function (c) { pxDisc(g, c[0], c[1], c[2], c[3]); });
+    g.fillStyle = hl; [[9, 7], [10, 7], [8, 8], [5, 12], [14, 9], [15, 10], [17, 12]].forEach(function (p) { g.fillRect(p[0], p[1], 1, 1); });
+    g.fillStyle = dk; [[12, 17], [13, 17], [8, 19], [9, 19], [16, 19], [18, 17]].forEach(function (p) { g.fillRect(p[0], p[1], 1, 1); });
+    treeTex.needsUpdate = true;
   }
-  [trunkIM, t1IM, t2IM, t3IM].forEach(function (im) { im.castShadow = false; islandGroup.add(im); });
-  var NR_ = 26, rockA = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.6, 0.9), cliffMat, NR_), rockB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.5, 0.55), cliffMat, NR_);
-  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.5 + rnd() * 0.9; putInst(rockA, rr, rp[0], -0.2 + 0.3 * rs, rp[1], rs, rs, rs, 0, rnd() * 3, 0); putInst(rockB, rr, rp[0] + 0.25 * rs, -0.2 + 0.85 * rs, rp[1] + 0.1, rs, rs, rs, 0, rnd() * 3, 0); }
-  islandGroup.add(rockA); islandGroup.add(rockB);
+  paintTree(SEM_THEMES[0].foliage);
+  var rockCv = document.createElement('canvas'); rockCv.width = 16; rockCv.height = 12;
+  (function () {
+    var g = rockCv.getContext('2d');
+    g.fillStyle = '#2a2a34'; [[2, 5, 12, 7], [4, 3, 8, 3], [1, 8, 14, 3]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
+    g.fillStyle = '#9aa0ad'; [[3, 6, 10, 5], [5, 4, 6, 2]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
+    g.fillStyle = '#d8dce6'; g.fillRect(5, 4, 4, 1); g.fillRect(3, 6, 3, 1); g.fillRect(6, 5, 1, 1);
+    g.fillStyle = '#6c7280'; g.fillRect(4, 10, 9, 1); g.fillRect(10, 7, 3, 3); g.fillRect(8, 8, 1, 2);
+  })();
+  var rockTex = new THREE.CanvasTexture(rockCv); rockTex.magFilter = THREE.NearestFilter; rockTex.minFilter = THREE.NearestFilter; rockTex.generateMipmaps = false;
+  if (THREE.SRGBColorSpace) rockTex.colorSpace = THREE.SRGBColorSpace;
+  var billGeo = new THREE.PlaneGeometry(1, 1); billGeo.translate(0, 0.5, 0);
+  var treeBM = new THREE.MeshBasicMaterial({ map: treeTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  var rockBM = new THREE.MeshBasicMaterial({ map: rockTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  var NT_ = 46, treeIM = new THREE.InstancedMesh(billGeo, treeBM, NT_);
+  for (var tr = 0; tr < NT_; tr++) {
+    var tp = ringPos(), ts = 1.1 + rnd() * 0.8;
+    putInst(treeIM, tr, tp[0], -0.2, tp[1], ts * (rnd() < 0.5 ? -0.75 : 0.75), ts, ts, -0.3, 0, 0);
+  }
+  islandGroup.add(treeIM);
+  var NR_ = 26, rockIM = new THREE.InstancedMesh(billGeo, rockBM, NR_);
+  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.6 + rnd() * 0.9; putInst(rockIM, rr, rp[0], -0.2, rp[1], rs * (rnd() < 0.5 ? -1 : 1), rs * 0.75, rs, -0.3, 0, 0); }
+  islandGroup.add(rockIM);
   // 바깥 모서리 망루
   [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p) {
     var tw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.4, 1.6), stoneMat); tw.position.set(p[0], 1.4, p[1]); islandGroup.add(tw);
@@ -397,8 +424,8 @@
 
   // 8x7 Hex Tiles — 모서리가 둥글게 깎인 돌타일, 질감, 미세한 높이 차이
   var tileMeshes = [];
-  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
-  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
+  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texStone });
+  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texStone });
   var hexShape = new THREE.Shape();
   for (var hk = 0; hk < 6; hk++) { var ha = Math.PI / 2 + hk * Math.PI / 3; hexShape[hk ? 'lineTo' : 'moveTo'](Math.cos(ha) * 0.545, Math.sin(ha) * 0.545); }
   hexShape.closePath();
@@ -431,7 +458,7 @@
 
   // 9 Bench Pedestals — 돌 받침 + 금 테두리
   var benchMeshes = [];
-  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.7, metalness: 0.15, flatShading: true, map: texStone, bumpMap: texStone, bumpScale: 0.4 });
+  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.7, metalness: 0.15, flatShading: true, map: texStone });
   var benchGeo = new THREE.CylinderGeometry(0.42, 0.47, 0.14, 8);
   var benchRingGeo = new THREE.TorusGeometry(0.42, 0.022, 5, 16);
   for (var bi = 0; bi < 9; bi++) {
@@ -503,7 +530,7 @@
     tileMatB.color.setHex(lp.tileB);
     cliffMat.color.setHex(lp.cliff);
     grassTopMat.color.setHex(lp.tileA);
-    foliageMat.color.setHex(lp.foliage);
+    foliageMat.color.setHex(lp.foliage); paintTree(lp.foliage); rockBM.color.setHex(lp.cliff).lerp(new THREE.Color(0xffffff), 0.5);
     torchMat.color.setHex(lp.torch);
     groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.45); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
@@ -522,7 +549,38 @@
     return h >>> 0;
   }
 
+  var sprTexCache = {};
+  var sprGeo = new THREE.PlaneGeometry(1.7, 1.7); sprGeo.translate(0, 0.85, 0);
+  var shadowGeo = new THREE.CircleGeometry(0.42, 14); shadowGeo.rotateX(-Math.PI / 2);
+  var shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+  function sprTex(name, group, team) {
+    var k = name + '|' + group + '|' + team;
+    if (sprTexCache[k]) return sprTexCache[k];
+    var t = new THREE.CanvasTexture(window.Sprites.canvas(name, group, team, false));
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    return (sprTexCache[k] = t);
+  }
+  function buildChampSprite(name, star, foe, group, isBoss) {
+    var g = new THREE.Group();
+    var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
+    var mat = new THREE.MeshBasicMaterial({ map: sprTex(name, group, foe ? 1 : 0), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    var sp = new THREE.Mesh(sprGeo, mat);
+    sp.position.y = 0.06; sp.rotation.x = -0.32; sp.userData.spr = true;
+    g.add(sp);
+    if (star >= 2) {   // 별 받침: 도트 사각 링
+      var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
+      var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+    }
+    g.userData.bill = true;
+    var sc = star >= 3 ? 1.24 : star === 2 ? 1.1 : 0.98;
+    if (isBoss) sc *= 1.28;
+    g.scale.setScalar(sc);
+    return g;
+  }
   function buildChampMesh(name, star, foe, group, isBoss) {
+    if (window.Sprites && window.Sprites.canvas) return buildChampSprite(name, star, foe, group, isBoss);
     var g = new THREE.Group();
     var col = GROUP_COLS[group] || 0x94a3b8;
     var h = hashName(name || 'unit');
@@ -638,7 +696,7 @@
       }
       rec.mesh.visible = true;
       rec.mesh.position.set(item.wx, item.wy || 0.08, item.wz);
-      rec.mesh.rotation.y = item.rotY || 0;
+      rec.mesh.rotation.y = rec.mesh.userData.bill ? 0 : (item.rotY || 0);
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));
