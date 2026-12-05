@@ -3354,16 +3354,16 @@
     };
     merged.forEach(function (s) { s.tags = Object.keys(TAGL).filter(function (t) { return TAGL[t].indexOf(s.name) >= 0; }); });
     var NT = {
-      '탱커': { ico: '🛡️', col: '#60a5fa', tiers: [3, 5, 7], desc: '체력 +15/32/55% · 방어 +15/32/55', fx: [{ hp: .15, def: 15 }, { hp: .32, def: 32 }, { hp: .55, def: 55 }] },
-      '근딜': { ico: '⚔️', col: '#f87171', tiers: [3, 5, 7], desc: '공격 +16/34/58% · 흡혈 8/14/22%', fx: [{ atk: .16, ls: .08 }, { atk: .34, ls: .14 }, { atk: .58, ls: .22 }] },
-      '원딜': { ico: '🎯', col: '#34d399', tiers: [3, 5, 7], desc: '공속 +18/38/65%', fx: [{ aspd: .18 }, { aspd: .38 }, { aspd: .65 }] },
-      '서포터': { ico: '💚', col: '#f472b6', tiers: [3, 5, 7], desc: '회복 1.8/3.5/5.5% · 보호막 +100/220/380', fx: [{ regen: .018, shield: 100 }, { regen: .035, shield: 220 }, { regen: .055, shield: 380 }] },
-      '실험': { ico: '⚗️', col: '#a78bfa', tiers: [3, 5], desc: '스킬피해 +24/55% · 마나 +6/12', fx: [{ skill: .24, mana: 6 }, { skill: .55, mana: 12 }] },
-      '탐구': { ico: '🔎', col: '#fbbf24', tiers: [2, 3, 4], desc: '공격 +12/24/40% · 치명 +10/20/32%', fx: [{ atk: .12, crit: .10 }, { atk: .24, crit: .20 }, { atk: .40, crit: .32 }] },
-      '환경': { ico: '🌿', col: '#4ade80', tiers: [3, 5], desc: '회복 2/4% · 방어 +18/40', fx: [{ regen: .02, def: 18 }, { regen: .04, def: 40 }] },
-      '글로벌': { ico: '🌐', col: '#38bdf8', tiers: [3, 5], desc: '치명 +14/30% · 공속 +16/34%', fx: [{ crit: .14, aspd: .16 }, { crit: .30, aspd: .34 }] },
-      '시사': { ico: '📰', col: '#fb923c', tiers: [3, 5], desc: '공격 +14/30% · 보호막 +140/300', fx: [{ atk: .14, shield: 140 }, { atk: .30, shield: 300 }] },
-      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4], desc: '스킬피해 +22/50% · 마나 +8/16', fx: [{ skill: .22, mana: 8 }, { skill: .50, mana: 16 }] },
+      '탱커': { ico: '🛡️', col: '#60a5fa', tiers: [2, 4, 6, 8], desc: '체력 +12/25/45/75% · 방어 +12/25/45/80', fx: [{ hp: .12, def: 12 }, { hp: .25, def: 25 }, { hp: .45, def: 45 }, { hp: .75, def: 80 }] },
+      '근딜': { ico: '⚔️', col: '#f87171', tiers: [2, 4, 6, 8], desc: '공격 +12/26/45/75% · 흡혈 6/12/18/28%', fx: [{ atk: .12, ls: .06 }, { atk: .26, ls: .12 }, { atk: .45, ls: .18 }, { atk: .75, ls: .28 }] },
+      '원딜': { ico: '🎯', col: '#34d399', tiers: [2, 4, 6, 8], desc: '공속 +14/30/52/85%', fx: [{ aspd: .14 }, { aspd: .30 }, { aspd: .52 }, { aspd: .85 }] },
+      '서포터': { ico: '💚', col: '#f472b6', tiers: [2, 4, 6, 8], desc: '회복 1.5/3/5/8% · 보호막 +80/180/320/550', fx: [{ regen: .015, shield: 80 }, { regen: .03, shield: 180 }, { regen: .05, shield: 320 }, { regen: .08, shield: 550 }] },
+      '실험': { ico: '⚗️', col: '#a78bfa', tiers: [2, 4, 6, 8], desc: '스킬피해 +15/32/58/95% · 마나 +4/8/12/18', fx: [{ skill: .15, mana: 4 }, { skill: .32, mana: 8 }, { skill: .58, mana: 12 }, { skill: .95, mana: 18 }] },
+      '탐구': { ico: '🔎', col: '#fbbf24', tiers: [2, 4, 6, 8], desc: '공격 +10/22/40/68% · 치명 +8/18/30/50%', fx: [{ atk: .10, crit: .08 }, { atk: .22, crit: .18 }, { atk: .40, crit: .30 }, { atk: .68, crit: .50 }] },
+      '환경': { ico: '🌿', col: '#4ade80', tiers: [2, 4, 6, 7], desc: '회복 1.5/3/5/7.5% · 방어 +12/26/45/70', fx: [{ regen: .015, def: 12 }, { regen: .03, def: 26 }, { regen: .05, def: 45 }, { regen: .075, def: 70 }] },
+      '글로벌': { ico: '🌐', col: '#38bdf8', tiers: [2, 4, 6, 8], desc: '치명 +10/22/36/55% · 공속 +12/26/44/70%', fx: [{ crit: .10, aspd: .12 }, { crit: .22, aspd: .26 }, { crit: .36, aspd: .44 }, { crit: .55, aspd: .70 }] },
+      '시사': { ico: '📰', col: '#fb923c', tiers: [2, 4, 6, 8], desc: '공격 +10/22/40/65% · 보호막 +100/220/380/600', fx: [{ atk: .10, shield: 100 }, { atk: .22, shield: 220 }, { atk: .40, shield: 380 }, { atk: .65, shield: 600 }] },
+      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4, 5], desc: '스킬피해 +18/40/70% · 마나 +6/12/18', fx: [{ skill: .18, mana: 6 }, { skill: .40, mana: 12 }, { skill: .70, mana: 18 }] },
       '공통': { ico: '📘', col: '#38bdf8', tiers: [2, 4, 6], desc: '체력·공격 +15/35/65% (6명 공속 +20%) · 매 라운드 +1/2/4학점', fx: [{ hp: .15, atk: .15 }, { hp: .35, atk: .35 }, { hp: .65, atk: .65, aspd: .2 }] }
     };
     Object.keys(NT).forEach(function (k) { var t = NT[k]; GROUP_META[k] = { ico: t.ico, col: t.col, tiers: t.tiers, skill: '속성', desc: t.desc, tag: true, fx: t.fx, all: false }; });
