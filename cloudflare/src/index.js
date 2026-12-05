@@ -1881,8 +1881,8 @@ export default {
     }
     if (url.pathname === '/api/version') return new Response(JSON.stringify({ v: BUILD }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });   // 새 버전 배포 확인용
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
-    if (url.pathname === '/game') return Response.redirect(url.origin + '/game/' + url.search, 302);
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/game/' ? '/game/index.html' : url.pathname];
+    if (url.pathname === '/game' || url.pathname === '/game3d') return Response.redirect(url.origin + url.pathname + '/' + url.search, 302);
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
     if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });
