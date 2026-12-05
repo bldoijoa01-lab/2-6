@@ -24,24 +24,24 @@
 
   var GROUP_META = {
     '잡몹': { ico: '👾', col: '#7dd3fc', tiers: [99], skill: '몸통박치기', desc: '' },
-    '국어': { ico: '📖', col: '#fb7185', tiers: [3, 5, 7, 8], skill: '서술형 폭탄', desc: '공속 +20/40/60/80% · 공격 +0/5/12/20%', fxg: 1, all: 1, fx: [{ aspd: 0.67 }, { aspd: 1.22, atk: 0.16 }, { aspd: 1.46, atk: 0.29 }, { aspd: 1.73, atk: 0.43 }] },
-    '수학': { ico: '📐', col: '#60a5fa', tiers: [3, 5, 7, 8], skill: '정답 처리', desc: '치명 +10/20/32/45% · 치명피해 +5/10/18/25%', fxg: 1, all: 1, fx: [{ crit: 0.34, cd: 0.18 }, { crit: 0.61, cd: 0.3 }, { crit: 0.78, cd: 0.44 }, { crit: 0.98, cd: 0.55 }] },
-    '영어': { ico: '🔤', col: '#34d399', tiers: [3, 5, 7, 8], skill: '원어민 속독', desc: '공격 +5/15/28/40% · 2단계부터 사거리 +1', fxg: 1, all: 1, fx: [{ atk: 0.22 }, { atk: 0.58, range: 1 }, { atk: 0.9, range: 1 }, { atk: 1.13, range: 1 }] },
+    '국어': { ico: '📖', col: '#fb7185', tiers: [2, 4, 6], skill: '서술형 폭탄', desc: '', fxg: 1, all: 1, fx: [{ aspd: 0.15 }, { aspd: 0.32, atk: 0.1 }, { aspd: 0.55, atk: 0.22 }] },
+    '수학': { ico: '📐', col: '#60a5fa', tiers: [2, 4, 6], skill: '정답 처리', desc: '', fxg: 1, all: 1, fx: [{ crit: 0.12, cd: 0.1 }, { crit: 0.26, cd: 0.22 }, { crit: 0.45, cd: 0.38 }] },
+    '영어': { ico: '🔤', col: '#34d399', tiers: [2, 4, 6], skill: '원어민 속독', desc: '', fxg: 1, all: 1, fx: [{ atk: 0.1 }, { atk: 0.24, range: 1 }, { atk: 0.42, range: 1 }] },
     '사회': { ico: '🌍', col: '#fbbf24', tiers: [99], skill: '합의 도출', desc: '' },   // 도트·스킬용 큰 교과 (시너지는 아래 세부 그룹)
-    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '스킬피해 +15/35% · 마나+', fxg: 1, all: 1, fx: [{ skill: 0.49, mana: 8 }, { skill: 1.05, mana: 8 }] },
-    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3, 4], skill: '화학 폭발', desc: '공속 +10/18/28% · 스킬피해 +10/18/28%', fxg: 1, fx: [{ aspd: 0.34, skill: 0.34 }, { aspd: 0.55, skill: 0.55 }, { aspd: 0.69, skill: 0.69 }] },
-    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3, 4], skill: '화학 폭발', desc: '스킬피해 +25/45/70% (화상 폭발)', fxg: 1, fx: [{ skill: 1.53 }, { skill: 2.49 }, { skill: 3.12 }] },
-    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3, 4], skill: '화학 폭발', desc: '흡혈 8/13/20% · 회복 1/2/3%', fxg: 1, fx: [{ ls: 0.5, regen: 0.059 }, { ls: 0.74, regen: 0.109 }, { ls: 0.9, regen: 0.132 }] },
-    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3, 4], skill: '화학 폭발', desc: '방어 +15/28/42 · 보호막 +80/150/230', fxg: 1, fx: [{ def: 40, shield: 270 }, { def: 80, shield: 450 }, { def: 105, shield: 550 }] },
-    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3], skill: '합의 도출', desc: '체력 +20/45% · 3명 부활 40%', fxg: 1, fx: [{ hp: 1.22 }, { hp: 2.49, revive: .4 }] },
-    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3, 4], skill: '합의 도출', desc: '사거리 +1 · 공속 +8/16/24%', fxg: 1, fx: [{ range: 1, aspd: 0.5 }, { range: 1, aspd: 0.87 }, { range: 1, aspd: 1.06 }] },
-    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '보호막 +200/300/400 · 체력 +6/9/12%', fxg: 1, fx: [{ shield: 870, hp: 0.27 }, { shield: 1170, hp: 0.36 }, { shield: 1260, hp: 0.38 }] },
-    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3, 4], skill: '합의 도출', desc: '회복 1.5/3/4.5% · 체력 +8/16/24%', fxg: 1, fx: [{ regen: 0.09, hp: 0.5 }, { regen: 0.164, hp: 0.87 }, { regen: 0.2, hp: 1.06 }] },
-    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3, 4], skill: '전력 질주', desc: '체력 +18/30/45%', fxg: 1, all: 1, fx: [{ hp: 0.6 }, { hp: 0.92 }, { hp: 1.1 }] },
-    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3, 4], skill: '앙상블 합주', desc: '아군 시작 보호막 150/300/450', fxg: 1, all: 1, fx: [{ shield: 490 }, { shield: 920 }, { shield: 1100 }] },
-    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 6], skill: '알고리즘', desc: '아이템 효과 +30/60/100% · 공격·체력 +4/9/15%', fxg: 1, all: 1, fx: [{ item: 1.01, atk: 0.14, hp: 0.14 }, { item: 1.82, atk: 0.28, hp: 0.28 }, { item: 2.44, atk: 0.36, hp: 0.36, aspd: 0.12 }] },
-    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활 · 체력 +10/20%', fxg: 1, fx: [{ hp: 0.63 }, { hp: 1.09 }] },
-    '교양': { ico: '🌱', col: '#a3e635', tiers: [3, 5, 7], skill: '인성 격려', desc: '1~3코 공격·체력 +10/20/32%', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.45, hp: 0.45 }, { atk: 0.78, hp: 0.78 }, { atk: 1.01, hp: 1.01 }] }
+    '과학': { ico: '🔬', col: '#a78bfa', tiers: [2, 3], skill: '화학 폭발', desc: '', fxg: 1, all: 1, fx: [{ skill: 0.18, mana: 4 }, { skill: 0.4, mana: 8 }] },
+    '물리': { ico: '⚛️', col: '#818cf8', tiers: [2, 3], skill: '화학 폭발', desc: '', fxg: 1, fx: [{ aspd: 0.2, skill: 0.2 }, { aspd: 0.45, skill: 0.45 }] },
+    '화학': { ico: '🧪', col: '#c084fc', tiers: [2, 3], skill: '화학 폭발', desc: '', fxg: 1, fx: [{ skill: 0.35 }, { skill: 0.75 }] },
+    '생명': { ico: '🧬', col: '#4ade80', tiers: [2, 3], skill: '화학 폭발', desc: '', fxg: 1, fx: [{ ls: 0.16, regen: 0.015 }, { ls: 0.32, regen: 0.032 }] },
+    '지구': { ico: '🌋', col: '#fb923c', tiers: [2, 3], skill: '화학 폭발', desc: '', fxg: 1, fx: [{ def: 22, shield: 160 }, { def: 48, shield: 340 }] },
+    '역사': { ico: '🏛️', col: '#d97706', tiers: [2, 3], skill: '합의 도출', desc: '', fxg: 1, fx: [{ hp: 0.25 }, { hp: 0.55, revive: .4 }] },
+    '지리': { ico: '🧭', col: '#22c55e', tiers: [2, 3], skill: '합의 도출', desc: '', fxg: 1, fx: [{ range: 1, aspd: 0.18 }, { range: 1, aspd: 0.4 }] },
+    '일반사회': { ico: '⚖️', col: '#fbbf24', tiers: [2, 3, 4], skill: '합의 도출', desc: '', fxg: 1, fx: [{ shield: 180, hp: 0.1 }, { shield: 320, hp: 0.2 }, { shield: 500, hp: 0.32 }] },
+    '윤리': { ico: '☯️', col: '#f59e0b', tiers: [2, 3], skill: '합의 도출', desc: '', fxg: 1, fx: [{ regen: 0.02, hp: 0.18 }, { regen: 0.042, hp: 0.38 }] },
+    '체육': { ico: '⚽', col: '#f97316', tiers: [2, 3], skill: '전력 질주', desc: '', fxg: 1, all: 1, fx: [{ hp: 0.16 }, { hp: 0.34 }] },
+    '예술': { ico: '🎨', col: '#f472b6', tiers: [2, 3], skill: '앙상블 합주', desc: '', fxg: 1, all: 1, fx: [{ shield: 140 }, { shield: 300 }] },
+    '기술가정정보': { ico: '💻', col: '#2dd4bf', tiers: [2, 4, 5], skill: '알고리즘', desc: '', fxg: 1, all: 1, fx: [{ item: 0.28, atk: 0.06, hp: 0.06 }, { item: 0.6, atk: 0.14, hp: 0.14 }, { item: 0.95, atk: 0.22, hp: 0.22, aspd: 0.15 }] },
+    '제2외국어': { ico: '🗣️', col: '#818cf8', tiers: [2, 3], skill: '동시 통역', desc: '첫 사망 아군 1회 부활 · 체력 +18/38%', fxg: 1, fx: [{ hp: 0.18 }, { hp: 0.38 }] },
+    '교양': { ico: '🌱', col: '#a3e635', tiers: [2, 4, 6], skill: '인성 격려', desc: '', fxg: 1, all: 1, low: 1, fx: [{ atk: 0.14, hp: 0.14 }, { atk: 0.28, hp: 0.28 }, { atk: 0.48, hp: 0.48 }] }
   };
   (function () {   // 시너지 설명은 실제 효과 수치(fx)에서 자동 생성 — 수치를 바꿔도 설명이 어긋나지 않게
     var LAB = [['aspd', '공속', 1], ['atk', '공격', 1], ['hp', '체력', 1], ['crit', '치명', 1], ['cd', '치명피해', 1], ['skill', '스킬피해', 1], ['ls', '흡혈', 1], ['regen', '회복', 1], ['def', '방어', 0], ['shield', '보호막', 0], ['item', '아이템 효과', 1], ['mana', '마나', 0]];
@@ -311,7 +311,13 @@
     if (G.luck) { var sh = Math.min(o[0] + o[1] * 0.4, 9 * G.luck), t = Math.min(o[0], sh); o[0] -= t; o[1] -= sh - t; o[2] += sh * 0.55; o[3] += sh * 0.3; o[4] += sh * 0.15; o = o.map(function (v) { return Math.max(0, Math.round(v)); }); }
     return o;
   }
-  function subjectCost(s) { return COST_MAP[s.type] || 2; }
+  var COST_OVERRIDE = {
+    '체육': 1, '음악': 1, '기술･가정': 1, '진로와 직업': 1, '일본어': 1, '문학': 1,
+    '스포츠 문화': 2, '음악 연주와 창작': 2, '인간과 심리': 2, '보건': 2, '중국어 회화': 2, '문학과 영상': 2,
+    '미적분Ⅱ': 4, '전자기와 양자': 4, '화학 반응의 세계': 4, '생물의 유전': 4, '행성우주과학': 4, '데이터 과학': 4,
+    '주제 탐구 독서': 5, '수학과제 탐구': 5, '심화 영어': 5, '인공지능 기초': 5, '역사로 탐구하는 현대 세계': 5
+  };
+  function subjectCost(s) { return (s && COST_OVERRIDE[s.name]) || COST_MAP[s.type] || 2; }
   function isRangedGroup(g) { return g === '영어' || g === '수학' || g === '과학'; }   // (물리·화학 등은 s.group 이 과학이라 포함)
   function unitStats(subName, star) {
     var s = SUB_MAP[subName];
@@ -495,18 +501,18 @@
       active.push({ key: g, name: g, ico: GROUP_META[g].ico, n: n, tiers: tiers, tier: tier, desc: GROUP_META[g].desc, mem: mem[g] || [] });
     });
     if (aiCount > 0) {
-      var aiT = [3, 5, 7, 8], at = 0;
+      var aiT = [2, 4, 6, 8], at = 0;
       for (var j = 0; j < aiT.length; j++) if (aiCount >= aiT[j]) at = j + 1;
       if (at > 0) maxCount++;
-      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +18/25/30/38%, 8명 자율학습', mem: mem['AI'] || [] });
+      active.push({ key: 'AI', name: 'AI특화', ico: '🤖', n: aiCount, tiers: aiT, tier: at, desc: '공/체 +12/24/40/65%, 8명 자율학습', mem: mem['AI'] || [] });
     }
     var gks = Object.keys(grpCounts);
     if (grpCounts['국어'] && grpCounts['수학'] && grpCounts['영어']) {
-      active.push({ key: 'TRIO', name: '수능 트리오', ico: '👑', n: 3, tiers: [3], tier: 1, desc: '전 유닛 공/체 +15%', mem: [].concat(mem['국어'] || [], mem['수학'] || [], mem['영어'] || []) });
+      active.push({ key: 'TRIO', name: '수능 트리오', ico: '👑', n: 3, tiers: [3], tier: 1, desc: '전 유닛 공/체 +12%', mem: [].concat(mem['국어'] || [], mem['수학'] || [], mem['영어'] || []) });
     }
     var subjGks = gks.filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; });
-    if (subjGks.length >= 8) {
-      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: subjGks.length, tiers: [8], tier: 1, desc: '전 유닛 올스탯 +20%', mem: [] });
+    if (subjGks.length >= 6) {
+      active.push({ key: 'FUSION', name: '융합 인재', ico: '🌈', n: subjGks.length, tiers: [6], tier: 1, desc: '전 유닛 올스탯 +28%', mem: [] });
     }
     var seriesActive = [];
     SERIES_PAIRS.forEach(function (pr) {
@@ -731,9 +737,9 @@
     var hp = st.hp, atk = st.atk, aspd = st.aspd, range = st.range, def = st.def, crit = 0.08, critDmg = 1.5, skillMul = 1, manaRate = 10, shield = 0, revive = 0, lifesteal = 0, regen = 0;
     var gc = syn.grpCounts;
     // 교과 시너지
-    if (syn.aiCount >= 3) { var ab = syn.aiCount >= 8 ? 0.38 : syn.aiCount >= 7 ? 0.3 : syn.aiCount >= 5 ? 0.25 : 0.18; hp *= (1 + ab); atk *= (1 + ab); }
-    if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.15; atk *= 1.15; }
-    if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 8) { hp *= 1.2; atk *= 1.2; }
+    if (syn.aiCount >= 2) { var ab = syn.aiCount >= 8 ? 0.65 : syn.aiCount >= 6 ? 0.40 : syn.aiCount >= 4 ? 0.24 : 0.12; hp *= (1 + ab); atk *= (1 + ab); }
+    if (gc['국어'] && gc['수학'] && gc['영어']) { hp *= 1.12; atk *= 1.12; }
+    if (Object.keys(gc).filter(function (k) { return !GROUP_META[k] || !GROUP_META[k].tag; }).length >= 6) { hp *= 1.28; atk *= 1.28; }
     if (!s.teacher && !s.mob && syn.teachG && syn.teachG[s.sub || s.group]) { hp *= 1.1; atk *= 1.1; }   // 수업 보너스: 같은 교과 쌤이 있으면 과목이 강해짐
     var tagItem = 0, ps = {}, dr = 0;
     Object.keys(gc).forEach(function (tg) {
@@ -772,9 +778,6 @@
     });
     if (ps.dr) dr = Math.min(0.35, ps.dr);
     if (u.hs) hp *= u.hs; if (u.as) atk *= u.as;
-    if (!s.mob) {   // 밸런스: 탱커(체력·보호막·회복·방어 중첩)가 너무 단단하다 → 방어 계열을 깎고 딜을 올림
-      hp *= 0.86; shield *= 0.65; regen *= 0.65; def = st.def + (def - st.def) * 0.75; atk *= 1.1; 
-    }
 
     var evb = eventFor(G.sem, G.round); if (evb) { if (evb.k === 'lunch') hp *= 1.25; else if (evb.k === 'drink') aspd *= 1.25; else if (evb.k === 'sports') atk *= 1.25; }   // 이벤트: 양 팀 모두 같게 적용
     return {
@@ -3347,16 +3350,16 @@
     };
     merged.forEach(function (s) { s.tags = Object.keys(TAGL).filter(function (t) { return TAGL[t].indexOf(s.name) >= 0; }); });
     var NT = {
-      '탱커': { ico: '🛡️', col: '#60a5fa', tiers: [3, 5, 7], desc: '체력 +7/14/22% · 방어 +6/14/24', fx: [{ hp: .07, def: 6 }, { hp: .14, def: 14 }, { hp: .22, def: 24 }] },
-      '근딜': { ico: '⚔️', col: '#f87171', tiers: [3, 5, 7], desc: '공격 +7/13/18%', fx: [{ atk: .07 }, { atk: .13 }, { atk: .18 }] },
-      '원딜': { ico: '🎯', col: '#34d399', tiers: [3, 5, 7], desc: '공속 +7/14/22%', fx: [{ aspd: .07 }, { aspd: .14 }, { aspd: .22 }] },
-      '서포터': { ico: '💚', col: '#f472b6', tiers: [3, 5, 7], desc: '회복 1/2/2.5% · 보호막 +30/60/90', fx: [{ regen: .01, shield: 30 }, { regen: .02, shield: 60 }, { regen: .025, shield: 90 }] },
-      '실험': { ico: '⚗️', col: '#a78bfa', tiers: [3, 5], desc: '스킬피해 +10/22% · 마나 +4/8', fx: [{ skill: .1, mana: 4 }, { skill: .22, mana: 8 }] },
-      '탐구': { ico: '🔎', col: '#fbbf24', tiers: [2, 3, 4], desc: '공격 +5/10/15% · 치명 +3/6/9%', fx: [{ atk: .05, crit: .03 }, { atk: .1, crit: .06 }, { atk: .15, crit: .09 }] },
-      '환경': { ico: '🌿', col: '#4ade80', tiers: [3, 5], desc: '회복 1/2% · 방어 +6/12', fx: [{ regen: .01, def: 6 }, { regen: .02, def: 12 }] },
-      '글로벌': { ico: '🌐', col: '#38bdf8', tiers: [3, 5], desc: '치명 +4/9% · 공속 +4/8%', fx: [{ crit: .04, aspd: .04 }, { crit: .09, aspd: .08 }] },
-      '시사': { ico: '📰', col: '#fb923c', tiers: [3, 5], desc: '공격 +4/8% · 보호막 +40/90', fx: [{ atk: .04, shield: 40 }, { atk: .08, shield: 90 }] },
-      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4], desc: '스킬피해 +8/18% · 마나 +6/12', fx: [{ skill: .08, mana: 6 }, { skill: .18, mana: 12 }] }
+      '탱커': { ico: '🛡️', col: '#60a5fa', tiers: [3, 5, 7], desc: '체력 +15/32/55% · 방어 +15/32/55', fx: [{ hp: .15, def: 15 }, { hp: .32, def: 32 }, { hp: .55, def: 55 }] },
+      '근딜': { ico: '⚔️', col: '#f87171', tiers: [3, 5, 7], desc: '공격 +16/34/58% · 흡혈 8/14/22%', fx: [{ atk: .16, ls: .08 }, { atk: .34, ls: .14 }, { atk: .58, ls: .22 }] },
+      '원딜': { ico: '🎯', col: '#34d399', tiers: [3, 5, 7], desc: '공속 +18/38/65%', fx: [{ aspd: .18 }, { aspd: .38 }, { aspd: .65 }] },
+      '서포터': { ico: '💚', col: '#f472b6', tiers: [3, 5, 7], desc: '회복 1.8/3.5/5.5% · 보호막 +100/220/380', fx: [{ regen: .018, shield: 100 }, { regen: .035, shield: 220 }, { regen: .055, shield: 380 }] },
+      '실험': { ico: '⚗️', col: '#a78bfa', tiers: [3, 5], desc: '스킬피해 +24/55% · 마나 +6/12', fx: [{ skill: .24, mana: 6 }, { skill: .55, mana: 12 }] },
+      '탐구': { ico: '🔎', col: '#fbbf24', tiers: [2, 3, 4], desc: '공격 +12/24/40% · 치명 +10/20/32%', fx: [{ atk: .12, crit: .10 }, { atk: .24, crit: .20 }, { atk: .40, crit: .32 }] },
+      '환경': { ico: '🌿', col: '#4ade80', tiers: [3, 5], desc: '회복 2/4% · 방어 +18/40', fx: [{ regen: .02, def: 18 }, { regen: .04, def: 40 }] },
+      '글로벌': { ico: '🌐', col: '#38bdf8', tiers: [3, 5], desc: '치명 +14/30% · 공속 +16/34%', fx: [{ crit: .14, aspd: .16 }, { crit: .30, aspd: .34 }] },
+      '시사': { ico: '📰', col: '#fb923c', tiers: [3, 5], desc: '공격 +14/30% · 보호막 +140/300', fx: [{ atk: .14, shield: 140 }, { atk: .30, shield: 300 }] },
+      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4], desc: '스킬피해 +22/50% · 마나 +8/16', fx: [{ skill: .22, mana: 8 }, { skill: .50, mana: 16 }] }
     };
     Object.keys(NT).forEach(function (k) { var t = NT[k]; GROUP_META[k] = { ico: t.ico, col: t.col, tiers: t.tiers, skill: '속성', desc: t.desc, tag: true, fx: t.fx, all: false }; });
     ALL_SUBJECTS = merged;
