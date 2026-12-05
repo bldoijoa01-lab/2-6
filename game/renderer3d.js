@@ -155,18 +155,32 @@
     for (var y = 0; y < s; y += 10 + (rnd() * 14 | 0)) { g.fillStyle = gray(150 + rnd() * 90, 0.18); g.fillRect(0, y, s, 2 + rnd() * 4); }
     blotches(g, s, 18, 0.16); grain(g, s, 900, 150, 255, 3, 0.3); cracks(g, s, 6);
   }, 3, 2);
-  var texBrick = mkTex(256, function (g, s) {   // 갑판: 벽돌 패턴
-    g.fillStyle = gray(120); g.fillRect(0, 0, s, s);
-    var rows = 8, bh = s / rows;
-    for (var r = 0; r < rows; r++) {
-      var bw = s / 4, off = (r % 2) * bw / 2;
-      for (var c = -1; c < 5; c++) {
-        g.fillStyle = gray(205 + rnd() * 50); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
-        g.fillStyle = gray(255, 0.18); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, 2);
+  var texBrick = mkTex(32, function (g, s) {   // 갑판: 32x32 굵은 도트 벽돌 패턴
+    g.fillStyle = gray(95); g.fillRect(0, 0, s, s);
+    for (var r = 0; r < 4; r++) {
+      var bh = 8, bw = 16, off = (r % 2) * 8;
+      for (var c = -1; c < 3; c++) {
+        g.fillStyle = gray(195 + ((r + c) % 2) * 28); g.fillRect(c * bw + off + 1, r * bh + 1, bw - 2, bh - 2);
+        g.fillStyle = gray(255, 0.35); g.fillRect(c * bw + off + 1, r * bh + 1, bw - 2, 1);
       }
     }
-    grain(g, s, 600, 180, 255, 2, 0.25);
-  }, 2.5, 2.5);
+  }, 4, 4);
+  var texTileDot = mkTex(16, function (g, s) {   // 타일: 16x16 도트 픽셀 스톤 타일 (외곽선+베벨+리벳+중앙 다이아)
+    g.fillStyle = gray(228); g.fillRect(0, 0, s, s);
+    g.fillStyle = gray(145); g.fillRect(0, 0, s, 1); g.fillRect(0, s - 1, s, 1); g.fillRect(0, 0, 1, s); g.fillRect(s - 1, 0, 1, s);
+    g.fillStyle = gray(255, 0.45); g.fillRect(1, 1, s - 2, 1); g.fillRect(1, 1, 1, s - 2);
+    g.fillStyle = gray(170, 0.45); g.fillRect(1, s - 2, s - 2, 1); g.fillRect(s - 2, 1, 1, s - 2);
+    [[3, 4], [11, 3], [5, 11], [12, 10], [8, 4]].forEach(function (p) { g.fillStyle = gray(205); g.fillRect(p[0], p[1], 2, 2); });
+    [[2, 2], [13, 2], [2, 13], [13, 13]].forEach(function (p) { g.fillStyle = gray(175); g.fillRect(p[0], p[1], 1, 1); });
+    g.fillStyle = gray(245, 0.55); g.fillRect(7, 6, 2, 4); g.fillRect(6, 7, 4, 2);
+  }, 1, 1);
+  var texBenchDot = mkTex(16, function (g, s) {  // 대기석: 16x16 도트 받침대
+    g.fillStyle = gray(195); g.fillRect(0, 0, s, s);
+    g.fillStyle = gray(125); g.fillRect(0, 0, s, 1); g.fillRect(0, s - 1, s, 1); g.fillRect(0, 0, 1, s); g.fillRect(s - 1, 0, 1, s);
+    g.fillStyle = gray(255, 0.4); g.fillRect(2, 2, s - 4, 1); g.fillRect(2, 2, 1, s - 4);
+    g.fillStyle = gray(235); g.fillRect(6, 6, 4, 4);
+    g.fillStyle = gray(255); g.fillRect(7, 7, 2, 2);
+  }, 1, 1);
   var texSea = mkTex(256, function (g, s) {     // 바다: 잔물결 하이라이트
     g.fillStyle = gray(150); g.fillRect(0, 0, s, s);
     for (var i = 0; i < 160; i++) {
@@ -494,10 +508,14 @@
     return { x: (i - 4) * 1.02, z: 5.05 };
   }
 
-  // 8x7 Hex Tiles — 모서리가 둥글게 깎인 돌타일, 질감, 미세한 높이 차이
+  // 8x7 Hex Tiles — 4톤 도트 픽셀 타일 (아군/상대 진영 대비 + 중앙 룬 엠블럼 + 코너 스터드)
   var tileMeshes = [];
-  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
-  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
+  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texTileDot, bumpMap: texTileDot, bumpScale: 0.35 });
+  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texTileDot, bumpMap: texTileDot, bumpScale: 0.35 });
+  var tileMatEnemyA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.82, metalness: 0.05, map: texTileDot, bumpMap: texTileDot, bumpScale: 0.35 });
+  var tileMatEnemyB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.82, metalness: 0.05, map: texTileDot, bumpMap: texTileDot, bumpScale: 0.35 });
+  tileMatEnemyA.color.multiplyScalar(0.76).lerp(new THREE.Color(0x281e3a), 0.22);
+  tileMatEnemyB.color.multiplyScalar(0.76).lerp(new THREE.Color(0x281e3a), 0.22);
   var hexShape = new THREE.Shape();
   for (var hk = 0; hk < 6; hk++) { var ha = Math.PI / 2 + hk * Math.PI / 3; hexShape[hk ? 'lineTo' : 'moveTo'](Math.cos(ha) * 0.545, Math.sin(ha) * 0.545); }
   hexShape.closePath();
@@ -507,7 +525,8 @@
   for (var r = 0; r < 8; r++) {
     for (var c = 0; c < 7; c++) {
       var wp = cellToWorld(r, c);
-      var m = new THREE.Mesh(hexGeo, (r + c) % 2 ? tileMatA : tileMatB);
+      var tMat = r < 4 ? ((r + c) % 2 ? tileMatEnemyA : tileMatEnemyB) : ((r + c) % 2 ? tileMatA : tileMatB);
+      var m = new THREE.Mesh(hexGeo, tMat);
       var jy = (rnd() - 0.5) * 0.02;
       m.position.set(wp.x, jy, wp.z);
       m.rotation.y = ((rnd() * 6) | 0) * Math.PI / 3;
@@ -519,6 +538,16 @@
       for (var di = 0; di < nd; di++) { var da = rnd() * 6.283, dr = 0.36 + rnd() * 0.12; decoPts.push([wp.x + Math.cos(da) * dr, 0.095 + jy, wp.z + Math.sin(da) * dr, rnd() < 0.5 ? 0 : 1, rnd()]); }
     }
   }
+  // 전장 중앙 도트 결투 엠블럼 + 4코너 빛나는 룬 스터드
+  var ctrBase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.68), trimGoldMat);
+  ctrBase.rotation.y = Math.PI / 4; ctrBase.position.set(0, 0.1, 0); islandGroup.add(ctrBase);
+  var ctrGem = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.32), glowPillarMat);
+  ctrGem.rotation.y = Math.PI / 4; ctrGem.position.set(0, 0.12, 0); islandGroup.add(ctrGem);
+  [[0, 0], [0, 6], [7, 0], [7, 6]].forEach(function (rc) {
+    var cp = cellToWorld(rc[0], rc[1]);
+    var stud = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.18), glowPillarMat);
+    stud.position.set(cp.x + (rc[1] === 0 ? -0.58 : 0.58), 0.11, cp.z); islandGroup.add(stud);
+  });
   var pebMat = new THREE.MeshStandardMaterial({ color: 0x9a8a78, roughness: 0.95, flatShading: true });
   var pebs = decoPts.filter(function (d) { return d[3] === 0; }), tufts = decoPts.filter(function (d) { return d[3] === 1; });
   var pebIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.06, 0.09), pebMat, pebs.length);
@@ -530,7 +559,7 @@
 
   // 9 Bench Pedestals — 복셀 돌 받침 + 금 테두리
   var benchMeshes = [];
-  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.75, metalness: 0.15, flatShading: true, map: texStone, bumpMap: texStone, bumpScale: 0.4 });
+  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.75, metalness: 0.15, flatShading: true, map: texBenchDot, bumpMap: texBenchDot, bumpScale: 0.3 });
   var benchGeo = new THREE.BoxGeometry(0.84, 0.14, 0.84);
   var benchRingGeo = new THREE.BoxGeometry(0.88, 0.04, 0.88);
   for (var bi = 0; bi < 9; bi++) {
@@ -600,6 +629,8 @@
     rimLight.color.setHex(lp.rim);
     tileMatA.color.setHex(lp.tileA);
     tileMatB.color.setHex(lp.tileB);
+    tileMatEnemyA.color.setHex(lp.tileA).multiplyScalar(0.76).lerp(new THREE.Color(0x281e3a), 0.22);
+    tileMatEnemyB.color.setHex(lp.tileB).multiplyScalar(0.76).lerp(new THREE.Color(0x281e3a), 0.22);
     cliffMat.color.setHex(lp.cliff);
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage);
