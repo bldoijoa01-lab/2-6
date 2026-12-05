@@ -147,16 +147,42 @@
     embers.push(em);
   }
 
+  // 3-band stepped Toon gradient map for 2.5D Cel-Shading mode
+  var toonGrad = (function () {
+    var d = new Uint8Array([85, 85, 85, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
+    var t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
+    t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+    return t;
+  })();
+  var toonMode = false;
+  var outlineMat = new THREE.MeshBasicMaterial({ color: 0x090c18, side: THREE.BackSide });
+  function makeMat(col, rough, metal) {
+    if (toonMode) return new THREE.MeshToonMaterial({ color: col, gradientMap: toonGrad });
+    return new THREE.MeshStandardMaterial({ color: col, roughness: rough == null ? 0.35 : rough, metalness: metal == null ? 0.65 : metal });
+  }
+  function addInkOutlines(grp) {
+    if (!toonMode) return;
+    var list = [];
+    grp.traverse(function (o) {
+      if (o.isMesh && o.geometry && o.material && !o.material.transparent && o.geometry.type !== 'RingGeometry') list.push(o);
+    });
+    list.forEach(function (o) {
+      var ol = new THREE.Mesh(o.geometry, outlineMat);
+      ol.scale.setScalar(1.08);
+      o.add(ol);
+    });
+  }
+
   // Stylized Hero-Shooter 3D Character Builder
   function buildHero3D(hero, team) {
     var root = new THREE.Group();
     var body = new THREE.Group();
     root.add(body);
 
-    var armorM = new THREE.MeshStandardMaterial({ color: hero.armor, roughness: 0.3, metalness: 0.72 });
-    var trimM = new THREE.MeshStandardMaterial({ color: hero.trim, roughness: 0.22, metalness: 0.88 });
+    var armorM = makeMat(hero.armor, 0.3, 0.72);
+    var trimM = makeMat(hero.trim, 0.22, 0.88);
     var glowM = new THREE.MeshBasicMaterial({ color: team === 1 ? 0xf43f5e : hero.col });
-    var skinM = new THREE.MeshStandardMaterial({ color: 0xf3cfb6, roughness: 0.55, metalness: 0.05 });
+    var skinM = makeMat(0xf3cfb6, 0.55, 0.05);
 
     // Base shadow/team ring
     var ringGeo = new THREE.RingGeometry(0.46, 0.56, 24);
@@ -257,6 +283,7 @@
       starGroup.add(sc);
     }
     body.add(starGroup);
+    addInkOutlines(body);
 
     root.userData = {
       hero: hero, body: body, armL: armL, armR: armR, legL: legL, legR: legR, head: head,
@@ -419,6 +446,13 @@
   function udName(m) { return m && m.userData && m.userData.hero ? m.userData.hero.name.split(' · ')[1] : '3-STAR'; }
 
   document.getElementById('btnBattle').addEventListener('click', startBattleDemo);
+  document.getElementById('btnToon').addEventListener('click', function () {
+    toonMode = !toonMode;
+    this.textContent = toonMode ? '🎨 카툰 2.5D: ON' : '🎨 카툰 2.5D: OFF';
+    this.classList.toggle('on', toonMode);
+    if (mode === 'showcase') spawnShowcase(selHeroIdx);
+    else startBattleDemo();
+  });
   document.getElementById('btnCam').addEventListener('click', function () {
     targetYaw = 0;
     targetPitch = mode === 'showcase' ? 0.44 : 0.68;

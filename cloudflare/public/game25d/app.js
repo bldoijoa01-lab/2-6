@@ -82,21 +82,31 @@
     tg.addColorStop(0, '#fbbf24'); tg.addColorStop(0.5, '#fef3c7'); tg.addColorStop(1, '#b45309');
     ctx.lineWidth = 6; ctx.strokeStyle = tg; ctx.stroke();
 
-    // 4x6 Beveled combat tiles
+    // 4x6 Beveled 2.5D Extruded Hex Columns
     for (var r = 0; r < 4; r++) {
       for (var c = 0; c < 6; c++) {
         var gx = (c - 2.5) * 1.28 + (r % 2 ? 0.32 : -0.32), gz = (r - 1.5) * 1.18;
-        var p = proj(gx, gz), rx = 44 * p.s, ry = 24 * p.s;
-        ctx.beginPath();
+        var p = proj(gx, gz), rx = 44 * p.s, ry = 24 * p.s, th = 11 * p.s;
+        var pts = [];
         for (var k = 0; k < 6; k++) {
           var a = k * Math.PI / 3 + Math.PI / 6;
-          var px = p.x + Math.cos(a) * rx, py = p.y + Math.sin(a) * ry;
-          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          pts.push({ x: p.x + Math.cos(a) * rx, y: p.y + Math.sin(a) * ry });
         }
+        // Front 3 extruded side faces (indices 0->1, 1->2, 2->3 are bottom-facing in screen space)
+        for (var si = 0; si < 3; si++) {
+          var pA = pts[si], pB = pts[si + 1];
+          ctx.fillStyle = si === 1 ? '#111827' : si === 0 ? '#0f172a' : '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(pA.x, pA.y - th); ctx.lineTo(pB.x, pB.y - th);
+          ctx.lineTo(pB.x, pB.y); ctx.lineTo(pA.x, pA.y);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) { if (idx === 0) ctx.moveTo(pt.x, pt.y - th); else ctx.lineTo(pt.x, pt.y - th); });
         ctx.closePath();
-        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30,41,59,0.88)' : 'rgba(38,50,74,0.88)';
+        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30,41,59,0.95)' : 'rgba(42,56,82,0.95)';
         ctx.fill();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.stroke();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(148,163,184,0.3)'; ctx.stroke();
       }
     }
 
@@ -196,7 +206,11 @@
     ctx.fillStyle = armorGrad(-5, 0, 5, 18); ctx.beginPath(); ctx.roundRect(-5, 0, 10, 20, 4); ctx.fill();
     ctx.restore();
 
-    // Torso (V-taper hero proportions + rim light)
+    // Torso (3/4 isometric depth side + top bevel + V-taper front)
+    ctx.fillStyle = h.armor2;
+    ctx.beginPath(); ctx.moveTo(-17, -50); ctx.lineTo(-23, -54); ctx.lineTo(-17, -22); ctx.lineTo(-11, -18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = h.trim;
+    ctx.beginPath(); ctx.moveTo(-23, -54); ctx.lineTo(11, -54); ctx.lineTo(17, -50); ctx.lineTo(-17, -50); ctx.closePath(); ctx.fill();
     ctx.fillStyle = armorGrad(-16, -52, 16, -16);
     ctx.beginPath(); ctx.moveTo(-17, -50); ctx.lineTo(17, -50); ctx.lineTo(11, -18); ctx.lineTo(-11, -18); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = lp.rim; ctx.lineWidth = 1.6; ctx.stroke();
@@ -212,8 +226,12 @@
     ctx.beginPath(); ctx.roundRect(-22, -54, 12, 11, 4); ctx.fill();
     ctx.beginPath(); ctx.roundRect(10, -54, 12, 11, 4); ctx.fill();
 
-    // Head + Glowing Visor
+    // Head + 3/4 Isometric Depth + Glowing Visor
     ctx.save(); ctx.translate(0, -64);
+    ctx.fillStyle = h.armor2;
+    ctx.beginPath(); ctx.moveTo(-11, -11); ctx.lineTo(-16, -15); ctx.lineTo(-16, 7); ctx.lineTo(-11, 11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = h.trim;
+    ctx.beginPath(); ctx.moveTo(-16, -15); ctx.lineTo(6, -15); ctx.lineTo(11, -11); ctx.lineTo(-11, -11); ctx.closePath(); ctx.fill();
     ctx.fillStyle = (h.id === 'math' || h.id === 'art') ? '#f3cfb6' : armorGrad(-11, -11, 11, 11);
     ctx.beginPath(); ctx.roundRect(-11, -11, 22, 22, 6); ctx.fill();
     ctx.strokeStyle = lp.rim; ctx.lineWidth = 1.4; ctx.stroke();
