@@ -83,12 +83,12 @@
   var curSem = -1;
   scene.fog = new THREE.FogExp2(SEM_THEMES[0].fog, 0.006);
 
-  var hemi = new THREE.HemisphereLight(0xffffff, 0xa8e0a0, 0.62);
+  var hemi = new THREE.HemisphereLight(0xffffff, 0xa8e0a0, 0.5);
   scene.add(hemi);
-  var keyLight = new THREE.DirectionalLight(0xfffaf0, 0.8);
+  var keyLight = new THREE.DirectionalLight(0xfffaf0, 0.62);
   keyLight.position.set(9, 17, 9);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(2048, 2048); keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 44;
   keyLight.shadow.camera.left = -12;
@@ -256,7 +256,7 @@
   // Main Arena Island
   var islandGroup = new THREE.Group();
   scene.add(islandGroup);
-  var stoneMat = new THREE.MeshStandardMaterial({ color: 0x2a3250, roughness: 0.8, metalness: 0.15, flatShading: true, map: texBrick });
+  var stoneMat = new THREE.MeshLambertMaterial({ color: 0xd8d2c6, map: texBrick });
   var trimGoldMat = new THREE.MeshLambertMaterial({ color: 0xf3c04a });
 
   var deckMat = new THREE.MeshLambertMaterial({ color: 0x78c850 });
@@ -337,7 +337,7 @@
     leafIM.forEach(function (im, li) { for (var i = 0; i < NT_; i++) { c.setHex(hex).offsetHSL((treeHue[i] - 0.5) * 0.03, 0, -0.05 + li * 0.05 + (treeHue[i] - 0.5) * 0.06); im.setColorAt(i, c); } im.instanceColor.needsUpdate = true; });
   }
   recolorTrees(SEM_THEMES[0].foliage);
-  islandGroup.add(trunkIM); leafIM.forEach(function (im) { islandGroup.add(im); });
+  trunkIM.castShadow = true; islandGroup.add(trunkIM); leafIM.forEach(function (im) { im.castShadow = true; islandGroup.add(im); });
   var NR_ = 26, rockIM = new THREE.InstancedMesh(voxFromCanvas(rockCv, 0.1, 6), voxMat, NR_);
   for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.3 + rnd() * 0.4; putInst(rockIM, rr, rp[0], -0.2, rp[1], rs, rs, rs, 0, rnd() * 6.28, 0); }
   islandGroup.add(rockIM);
@@ -378,7 +378,7 @@
     putInst(merIM, i, m[0], 0.12, m[1] + 0.4 - 0.4, 1, 1, 1, 0, m[2] ? Math.PI / 2 : 0, 0);
     putInst(capIM, i, m[0], 0.265, m[1] + 0.4 - 0.4, 1, 1, 1, 0, m[2] ? Math.PI / 2 : 0, 0);
   });
-  merIM.castShadow = true; islandGroup.add(merIM); islandGroup.add(capIM);
+  
 
   // 갑판 가장자리에서 늘어진 이끼/덩굴
   var mossMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.9, flatShading: true });
@@ -438,14 +438,19 @@
 
   // 8x7 Hex Tiles — 모서리가 둥글게 깎인 돌타일, 질감, 미세한 높이 차이
   var tileMeshes = [];
-  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texStone });
-  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texStone });
-  var tileSideMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].cliff, roughness: 0.9, flatShading: true });
+  var tileMatA = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileA });
+  var insetA = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileA }), insetB = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileB });
+  var tileMatB = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileB });
+  var tileSideMat = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].cliff });
   var hexShape = new THREE.Shape();
   for (var hk = 0; hk < 6; hk++) { var ha = Math.PI / 2 + hk * Math.PI / 3; hexShape[hk ? 'lineTo' : 'moveTo'](Math.cos(ha) * 0.6, Math.sin(ha) * 0.6); }
   hexShape.closePath();
   var hexGeo = new THREE.ExtrudeGeometry(hexShape, { depth: 0.1, bevelEnabled: false, steps: 1 });
   hexGeo.rotateX(-Math.PI / 2);
+  var hexIn = new THREE.Shape();
+  for (var hj = 0; hj < 6; hj++) { var hb = Math.PI / 2 + hj * Math.PI / 3; hexIn[hj ? 'lineTo' : 'moveTo'](Math.cos(hb) * 0.5, Math.sin(hb) * 0.5); }
+  hexIn.closePath();
+  var insetGeo = new THREE.ExtrudeGeometry(hexIn, { depth: 0.035, bevelEnabled: false }); insetGeo.rotateX(-Math.PI / 2);
   var decoPts = [];
   for (var r = 0; r < 8; r++) {
     for (var c = 0; c < 7; c++) {
@@ -454,6 +459,7 @@
       var jy = 0;
       m.position.set(wp.x, jy, wp.z);
       m.rotation.y = 0;
+      var tin = new THREE.Mesh(insetGeo, (r + c) % 2 ? insetA : insetB); tin.position.y = 0.1; tin.receiveShadow = true; m.add(tin);
       m.receiveShadow = true;
       m.userData = { loc: 'board', r: r, c: c };
       islandGroup.add(m);
@@ -473,7 +479,7 @@
 
   // 9 Bench Pedestals — 돌 받침 + 금 테두리
   var benchMeshes = [];
-  var benchMat = new THREE.MeshStandardMaterial({ color: 0xc9d6ea, roughness: 0.9, metalness: 0.0, flatShading: true, map: texStone });
+  var benchMat = new THREE.MeshLambertMaterial({ color: 0xe4ecf7 });
   var benchGeo = new THREE.BoxGeometry(0.78, 0.16, 0.78);
   var benchRingGeo = new THREE.BoxGeometry(0.84, 0.03, 0.84);
   for (var bi = 0; bi < 9; bi++) {
@@ -486,6 +492,58 @@
     benchMeshes.push(bm);
     var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.position.set(bp.x, 0.1, bp.z); islandGroup.add(br);
   }
+
+  // ── 판 마감: 복셀 잔디 판 + 계단식 흙 단면 + 나무 울타리 + 덤불/버섯 ──
+  (function () {
+    var cu = new THREE.BoxGeometry(1, 1, 1), lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), cc = new THREE.Color();
+    // 잔디 큐브 판
+    var gp = [], gx, gz;
+    for (gx = -5.1; gx <= 5.2; gx += 0.6) for (gz = -4.9; gz <= 5.8; gz += 0.6) gp.push([gx, gz]);
+    var gI = new THREE.InstancedMesh(cu, lam, gp.length), gh = gp.map(function () { return rnd(); });
+    gp.forEach(function (p, i) { putInst(gI, i, p[0], -0.03 + (gh[i] - 0.5) * 0.02, p[1], 0.58, 0.1, 0.58, 0, 0, 0); });
+    gI.receiveShadow = true; islandGroup.add(gI);
+    window.__recolorGrass = function (hex) {
+      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), 0.55);
+      gp.forEach(function (p, i) { cc.copy(base).offsetHSL(0, 0, (gh[i] - 0.5) * 0.09 + ((Math.floor(p[0] / 0.6) + Math.floor(p[1] / 0.6)) % 2 ? 0.025 : -0.015)); gI.setColorAt(i, cc); });
+      gI.instanceColor.needsUpdate = true; deckMat.color.copy(base).multiplyScalar(0.62);
+    };
+    window.__recolorGrass(SEM_THEMES[0].foliage);
+    // 계단식 흙 단면
+    [[10.9, 0.3, 11.5, -0.2, 0xa5744a], [10.5, 0.3, 11.1, -0.5, 0x86593a], [9.8, 0.34, 10.4, -0.82, 0x674329], [8.8, 0.36, 9.4, -1.17, 0x4d3220]].forEach(function (b) {
+      var m = new THREE.Mesh(cu, new THREE.MeshLambertMaterial({ color: b[4] })); m.scale.set(b[0], b[1], b[2]); m.position.set(0, b[3], 0.4); m.receiveShadow = true; m.castShadow = true; islandGroup.add(m);
+    });
+    // 나무 울타리 (뒤·좌·우)
+    var post = [], rails = [];
+    function addPost(x, z) { post.push([x, z]); }
+    for (var fx = -5.1; fx <= 5.11; fx += 0.85) addPost(fx, -5.15);
+    for (var fz = -4.3; fz <= 5.9; fz += 0.85) { addPost(-5.3, fz); addPost(5.3, fz); }
+    var pI = new THREE.InstancedMesh(cu, lam, post.length), cI = new THREE.InstancedMesh(cu, lam, post.length);
+    post.forEach(function (p, i) { putInst(pI, i, p[0], 0.24, p[1], 0.14, 0.5, 0.14, 0, 0, 0); putInst(cI, i, p[0], 0.5, p[1], 0.2, 0.07, 0.2, 0, 0, 0); cc.setHex(0xa0703f); pI.setColorAt(i, cc); cc.setHex(0xfff3d6); cI.setColorAt(i, cc); });
+    pI.castShadow = true; cI.castShadow = true; islandGroup.add(pI); islandGroup.add(cI);
+    var rl = [];
+    for (var a = -5.1; a < 5.1; a += 0.85) rl.push([a + 0.425, -5.15, 0.85, 0.07]);
+    for (var b = -4.3; b < 5.9; b += 0.85) { rl.push([-5.3, b + 0.425, 0.07, 0.85]); rl.push([5.3, b + 0.425, 0.07, 0.85]); }
+    var rI = new THREE.InstancedMesh(cu, lam, rl.length * 2);
+    rl.forEach(function (r, i) { putInst(rI, i * 2, r[0], 0.2, r[1], r[2], 0.06, r[3], 0, 0, 0); putInst(rI, i * 2 + 1, r[0], 0.36, r[1], r[2], 0.06, r[3], 0, 0, 0); cc.setHex(0xb98550); rI.setColorAt(i * 2, cc); rI.setColorAt(i * 2 + 1, cc); });
+    rI.castShadow = true; islandGroup.add(rI);
+    // 울타리 밖 덤불 + 버섯
+    var bu = [], NB = 30, bI = new THREE.InstancedMesh(cu, lam, NB * 2);
+    for (var i2 = 0; i2 < NB; i2++) {
+      var t = i2 / NB * 3, sd = t | 0, f = t - sd, x, z;
+      if (sd === 0) { x = -5.6 + f * 11.2; z = -5.7; } else if (sd === 1) { x = -5.9; z = -4.8 + f * 10.8; } else { x = 5.9; z = -4.8 + f * 10.8; }
+      x += (rnd() - 0.5) * 0.3; z += (rnd() - 0.5) * 0.3; var bs = 0.3 + rnd() * 0.22;
+      putInst(bI, i2 * 2, x, bs * 0.4 - 0.02, z, bs * 1.2, bs * 0.8, bs, 0, rnd(), 0); cc.setHex(0x4fb04a); bI.setColorAt(i2 * 2, cc);
+      putInst(bI, i2 * 2 + 1, x, bs * 0.8, z, bs * 0.8, bs * 0.4, bs * 0.7, 0, rnd(), 0); cc.setHex(0x74d067); bI.setColorAt(i2 * 2 + 1, cc);
+    }
+    bI.castShadow = true; islandGroup.add(bI);
+    var NM = 8, mI = new THREE.InstancedMesh(cu, lam, NM * 2);
+    for (var j2 = 0; j2 < NM; j2++) {
+      var mx = (rnd() < 0.5 ? -1 : 1) * (6.3 + rnd() * 1.6), mz = -4 + rnd() * 9, ms = 0.16 + rnd() * 0.1;
+      putInst(mI, j2 * 2, mx, ms * 0.6, mz, ms * 0.5, ms * 1.2, ms * 0.5, 0, 0, 0); cc.setHex(0xfff3e0); mI.setColorAt(j2 * 2, cc);
+      putInst(mI, j2 * 2 + 1, mx, ms * 1.35, mz, ms * 1.6, ms * 0.6, ms * 1.6, 0, 0, 0); cc.setHex(j2 % 2 ? 0xff5a5a : 0xffb347); mI.setColorAt(j2 * 2 + 1, cc);
+    }
+    mI.castShadow = true; islandGroup.add(mI);
+  })();
 
   // Interest Gold Bowls (up to 8 with augment)
   var interestBowls = [];
@@ -592,13 +650,13 @@
     hemi.groundColor.setHex(lp.hemiGnd);
     keyLight.color.setHex(lp.key);
     rimLight.color.setHex(lp.rim);
-    tileMatA.color.setHex(lp.tileA).offsetHSL(0, 0.03, -0.07);
-    tileMatB.color.setHex(lp.tileB).offsetHSL(0, 0, 0.03);
+    tileMatA.color.setHex(lp.tileA).offsetHSL(0, 0.03, -0.1);
+    tileMatB.color.setHex(lp.tileB).offsetHSL(0, 0, -0.06);
     cliffMat.color.setHex(lp.cliff);
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage); recolorTrees(lp.foliage);
     torchMat.color.setHex(lp.torch);
-    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
+    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.02, 0.05); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.02, 0.07); if (window.__recolorGrass) window.__recolorGrass(lp.foliage); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
