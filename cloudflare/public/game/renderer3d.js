@@ -290,6 +290,8 @@
   // ── 도트 소품: 캔버스에 손으로 찍은 나무/바위를 세워 둔 빌보드 ──
   function shadeCss(hex, f) { var c = new THREE.Color(hex); c.multiplyScalar(f); return '#' + c.getHexString(); }
   function pxDisc(g, cx, cy, r, col) { g.fillStyle = col; for (var y = -r; y <= r; y++) for (var x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.fillRect(cx + x, cy + y, 1, 1); }
+  var voxGeoCache = {}, VS = 0.066, VD = 4, voxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  var _vc = {};
   var treeCv = document.createElement('canvas'); treeCv.width = 24; treeCv.height = 32;
   var treeTex = new THREE.CanvasTexture(treeCv);
   treeTex.magFilter = THREE.NearestFilter; treeTex.minFilter = THREE.NearestFilter; treeTex.generateMipmaps = false;
@@ -317,14 +319,14 @@
   var billGeo = new THREE.PlaneGeometry(1, 1); billGeo.translate(0, 0.5, 0);
   var treeBM = new THREE.MeshBasicMaterial({ map: treeTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   var rockBM = new THREE.MeshBasicMaterial({ map: rockTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
-  var NT_ = 46, treeIM = new THREE.InstancedMesh(billGeo, treeBM, NT_);
+  var NT_ = 46, treeIM = new THREE.InstancedMesh(voxFromCanvas(treeCv, 0.075, 4), voxMat, NT_);
   for (var tr = 0; tr < NT_; tr++) {
-    var tp = ringPos(), ts = 1.1 + rnd() * 0.8;
-    putInst(treeIM, tr, tp[0], -0.2, tp[1], ts * (rnd() < 0.5 ? -0.75 : 0.75), ts, ts, -0.3, 0, 0);
+    var tp = ringPos(), ts = 0.34 + rnd() * 0.3;
+    putInst(treeIM, tr, tp[0], -0.2, tp[1], ts, ts, ts, 0, rnd() * 6.28, 0);
   }
   islandGroup.add(treeIM);
-  var NR_ = 26, rockIM = new THREE.InstancedMesh(billGeo, rockBM, NR_);
-  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.6 + rnd() * 0.9; putInst(rockIM, rr, rp[0], -0.2, rp[1], rs * (rnd() < 0.5 ? -1 : 1), rs * 0.75, rs, -0.3, 0, 0); }
+  var NR_ = 26, rockIM = new THREE.InstancedMesh(voxFromCanvas(rockCv, 0.1, 6), voxMat, NR_);
+  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.3 + rnd() * 0.4; putInst(rockIM, rr, rp[0], -0.2, rp[1], rs, rs, rs, 0, rnd() * 6.28, 0); }
   islandGroup.add(rockIM);
   // 바깥 모서리 망루
   [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p) {
@@ -530,7 +532,7 @@
     tileMatB.color.setHex(lp.tileB);
     cliffMat.color.setHex(lp.cliff);
     grassTopMat.color.setHex(lp.tileA);
-    foliageMat.color.setHex(lp.foliage); paintTree(lp.foliage); rockBM.color.setHex(lp.cliff).lerp(new THREE.Color(0xffffff), 0.5);
+    foliageMat.color.setHex(lp.foliage); paintTree(lp.foliage); treeIM.geometry.dispose(); treeIM.geometry = voxFromCanvas(treeCv, 0.075, 4);
     torchMat.color.setHex(lp.torch);
     groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.45); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
@@ -562,8 +564,6 @@
     return (sprTexCache[k] = t);
   }
   // ── 복셀 챔피언: 도트 스프라이트의 픽셀을 그대로 튀어나오게 한 진짜 3D 도트 캐릭터 ──
-  var voxGeoCache = {}, VS = 0.066, VD = 4, voxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  var _vc = {};
   function vcol(r, g, b, f) {
     var k = r + ',' + g + ',' + b + ',' + f;
     if (_vc[k]) return _vc[k];
@@ -573,7 +573,10 @@
   function voxGeo(name, group, team) {
     var key = name + '|' + group + '|' + team;
     if (voxGeoCache[key]) return voxGeoCache[key];
-    var cv = window.Sprites.canvas(name, group, team, false), W = cv.width, H = cv.height;
+    return (voxGeoCache[key] = voxFromCanvas(window.Sprites.canvas(name, group, team, false), VS, VD));
+  }
+  function voxFromCanvas(cv, VS, VD) {
+    var W = cv.width, H = cv.height;
     var d = cv.getContext('2d').getImageData(0, 0, W, H).data;
     function A(x, y) { return x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 128; }
     var pos = [], col = [], nor = [], idx = [];
@@ -602,13 +605,58 @@
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.setIndex(idx);
-    return (voxGeoCache[key] = geo);
+    return geo;
+  }
+  // ── 포켓몬 퀘스트풍: 큰 큐브 몇 개로 조합한 치비 캐릭터(이름·계열로 모양 결정) ──
+  var cubeMats = {}, cubeGeos = {};
+  function cmat(hex) { return cubeMats[hex] || (cubeMats[hex] = new THREE.MeshLambertMaterial({ color: hex })); }
+  function cbox(g, w, h, d, x, y, z, hex) {
+    var k = w + '_' + h + '_' + d, geo = cubeGeos[k] || (cubeGeos[k] = new THREE.BoxGeometry(w, h, d));
+    var m = new THREE.Mesh(geo, cmat(hex)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;
+  }
+  var HAIRS = [0x2b2118, 0x5a3a22, 0x1f2937, 0x8a5a2b, 0xd9a441, 0x7c3a5a, 0x3b4a7a, 0xb9bfcc];
+  function shadeHex(hex, f) { var c = new THREE.Color(hex).multiplyScalar(f); return c.getHex(); }
+  function buildCube(name, group, foe, isBoss) {
+    var g = new THREE.Group(), h = hashName(name || 'unit');
+    if (group === '잡몹') {   // 큐브 슬라임
+      var sc = foe ? 0x9a5fd0 : 0x7aa9ff;
+      cbox(g, 0.78, 0.62, 0.7, 0, 0.36, 0, sc);
+      cbox(g, 0.58, 0.16, 0.5, 0, 0.74, 0, shadeHex(sc, 1.18));
+      cbox(g, 0.1, 0.16, 0.04, -0.17, 0.46, 0.36, 0x111111); cbox(g, 0.1, 0.16, 0.04, 0.17, 0.46, 0.36, 0x111111);
+      cbox(g, 0.04, 0.05, 0.02, -0.15, 0.51, 0.385, 0xffffff); cbox(g, 0.04, 0.05, 0.02, 0.19, 0.51, 0.385, 0xffffff);
+      cbox(g, 0.16, 0.05, 0.02, 0, 0.3, 0.36, 0x3a1a4a);
+      cbox(g, 0.18, 0.1, 0.2, -0.24, 0.07, 0.1, shadeHex(sc, 0.6)); cbox(g, 0.18, 0.1, 0.2, 0.24, 0.07, 0.1, shadeHex(sc, 0.6));
+      return g;
+    }
+    var col = foe ? 0xe5365a : (GROUP_COLS[group] || 0x94a3b8);
+    var skin = foe ? 0xc9d3b6 : 0xffe2c0, hair = foe ? 0x3a1020 : HAIRS[h % HAIRS.length], pants = foe ? 0x5b1230 : 0x2b3558;
+    cbox(g, 0.2, 0.2, 0.24, -0.15, 0.1, 0.02, pants); cbox(g, 0.2, 0.2, 0.24, 0.15, 0.1, 0.02, pants);                  // 다리
+    cbox(g, 0.56, 0.4, 0.4, 0, 0.4, 0, col); cbox(g, 0.34, 0.2, 0.04, 0, 0.36, 0.21, shadeHex(col, 1.25));              // 몸통+배
+    cbox(g, 0.15, 0.3, 0.18, -0.36, 0.42, 0.02, shadeHex(col, 0.85)); cbox(g, 0.15, 0.3, 0.18, 0.36, 0.42, 0.02, shadeHex(col, 0.85));   // 팔
+    cbox(g, 0.15, 0.12, 0.18, -0.36, 0.24, 0.02, skin); cbox(g, 0.15, 0.12, 0.18, 0.36, 0.24, 0.02, skin);               // 손
+    cbox(g, 0.78, 0.66, 0.68, 0, 0.94, 0, skin);                                                                          // 큰 머리
+    cbox(g, 0.12, 0.17, 0.04, -0.2, 0.92, 0.35, 0x151515); cbox(g, 0.12, 0.17, 0.04, 0.2, 0.92, 0.35, 0x151515);        // 눈
+    cbox(g, 0.05, 0.06, 0.02, -0.18, 0.97, 0.375, 0xffffff); cbox(g, 0.05, 0.06, 0.02, 0.22, 0.97, 0.375, 0xffffff);
+    cbox(g, 0.12, 0.07, 0.02, -0.33, 0.8, 0.35, 0xff9aa8); cbox(g, 0.12, 0.07, 0.02, 0.33, 0.8, 0.35, 0xff9aa8);       // 볼터치
+    cbox(g, 0.12, 0.04, 0.02, 0, 0.78, 0.35, 0x8a3b3b);                                                                   // 입
+    var v = (h >> 3) % 4;
+    cbox(g, 0.84, 0.2, 0.74, 0, 1.3, -0.02, hair);                                                                        // 머리카락
+    cbox(g, 0.84, 0.46, 0.14, 0, 1.08, -0.3, hair);
+    if (v === 0) cbox(g, 0.84, 0.12, 0.1, 0, 1.2, 0.35, hair);                                                           // 앞머리
+    else if (v === 1) cbox(g, 0.26, 0.24, 0.26, 0, 1.52, 0, hair);                                                       // 똥머리
+    else if (v === 2) { cbox(g, 0.94, 0.08, 0.9, 0, 1.38, 0.05, shadeHex(col, 0.7)); cbox(g, 0.5, 0.1, 0.3, 0, 1.4, 0.45, shadeHex(col, 0.7)); }   // 모자
+    else { cbox(g, 0.14, 0.4, 0.2, -0.46, 0.95, -0.05, hair); cbox(g, 0.14, 0.4, 0.2, 0.46, 0.95, -0.05, hair); }         // 옆머리
+    var p = h % 3;   // 소품
+    if (p === 0) { cbox(g, 0.1, 0.5, 0.1, 0.42, 0.5, 0.2, 0x8a5a2b); cbox(g, 0.2, 0.2, 0.2, 0.42, 0.82, 0.2, shadeHex(col, 1.3)); }
+    else if (p === 1) cbox(g, 0.3, 0.38, 0.1, 0.42, 0.34, 0.24, 0xf1f5f9);
+    else cbox(g, 0.26, 0.26, 0.26, 0.42, 0.28, 0.22, 0xf59e0b);
+    g.position.y = 0.05;
+    return g;
   }
   function buildChampSprite(name, star, foe, group, isBoss) {
     var g = new THREE.Group();
     var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
-    var m = new THREE.Mesh(voxGeo(name, group, foe ? 1 : 0), voxMat);
-    m.position.y = 0.04; m.castShadow = true; g.add(m);
+    g.add(buildCube(name, group, foe, isBoss));
     if (star >= 2) {   // 별 받침: 도트 사각 링
       var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));
