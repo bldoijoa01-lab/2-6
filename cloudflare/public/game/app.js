@@ -1459,6 +1459,9 @@
     var streakBonus = streakGold(), intr = interestOf();
     G.gold += 5 + intr + streakBonus; addXp(3);
     showIncome(5, intr, streakBonus, G.streak || 0);
+    var comN = (calcSynergies(G.board).grpCounts['공통'] || 0);
+    var comGold = comN >= 6 ? 4 : comN >= 4 ? 2 : comN >= 2 ? 1 : 0;
+    if (comGold > 0) { G.gold += comGold; gToast('<b>📘 공통과목 보너스 +' + comGold + '학점!</b><br><small>공통 ' + comN + '명 배치 보상</small>', 'syn', 3500); }
     G.event = eventFor(G.sem, G.round);
     if (G.event) {
       if (G.event.k === 'quiz') G.gold += 4; else if (G.event.k === 'night') addXp(6); else if (G.event.k === 'visit') dropItem();
@@ -3346,7 +3349,8 @@
       '환경': ['생태와 환경', '기후변화와 환경생태', '기후변화와 지속가능한 세계', '한국지리 탐구', '세계시민과 지리', '여행지리', '지구시스템과학', '행성우주과학'],
       '글로벌': ['일본어', '중국어', '일본어 회화', '중국어 회화', '세계 문화와 영어', '영어 발표와 토론', '영미 문학 읽기', '미디어 영어', '동아시아 역사 기행'],
       '시사': ['경제', '정치', '경제 수학', '확률과 통계', '매체 의사소통', '역사로 탐구하는 현대 세계', '인문학과 윤리', '현대사회와 윤리', '독서 토론과 글쓰기'],
-      '논리': ['전자기와 양자', '세포와 물질대사', '생물의 유전', '논리와 사고', '인공지능 기초', '소프트웨어와 생활']
+      '논리': ['전자기와 양자', '세포와 물질대사', '생물의 유전', '논리와 사고', '인공지능 기초', '소프트웨어와 생활'],
+      '공통': ['공통국어', '공통수학', '공통영어', '한국사', '통합사회', '통합과학', '과학탐구실험']
     };
     merged.forEach(function (s) { s.tags = Object.keys(TAGL).filter(function (t) { return TAGL[t].indexOf(s.name) >= 0; }); });
     var NT = {
@@ -3359,7 +3363,8 @@
       '환경': { ico: '🌿', col: '#4ade80', tiers: [3, 5], desc: '회복 2/4% · 방어 +18/40', fx: [{ regen: .02, def: 18 }, { regen: .04, def: 40 }] },
       '글로벌': { ico: '🌐', col: '#38bdf8', tiers: [3, 5], desc: '치명 +14/30% · 공속 +16/34%', fx: [{ crit: .14, aspd: .16 }, { crit: .30, aspd: .34 }] },
       '시사': { ico: '📰', col: '#fb923c', tiers: [3, 5], desc: '공격 +14/30% · 보호막 +140/300', fx: [{ atk: .14, shield: 140 }, { atk: .30, shield: 300 }] },
-      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4], desc: '스킬피해 +22/50% · 마나 +8/16', fx: [{ skill: .22, mana: 8 }, { skill: .50, mana: 16 }] }
+      '논리': { ico: '🧩', col: '#c084fc', tiers: [2, 4], desc: '스킬피해 +22/50% · 마나 +8/16', fx: [{ skill: .22, mana: 8 }, { skill: .50, mana: 16 }] },
+      '공통': { ico: '📘', col: '#38bdf8', tiers: [2, 4, 6], desc: '체력·공격 +15/35/65% (6명 공속 +20%) · 매 라운드 +1/2/4학점', fx: [{ hp: .15, atk: .15 }, { hp: .35, atk: .35 }, { hp: .65, atk: .65, aspd: .2 }] }
     };
     Object.keys(NT).forEach(function (k) { var t = NT[k]; GROUP_META[k] = { ico: t.ico, col: t.col, tiers: t.tiers, skill: '속성', desc: t.desc, tag: true, fx: t.fx, all: false }; });
     ALL_SUBJECTS = merged;
