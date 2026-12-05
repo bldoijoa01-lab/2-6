@@ -9,7 +9,7 @@
   // ── 도트 3D: 장면을 작은 해상도로 그린 뒤(최근접 확대) 색 단계 줄이기·디더·외곽선 후처리 ──
   var PX = 3;   // 도트 한 칸 = 화면 PX픽셀. 해상도에 맞춰 자동(?px=N 으로 고정 가능)
   function pickPx() {
-    var m = /[?&]px=(\d)/.exec(location.search); return m ? Math.max(1, +m[1]) : 1;   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
+    return 1;   // 도트 x1 고정   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
   }
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -32,7 +32,7 @@
     '  vec3 col = aces(c);',
     '  float g = dot(col, vec3(0.299, 0.587, 0.114)); col = mix(vec3(g), col, 1.12);',
     '  float b = bayer(gl_FragCoord.xy) - 0.5;',
-    '  col = floor(col * lv + 0.5 + b * 0.55) / lv;',
+    '  col = floor(col * lv + 0.5 + b * 0.18) / lv;',
     '  col = mix(col, col * vec3(0.28, 0.26, 0.34), e * 0.85);',
     '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
     '}'
@@ -56,7 +56,7 @@
       pixCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       pixScene = new THREE.Scene();
       pixMat = new THREE.ShaderMaterial({
-        uniforms: { tC: { value: null }, tD: { value: null }, res: { value: new THREE.Vector2(rw, rh) }, near: { value: 0.1 }, far: { value: 180 }, lv: { value: 9 }, expo: { value: 1.12 } },
+        uniforms: { tC: { value: null }, tD: { value: null }, res: { value: new THREE.Vector2(rw, rh) }, near: { value: 0.1 }, far: { value: 180 }, lv: { value: 20 }, expo: { value: 1.12 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: PIX_FS, depthTest: false, depthWrite: false
       });
@@ -561,13 +561,54 @@
     if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     return (sprTexCache[k] = t);
   }
+  // ── 복셀 챔피언: 도트 스프라이트의 픽셀을 그대로 튀어나오게 한 진짜 3D 도트 캐릭터 ──
+  var voxGeoCache = {}, VS = 0.066, VD = 4, voxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  var _vc = {};
+  function vcol(r, g, b, f) {
+    var k = r + ',' + g + ',' + b + ',' + f;
+    if (_vc[k]) return _vc[k];
+    var c = new THREE.Color('rgb(' + Math.min(255, r * f | 0) + ',' + Math.min(255, g * f | 0) + ',' + Math.min(255, b * f | 0) + ')');
+    return (_vc[k] = [c.r, c.g, c.b]);
+  }
+  function voxGeo(name, group, team) {
+    var key = name + '|' + group + '|' + team;
+    if (voxGeoCache[key]) return voxGeoCache[key];
+    var cv = window.Sprites.canvas(name, group, team, false), W = cv.width, H = cv.height;
+    var d = cv.getContext('2d').getImageData(0, 0, W, H).data;
+    function A(x, y) { return x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 128; }
+    var pos = [], col = [], nor = [], idx = [];
+    function quad(p, n, c) {   // p: 4 corner xyz
+      var b = pos.length / 3;
+      for (var i = 0; i < 4; i++) { pos.push(p[i][0], p[i][1], p[i][2]); nor.push(n[0], n[1], n[2]); col.push(c[0], c[1], c[2]); }
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    var minX = W, maxX = 0;
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) if (A(x, y)) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    var cx = (minX + maxX + 1) / 2;
+    for (var y2 = 0; y2 < H; y2++) for (var x2 = 0; x2 < W; x2++) {
+      if (!A(x2, y2)) continue;
+      var o = (y2 * W + x2) * 4, r = d[o], gg = d[o + 1], b2 = d[o + 2];
+      var x0 = (x2 - cx) * VS, x1 = x0 + VS, y1 = (H - y2) * VS, y0 = y1 - VS, z1 = VD * VS * 0.5, z0 = -z1;
+      var front = vcol(r, gg, b2, 1), side = vcol(r, gg, b2, 0.78), top = vcol(r, gg, b2, 1.12), back = vcol(r, gg, b2, 0.62);
+      quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], front);
+      quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], back);
+      if (!A(x2 - 1, y2)) quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], side);
+      if (!A(x2 + 1, y2)) quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], side);
+      if (!A(x2, y2 - 1)) quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], top);
+      if (!A(x2, y2 + 1)) quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], back);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    return (voxGeoCache[key] = geo);
+  }
   function buildChampSprite(name, star, foe, group, isBoss) {
     var g = new THREE.Group();
     var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
-    var mat = new THREE.MeshBasicMaterial({ map: sprTex(name, group, foe ? 1 : 0), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
-    var sp = new THREE.Mesh(sprGeo, mat);
-    sp.position.y = 0.06; sp.rotation.x = -0.32; sp.userData.spr = true;
-    g.add(sp);
+    var m = new THREE.Mesh(voxGeo(name, group, foe ? 1 : 0), voxMat);
+    m.position.y = 0.04; m.castShadow = true; g.add(m);
     if (star >= 2) {   // 별 받침: 도트 사각 링
       var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));
@@ -696,7 +737,7 @@
       }
       rec.mesh.visible = true;
       rec.mesh.position.set(item.wx, item.wy || 0.08, item.wz);
-      rec.mesh.rotation.y = rec.mesh.userData.bill ? 0 : (item.rotY || 0);
+      rec.mesh.rotation.y = rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0);
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));

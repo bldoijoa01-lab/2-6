@@ -3051,10 +3051,6 @@
     startCombat();
   });
   document.getElementById('btnSide').addEventListener('click', function () { document.body.classList.toggle('side-open'); });
-  document.getElementById('btnSpeed').addEventListener('click', function () {
-    speedMul = speedMul === 1 ? 2 : 1;
-    this.textContent = speedMul + 'x';
-  });
   document.getElementById('seedBadge').addEventListener('click', function () {
     var url = location.origin + '/game/' + (G.room ? '?room=' + G.room : '?seed=' + G.seed);
     try { navigator.clipboard.writeText(url); } catch (e) {}
