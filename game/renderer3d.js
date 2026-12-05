@@ -365,6 +365,66 @@
     lamp.position.set(lp[0], 1.15, lp[1]); islandGroup.add(lamp);
   });
 
+  // ── 히어로 복셀 나무 10그루 (아레나 좌/우/뒤를 감싸는 2톤 잎사귀 + 빛나는 꽃/열매) ──
+  var foliageHiMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.8, flatShading: true });
+  foliageHiMat.color.offsetHSL(0, 0.08, 0.14);
+  var glowPillarMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
+  [
+    [-6.8, -4.6, 1.15], [6.8, -4.6, 1.15],
+    [-7.5, -1.6, 1.05], [7.5, -1.6, 1.05],
+    [-7.2, 2.3, 1.0], [7.2, 2.3, 1.0],
+    [-4.3, -6.1, 1.2], [4.3, -6.1, 1.2],
+    [-1.5, -6.4, 1.05], [1.5, -6.4, 1.05]
+  ].forEach(function (tp, tidx) {
+    var tx = tp[0], tz = tp[1], ts = tp[2];
+    var tg = new THREE.Group(); tg.position.set(tx, -0.2, tz);
+    function tb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; tg.add(m); }
+    tb(0.65 * ts, 0.22 * ts, 0.65 * ts, 0, 0.11 * ts, 0, trunkM2);
+    tb(0.38 * ts, 1.45 * ts, 0.38 * ts, 0, 0.82 * ts, 0, trunkM2);
+    tb(1.85 * ts, 0.62 * ts, 1.85 * ts, 0, 1.65 * ts, 0, foliageMat);
+    tb(1.42 * ts, 0.56 * ts, 1.42 * ts, 0.06 * ts, 2.15 * ts, -0.05 * ts, foliageMat);
+    tb(1.0 * ts, 0.48 * ts, 1.0 * ts, -0.05 * ts, 2.58 * ts, 0.05 * ts, foliageHiMat);
+    tb(0.55 * ts, 0.34 * ts, 0.55 * ts, 0, 2.92 * ts, 0, foliageHiMat);
+    // 빛나는 꽃/열매 도트
+    [[0.75, 1.7, 0.65], [-0.65, 2.1, 0.55], [0.45, 2.5, -0.35]].forEach(function (bp, bi) {
+      tb(0.18 * ts, 0.18 * ts, 0.18 * ts, bp[0] * ts * (tidx % 2 ? -1 : 1), bp[1] * ts, bp[2] * ts, glowPillarMat);
+    });
+    islandGroup.add(tg);
+  });
+
+  // ── 빛나는 룬 석주 기둥 6개 (수직 발광 룬 + 회전하는 부유 에너지 결정 + 포인트 라이트) ──
+  var pillarCrystals = [];
+  var crystalCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  [[-6.1, -5.1], [6.1, -5.1], [-6.35, 0.2], [6.35, 0.2], [-6.1, 4.5], [6.1, 4.5]].forEach(function (pp, pidx) {
+    var pg = new THREE.Group(); pg.position.set(pp[0], -0.1, pp[1]);
+    function pb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; pg.add(m); return m; }
+    pb(0.95, 0.22, 0.95, 0, 0.11, 0, stoneMat);
+    pb(0.74, 0.2, 0.74, 0, 0.32, 0, trimGoldMat);
+    pb(0.56, 2.35, 0.56, 0, 1.58, 0, stoneMat);
+    pb(0.68, 0.16, 0.68, 0, 2.8, 0, trimGoldMat);
+    // 4면 발광 룬 띠
+    pb(0.14, 1.85, 0.04, 0, 1.58, 0.29, glowPillarMat);
+    pb(0.14, 1.85, 0.04, 0, 1.58, -0.29, glowPillarMat);
+    pb(0.04, 1.85, 0.14, 0.29, 1.58, 0, glowPillarMat);
+    pb(0.04, 1.85, 0.14, -0.29, 1.58, 0, glowPillarMat);
+    // 위쪽에 떠서 회전하는 빛나는 결정
+    var cry = new THREE.Group(); cry.position.set(0, 3.25, 0);
+    var cOuter = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), glowPillarMat);
+    cOuter.rotation.set(Math.PI / 4, 0, Math.PI / 4); cry.add(cOuter);
+    var cInner = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), crystalCoreMat);
+    cInner.rotation.set(Math.PI / 4, 0, Math.PI / 4); cry.add(cInner);
+    cry.userData = { baseY: 3.25, ph: pidx * 1.1 };
+    pg.add(cry);
+    pillarCrystals.push(cry);
+    if (pidx === 2 || pidx === 3) {
+      var pl = new THREE.PointLight(SEM_THEMES[0].torch, 1.55, 9);
+      pl.position.set(pp[0], 3.1, pp[1]);
+      islandGroup.add(pl);
+      torchLights.push(pl);
+    }
+    islandGroup.add(pg);
+  });
+
   // 가장자리 성가퀴(좌·우·뒤) + 금 모서리
   var merGeo = new THREE.BoxGeometry(0.42, 0.24, 0.3), capGeo = new THREE.BoxGeometry(0.47, 0.05, 0.35);
   var merPts = [];
@@ -542,6 +602,8 @@
     cliffMat.color.setHex(lp.cliff);
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage);
+    foliageHiMat.color.setHex(lp.foliage).offsetHSL(0, 0.08, 0.14);
+    glowPillarMat.color.setHex(lp.torch);
     torchMat.color.setHex(lp.torch);
     groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.45); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
@@ -955,6 +1017,7 @@
       em.g.attributes.position.needsUpdate = true;
     });
     floaters.forEach(function (fl) { fl.position.y = fl.userData.baseY + Math.sin(clockTime * 0.8 + fl.userData.phase) * 0.18; fl.rotation.y += fl.userData.spin * (dt || 0.016); });
+    pillarCrystals.forEach(function (c) { c.position.y = c.userData.baseY + Math.sin(clockTime * 2.4 + c.userData.ph) * 0.14; c.rotation.y = clockTime * 1.6 + c.userData.ph; });
 
     // Interest bowls
     var intr = state.interest || 0;
