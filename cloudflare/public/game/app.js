@@ -2154,6 +2154,7 @@
     DRAG.moved = true; document.body.classList.add('dragging', 'drag-' + DRAG.kind);
     var g = document.createElement('div'); g.id = 'dragGhost';
     if (DRAG.kind === 'item') g.innerHTML = '<span class="dg-ico">' + ITEMS[G.items[DRAG.data]].ico + '</span>';
+    else if (DRAG.kind === 'magnet') g.innerHTML = '<span class="dg-ico">🧲</span>';
     else {
       var nm = DRAG.kind === 'card' ? G.shop[DRAG.data].name : DRAG.unit.name, sg = SUB_MAP[nm] ? SUB_MAP[nm].group : '교양';
       g.innerHTML = '<img alt="" src="' + Sprites.url(nm, sg) + '">' + (DRAG.unit ? '<b>' + '★'.repeat(DRAG.unit.star || 1) + '</b>' : '');
@@ -2180,6 +2181,16 @@
         if (cb) { var hi = Math.max(d.data, o), lo = Math.min(d.data, o); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll(); return; }
       }
       var u = t && unitAt(t); if (u) { selItemIdx = d.data; equipItem(u); } else { selItemIdx = -1; renderAll(); }
+    } else if (d.kind === 'magnet') {
+      var mu = t && unitAt(t);
+      if (mu && mu.items && mu.items.length && G.magnets > 0) {
+        G.magnets--;
+        while (mu.items.length) G.items.push(mu.items.pop());
+        if (window.Sfx26) Sfx26.play('equip');
+        saveState(); renderAll();
+      } else if (mu && (!mu.items || !mu.items.length)) {
+        gToast('<b>🧲 장착된 아이템이 없어요</b>', '', 2500);
+      }
     } else if (d.kind === 'card') {
       if (t) buyAndPlace(d.data, t); else renderAll();
     }
@@ -2244,6 +2255,17 @@
   }
 
   // ---- UI 렌더링 ----
+  var sideTipTimer = null;
+  function hideSideTip() { var el = document.getElementById('sideTip'); if (el) el.remove(); if (sideTipTimer) { clearTimeout(sideTipTimer); sideTipTimer = null; } }
+  function showSideTip(title, body, meta) {
+    hideSideTip();
+    var d = document.createElement('div'); d.id = 'sideTip';
+    d.innerHTML = '<div class="st-h"><span>' + title + '</span><button type="button" class="st-x" aria-label="닫기">✕</button></div>' +
+      '<div class="st-sub">' + body + '</div>' + (meta ? '<div class="st-meta">' + meta + '</div>' : '');
+    d.querySelector('.st-x').addEventListener('click', hideSideTip);
+    document.body.appendChild(d);
+    sideTipTimer = setTimeout(hideSideTip, 8000);
+  }
   function renderAll() {
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
@@ -2284,14 +2306,21 @@
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
-        d.classList.add('tap'); d.addEventListener('click', function () { if (isLandscapePhone()) { gToast('<b>' + sy.ico + ' ' + sy.name + ' ' + sy.n + '명 · ' + (sy.tier > 0 ? sy.tier + '단계' : '미발동') + '</b><br><small>' + esc(sy.desc || '') + '<br>필요 인원 ' + tl.join('·') + ((sy.mem || []).length ? '<br>' + esc((sy.mem || []).join(', ')) : '') + '</small>', 'syn', 5500); return; } window.__synOpen = window.__synOpen || {}; var k = sy.key || sy.name; window.__synOpen[k] = !window.__synOpen[k]; det.style.display = window.__synOpen[k] ? 'block' : 'none'; });
-        sl.appendChild(d); sl.appendChild(det);
+        d.classList.add('tap'); d.addEventListener('click', function () {
+          var metaTxt = (tl.length ? '필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 · 현재 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' (' + sy.tier + '단계)' : ' (미발동)') : '') +
+            ((sy.mem || []).length ? '<br>필드: ' + esc((sy.mem || []).join(', ')) : '');
+          showSideTip(sy.ico + ' ' + esc(sy.name), esc(sy.desc || '효과 설명 없음'), metaTxt);
+        });
+        sl.appendChild(d);
       });
     }
 
     // 아이템
     var itEl = document.getElementById('itemTray'); itEl.innerHTML = '';
-    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '장착한 아이템을 빼려면 필요해요 (유닛을 눌러 아이템 옆 ✕). 몬스터 구슬·캐러셀·승리 보상으로 얻어요'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>'; itEl.appendChild(mg);
+    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '유닛에 끌어다 놓으면 장착한 아이템을 모두 빼요 (또는 유닛 선택 후 ✕)'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>';
+    mg.addEventListener('pointerdown', function (e) { if (G.magnets > 0 && !fight) dragBind('magnet', 0, e); });
+    mg.addEventListener('click', function () { if (dragSuppress) return; showSideTip('🧲 자석 제거기 ×' + (G.magnets || 0), '자석 제거기를 유닛에 끌어다 놓거나, 유닛을 클릭한 뒤 아이템 옆 ✕ 버튼을 누르면 장착된 아이템을 회수해요.', '몬스터 구슬·캐러셀·승리 보상으로 획득'); });
+    itEl.appendChild(mg);
     if (!G.items.length) {
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
@@ -2300,7 +2329,7 @@
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
-        b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
+        b.addEventListener('click', function () { if (dragSuppress) return; showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), it.combo ? '조합 완성 아이템 · 유닛에 끌어다 놓아 장착' : '유닛에 끌어다 놓아 장착 · 다른 기본템과 포개면 조합템 완성'); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);
