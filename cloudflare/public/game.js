@@ -3253,6 +3253,17 @@
     raf = requestAnimationFrame(frame);
   }
 
+  // 수강신청 체스는 칠판·알림장 화면 위에 겹쳐 띄움(페이지를 떠나지 않아서 원격 조종·방송·알림이 계속 작동)
+  var tftFrame = null;
+  function closeTft(opts) { if (tftFrame) { try { tftFrame.remove(); } catch (e) {} tftFrame = null; } window.removeEventListener('message', onTftMsg); if (opts && opts.onExit) { try { opts.onExit(); } catch (e) {} } }
+  var tftOpts = null;
+  function onTftMsg(ev) { if (ev.origin === location.origin && ev.data === 'tft-exit') closeTft(tftOpts); }
+  function openTft(qs, opts) {
+    if (tftFrame) return; closeAll(); tftOpts = opts || null;
+    var f = document.createElement('iframe'); f.src = '/game/?embed=1&b=' + (window.BUILD || Date.now()) + (qs || ''); f.allow = 'autoplay; fullscreen'; f.title = '수강신청 체스';
+    f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#0b0b1a'; document.body.appendChild(f); tftFrame = f;
+    window.addEventListener('message', onTftMsg);
+  }
   var hubOpen = null, hubLite = false;   // 학생(교사·관리자 제외)에게는 맞드라이브·수강신청 체스 두 가지만 보여줌
   function hub(opts) {
     if (hubOpen) return; opts = opts || {}; if (opts.lite !== undefined) hubLite = !!opts.lite;
@@ -3265,7 +3276,7 @@
     card.appendChild(tabs);
 
     var row = el('div', 'gm-hubrow');
-    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { location.href = '/game/'; }],
+    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
@@ -3323,7 +3334,7 @@
             c.appendChild(el('div', 'gm-bc-score', rm.alive + '/' + rm.total + '명 생존'));
             c.appendChild(el('div', 'gm-bc-meta', (rm.names || []).join(' · ')));
             var wb = el('button', 'gm-big', '📺 전투 중계 보기'); wb.type = 'button';
-            wb.addEventListener('click', function () { location.href = '/game/?spec=' + rm.code; });
+            wb.addEventListener('click', function () { openTft('&spec=' + rm.code, opts); });
             c.appendChild(wb); tftList.appendChild(c);
           });
         }).catch(function () {});
@@ -3357,6 +3368,7 @@
     if (curB) return '클래식 벽돌깨기';
     if (curW) return '스와이프 벽돌깨기';
     if (curP) return (curP.isSpec && curP.isSpec()) ? '맞드라이브 탁구 (중계)' : '맞드라이브 탁구';
+    if (tftFrame) return '수강신청 체스';
     if (hubOpen) return '미니게임 메뉴';
     return '';
   }

@@ -278,8 +278,34 @@ const BOARD_COLORS = 8;
 export class Board {
   constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.tftRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
+  async tftRun(me, body) {
+    if (!this.tftLoaded) { this.tftLoaded = true; try { const saved = await this.state.storage.get('tftrooms'); if (Array.isArray(saved)) for (const [k, v] of saved) if (!this.tftRooms.has(k)) this.tftRooms.set(k, v); } catch (e) {} }   // 배포·재시작·메모리 정리 뒤에도 방이 유지되도록 저장소에서 복구
+    const r = tftRoomOp(this.tftRooms, me, body, Date.now());
+    try {   // 방 상태가 바뀌었거나 5초가 지나면 저장 (폴링마다 쓰지 않도록)
+      let sig = ''; for (const [k, v] of this.tftRooms) sig += k + v.status + v.round + v.phase + v.players.length + ',';
+      const nowT = Date.now();
+      if (sig !== this.tftSig || nowT - (this.tftSaved || 0) > 5000) { this.tftSig = sig; this.tftSaved = nowT; await this.state.storage.put('tftrooms', Array.from(this.tftRooms.entries())); }
+    } catch (e) {}
+    return r;
+  }
+  async webSocketMessage(ws, msg) {   // 수강신청 체스 WebSocket: {id, body} → {id, status, body}
+    let m; try { m = JSON.parse(typeof msg === 'string' ? msg : new TextDecoder().decode(msg)); } catch (e) { return; }
+    if (!m || m.ping) { try { ws.send('{"pong":1}'); } catch (e) {} return; }
+    let me; try { me = ws.deserializeAttachment(); } catch (e) {}
+    if (!me) return;
+    let r; try { r = await this.tftRun(me, m.body || {}); } catch (e) { r = { status: 500, body: { error: 'server' } }; }
+    try { ws.send(JSON.stringify({ id: m.id, status: r.status, body: r.body })); } catch (e) {}
+  }
+  async webSocketClose(ws) { try { ws.close(); } catch (e) {} }
+  async webSocketError() {}
   async fetch(request) {
     const u = new URL(request.url);
+    if (u.searchParams.get('op') === 'tft_ws' && request.headers.get('Upgrade') === 'websocket') {
+      const pair = new WebSocketPair();
+      this.state.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ n: Number(u.searchParams.get('n')) || 0, name: (u.searchParams.get('name') || '').slice(0, 30), power: u.searchParams.get('power') === '1' });
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
     if (u.searchParams.get('op') === 'tt_ws' && request.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
       const client = pair[0], server = pair[1];
@@ -292,15 +318,7 @@ export class Board {
       return new Response(null, { status: 101, webSocket: client });
     }
     const b = await request.json(), s = await this.load(), me = b.me || {}, power = !!(me.admin || me.role === 'teacher' || me.role === 'board');
-    if (b.op === 'tft') {
-      if (!this.tftLoaded) { this.tftLoaded = true; try { const saved = await this.state.storage.get('tftrooms'); if (Array.isArray(saved)) for (const [k, v] of saved) if (!this.tftRooms.has(k)) this.tftRooms.set(k, v); } catch (e) {} }   // 배포·재시작·메모리 정리 뒤에도 방이 유지되도록 저장소에서 복구
-      const r = tftRoomOp(this.tftRooms, me, b.body || {}, Date.now());
-      try {   // 방 상태가 바뀌었거나 5초가 지나면 저장 (폴링마다 쓰지 않도록)
-        let sig = ''; for (const [k, v] of this.tftRooms) sig += k + v.status + v.round + v.phase + v.players.length + ',';
-        const nowT = Date.now();
-        if (sig !== this.tftSig || nowT - (this.tftSaved || 0) > 5000) { this.tftSig = sig; this.tftSaved = nowT; await this.state.storage.put('tftrooms', Array.from(this.tftRooms.entries())); }
-      } catch (e) {}
-      return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
+    if (b.op === 'tft') { const r = await this.tftRun(me, b.body || {}); return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
     if (b.op === 'tt_rooms') {
       return new Response(JSON.stringify({ ok: true, rooms: this.ttRoomList() }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -1498,6 +1516,15 @@ export default {
         return json({ ok: true, list });
       }
       return json({ ok: true, list });
+    }
+    if (url.pathname === '/api/tft/ws' && request.headers.get('Upgrade') === 'websocket' && env.BOARD) {   // 실시간 연결 (HTTP 폴링 대신)
+      const tok = await verifyToken(env, url.searchParams.get('t') || '', 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const me0 = await findUser(env, tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const dispName = me0.role === 'other' && me0.cls ? me0.cls + ' ' + me0.name : me0.name;
+      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      return stub.fetch('https://board/?op=tft_ws&n=' + encodeURIComponent(me0.n) + '&name=' + encodeURIComponent(dispName) + '&power=' + ((me0.admin || me0.role === 'teacher' || me0.role === 'board') ? 1 : 0), { headers: { Upgrade: 'websocket' } });
     }
     if (url.pathname === '/api/tft/room' && request.method === 'POST' && env.BOARD) {   // 수강신청 체스 방: 대기실·라운드 진행·상대 배정 (Durable Object 메모리, 같은 시드로 겨루기)
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');

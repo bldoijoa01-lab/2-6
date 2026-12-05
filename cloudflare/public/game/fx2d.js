@@ -1,12 +1,12 @@
 // 수강신청 체스 — PixiJS WebGL 2D VFX & Dynamic Lighting Overlay (자동 폴백 지원)
 (function () {
   var LW = 1000, LH = 690;
-  var ready = false, app = null, world = null, flashSp = null;
+  var ready = false, app = null, world = null, flashSp = null, dimSp = null;
   var ambLayer = null, auraLayer = null, fxLayer = null, partLayer = null;
-  var texGlow, texSpark, texStar, texRing, texBeam, texPillar;
+  var texGlow, texSpark, texStar, texRing, texBeam, texPillar, texFlare;
   var torches = [], motes = [], auraPool = [], projPool = [], portalSpr = null;
-  var rings = [], beams = [], pillars = [], parts = [];
-  var punch = 0, flashAmt = 0, flashCol = 0xffffff, glintsT = 0, portalPeak = false, tNow = 0;
+  var rings = [], beams = [], pillars = [], flares = [], parts = [];
+  var punch = 0, flashAmt = 0, flashCol = 0xffffff, dimAmt = 0, dimHold = 0, dimTarget = 0, glintsT = 0, portalPeak = false, tNow = 0;
 
   var SEM_COLS = [
     [0xffb7d5, 0xffe08a, 0xffffff],
@@ -94,6 +94,23 @@
       vg.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = vg; c.fillRect(0, 0, w, h);
     });
+    texFlare = mkTex(256, 32, function (c, w, h) {
+      var hg = c.createLinearGradient(0, 0, w, 0);
+      hg.addColorStop(0, 'rgba(255,255,255,0)');
+      hg.addColorStop(0.28, 'rgba(255,255,255,0.45)');
+      hg.addColorStop(0.5, 'rgba(255,255,255,1)');
+      hg.addColorStop(0.72, 'rgba(255,255,255,0.45)');
+      hg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = hg; c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = 'destination-in';
+      var vg = c.createLinearGradient(0, 0, 0, h);
+      vg.addColorStop(0, 'rgba(255,255,255,0)');
+      vg.addColorStop(0.38, 'rgba(255,255,255,0.7)');
+      vg.addColorStop(0.5, 'rgba(255,255,255,1)');
+      vg.addColorStop(0.62, 'rgba(255,255,255,0.7)');
+      vg.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    });
   }
 
   function makeSprite(tex, blend, ax, ay) {
@@ -178,6 +195,30 @@
     }
   }
 
+  function spawnFlare(x, y, col, w, h, dur) {
+    if (!ready) return;
+    for (var i = 0; i < flares.length; i++) {
+      var f = flares[i];
+      if (!f.active) {
+        f.active = true; f.life = dur || 0.42; f.max = f.life;
+        f.baseSx = (w || 520) / 256;
+        f.baseSy = (h || 24) / 32;
+        f.sp.tint = col;
+        f.sp.position.set(x, y);
+        f.sp.scale.set(f.baseSx * 0.4, f.baseSy * 1.4);
+        f.sp.alpha = 1;
+        f.sp.visible = true;
+        return;
+      }
+    }
+  }
+
+  function triggerDim(amt, hold) {
+    dimTarget = Math.max(dimTarget, amt);
+    dimAmt = Math.max(dimAmt, amt);
+    dimHold = Math.max(dimHold, hold || 0.35);
+  }
+
   function initPools() {
     var i;
     for (i = 0; i < TORCH_POS.length; i++) {
@@ -229,6 +270,11 @@
       fxLayer.addChild(pl);
       pillars.push({ active: false, sp: pl, life: 0, max: 0.75, baseSx: 1 });
     }
+    for (i = 0; i < 16; i++) {
+      var fl = makeSprite(texFlare, PIXI.BLEND_MODES.ADD);
+      fxLayer.addChild(fl);
+      flares.push({ active: false, sp: fl, life: 0, max: 0.42, baseSx: 1, baseSy: 1 });
+    }
     for (i = 0; i < 420; i++) {
       var pt = makeSprite(texSpark, PIXI.BLEND_MODES.ADD);
       partLayer.addChild(pt);
@@ -260,7 +306,15 @@
         auraLayer = new PIXI.Container();
         fxLayer = new PIXI.Container();
         partLayer = new PIXI.Container();
-        world.addChild(ambLayer, auraLayer, fxLayer, partLayer);
+        world.addChild(ambLayer, auraLayer);
+        dimSp = new PIXI.Sprite(PIXI.Texture.WHITE);
+        dimSp.width = LW + 40; dimSp.height = LH + 40;
+        dimSp.position.set(-20, -20);
+        dimSp.tint = 0x050814;
+        dimSp.blendMode = PIXI.BLEND_MODES.NORMAL;
+        dimSp.alpha = 0;
+        dimSp.visible = false;
+        world.addChild(dimSp, fxLayer, partLayer);
         flashSp = new PIXI.Sprite(PIXI.Texture.WHITE);
         flashSp.width = LW; flashSp.height = LH;
         flashSp.blendMode = PIXI.BLEND_MODES.ADD;
@@ -292,10 +346,23 @@
       if (isCrit) {
         spawnPart(x, y, 0, 0, 0xffffff, 42, 0.2, 0, true, true);
         spawnRing(x, y, 48, 0xfde047, 0.28);
+        spawnFlare(x, y, 0xfde047, 360, 16, 0.26);
         punch = Math.max(punch, 0.024);
       } else if (isSkill) {
         spawnRing(x, y, 36, c, 0.24);
       }
+    },
+    flare: function (x, y, col, w, h, dur) {
+      if (!ready) return;
+      spawnFlare(x, y, hexNum(col), w || 480, h || 22, dur || 0.38);
+    },
+    skillCast: function (x, y, col, star) {
+      if (!ready) return;
+      var c = hexNum(col), is3 = star >= 3;
+      spawnFlare(x, y, c, is3 ? 620 : 380, is3 ? 28 : 18, 0.38);
+      spawnFlare(x, y, 0xffffff, is3 ? 360 : 220, is3 ? 12 : 8, 0.3);
+      spawnRing(x, y, is3 ? 86 : 56, c, 0.36);
+      if (star >= 2) triggerDim(is3 ? 0.32 : 0.16, is3 ? 0.28 : 0.14);
     },
     beam: function (x1, y1, x2, y2, col) {
       if (!ready) return;
@@ -327,6 +394,10 @@
       if (!ready) return;
       var is3 = star >= 3;
       var col = is3 ? 0xffd23a : 0x7be0ff;
+      if (is3) triggerDim(0.58, 0.65);
+      else triggerDim(0.22, 0.22);
+      spawnFlare(x, y, col, is3 ? 980 : 520, is3 ? 44 : 22, is3 ? 0.72 : 0.45);
+      spawnFlare(x, y, 0xffffff, is3 ? 680 : 320, is3 ? 16 : 10, is3 ? 0.55 : 0.34);
       spawnPillar(x, y, col, is3 ? 96 : 64, is3 ? 320 : 220, is3 ? 0.9 : 0.65);
       spawnPillar(x, y, 0xffffff, is3 ? 36 : 24, is3 ? 300 : 200, is3 ? 0.7 : 0.5);
       spawnRing(x, y, is3 ? 110 : 72, col, is3 ? 0.55 : 0.4);
@@ -336,12 +407,16 @@
         var spd = (is3 ? 190 : 125) * (0.4 + Math.random() * 0.8);
         spawnPart(x, y - 10, Math.cos(a) * spd, Math.sin(a) * spd - 80, is3 && i % 3 === 0 ? 0xffffff : col, is3 ? 14 : 10, 0.6 + Math.random() * 0.35, 180, i % 2 === 0, true);
       }
-      punch = Math.max(punch, is3 ? 0.036 : 0.02);
-      flashAmt = Math.max(flashAmt, is3 ? 0.34 : 0.18);
+      punch = Math.max(punch, is3 ? 0.042 : 0.02);
+      flashAmt = Math.max(flashAmt, is3 ? 0.36 : 0.18);
       flashCol = col;
     },
     victoryFx: function () {
       if (!ready) return;
+      triggerDim(0.42, 0.9);
+      spawnFlare(500, 330, 0xffe14d, 1080, 46, 0.85);
+      spawnFlare(500, 330, 0x52c4ff, 860, 20, 0.7);
+      spawnFlare(500, 330, 0xffffff, 720, 12, 0.55);
       var cols = [0xffe14d, 0x52c4ff, 0xff6fa8, 0x74d34f, 0xffffff];
       for (var b = 0; b < 4; b++) {
         var bx = 240 + b * 170, by = 170 + (b % 2) * 70;
@@ -351,16 +426,20 @@
           spawnPart(bx, by, Math.cos(a) * spd, Math.sin(a) * spd - 40, cols[(i + b) % cols.length], 11, 0.85 + Math.random() * 0.4, 160, i % 2 === 0, i % 3 !== 0);
         }
       }
-      flashAmt = Math.max(flashAmt, 0.22);
+      flashAmt = Math.max(flashAmt, 0.24);
       flashCol = 0xffe14d;
     },
     defeatFx: function () {
       if (!ready) return;
+      triggerDim(0.56, 0.95);
+      spawnFlare(500, 330, 0xe11d48, 960, 36, 0.8);
+      spawnFlare(500, 330, 0x94a3b8, 620, 12, 0.65);
       for (var i = 0; i < 40; i++) {
         spawnPart(60 + Math.random() * 880, -10 - Math.random() * 60, (Math.random() - 0.5) * 20, 40 + Math.random() * 60, i % 3 ? 0x64748b : 0x94a3b8, 6, 1.8 + Math.random() * 0.8, 90, false, false);
       }
       spawnRing(500, 330, 200, 0x7f1d1d, 0.7);
-      flashAmt = Math.max(flashAmt, 0.2);
+      punch = Math.max(punch, 0.024);
+      flashAmt = Math.max(flashAmt, 0.22);
       flashCol = 0xb91c1c;
     },
     portalBurst: function (x, y, away) {
@@ -501,6 +580,16 @@
         pl.sp.scale.x = pl.baseSx * (0.5 + 0.5 * pp);
         pl.sp.alpha = pp * 0.95;
       }
+      for (i = 0; i < flares.length; i++) {
+        var flr = flares[i];
+        if (!flr.active) continue;
+        flr.life -= dt;
+        if (flr.life <= 0) { flr.active = false; flr.sp.visible = false; continue; }
+        var fp = 1 - flr.life / flr.max;
+        var easeOut = 1 - Math.pow(1 - Math.min(1, fp * 3.5), 3);
+        flr.sp.scale.set(flr.baseSx * (0.35 + 0.75 * easeOut), flr.baseSy * (1.2 - 0.75 * fp));
+        flr.sp.alpha = (1 - fp) * 0.95;
+      }
       for (i = 0; i < parts.length; i++) {
         var pt = parts[i];
         if (!pt.active) continue;
@@ -522,6 +611,16 @@
       var sy = shk > 0 ? (Math.random() - 0.5) * Math.min(1, shk * 4) * 5 : 0;
       world.scale.set(1 + punch);
       world.position.set(LW / 2 + sx, LH / 2 + sy);
+
+      if (dimHold > 0) {
+        dimHold = Math.max(0, dimHold - dt);
+      } else if (dimAmt > 0) {
+        dimAmt = Math.max(0, dimAmt - dt * 1.15);
+      }
+      if (dimSp) {
+        dimSp.visible = dimAmt > 0.005;
+        dimSp.alpha = dimAmt;
+      }
 
       if (flashAmt > 0) {
         flashAmt = Math.max(0, flashAmt - dt * 1.8);
