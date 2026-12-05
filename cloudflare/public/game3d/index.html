@@ -3,37 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>수강신청 체스 3D · 베타 테스트</title>
+<title>수강신청 체스 3D · 카툰 2.5D</title>
 <style>
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none}
   html,body{margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#070a14; color:#f8fafc; font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif}
   #gl{position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab}
   #gl:active{cursor:grabbing}
-  .hud-top{position:fixed; top:12px; left:12px; right:12px; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none}
+  .hud-top{position:fixed; top:10px; left:10px; right:10px; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none}
   .hud-top>*{pointer-events:auto}
-  .brand{display:flex; align-items:center; gap:8px; padding:7px 14px; border-radius:14px; background:rgba(12,16,32,.72); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.12); font-size:14px; font-weight:800}
-  .badge{padding:2px 8px; border-radius:99px; background:linear-gradient(135deg,#f59e0b,#ef4444); color:#fff; font-size:11px; font-weight:900; letter-spacing:.04em}
-  .back{color:#cbd5e1; text-decoration:none; font-size:13px; font-weight:700; padding:7px 12px; border-radius:12px; background:rgba(12,16,32,.72); border:1px solid rgba(255,255,255,.12)}
-  .tools{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end}
-  .btn{padding:8px 13px; border-radius:12px; border:1px solid rgba(255,255,255,.15); background:rgba(15,23,42,.78); backdrop-filter:blur(10px); color:#f8fafc; font:inherit; font-size:12.5px; font-weight:800; cursor:pointer; transition:transform .1s, border-color .15s, background .15s}
-  .btn:hover{border-color:rgba(255,255,255,.35); background:rgba(30,41,59,.88)}
+  .brand{display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:12px; background:rgba(12,16,32,.78); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.12); font-size:13px; font-weight:800}
+  .badge{padding:2px 7px; border-radius:99px; background:linear-gradient(135deg,#38bdf8,#6366f1); color:#fff; font-size:10px; font-weight:900}
+  .back{color:#cbd5e1; text-decoration:none; font-size:12px; font-weight:700; padding:6px 10px; border-radius:10px; background:rgba(12,16,32,.78); border:1px solid rgba(255,255,255,.12)}
+  .stat-bar{display:flex; gap:6px; align-items:center; padding:5px 12px; border-radius:12px; background:rgba(12,16,32,.82); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.14); font-size:13px; font-weight:800}
+  .stat-bar b{color:#fde047} .stat-bar .hp{color:#fb7185} .stat-bar .pop{color:#38bdf8}
+  .tools{display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end}
+  .btn{padding:7px 11px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:rgba(15,23,42,.82); backdrop-filter:blur(10px); color:#f8fafc; font:inherit; font-size:12px; font-weight:800; cursor:pointer; transition:transform .1s, border-color .15s}
+  .btn:hover{border-color:rgba(255,255,255,.35)}
   .btn:active{transform:scale(.95)}
-  .btn.pri{background:linear-gradient(135deg,#3b82f6,#6366f1); border-color:transparent; box-shadow:0 4px 16px rgba(99,102,241,.4)}
-  .btn.gold{background:linear-gradient(135deg,#f59e0b,#d97706); border-color:transparent; color:#fff; box-shadow:0 4px 16px rgba(245,158,11,.35)}
+  .btn:disabled{opacity:.42; cursor:not-allowed}
+  .btn.pri{background:linear-gradient(135deg,#3b82f6,#6366f1); border-color:transparent}
+  .btn.gold{background:linear-gradient(135deg,#f59e0b,#d97706); border-color:transparent; color:#fff}
+  .btn.danger{background:rgba(153,27,27,.85); border-color:rgba(248,113,113,.45); color:#fecaca}
   .btn.on{border-color:#fde047; color:#fde047}
 
-  .hud-info{position:fixed; left:14px; top:64px; z-index:9; width:min(270px,calc(100vw - 28px)); padding:12px 14px; border-radius:16px; background:rgba(12,16,32,.72); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.1); pointer-events:none}
-  .hud-info h2{margin:0 0 4px; font-size:17px; display:flex; align-items:center; gap:6px}
-  .hud-info p{margin:0; font-size:12px; color:#94a3b8; line-height:1.45}
-  .hud-tip{margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.08); font-size:11px; color:#64748b}
+  .hud-side{position:fixed; left:12px; top:58px; z-index:9; width:210px; padding:10px 12px; border-radius:14px; background:rgba(12,16,32,.76); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,.1); font-size:12px}
+  .hud-side h3{margin:0 0 6px; font-size:12px; color:#fde047; display:flex; justify-content:space-between}
+  .syn-list{display:flex; flex-direction:column; gap:4px; max-height:220px; overflow-y:auto}
+  .syn-i{display:flex; justify-content:space-between; padding:4px 7px; border-radius:8px; background:rgba(30,41,59,.65); border:1px solid rgba(255,255,255,.06); font-size:11px}
+  .syn-i.on{border-color:#38bdf8; background:rgba(56,189,248,.16)}
+  .unit-box{margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.1); display:flex; flex-direction:column; gap:5px}
 
-  .hud-bot{position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:10; width:min(760px,calc(100vw - 20px)); display:flex; flex-direction:column; gap:8px; align-items:center}
-  .act-row{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
-  .roster{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; width:100%; padding:8px; border-radius:18px; background:rgba(12,16,32,.78); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,.12)}
-  .hero{padding:8px 6px; border-radius:12px; border:1px solid rgba(255,255,255,.1); background:rgba(30,41,59,.55); color:#e2e8f0; font:inherit; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; transition:transform .1s, border-color .15s, background .15s}
-  .hero:hover{transform:translateY(-2px); border-color:rgba(255,255,255,.35)}
-  .hero.sel{border-color:#fde047; background:rgba(245,158,11,.18); box-shadow:0 0 16px rgba(250,204,21,.22)}
-  .hero b{font-size:12px} .hero small{font-size:10px; color:#94a3b8}
+  .hud-bot{position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:10; width:min(820px,calc(100vw - 16px)); display:flex; flex-direction:column; gap:6px; align-items:center}
+  .act-row{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center}
+  .shop-wrap{display:flex; gap:6px; width:100%; padding:8px; border-radius:16px; background:rgba(12,16,32,.84); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,.14)}
+  .shop-ctl{display:flex; flex-direction:column; gap:5px; width:88px; flex:none}
+  .shop-ctl .btn{flex:1; padding:4px 6px; font-size:11.5px; line-height:1.2}
+  .shop{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; flex:1}
+  .card{padding:8px 6px; border-radius:11px; border:2px solid #475569; background:rgba(30,41,59,.78); color:#f8fafc; font:inherit; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between; gap:4px; text-align:left; transition:transform .1s}
+  .card:hover{transform:translateY(-3px)}
+  .card.c1{border-color:#64748b}.card.c2{border-color:#10b981}.card.c3{border-color:#3b82f6}.card.c4{border-color:#a855f7}.card.c5{border-color:#f59e0b}
+  .card.bought{opacity:.22; pointer-events:none}
+  .card-top{display:flex; justify-content:space-between; font-size:11px; color:#94a3b8}
+  .card-cost{color:#fde047; font-weight:900}
+  .card-name{font-size:12.5px; font-weight:800; line-height:1.15}
+  .card-grp{font-size:10.5px; color:#cbd5e1}
+
+  .toast{position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:15; padding:6px 14px; border-radius:99px; background:rgba(15,23,42,.88); border:1px solid rgba(253,224,71,.45); color:#fef3c7; font-size:12px; font-weight:800; pointer-events:none; opacity:0; transition:opacity .25s}
+  .toast.show{opacity:1}
 
   .banner{position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; opacity:0; transition:opacity .35s}
   .banner.show{opacity:1}
@@ -45,9 +61,11 @@
   .banner.lose .banner-txt{background:linear-gradient(180deg,#f8fafc,#cbd5e1 60%,#64748b); -webkit-background-clip:text; filter:drop-shadow(0 4px 18px rgba(244,63,94,.4))}
   .banner-sub{margin-top:6px; font-size:14px; color:#e2e8f0; font-weight:700}
 
-  @media (max-width:640px){
-    .hud-info{display:none}
-    .roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:720px){
+    .hud-side{display:none}
+    .brand{display:none}
+    .shop-ctl{width:64px}
+    .card-name{font-size:11px}
   }
 </style>
 </head>
@@ -55,42 +73,59 @@
 <canvas id="gl"></canvas>
 
 <header class="hud-top">
-  <div style="display:flex;align-items:center;gap:8px">
-    <a class="back" href="/game/">← 2D 본게임</a>
-    <div class="brand">♟️ 수강신청 체스 3D <span class="badge">BETA</span></div>
+  <div style="display:flex;align-items:center;gap:6px">
+    <a class="back" href="/game/">← 2D</a>
+    <div class="brand">♟️ 수강신청 체스 <span class="badge">2.5D</span></div>
+  </div>
+  <div class="stat-bar">
+    <span id="hudRd">1-1</span>
+    <span>❤️ <b id="hudHp" class="hp">100</b></span>
+    <span>💰 <b id="hudGold">10</b></span>
+    <span>👥 <b id="hudPop" class="pop">Lv3 · 0/3</b></span>
   </div>
   <div class="tools">
-    <a class="back" href="/game25d/">✨ 2.5D 베타</a>
-    <button id="btnToon" class="btn" type="button">🎨 카툰 2.5D: OFF</button>
-    <button id="btnLight" class="btn" type="button">🌅 황혼 조명</button>
-    <button id="btnCam" class="btn" type="button">🎥 시점 리셋</button>
+    <button id="btnMute" class="btn" type="button">🔊</button>
+    <button id="btnToon" class="btn on" type="button">🎨 카툰 2.5D</button>
+    <button id="btnLight" class="btn" type="button">🌅 황혼</button>
+    <button id="btnCam" class="btn" type="button">🎥 시점</button>
   </div>
 </header>
 
-<aside class="hud-info">
-  <h2 id="infoTitle">🔬 과학 · 나노 슈트</h2>
-  <p id="infoDesc">아크 리액터와 리펄서 건틀릿을 장착한 3D 스타일라이즈드 영웅 모델입니다.</p>
-  <div class="hud-tip">드래그: 360° 회전 · 스크롤/핀치: 확대·축소</div>
+<aside class="hud-side">
+  <h3>✨ 시너지 <small id="synCnt">0</small></h3>
+  <div id="synList" class="syn-list"></div>
+  <div id="unitBox" class="unit-box">
+    <div style="color:#94a3b8">유닛을 탭해 이동·배치하거나 판매하세요.</div>
+  </div>
 </aside>
+
+<div id="toast" class="toast"></div>
 
 <div class="hud-bot">
   <div class="act-row">
-    <button id="btnSkill" class="btn pri" type="button">✨ 필살기 시전</button>
-    <button id="btnStar3" class="btn gold" type="button">★★★ 3성 각성</button>
-    <button id="btnBattle" class="btn" type="button">⚔️ 3v3 3D 전투 데모</button>
+    <button id="btnAuto" class="btn" type="button">⚡ 자동 배치</button>
+    <button id="btnFight" class="btn pri" type="button">⚔️ 전투 시작</button>
+    <button id="btnNew" class="btn" type="button">🔁 새 게임</button>
   </div>
-  <div id="roster" class="roster"></div>
+  <div class="shop-wrap">
+    <div class="shop-ctl">
+      <button id="btnXp" class="btn" type="button">📈 레벨업<br><small>4G</small></button>
+      <button id="btnReroll" class="btn gold" type="button">🎲 리롤<br><small>2G</small></button>
+    </div>
+    <div id="shop" class="shop"></div>
+  </div>
 </div>
 
 <div id="banner" class="banner" aria-hidden="true">
   <div class="banner-bar">
     <div id="bEye" class="banner-eye">ROUND VICTORY</div>
     <div id="bTxt" class="banner-txt">VICTORY</div>
-    <div id="bSub" class="banner-sub">3D 베타 테스트 승리</div>
+    <div id="bSub" class="banner-sub"></div>
   </div>
 </div>
 
 <script src="/three.min.js"></script>
-<script src="./app.js?v=2"></script>
+<script src="/game/sfx.js?v=2"></script>
+<script src="./app.js?v=3"></script>
 </body>
 </html>
