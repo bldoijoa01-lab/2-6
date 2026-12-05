@@ -109,3 +109,6 @@ body { font-family: 'Galmuri11', 'Pretendard', system-ui, sans-serif; letter-spa
   .os-bench { gap: 3px; } .os-bench-wrap { padding: 4px 6px; gap: 6px; }
   .os-abtn { padding: 5px 8px; font-size: 11px; }
 }
+
+/* 도트 3D: 작은 캔버스를 최근접으로 확대 */
+#gl { image-rendering: pixelated; image-rendering: crisp-edges; }
