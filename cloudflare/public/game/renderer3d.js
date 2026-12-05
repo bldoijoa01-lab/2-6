@@ -490,7 +490,12 @@
     bm.userData = { loc: 'bench', idx: bi };
     islandGroup.add(bm);
     benchMeshes.push(bm);
-    var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.position.set(bp.x, 0.1, bp.z); islandGroup.add(br);
+    var wd = new THREE.MeshLambertMaterial({ color: 0xa0703f });
+    [[0, -0.43, 0.9, 0.08], [0, 0.43, 0.9, 0.08], [-0.43, 0, 0.08, 0.9], [0.43, 0, 0.08, 0.9]].forEach(function (o) {
+      var fb = new THREE.Mesh(new THREE.BoxGeometry(o[2], 0.2, o[3]), wd); fb.position.set(bp.x + o[0], 0.1, bp.z + o[1]); fb.castShadow = true; islandGroup.add(fb);
+    });
+    var inner = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.02, 0.66), new THREE.MeshLambertMaterial({ color: 0xcfdcf0 })); inner.position.set(bp.x, 0.14, bp.z); islandGroup.add(inner);
+    var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.position.set(bp.x, 0.05, bp.z); br.visible = false; islandGroup.add(br);
   }
 
   // ── 판 마감: 복셀 잔디 판 + 계단식 흙 단면 + 나무 울타리 + 덤불/버섯 ──
@@ -503,7 +508,7 @@
     gp.forEach(function (p, i) { putInst(gI, i, p[0], -0.03 + (gh[i] - 0.5) * 0.02, p[1], 0.58, 0.1, 0.58, 0, 0, 0); });
     gI.receiveShadow = true; islandGroup.add(gI);
     window.__recolorGrass = function (hex) {
-      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), 0.55);
+      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), 0.4).offsetHSL(0, -0.14, -0.03);
       gp.forEach(function (p, i) { cc.copy(base).offsetHSL(0, 0, (gh[i] - 0.5) * 0.09 + ((Math.floor(p[0] / 0.6) + Math.floor(p[1] / 0.6)) % 2 ? 0.025 : -0.015)); gI.setColorAt(i, cc); });
       gI.instanceColor.needsUpdate = true; deckMat.color.copy(base).multiplyScalar(0.62);
     };
