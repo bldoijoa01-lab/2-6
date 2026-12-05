@@ -9,7 +9,7 @@
   // ── 도트 3D: 장면을 작은 해상도로 그린 뒤(최근접 확대) 색 단계 줄이기·디더·외곽선 후처리 ──
   var PX = 3;   // 도트 한 칸 = 화면 PX픽셀. 해상도에 맞춰 자동(?px=N 으로 고정 가능)
   function pickPx() {
-    var m = /[?&]px=(\d)/.exec(location.search); return m ? Math.max(1, +m[1]) : 1;   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
+    var m = /[?&]px=(\d)/.exec(location.search); return m ? Math.max(1, +m[1]) : 2;   // 기본은 2x 3D 도트/복셀. ?px=1 고해상도, ?px=3~4 더 굵은 도트
   }
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -119,7 +119,7 @@
     var g = c.getContext('2d'); paint(g, size);
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || rx || 1);
-    t.anisotropy = 4; return t;
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
   }
   function gray(v, a) { v = Math.max(0, Math.min(255, v | 0)); return 'rgba(' + v + ',' + v + ',' + v + ',' + (a == null ? 1 : a) + ')'; }
   function grain(g, s, n, lo, hi, szMax, a) {
@@ -244,8 +244,9 @@
   for (var ci = 0; ci < 8; ci++) {
     var cg = new THREE.Group();
     for (var pi = 0; pi < 3; pi++) {
-      var puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (pi === 1 ? 0.4 : 0), 1), cloudMat);
-      puff.position.set((pi - 1) * 0.9, pi === 1 ? 0.25 : 0, 0);
+      var sz = pi === 1 ? 1.9 : 1.3;
+      var puff = new THREE.Mesh(new THREE.BoxGeometry(sz * 1.2, sz * 0.65, sz * 0.9), cloudMat);
+      puff.position.set((pi - 1) * 1.05, pi === 1 ? 0.25 : 0, 0);
       cg.add(puff);
     }
     cg.position.set((ci - 3.5) * 8, -3.5 + (ci % 3) * 2.2, -16 - (ci % 4) * 5);
@@ -459,18 +460,18 @@
   }
   var pebMat = new THREE.MeshStandardMaterial({ color: 0x9a8a78, roughness: 0.95, flatShading: true });
   var pebs = decoPts.filter(function (d) { return d[3] === 0; }), tufts = decoPts.filter(function (d) { return d[3] === 1; });
-  var pebIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.05, 0), pebMat, pebs.length);
-  pebs.forEach(function (d, i) { var s = 0.7 + d[4] * 0.9; putInst(pebIM, i, d[0], d[1] + 0.02, d[2], s, s * 0.7, s, d[4] * 3, d[4] * 6, 0); });
+  var pebIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.06, 0.09), pebMat, pebs.length);
+  pebs.forEach(function (d, i) { var s = 0.7 + d[4] * 0.9; putInst(pebIM, i, d[0], d[1] + 0.02, d[2], s, s * 0.7, s, 0, d[4] * 6, 0); });
   pebIM.castShadow = true; islandGroup.add(pebIM);
-  var tuftIM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.022, 0.15, 4), foliageMat, tufts.length * 3);
-  tufts.forEach(function (d, i) { for (var k = 0; k < 3; k++) { var h = 0.7 + rnd() * 0.7; putInst(tuftIM, i * 3 + k, d[0] + (k - 1) * 0.035, d[1] + 0.07 * h, d[2] + (rnd() - 0.5) * 0.03, 1, h, 1, (rnd() - 0.5) * 0.5, 0, (k - 1) * 0.28); } });
+  var tuftIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.14, 0.035), foliageMat, tufts.length * 3);
+  tufts.forEach(function (d, i) { for (var k = 0; k < 3; k++) { var h = 0.7 + rnd() * 0.7; putInst(tuftIM, i * 3 + k, d[0] + (k - 1) * 0.035, d[1] + 0.07 * h, d[2] + (rnd() - 0.5) * 0.03, 1, h, 1, (rnd() - 0.5) * 0.4, 0, (k - 1) * 0.22); } });
   islandGroup.add(tuftIM);
 
-  // 9 Bench Pedestals — 돌 받침 + 금 테두리
+  // 9 Bench Pedestals — 복셀 돌 받침 + 금 테두리
   var benchMeshes = [];
-  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.7, metalness: 0.15, flatShading: true, map: texStone, bumpMap: texStone, bumpScale: 0.4 });
-  var benchGeo = new THREE.CylinderGeometry(0.42, 0.47, 0.14, 8);
-  var benchRingGeo = new THREE.TorusGeometry(0.42, 0.022, 5, 16);
+  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.75, metalness: 0.15, flatShading: true, map: texStone, bumpMap: texStone, bumpScale: 0.4 });
+  var benchGeo = new THREE.BoxGeometry(0.84, 0.14, 0.84);
+  var benchRingGeo = new THREE.BoxGeometry(0.88, 0.04, 0.88);
   for (var bi = 0; bi < 9; bi++) {
     var bp = benchToWorld(bi);
     var bm = new THREE.Mesh(benchGeo, benchMat);
@@ -479,22 +480,22 @@
     bm.userData = { loc: 'bench', idx: bi };
     islandGroup.add(bm);
     benchMeshes.push(bm);
-    var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.rotation.x = Math.PI / 2; br.position.set(bp.x, 0.125, bp.z); islandGroup.add(br);
+    var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.position.set(bp.x, 0.13, bp.z); islandGroup.add(br);
   }
 
-  // Interest Gold Bowls (up to 8 with augment)
+  // Interest Gold Bowls (복셀 보물 받침대 + 금괴)
   var interestBowls = [];
-  var bowlMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 });
-  var coinMatOn = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.9 });
-  var coinMatOff = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8, metalness: 0.2 });
+  var bowlMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6, flatShading: true });
+  var coinMatOn = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.85, flatShading: true });
+  var coinMatOff = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8, metalness: 0.2, flatShading: true });
   for (var ib = 0; ib < 8; ib++) {
     var bg = new THREE.Group();
     bg.position.set(-4.85, 0.12, 3.6 - ib * 0.95);
-    var dish = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.14, 10), bowlMat);
+    var dish = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46), bowlMat);
     bg.add(dish);
-    var dring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 5, 12), trimGoldMat); dring.rotation.x = Math.PI / 2; dring.position.y = 0.07; bg.add(dring);
-    var coin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 10), coinMatOff);
-    coin.position.y = 0.08;
+    var dring = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.5), trimGoldMat); dring.position.y = 0.07; bg.add(dring);
+    var coin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.28), coinMatOff);
+    coin.position.y = 0.14;
     bg.add(coin);
     bg.userData = { coin: coin };
     islandGroup.add(bg);
@@ -574,94 +575,99 @@
     var whiteEye = new THREE.MeshBasicMaterial({ color: foe ? 0xfef08a : 0xffffff });
     var pupilEye = new THREE.MeshBasicMaterial({ color: foe ? 0xdc2626 : 0x0f172a });
 
-    function vox(w, hh, d, x, y, z, mat) {
+    function vox(parent, w, hh, d, x, y, z, mat) {
       var m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat);
       m.position.set(x, y, z);
       m.castShadow = true;
-      g.add(m);
+      parent.add(m);
       return m;
     }
 
-    // 2단 복셀 받침대
-    vox(0.72, 0.06, 0.72, 0, 0.03, 0, darkMat);
-    vox(0.58, 0.05, 0.58, 0, 0.08, 0, trimMat);
+    // 2단 복셀 받침대 (고정)
+    vox(g, 0.72, 0.06, 0.72, 0, 0.03, 0, darkMat);
+    vox(g, 0.58, 0.05, 0.58, 0, 0.08, 0, trimMat);
+
+    // 관절 리깅 그룹
+    var root = new THREE.Group(); g.add(root);
+    var body = new THREE.Group(); body.position.set(0, 0.28, 0); root.add(body);
+    var head = new THREE.Group(); head.position.set(0, 0.32, 0); body.add(head);
+    var armL = new THREE.Group(); armL.position.set(-0.26, 0.26, 0); body.add(armL);
+    var armR = new THREE.Group(); armR.position.set(0.26, 0.26, 0); body.add(armR);
+    var legL = new THREE.Group(); legL.position.set(-0.1, 0.28, 0); root.add(legL);
+    var legR = new THREE.Group(); legR.position.set(0.1, 0.28, 0); root.add(legR);
 
     if (group === '잡몹') {
       var s0 = isBoss ? 1.35 : 1.0;
-      vox(0.56 * s0, 0.44 * s0, 0.52 * s0, 0, 0.32 * s0, 0, bodyMat);
-      vox(0.44 * s0, 0.14 * s0, 0.44 * s0, 0, 0.56 * s0, 0, trimMat);
-      // 뿔
-      vox(0.1 * s0, 0.18 * s0, 0.1 * s0, -0.18 * s0, 0.66 * s0, 0, trimMat);
-      vox(0.1 * s0, 0.18 * s0, 0.1 * s0, 0.18 * s0, 0.66 * s0, 0, trimMat);
-      // 픽셀 눈
+      vox(body, 0.56 * s0, 0.44 * s0, 0.52 * s0, 0, 0.04 * s0, 0, bodyMat);
+      vox(body, 0.44 * s0, 0.14 * s0, 0.44 * s0, 0, 0.28 * s0, 0, trimMat);
+      vox(body, 0.1 * s0, 0.18 * s0, 0.1 * s0, -0.18 * s0, 0.38 * s0, 0, trimMat);
+      vox(body, 0.1 * s0, 0.18 * s0, 0.1 * s0, 0.18 * s0, 0.38 * s0, 0, trimMat);
       [-0.12 * s0, 0.12 * s0].forEach(function (ex) {
-        vox(0.09 * s0, 0.09 * s0, 0.04, ex, 0.36 * s0, 0.27 * s0, whiteEye);
+        vox(body, 0.09 * s0, 0.09 * s0, 0.04, ex, 0.08 * s0, 0.27 * s0, whiteEye);
       });
     } else {
-      // 다리/신발 (복셀 2짝)
-      vox(0.13, 0.2, 0.14, -0.1, 0.2, 0, darkMat);
-      vox(0.13, 0.2, 0.14, 0.1, 0.2, 0, darkMat);
-      // 몸통 + 허리띠
-      vox(0.38, 0.32, 0.24, 0, 0.44, 0, bodyMat);
-      vox(0.4, 0.06, 0.26, 0, 0.32, 0, trimMat);
-      // 어깨/팔 (복셀)
-      vox(0.12, 0.28, 0.14, -0.26, 0.44, 0, bodyMat);
-      vox(0.12, 0.28, 0.14, 0.26, 0.44, 0, bodyMat);
-      vox(0.14, 0.1, 0.16, -0.26, 0.56, 0, trimMat);
-      vox(0.14, 0.1, 0.16, 0.26, 0.56, 0, trimMat);
-      // 얼굴(머리)
-      vox(0.34, 0.32, 0.32, 0, 0.76, 0, headMat);
-      // 픽셀 눈 (흰자 + 눈동자)
+      // 다리/신발 (고관절 피벗 기준 아래로)
+      vox(legL, 0.13, 0.2, 0.14, 0, -0.1, 0, darkMat);
+      vox(legR, 0.13, 0.2, 0.14, 0, -0.1, 0, darkMat);
+      // 몸통 + 허리띠 (허리 피벗 기준 위로)
+      vox(body, 0.38, 0.32, 0.24, 0, 0.16, 0, bodyMat);
+      vox(body, 0.4, 0.06, 0.26, 0, 0.04, 0, trimMat);
+      // 어깨/팔 (어깨 피벗 기준 아래로)
+      vox(armL, 0.12, 0.28, 0.14, 0, -0.1, 0, bodyMat);
+      vox(armL, 0.14, 0.1, 0.16, 0, 0.02, 0, trimMat);
+      vox(armR, 0.12, 0.28, 0.14, 0, -0.1, 0, bodyMat);
+      vox(armR, 0.14, 0.1, 0.16, 0, 0.02, 0, trimMat);
+      // 얼굴(목 피벗 기준 위로)
+      vox(head, 0.34, 0.32, 0.32, 0, 0.16, 0, headMat);
       [-0.08, 0.08].forEach(function (ex) {
-        vox(0.07, 0.07, 0.02, ex, 0.76, 0.165, whiteEye);
-        vox(0.04, 0.05, 0.02, ex, 0.75, 0.175, pupilEye);
+        vox(head, 0.07, 0.07, 0.02, ex, 0.16, 0.165, whiteEye);
+        vox(head, 0.04, 0.05, 0.02, ex, 0.15, 0.175, pupilEye);
       });
-      // 머리카락 / 교과별 모자
-      vox(0.36, 0.1, 0.34, 0, 0.94, -0.01, hairMat);
-      vox(0.36, 0.2, 0.1, 0, 0.8, -0.14, hairMat);
+      vox(head, 0.36, 0.1, 0.34, 0, 0.34, -0.01, hairMat);
+      vox(head, 0.36, 0.2, 0.1, 0, 0.2, -0.14, hairMat);
       if (group === '체육' || group === '국어') {
-        vox(0.38, 0.08, 0.36, 0, 0.96, 0, trimMat);   // 투구/헤드밴드
+        vox(head, 0.38, 0.08, 0.36, 0, 0.36, 0, trimMat);
       } else if (group === '예술' || group === '제2외국어') {
-        vox(0.38, 0.09, 0.38, 0.04, 0.98, 0, trimMat); // 베레모
+        vox(head, 0.38, 0.09, 0.38, 0.04, 0.38, 0, trimMat);
       } else if (group === '기술가정정보') {
-        vox(0.3, 0.07, 0.04, 0, 0.77, 0.18, new THREE.MeshBasicMaterial({ color: 0x2dd4bf })); // 사이버 바이저
+        vox(head, 0.3, 0.07, 0.04, 0, 0.17, 0.18, new THREE.MeshBasicMaterial({ color: 0x2dd4bf }));
       } else if (group === '교양') {
-        vox(0.06, 0.12, 0.06, 0, 1.03, 0, trimMat);   // 새싹
-        vox(0.14, 0.05, 0.08, 0.05, 1.09, 0, trimMat);
+        vox(head, 0.06, 0.12, 0.06, 0, 0.43, 0, trimMat);
+        vox(head, 0.14, 0.05, 0.08, 0.05, 0.49, 0, trimMat);
       }
 
-      // 교과별 복셀 무기/소품
+      // 교과별 무기/소품 (손/팔 관절에 부착!)
       if (group === '국어' || group === '체육') {
-        vox(0.08, 0.44, 0.06, 0.32, 0.56, 0.14, trimMat);  // 대검/배트
-        vox(0.18, 0.05, 0.08, 0.32, 0.38, 0.14, darkMat);
+        vox(armR, 0.08, 0.44, 0.06, 0.04, -0.02, 0.18, trimMat);
+        vox(armR, 0.18, 0.05, 0.08, 0.04, -0.18, 0.18, darkMat);
       } else if (group === '수학' || group === '영어') {
-        vox(0.06, 0.48, 0.06, 0.32, 0.54, 0.14, trimMat);  // 활/지팡이
-        vox(0.08, 0.12, 0.12, 0.32, 0.78, 0.14, whiteEye);
+        vox(armR, 0.06, 0.48, 0.06, 0.04, -0.02, 0.18, trimMat);
+        vox(armR, 0.08, 0.12, 0.12, 0.04, 0.22, 0.18, whiteEye);
       } else if (group === '사회') {
-        vox(0.06, 0.42, 0.32, -0.34, 0.46, 0.12, trimMat); // 큰 방패
+        vox(armL, 0.06, 0.42, 0.32, -0.08, -0.08, 0.12, trimMat);
       } else if (group === '과학') {
-        vox(0.14, 0.18, 0.14, 0.32, 0.44, 0.14, trimMat);  // 플라스크/큐브
-        vox(0.06, 0.08, 0.06, 0.32, 0.56, 0.14, whiteEye);
+        vox(armR, 0.14, 0.18, 0.14, 0.04, -0.14, 0.16, trimMat);
+        vox(armR, 0.06, 0.08, 0.06, 0.04, -0.02, 0.16, whiteEye);
       } else {
-        vox(0.12, 0.24, 0.08, 0.32, 0.46, 0.14, trimMat);  // 책/패드
+        vox(armR, 0.12, 0.24, 0.08, 0.04, -0.12, 0.16, trimMat);
       }
     }
 
     // 2성/3성 오라 & 3성 금관
     if (star >= 2) {
       var ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.4, 0.03, 6, 20),
-        new THREE.MeshBasicMaterial({ color: star >= 3 ? 0xfbbf24 : 0x93c5fd })
+        new THREE.BoxGeometry(0.76, 0.035, 0.76),
+        new THREE.MeshBasicMaterial({ color: star >= 3 ? 0xfbbf24 : 0x93c5fd, wireframe: true })
       );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.12;
+      ring.position.y = 0.11;
       g.add(ring);
     }
     if (star >= 3) {
-      vox(0.24, 0.07, 0.24, 0, 1.07, 0, trimMat);
-      [-0.08, 0, 0.08].forEach(function (cx) { vox(0.05, 0.08, 0.05, cx, 1.13, 0.09, trimMat); });
+      vox(head, 0.24, 0.07, 0.24, 0, 0.47, 0, trimMat);
+      [-0.08, 0, 0.08].forEach(function (cx) { vox(head, 0.05, 0.08, 0.05, cx, 0.53, 0.09, trimMat); });
     }
 
+    g.userData.rig = { root: root, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR };
     var sc = star >= 3 ? 1.24 : star === 2 ? 1.1 : 0.98;
     if (isBoss) sc *= 1.25;
     g.scale.setScalar(sc);
@@ -708,11 +714,38 @@
         unitPool.set(item.key, rec);
       }
       rec.mesh.visible = true;
+      var moved = rec.lastX != null && Math.hypot(item.wx - rec.lastX, item.wz - rec.lastZ) > 0.015;
+      rec.lastX = item.wx; rec.lastZ = item.wz;
       rec.mesh.position.set(item.wx, item.wy || 0.08, item.wz);
       rec.mesh.rotation.y = item.rotY || 0;
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));
+      var rig = rec.mesh.userData.rig;
+      if (rig) {
+        var ph = clockTime * 3.2 + (item.wx + item.wz);
+        rig.root.position.y = 0; rig.body.position.y = 0.28 + Math.sin(ph) * 0.015;
+        rig.body.rotation.set(0, 0, 0); rig.head.rotation.set(0, Math.sin(ph * 0.5) * 0.06, 0);
+        rig.armL.rotation.set(Math.sin(ph) * 0.08, 0, 0); rig.armR.rotation.set(-Math.sin(ph) * 0.08, 0, 0);
+        rig.legL.rotation.x = 0; rig.legR.rotation.x = 0;
+        if (moved) {
+          var wk = Math.sin(clockTime * 15 + (item.wx + item.wz));
+          rig.legL.rotation.x = wk * 0.65; rig.legR.rotation.x = -wk * 0.65;
+          rig.armL.rotation.x = -wk * 0.5; rig.armR.rotation.x = wk * 0.5;
+          rig.root.position.y = Math.abs(wk) * 0.06;
+        }
+        if (item.atkT > 0) {
+          var sw = Math.sin((1 - item.atkT / 0.2) * Math.PI);
+          rig.armR.rotation.x = -1.6 * sw; rig.body.rotation.y = 0.35 * sw;
+        }
+        if (item.castT > 0) {
+          rig.armL.rotation.x = -2.2; rig.armR.rotation.x = -2.2;
+          rig.root.position.y += 0.14 * Math.sin((item.castT / 0.4) * Math.PI);
+        }
+        if (item.hitT > 0) {
+          rig.body.rotation.x = -0.28 * (item.hitT / 0.18);
+        }
+      }
       if (item.target) {
         rec.mesh.traverse(function (ch) {
           if (ch.isMesh) { ch.userData.target = item.target; unitHitMeshes.push(ch); }
@@ -979,7 +1012,8 @@
           name: u.name, star: u.star, foe: !!u.foe,
           group: u.group || s.group || '교양',
           isBoss: !!(s.mob && s.mob.boss),
-          wx: wp.x, wy: 0.08, wz: wp.z, rotY: rotY, scale: ssc
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: rotY, scale: ssc,
+          atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
         if (u.alive) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
       });
@@ -1097,6 +1131,32 @@
 
     syncUnits(unitsToSync);
     syncPets(petsToSync);
+
+    // 3D Merge VFX step
+    for (var mi = mergeEffects.length - 1; mi >= 0; mi--) {
+      var me = mergeEffects[mi];
+      me.life -= (dt || 0.016);
+      if (me.life <= 0) {
+        dynamicGroup.remove(me.pillar); dynamicGroup.remove(me.ring);
+        me.sparks.forEach(function (sp) { dynamicGroup.remove(sp.m); });
+        mergeEffects.splice(mi, 1);
+        continue;
+      }
+      var p = 1 - me.life / me.max;
+      me.pillar.material.opacity = Math.max(0, (1 - p) * 0.72);
+      me.pillar.scale.set(1 - p * 0.5, 1 + p * 0.6, 1 - p * 0.5);
+      me.ring.scale.setScalar(1 + p * 2.6);
+      me.ring.material.opacity = Math.max(0, 1 - p);
+      me.sparks.forEach(function (sp) {
+        sp.m.position.x += sp.vx * (dt || 0.016);
+        sp.m.position.y += sp.vy * (dt || 0.016);
+        sp.m.position.z += sp.vz * (dt || 0.016);
+        sp.vy -= 5.5 * (dt || 0.016);
+        sp.m.rotation.x += 0.15; sp.m.rotation.y += 0.15;
+        sp.m.scale.setScalar(Math.max(0.05, 1 - p));
+      });
+    }
+
     if (pixRT) { renderer.setRenderTarget(pixRT); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pixScene, pixCam); }
     else renderer.render(scene, camera);
 
@@ -1159,7 +1219,58 @@
           uctx.restore();
         });
       }
+      // 3D Merge Banner
+      mergeEffects.forEach(function (me) {
+        var mp = project2D(me.wx, 2.2 + (1 - me.life / me.max) * 0.7, me.wz);
+        if (!mp) return;
+        uctx.save();
+        uctx.globalAlpha = Math.min(1, me.life * 2);
+        uctx.font = '900 ' + (me.star >= 3 ? '20px' : '16px') + ' system-ui, sans-serif';
+        uctx.textAlign = 'center';
+        uctx.lineWidth = 5;
+        uctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        uctx.strokeText(me.txt, mp.x, mp.y);
+        uctx.fillStyle = me.star >= 3 ? '#fbbf24' : '#7dd3fc';
+        uctx.fillText(me.txt, mp.x, mp.y);
+        uctx.restore();
+      });
     }
+  }
+
+  var mergeEffects = [];
+  function triggerMergeFx(loc, r, c, idx, star, name) {
+    var wp = loc === 'board' ? cellToWorld(4 + (r || 0), c || 0) : benchToWorld(idx || 0);
+    var col = star >= 3 ? 0xfbbf24 : 0x38bdf8;
+    var pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 4.2, 0.75),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false })
+    );
+    pillar.position.set(wp.x, 2.1, wp.z);
+    dynamicGroup.add(pillar);
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.65, 8),
+      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(wp.x, 0.16, wp.z);
+    dynamicGroup.add(ring);
+    var sparks = [];
+    for (var i = 0; i < 24; i++) {
+      var a = (i / 24) * Math.PI * 2 + Math.random() * 0.3;
+      var spd = 1.8 + Math.random() * 2.5;
+      var sm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.12),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? col : 0xffffff })
+      );
+      sm.position.set(wp.x, 0.6, wp.z);
+      dynamicGroup.add(sm);
+      sparks.push({ m: sm, vx: Math.cos(a) * spd, vy: 2.2 + Math.random() * 3.0, vz: Math.sin(a) * spd });
+    }
+    mergeEffects.push({
+      wx: wp.x, wz: wp.z, star: star,
+      txt: (star >= 3 ? '★★★ 3성 완성! ' : '★★ 합성! ') + (name || ''),
+      life: 1.5, max: 1.5, pillar: pillar, ring: ring, sparks: sparks
+    });
   }
 
   function orbAt(e, orbs) {
@@ -1185,6 +1296,7 @@
     targetAt: targetAt,
     fightUnitAt: fightUnitAt,
     orbAt: orbAt,
+    mergeFx: triggerMergeFx,
     canvas: canvas
   };
 })();
