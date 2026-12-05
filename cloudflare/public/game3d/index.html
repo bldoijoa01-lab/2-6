@@ -288,6 +288,7 @@
     .os-bench-wrap { bottom: 142px; max-width: 96vw; overflow-x: auto; }
   }
 </style>
+<link rel="stylesheet" href="./ui.css?v=2">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -329,17 +330,6 @@
     <span id="fightLabel">⚔️ 전투 중...</span>
   </div>
 
-  <div class="os-bench-wrap">
-    <div class="os-bench-h">
-      <span>🪑 대기석</span>
-      <div class="os-actions">
-        <button id="btnAuto" class="os-abtn" type="button">⚡ 자동 배치</button>
-        <button id="btnFight" class="os-abtn pri" type="button">⚔️ 전투 시작</button>
-      </div>
-    </div>
-    <div id="bench" class="os-bench"></div>
-  </div>
-
   <aside class="os-right">
     <div class="os-panel-h ph-mini">🗺 미니맵 <small id="miniHint">섬을 누르면 구경</small></div>
     <canvas id="miniMap" width="176" height="124"></canvas>
@@ -357,6 +347,19 @@
     </div>
   </aside>
 
+  <div class="os-bottom">
+  <div class="os-bench-wrap">
+    <div class="os-bench-h">
+      <span>🪑 대기석</span>
+      <div class="os-actions">
+        <button id="btnAuto" class="os-abtn" type="button">⚡ 자동 배치</button>
+        <button id="btnFight" class="os-abtn pri" type="button">⚔️ 전투 시작</button>
+      </div>
+    </div>
+    <div id="bench" class="os-bench"></div>
+  </div>
+
+
   <footer class="os-shop-wrap">
     <div class="sh-bar">
       <div class="sh-lv"><b id="hudLv">Lv3</b><span class="sh-xp"><i id="xpFill"></i></span><small id="xpTxt">0/4</small></div>
@@ -373,6 +376,7 @@
       <div id="shop" class="os-shop"></div>
     </div>
   </footer>
+  </div>
 </div>
 
 <div id="home" class="hm" hidden>
@@ -412,7 +416,7 @@
 <script src="../game/sfx.js?v=2"></script>
 <script src="../game/teachers.js?v=8"></script>
 <script src="../three.min.js"></script>
-<script src="./renderer3d.js?v=1"></script>
+<script src="./renderer3d.js?v=5"></script>
 <script src="./app.js?v=6"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
 </body>

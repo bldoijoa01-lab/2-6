@@ -59,7 +59,87 @@
   var skyDome = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), skyMat);
   scene.add(skyDome);
 
-  var seaMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].sea, roughness: 0.32, metalness: 0.72 });
+  // ---------- 디테일용 절차적 텍스처 / 도우미 ----------
+  var RS = 20261205;
+  function rnd() { RS = (RS * 1664525 + 1013904223) >>> 0; return RS / 4294967296; }
+  function mkTex(size, paint, rx, ry) {
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var g = c.getContext('2d'); paint(g, size);
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || rx || 1);
+    t.anisotropy = 4; return t;
+  }
+  function gray(v, a) { v = Math.max(0, Math.min(255, v | 0)); return 'rgba(' + v + ',' + v + ',' + v + ',' + (a == null ? 1 : a) + ')'; }
+  function grain(g, s, n, lo, hi, szMax, a) {
+    for (var i = 0; i < n; i++) {
+      g.fillStyle = gray(lo + rnd() * (hi - lo), a);
+      var z = 1 + rnd() * szMax; g.fillRect(rnd() * s, rnd() * s, z, z);
+    }
+  }
+  function blotches(g, s, n, a) {
+    for (var i = 0; i < n; i++) {
+      var x = rnd() * s, y = rnd() * s, r = s * (0.06 + rnd() * 0.16), dark = rnd() < 0.55;
+      var gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, gray(dark ? 120 : 255, a)); gr.addColorStop(1, gray(dark ? 120 : 255, 0));
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+  function cracks(g, s, n) {
+    g.lineCap = 'round';
+    for (var i = 0; i < n; i++) {
+      var x = rnd() * s, y = rnd() * s, a = rnd() * 6.283, len = 4 + (rnd() * 7 | 0);
+      g.strokeStyle = gray(80, 0.55); g.lineWidth = 1 + rnd() * 0.8; g.beginPath(); g.moveTo(x, y);
+      for (var k = 0; k < len; k++) { a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * s * 0.03; y += Math.sin(a) * s * 0.03; g.lineTo(x, y); }
+      g.stroke();
+      g.strokeStyle = gray(255, 0.22); g.lineWidth = 1; g.beginPath(); g.moveTo(x + 1, y + 1); g.lineTo(x + 3, y + 2); g.stroke();
+    }
+  }
+  var texStone = mkTex(256, function (g, s) {   // 타일: 거친 돌/모래결
+    g.fillStyle = gray(236); g.fillRect(0, 0, s, s);
+    blotches(g, s, 18, 0.1); grain(g, s, 1400, 205, 255, 2, 0.3); cracks(g, s, 2);
+  }, 0.95, 0.95);
+  var texRock = mkTex(256, function (g, s) {    // 절벽: 지층 + 균열
+    g.fillStyle = gray(225); g.fillRect(0, 0, s, s);
+    for (var y = 0; y < s; y += 10 + (rnd() * 14 | 0)) { g.fillStyle = gray(150 + rnd() * 90, 0.18); g.fillRect(0, y, s, 2 + rnd() * 4); }
+    blotches(g, s, 18, 0.16); grain(g, s, 900, 150, 255, 3, 0.3); cracks(g, s, 6);
+  }, 3, 2);
+  var texBrick = mkTex(256, function (g, s) {   // 갑판: 벽돌 패턴
+    g.fillStyle = gray(120); g.fillRect(0, 0, s, s);
+    var rows = 8, bh = s / rows;
+    for (var r = 0; r < rows; r++) {
+      var bw = s / 4, off = (r % 2) * bw / 2;
+      for (var c = -1; c < 5; c++) {
+        g.fillStyle = gray(205 + rnd() * 50); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+        g.fillStyle = gray(255, 0.18); g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, 2);
+      }
+    }
+    grain(g, s, 600, 180, 255, 2, 0.25);
+  }, 2.5, 2.5);
+  var texSea = mkTex(256, function (g, s) {     // 바다: 잔물결 하이라이트
+    g.fillStyle = gray(150); g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 160; i++) {
+      var x = rnd() * s, y = rnd() * s, w = 6 + rnd() * 22;
+      g.strokeStyle = gray(255, 0.25 + rnd() * 0.3); g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2 - rnd() * 3, x + w, y); g.stroke();
+    }
+    blotches(g, s, 14, 0.18);
+  }, 14, 14);
+
+  function jitter(geo, amt, seed) {   // 정점을 흔들어 울퉁불퉁한 바위로
+    var p = geo.attributes.position, seen = {};
+    for (var i = 0; i < p.count; i++) {
+      var k = p.getX(i).toFixed(3) + '_' + p.getY(i).toFixed(3) + '_' + p.getZ(i).toFixed(3);
+      if (!seen[k]) { seen[k] = [(rnd() - 0.5) * amt, (rnd() - 0.5) * amt * 0.7, (rnd() - 0.5) * amt]; }
+      var d = seen[k]; p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]);
+    }
+    geo.computeVertexNormals(); return geo;
+  }
+  var _dm = new THREE.Matrix4(), _dq = new THREE.Quaternion(), _de = new THREE.Euler(), _dp = new THREE.Vector3(), _ds = new THREE.Vector3();
+  function putInst(im, i, x, y, z, sx, sy, sz, rx, ry, rz) {
+    _de.set(rx || 0, ry || 0, rz || 0); _dq.setFromEuler(_de); _dp.set(x, y, z); _ds.set(sx, sy, sz);
+    _dm.compose(_dp, _dq, _ds); im.setMatrixAt(i, _dm);
+  }
+
+  var seaMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].sea, roughness: 0.32, metalness: 0.72, map: texSea });
   var seaPlane = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), seaMat);
   seaPlane.rotation.x = -Math.PI / 2;
   seaPlane.position.y = -7.5;
@@ -67,9 +147,10 @@
 
   // Distant floating islands & clouds
   var distIslands = [];
-  var cliffMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].cliff, roughness: 0.9, flatShading: true });
-  var grassTopMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.85, flatShading: true });
+  var cliffMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].cliff, roughness: 0.95, flatShading: true, map: texRock, bumpMap: texRock, bumpScale: 0.5 });
+  var grassTopMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.9, flatShading: true, map: texStone });
   var foliageMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.85, flatShading: true });
+  var trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b3b24, roughness: 0.95, flatShading: true });
   [
     { x: -16, y: -1.8, z: -15, s: 2.2 },
     { x: 17, y: -0.6, z: -13, s: 2.6 },
@@ -79,12 +160,25 @@
   ].forEach(function (d, idx) {
     var g = new THREE.Group();
     g.position.set(d.x, d.y, d.z);
-    var cone = new THREE.Mesh(new THREE.ConeGeometry(d.s, d.s * 1.9, 6), cliffMat);
+    var cone = new THREE.Mesh(jitter(new THREE.ConeGeometry(d.s, d.s * 1.9, 7, 3), d.s * 0.35), cliffMat);
     cone.rotation.x = Math.PI; cone.position.y = -d.s * 0.95; g.add(cone);
-    var cap = new THREE.Mesh(new THREE.CylinderGeometry(d.s * 1.04, d.s * 0.96, 0.35, 7), grassTopMat);
+    var low = new THREE.Mesh(jitter(new THREE.ConeGeometry(d.s * 0.45, d.s * 1.1, 6, 2), d.s * 0.2), cliffMat);
+    low.rotation.x = Math.PI; low.position.set(d.s * 0.2, -d.s * 2.1, 0); g.add(low);
+    var cap = new THREE.Mesh(jitter(new THREE.CylinderGeometry(d.s * 1.04, d.s * 0.96, 0.35, 9, 1), d.s * 0.12), grassTopMat);
     g.add(cap);
-    var fol = new THREE.Mesh(new THREE.ConeGeometry(d.s * 0.45, d.s * 1.1, 6), foliageMat);
-    fol.position.set(d.s * 0.25, d.s * 0.65, 0); g.add(fol);
+    for (var ti = 0; ti < 3; ti++) {   // 작은 나무 몇 그루
+      var tx = (rnd() - 0.5) * d.s * 1.3, tz = (rnd() - 0.5) * d.s * 1.1, ts = d.s * (0.28 + rnd() * 0.22);
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(ts * 0.1, ts * 0.14, ts * 0.7, 5), trunkMat);
+      trunk.position.set(tx, ts * 0.5, tz); g.add(trunk);
+      for (var li = 0; li < 2; li++) {
+        var fol = new THREE.Mesh(new THREE.ConeGeometry(ts * (0.62 - li * 0.2), ts * 0.85, 6), foliageMat);
+        fol.position.set(tx, ts * (0.85 + li * 0.5), tz); fol.rotation.y = rnd() * 3; g.add(fol);
+      }
+    }
+    for (var si = 0; si < 4; si++) {   // 바위 부스러기
+      var rk = new THREE.Mesh(new THREE.DodecahedronGeometry(d.s * (0.07 + rnd() * 0.08), 0), cliffMat);
+      rk.position.set((rnd() - 0.5) * d.s * 1.6, 0.25, (rnd() - 0.5) * d.s * 1.4); g.add(rk);
+    }
     g.userData = { baseY: d.y, phase: idx * 1.3 };
     scene.add(g);
     distIslands.push(g);
@@ -108,33 +202,91 @@
   // Main Arena Island
   var islandGroup = new THREE.Group();
   scene.add(islandGroup);
-  var stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e2538, roughness: 0.72, metalness: 0.22, flatShading: true });
-  var trimGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.32, metalness: 0.85 });
+  var stoneMat = new THREE.MeshStandardMaterial({ color: 0x2a3250, roughness: 0.8, metalness: 0.15, flatShading: true, map: texBrick });
+  var trimGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4a44a, roughness: 0.38, metalness: 0.85 });
 
   var deckMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.42, 11.4), stoneMat);
   deckMesh.position.set(0, -0.21, 0.4);
   deckMesh.receiveShadow = true;
   islandGroup.add(deckMesh);
 
-  var underRock = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 1.3, 3.6, 8), cliffMat);
+  // 절벽 밑동: 울퉁불퉁한 2단 바위 + 고드름 바위 + 떠다니는 파편
+  var underRock = new THREE.Mesh(jitter(new THREE.CylinderGeometry(5.5, 1.3, 3.6, 12, 5), 0.7), cliffMat);
   underRock.position.set(0, -2.2, 0.4);
   islandGroup.add(underRock);
+  var underLow = new THREE.Mesh(jitter(new THREE.ConeGeometry(1.7, 2.6, 7, 3), 0.5), cliffMat);
+  underLow.rotation.x = Math.PI; underLow.position.set(0.3, -5.1, 0.4);
+  islandGroup.add(underLow);
+  for (var sti = 0; sti < 9; sti++) {
+    var sa = sti / 9 * 6.283 + rnd() * 0.4, sr = 2.2 + rnd() * 2.2, sh = 0.8 + rnd() * 1.5;
+    var st = new THREE.Mesh(jitter(new THREE.ConeGeometry(0.28 + rnd() * 0.22, sh, 5, 1), 0.12), cliffMat);
+    st.rotation.x = Math.PI; st.position.set(Math.cos(sa) * sr, -1.5 - sh * 0.45 - rnd() * 0.6, 0.4 + Math.sin(sa) * sr);
+    islandGroup.add(st);
+  }
+  var floaters = [];
+  for (var fi = 0; fi < 7; fi++) {
+    var fa = fi / 7 * 6.283 + 0.3, fr = 6.9 + rnd() * 2.2;
+    var fr0 = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(0.22 + rnd() * 0.3, 0), 0.12), cliffMat);
+    fr0.position.set(Math.cos(fa) * fr, -0.6 - rnd() * 2.8, 0.4 + Math.sin(fa) * fr);
+    fr0.userData = { baseY: fr0.position.y, phase: rnd() * 6, spin: 0.2 + rnd() * 0.4 };
+    islandGroup.add(fr0); floaters.push(fr0);
+  }
 
   var rimMesh = new THREE.Mesh(new THREE.BoxGeometry(11.05, 0.12, 11.65), trimGoldMat);
   rimMesh.position.set(0, -0.02, 0.4);
   islandGroup.add(rimMesh);
 
-  // Corner torches
-  var torchLights = [];
+  // 가장자리 성가퀴(좌·우·뒤) + 금 모서리
+  var merGeo = new THREE.BoxGeometry(0.42, 0.24, 0.3), capGeo = new THREE.BoxGeometry(0.47, 0.05, 0.35);
+  var merPts = [];
+  for (var mx = -4.5; mx <= 4.5; mx += 0.9) merPts.push([mx, -5.25, 0]);                    // 뒤
+  for (var mz = -4.4; mz <= 5.9; mz += 0.9) { merPts.push([-5.2, mz, 1]); merPts.push([5.2, mz, 1]); }   // 좌·우
+  var merIM = new THREE.InstancedMesh(merGeo, stoneMat, merPts.length), capIM = new THREE.InstancedMesh(capGeo, trimGoldMat, merPts.length);
+  merPts.forEach(function (m, i) {
+    putInst(merIM, i, m[0], 0.12, m[1] + 0.4 - 0.4, 1, 1, 1, 0, m[2] ? Math.PI / 2 : 0, 0);
+    putInst(capIM, i, m[0], 0.265, m[1] + 0.4 - 0.4, 1, 1, 1, 0, m[2] ? Math.PI / 2 : 0, 0);
+  });
+  merIM.castShadow = true; islandGroup.add(merIM); islandGroup.add(capIM);
+
+  // 갑판 가장자리에서 늘어진 이끼/덩굴
+  var mossMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.9, flatShading: true });
+  var mossPts = [];
+  for (var q = 0; q < 70; q++) {
+    var side = q % 4, t = rnd(), mxp, mzp;
+    if (side === 0) { mxp = -5.4 + t * 10.8; mzp = -5.3; } else if (side === 1) { mxp = -5.4 + t * 10.8; mzp = 6.1; } else if (side === 2) { mxp = -5.45; mzp = -5.3 + t * 11.4; } else { mxp = 5.45; mzp = -5.3 + t * 11.4; }
+    mossPts.push([mxp, mzp, 0.18 + rnd() * 0.5]);
+  }
+  var mossIM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 1, 4), mossMat, mossPts.length);
+  mossPts.forEach(function (m, i) { putInst(mossIM, i, m[0], -0.42 - m[2] * 0.5, m[1], 1, m[2], 1, Math.PI, rnd() * 3, 0); });
+  islandGroup.add(mossIM);
+
+  // Corner torches → 석조 기둥 + 화로 + 깃발
+  var torchLights = [], flames = [], embers = [];
   var torchMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
+  var coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c4 });
+  var bannerMat = new THREE.MeshStandardMaterial({ color: 0x8a1f35, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
   [[-5.25, -4.95], [5.25, -4.95], [-5.25, 5.75], [5.25, 5.75]].forEach(function (pt, idx) {
-    var col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.15, 6), stoneMat);
-    col.position.set(pt[0], 0.55, pt[1]); col.castShadow = true; islandGroup.add(col);
-    var flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), torchMat);
-    flame.position.set(pt[0], 1.3, pt[1]); islandGroup.add(flame);
+    var base = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.26, 0.78), stoneMat); base.position.set(pt[0], 0.13, pt[1]); base.castShadow = true; islandGroup.add(base);
+    var col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.95, 8), stoneMat);
+    col.position.set(pt[0], 0.72, pt[1]); col.castShadow = true; islandGroup.add(col);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.04, 6, 12), trimGoldMat); ring.rotation.x = Math.PI / 2; ring.position.set(pt[0], 0.5, pt[1]); islandGroup.add(ring);
+    var capi = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.26, 0.16, 8), trimGoldMat); capi.position.set(pt[0], 1.28, pt[1]); islandGroup.add(capi);
+    var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 0.14, 8), trimGoldMat); bowl.material = trimGoldMat; bowl.position.set(pt[0], 1.46, pt[1]); islandGroup.add(bowl);
+    var flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), torchMat);
+    flame.scale.set(1.15, 1.9, 1.15); flame.position.set(pt[0], 1.74, pt[1]); islandGroup.add(flame);
+    var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), coreMat); core.scale.set(1, 1.7, 1); core.position.set(pt[0], 1.62, pt[1]); islandGroup.add(core);
+    flames.push({ a: flame, b: core, ph: idx * 1.7 });
+    var inward = pt[0] < 0 ? 1 : -1;
+    var ban = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.62, 1, 3), bannerMat);
+    ban.position.set(pt[0] + inward * 0.24, 0.8, pt[1]); ban.rotation.y = Math.PI / 2; ban.userData = { bx: pt[0], ph: idx }; islandGroup.add(ban); flames[flames.length - 1].ban = ban;
+    var eg = new THREE.BufferGeometry(), ea = new Float32Array(14 * 3), ed = [];
+    for (var e = 0; e < 14; e++) { ed.push({ t: rnd() * 2, x: (rnd() - 0.5) * 0.3, z: (rnd() - 0.5) * 0.3 }); }
+    eg.setAttribute('position', new THREE.BufferAttribute(ea, 3));
+    var epts = new THREE.Points(eg, new THREE.PointsMaterial({ color: 0xffb454, size: 0.07, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    epts.frustumCulled = false; islandGroup.add(epts); embers.push({ g: eg, d: ed, x: pt[0], z: pt[1] });
     if (idx < 2) {
       var tl = new THREE.PointLight(SEM_THEMES[0].torch, 1.35, 8);
-      tl.position.set(pt[0], 1.5, pt[1]);
+      tl.position.set(pt[0], 1.8, pt[1]);
       islandGroup.add(tl);
       torchLights.push(tl);
     }
@@ -153,27 +305,45 @@
     return { x: (i - 4) * 1.02, z: 5.05 };
   }
 
-  // 8x7 Hex Tiles
+  // 8x7 Hex Tiles — 모서리가 둥글게 깎인 돌타일, 질감, 미세한 높이 차이
   var tileMeshes = [];
-  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.65, metalness: 0.1 });
-  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.65, metalness: 0.1 });
-  var hexGeo = new THREE.CylinderGeometry(0.56, 0.58, 0.1, 6);
+  var tileMatA = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileA, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
+  var tileMatB = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].tileB, roughness: 0.78, metalness: 0.05, map: texStone, bumpMap: texStone, bumpScale: 0.45 });
+  var hexShape = new THREE.Shape();
+  for (var hk = 0; hk < 6; hk++) { var ha = Math.PI / 2 + hk * Math.PI / 3; hexShape[hk ? 'lineTo' : 'moveTo'](Math.cos(ha) * 0.545, Math.sin(ha) * 0.545); }
+  hexShape.closePath();
+  var hexGeo = new THREE.ExtrudeGeometry(hexShape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 2, steps: 1 });
+  hexGeo.rotateX(-Math.PI / 2);
+  var decoPts = [];
   for (var r = 0; r < 8; r++) {
     for (var c = 0; c < 7; c++) {
       var wp = cellToWorld(r, c);
       var m = new THREE.Mesh(hexGeo, (r + c) % 2 ? tileMatA : tileMatB);
-      m.position.set(wp.x, 0.04, wp.z);
+      var jy = (rnd() - 0.5) * 0.02;
+      m.position.set(wp.x, jy, wp.z);
+      m.rotation.y = ((rnd() * 6) | 0) * Math.PI / 3;
       m.receiveShadow = true;
       m.userData = { loc: 'board', r: r, c: c };
       islandGroup.add(m);
       tileMeshes.push(m);
+      var nd = rnd() < 0.55 ? 1 + ((rnd() * 2) | 0) : 0;   // 타일 가장자리의 자갈·풀
+      for (var di = 0; di < nd; di++) { var da = rnd() * 6.283, dr = 0.36 + rnd() * 0.12; decoPts.push([wp.x + Math.cos(da) * dr, 0.095 + jy, wp.z + Math.sin(da) * dr, rnd() < 0.5 ? 0 : 1, rnd()]); }
     }
   }
+  var pebMat = new THREE.MeshStandardMaterial({ color: 0x9a8a78, roughness: 0.95, flatShading: true });
+  var pebs = decoPts.filter(function (d) { return d[3] === 0; }), tufts = decoPts.filter(function (d) { return d[3] === 1; });
+  var pebIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.05, 0), pebMat, pebs.length);
+  pebs.forEach(function (d, i) { var s = 0.7 + d[4] * 0.9; putInst(pebIM, i, d[0], d[1] + 0.02, d[2], s, s * 0.7, s, d[4] * 3, d[4] * 6, 0); });
+  pebIM.castShadow = true; islandGroup.add(pebIM);
+  var tuftIM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.022, 0.15, 4), foliageMat, tufts.length * 3);
+  tufts.forEach(function (d, i) { for (var k = 0; k < 3; k++) { var h = 0.7 + rnd() * 0.7; putInst(tuftIM, i * 3 + k, d[0] + (k - 1) * 0.035, d[1] + 0.07 * h, d[2] + (rnd() - 0.5) * 0.03, 1, h, 1, (rnd() - 0.5) * 0.5, 0, (k - 1) * 0.28); } });
+  islandGroup.add(tuftIM);
 
-  // 9 Bench Pedestals
+  // 9 Bench Pedestals — 돌 받침 + 금 테두리
   var benchMeshes = [];
-  var benchMat = new THREE.MeshStandardMaterial({ color: 0x263147, roughness: 0.55, metalness: 0.3 });
-  var benchGeo = new THREE.CylinderGeometry(0.42, 0.46, 0.12, 8);
+  var benchMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.7, metalness: 0.15, flatShading: true, map: texStone, bumpMap: texStone, bumpScale: 0.4 });
+  var benchGeo = new THREE.CylinderGeometry(0.42, 0.47, 0.14, 8);
+  var benchRingGeo = new THREE.TorusGeometry(0.42, 0.022, 5, 16);
   for (var bi = 0; bi < 9; bi++) {
     var bp = benchToWorld(bi);
     var bm = new THREE.Mesh(benchGeo, benchMat);
@@ -182,6 +352,7 @@
     bm.userData = { loc: 'bench', idx: bi };
     islandGroup.add(bm);
     benchMeshes.push(bm);
+    var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.rotation.x = Math.PI / 2; br.position.set(bp.x, 0.125, bp.z); islandGroup.add(br);
   }
 
   // Interest Gold Bowls (up to 8 with augment)
@@ -194,6 +365,7 @@
     bg.position.set(-4.85, 0.12, 3.6 - ib * 0.95);
     var dish = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.14, 10), bowlMat);
     bg.add(dish);
+    var dring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 5, 12), trimGoldMat); dring.rotation.x = Math.PI / 2; dring.position.y = 0.07; bg.add(dring);
     var coin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 10), coinMatOff);
     coin.position.y = 0.08;
     bg.add(coin);
@@ -243,6 +415,7 @@
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage);
     torchMat.color.setHex(lp.torch);
+    mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
@@ -499,12 +672,33 @@
     }
   });
 
+  // UI가 가리지 않도록: 위·아래·양옆 UI를 뺀 빈 영역 한가운데로 섬을 맞춤
+  var _fp = [[-5.5, 0, -5.4], [5.5, 0, -5.4], [-5.5, 0, 6.3], [5.5, 0, 6.3], [-5.25, 1.9, -4.95], [5.25, 1.9, -4.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+  function fitView() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var bot = document.querySelector('.os-bottom'), bh = bot ? bot.getBoundingClientRect().height + 14 : 0;
+    document.documentElement.style.setProperty('--bh', Math.round(bh) + 'px');
+    var top = 50, side = w > 960 ? 204 : 4;
+    var fw = Math.max(200, w - side * 2), fh = Math.max(200, h - top - bh);
+    camera.zoom = 1; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    _fp.forEach(function (p) { var v = p.clone().project(camera); var px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
+    var bw = x1 - x0, bhh = y1 - y0, bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
+    var k = Math.min(1.15, fw / bw, fh / bhh) * 0.97;
+    camera.zoom = k;
+    var mx = w / 2 + (bx - w / 2) * k, my = h / 2 + (by - h / 2) * k;
+    var sx = w / 2 - mx, sy = (top + fh / 2) - my;
+    camera.setViewOffset(w, h, -sx, -sy, w, h);
+    camera.updateProjectionMatrix();
+  }
+  window.__fit3d = fitView;
+  if (window.ResizeObserver) { var _bo = document.querySelector('.os-bottom'); if (_bo) new ResizeObserver(function () { fitView(); }).observe(_bo); }
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.fov = w < 720 ? 48 : 40;
-    camera.updateProjectionMatrix();
+    fitView();
     if (ui2d) {
       var dpr = Math.min(2, window.devicePixelRatio || 1);
       ui2d.width = Math.round(w * dpr);
@@ -534,6 +728,23 @@
       cg.position.x += cg.userData.speed * (dt || 0.016);
       if (cg.position.x > 34) cg.position.x = -34;
     });
+
+    // 디테일 애니메이션: 바다 물결, 불꽃 일렁임, 불씨, 깃발, 떠다니는 바위
+    seaMat.map.offset.set(clockTime * 0.004, clockTime * 0.0025);
+    flames.forEach(function (f) {
+      var k = 1 + Math.sin(clockTime * 11 + f.ph) * 0.12 + Math.sin(clockTime * 23 + f.ph * 2) * 0.07;
+      f.a.scale.set(1 / k, 1.6 * k, 1 / k); f.b.scale.set(1 / k, 1.7 * k, 1 / k);
+      f.ban.rotation.z = Math.sin(clockTime * 2.2 + f.ph) * 0.08; f.ban.rotation.x = Math.sin(clockTime * 1.7 + f.ph) * 0.05;
+    });
+    embers.forEach(function (em) {
+      var a = em.g.attributes.position.array;
+      em.d.forEach(function (p, i) {
+        p.t += (dt || 0.016) * 0.7; if (p.t > 2) p.t -= 2;
+        a[i * 3] = em.x + p.x + Math.sin(p.t * 3 + i) * 0.08; a[i * 3 + 1] = 1.7 + p.t * 0.7; a[i * 3 + 2] = em.z + p.z;
+      });
+      em.g.attributes.position.needsUpdate = true;
+    });
+    floaters.forEach(function (fl) { fl.position.y = fl.userData.baseY + Math.sin(clockTime * 0.8 + fl.userData.phase) * 0.18; fl.rotation.y += fl.userData.spin * (dt || 0.016); });
 
     // Interest bowls
     var intr = state.interest || 0;
