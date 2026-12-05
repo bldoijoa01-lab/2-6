@@ -68,8 +68,8 @@
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 180);
-  camera.position.set(0, 12.6, 11.4);
-  camera.lookAt(0, 0.15, 0.45);
+  camera.position.set(0, 9.4, 10.6);
+  camera.lookAt(0, 0, 0.9);
 
   var SEM_THEMES = [
     { name: '🌵 사막', skyTop: '#160c24', skyMid: '#6b2d3c', skyBot: '#e89d58', sea: 0x0f5668, fog: 0x26182c, hemiSky: 0xffc68a, hemiGnd: 0x3b242c, key: 0xffd28e, rim: 0x38bdf8, tileA: 0xd9b372, tileB: 0xc29858, cliff: 0x7c5333, foliage: 0x3f8f3d, torch: 0xff9436 },
@@ -269,6 +269,42 @@
   var underRock = new THREE.Mesh(jitter(new THREE.CylinderGeometry(5.5, 1.3, 3.6, 12, 5), 0.7), cliffMat);
   underRock.position.set(0, -2.2, 0.4);
   islandGroup.add(underRock);
+  // ── 아레나 주변 대지: 보드 밖에도 땅·나무·바위가 이어져 입체감을 줌 ──
+  underRock.scale.set(2.5, 1.15, 2.3);
+  var groundMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.95, flatShading: true, map: texStone });
+  var plaza = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 25), groundMat);
+  plaza.position.set(0, -0.46, 0.2); plaza.receiveShadow = true; islandGroup.add(plaza);
+  var plazaEdge = new THREE.Mesh(new THREE.BoxGeometry(30.4, 0.16, 25.4), trimGoldMat);
+  plazaEdge.position.set(0, -0.24, 0.2); islandGroup.add(plazaEdge);
+  var trunkM2 = new THREE.MeshStandardMaterial({ color: 0x5b3b24, roughness: 0.95, flatShading: true });
+  function ringPos() {   // 갑판 바깥 땅 위 임의 위치
+    for (var t = 0; t < 40; t++) {
+      var x = (rnd() - 0.5) * 28, z = (rnd() - 0.5) * 23.5 + 0.2;
+      if (Math.abs(x) < 6.9 && z > -6.4 && z < 7.4) continue;
+      if (z > 8.2) continue;
+      return [x, z];
+    }
+    return [12, 0];
+  }
+  var NT_ = 46, trunkIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), trunkM2, NT_);
+  var t1IM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.5, 1), foliageMat, NT_), t2IM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 0.5, 0.72), foliageMat, NT_), t3IM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.45, 0.4), foliageMat, NT_);
+  for (var tr = 0; tr < NT_; tr++) {
+    var tp = ringPos(), ts = 0.55 + rnd() * 0.6, ty = -0.2;
+    putInst(trunkIM, tr, tp[0], ty + 0.4 * ts, tp[1], ts, ts, ts, 0, 0, 0);
+    putInst(t1IM, tr, tp[0], ty + 0.95 * ts, tp[1], ts, ts, ts, 0, 0, 0);
+    putInst(t2IM, tr, tp[0], ty + 1.42 * ts, tp[1], ts, ts, ts, 0, 0, 0);
+    putInst(t3IM, tr, tp[0], ty + 1.86 * ts, tp[1], ts, ts, ts, 0, 0, 0);
+  }
+  [trunkIM, t1IM, t2IM, t3IM].forEach(function (im) { im.castShadow = false; islandGroup.add(im); });
+  var NR_ = 26, rockA = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.6, 0.9), cliffMat, NR_), rockB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.5, 0.55), cliffMat, NR_);
+  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.5 + rnd() * 0.9; putInst(rockA, rr, rp[0], -0.2 + 0.3 * rs, rp[1], rs, rs, rs, 0, rnd() * 3, 0); putInst(rockB, rr, rp[0] + 0.25 * rs, -0.2 + 0.85 * rs, rp[1] + 0.1, rs, rs, rs, 0, rnd() * 3, 0); }
+  islandGroup.add(rockA); islandGroup.add(rockB);
+  // 바깥 모서리 망루
+  [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p) {
+    var tw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.4, 1.6), stoneMat); tw.position.set(p[0], 1.4, p[1]); islandGroup.add(tw);
+    var tc = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, 2.1), trimGoldMat); tc.position.set(p[0], 3.2, p[1]); islandGroup.add(tc);
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(function (o) { var m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), stoneMat); m.position.set(p[0] + o[0], 3.6, p[1] + o[1]); islandGroup.add(m); });
+  });
   var underLow = new THREE.Mesh(jitter(new THREE.ConeGeometry(1.7, 2.6, 7, 3), 0.5), cliffMat);
   underLow.rotation.x = Math.PI; underLow.position.set(0.3, -5.1, 0.4);
   islandGroup.add(underLow);
@@ -280,7 +316,7 @@
   }
   var floaters = [];
   for (var fi = 0; fi < 7; fi++) {
-    var fa = fi / 7 * 6.283 + 0.3, fr = 6.9 + rnd() * 2.2;
+    var fa = fi / 7 * 6.283 + 0.3, fr = 16.5 + rnd() * 3;
     var fr0 = voxRock(0.34 + rnd() * 0.4);
     fr0.position.set(Math.cos(fa) * fr, -0.6 - rnd() * 2.8, 0.4 + Math.sin(fa) * fr);
     fr0.userData = { baseY: fr0.position.y, phase: rnd() * 6, spin: 0.2 + rnd() * 0.4 };
@@ -469,7 +505,7 @@
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage);
     torchMat.color.setHex(lp.torch);
-    mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
+    groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.45); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
@@ -727,18 +763,18 @@
   });
 
   // UI가 가리지 않도록: 위·아래·양옆 UI를 뺀 빈 영역 한가운데로 섬을 맞춤
-  var _fp = [[-5.5, 0, -5.4], [5.5, 0, -5.4], [-5.5, 0, 6.3], [5.5, 0, 6.3], [-5.25, 1.9, -4.95], [5.25, 1.9, -4.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+  var _fp = [[-4.9, 0, -4.5], [4.9, 0, -4.5], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -4.95], [5.25, 1.5, -4.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
   function fitView() {
     var w = window.innerWidth, h = window.innerHeight;
     var bot = document.querySelector('.os-bottom'), bh = bot ? bot.getBoundingClientRect().height + 14 : 0;
     document.documentElement.style.setProperty('--bh', Math.round(bh) + 'px');
-    var top = 50, side = w > 960 ? 204 : 4;
+    var top = 46, side = w > 960 ? 84 : 4;
     var fw = Math.max(200, w - side * 2), fh = Math.max(200, h - top - bh);
     camera.zoom = 1; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     _fp.forEach(function (p) { var v = p.clone().project(camera); var px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
     var bw = x1 - x0, bhh = y1 - y0, bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
-    var k = Math.min(1.15, fw / bw, fh / bhh) * 0.97;
+    var k = Math.min(1.7, fw / bw, fh / bhh) * 0.98;
     camera.zoom = k;
     var mx = w / 2 + (bx - w / 2) * k, my = h / 2 + (by - h / 2) * k;
     var sx = w / 2 - mx, sy = (top + fh / 2) - my;
@@ -751,7 +787,7 @@
     var w = window.innerWidth, h = window.innerHeight;
     setupPix(w, h);
     camera.aspect = w / h;
-    camera.fov = w < 720 ? 48 : 40;
+    camera.fov = w < 720 ? 56 : 50;
     fitView();
     if (ui2d) {
       var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -835,7 +871,7 @@
 
     if (fight) {
       // Combat units
-      fight.units.forEach(function (u) {
+      fight.units.forEach(function (u, ui) {
         if (!u.alive && !(u.dieT > 0)) return;
         var gx = fight.flip ? 7.5 - u.x : u.x;
         var gy = fight.flip ? 8 - u.y : u.y;
@@ -851,7 +887,7 @@
         if (u.adx || u.ady) rotY = Math.atan2(odx, ody);
         var s = SUB_MAP[u.name] || {};
         unitsToSync.push({
-          key: 'f_' + u.id,
+          key: 'f_' + ui,
           sig: u.name + ':' + u.star + ':' + (u.foe ? 1 : 0),
           name: u.name, star: u.star, foe: !!u.foe,
           group: u.group || s.group || '교양',
