@@ -530,60 +530,45 @@
     rebuildBoardMeshes(); renderHud();
   }
 
-  // Camera Orbit + Raycaster Click Placement
-  var camYaw = 0, camPitch = 0.72, camDist = 13.8, targetYaw = 0, targetPitch = 0.72, targetDist = 13.8, shakeAmt = 0;
-  var dragging = false, moved = 0, downX = 0, downY = 0, ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  // Fixed Quarter-View Camera + Raycaster Click Placement
+  var camYaw = 0, camPitch = 0.72, camDist = window.innerWidth < 720 ? 16.5 : 13.8, shakeAmt = 0;
+  var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
-  canvas.addEventListener('pointerdown', function (e) { dragging = true; moved = 0; downX = e.clientX; downY = e.clientY; });
-  window.addEventListener('pointermove', function (e) {
-    if (!dragging) return;
-    var dx = e.clientX - downX, dy = e.clientY - downY;
-    moved += Math.abs(dx) + Math.abs(dy);
-    if (moved > 6) {
-      targetYaw -= dx * 0.007;
-      targetPitch = Math.max(0.28, Math.min(1.3, targetPitch + dy * 0.005));
-    }
-    downX = e.clientX; downY = e.clientY;
-  });
-  window.addEventListener('pointerup', function (e) {
-    if (!dragging) return;
-    dragging = false;
-    if (moved <= 8 && !fight && !G.over) {
-      var rect = canvas.getBoundingClientRect();
-      ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      ptr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      ray.setFromCamera(ptr, camera);
-      var hits = ray.intersectObjects(pickMeshes, false);
-      if (hits.length) {
-        var ud = hits[0].object.userData;
-        if (ud.kind === 'board' && ud.r < 2) { toast('아래쪽 2줄(파란 타일)에만 배치할 수 있어요'); return; }
-        var uAt = ud.kind === 'board' ? G.board.find(function (u) { return u.r === ud.r && u.c === ud.c; }) : G.bench[ud.idx];
-        if (!sel) {
-          if (uAt) { sel = ud.kind === 'board' ? { loc: 'board', r: ud.r, c: ud.c } : { loc: 'bench', idx: ud.idx }; rebuildBoardMeshes(); renderHud(); }
-        } else {
-          var uFrom = sel.loc === 'board' ? G.board.find(function (u) { return u.r === sel.r && u.c === sel.c; }) : G.bench[sel.idx];
-          if (uFrom && !(sel.loc === ud.kind && (ud.kind === 'bench' ? sel.idx === ud.idx : sel.r === ud.r && sel.c === ud.c))) {
-            if (ud.kind === 'board') {
-              if (uAt) {
-                if (sel.loc === 'board') { uAt.r = sel.r; uAt.c = sel.c; uFrom.r = ud.r; uFrom.c = ud.c; }
-                else { G.bench[sel.idx] = uAt; G.board[G.board.indexOf(uAt)] = uFrom; uFrom.r = ud.r; uFrom.c = ud.c; }
-              } else if (sel.loc === 'board' || G.board.length < popCap()) {
-                if (sel.loc === 'bench') { G.bench[sel.idx] = null; G.board.push(uFrom); }
-                uFrom.r = ud.r; uFrom.c = ud.c;
-              } else { toast('필드 인원이 가득 찼어요 (레벨업 필요)'); sel = null; rebuildBoardMeshes(); renderHud(); return; }
-            } else {
-              if (sel.loc === 'bench') { G.bench[sel.idx] = uAt; G.bench[ud.idx] = uFrom; }
-              else if (uAt) { G.board[G.board.indexOf(uFrom)] = uAt; uAt.r = sel.r; uAt.c = sel.c; G.bench[ud.idx] = uFrom; }
-              else { G.board.splice(G.board.indexOf(uFrom), 1); G.bench[ud.idx] = uFrom; }
-            }
-            if (window.Sfx26) Sfx26.play('place');
+  canvas.addEventListener('pointerdown', function (e) {
+    if (fight || G.over) return;
+    var rect = canvas.getBoundingClientRect();
+    ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ptr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    ray.setFromCamera(ptr, camera);
+    var hits = ray.intersectObjects(pickMeshes, false);
+    if (hits.length) {
+      var ud = hits[0].object.userData;
+      if (ud.kind === 'board' && ud.r < 2) { toast('아래쪽 2줄(파란 타일)에만 배치할 수 있어요'); return; }
+      var uAt = ud.kind === 'board' ? G.board.find(function (u) { return u.r === ud.r && u.c === ud.c; }) : G.bench[ud.idx];
+      if (!sel) {
+        if (uAt) { sel = ud.kind === 'board' ? { loc: 'board', r: ud.r, c: ud.c } : { loc: 'bench', idx: ud.idx }; rebuildBoardMeshes(); renderHud(); }
+      } else {
+        var uFrom = sel.loc === 'board' ? G.board.find(function (u) { return u.r === sel.r && u.c === sel.c; }) : G.bench[sel.idx];
+        if (uFrom && !(sel.loc === ud.kind && (ud.kind === 'bench' ? sel.idx === ud.idx : sel.r === ud.r && sel.c === ud.c))) {
+          if (ud.kind === 'board') {
+            if (uAt) {
+              if (sel.loc === 'board') { uAt.r = sel.r; uAt.c = sel.c; uFrom.r = ud.r; uFrom.c = ud.c; }
+              else { G.bench[sel.idx] = uAt; G.board[G.board.indexOf(uAt)] = uFrom; uFrom.r = ud.r; uFrom.c = ud.c; }
+            } else if (sel.loc === 'board' || G.board.length < popCap()) {
+              if (sel.loc === 'bench') { G.bench[sel.idx] = null; G.board.push(uFrom); }
+              uFrom.r = ud.r; uFrom.c = ud.c;
+            } else { toast('필드 인원이 가득 찼어요 (레벨업 필요)'); sel = null; rebuildBoardMeshes(); renderHud(); return; }
+          } else {
+            if (sel.loc === 'bench') { G.bench[sel.idx] = uAt; G.bench[ud.idx] = uFrom; }
+            else if (uAt) { G.board[G.board.indexOf(uFrom)] = uAt; uAt.r = sel.r; uAt.c = sel.c; G.bench[ud.idx] = uFrom; }
+            else { G.board.splice(G.board.indexOf(uFrom), 1); G.bench[ud.idx] = uFrom; }
           }
-          sel = null; rebuildBoardMeshes(); renderHud();
+          if (window.Sfx26) Sfx26.play('place');
         }
+        sel = null; rebuildBoardMeshes(); renderHud();
       }
     }
   });
-  canvas.addEventListener('wheel', function (e) { targetDist = Math.max(6.5, Math.min(20, targetDist + e.deltaY * 0.01)); }, { passive: true });
 
   // Buttons
   var lightIdx = 0;
@@ -613,7 +598,6 @@
   });
   document.getElementById('btnFight').addEventListener('click', startCombat);
   document.getElementById('btnNew').addEventListener('click', initGame);
-  document.getElementById('btnCam').addEventListener('click', function () { targetYaw = 0; targetPitch = 0.72; targetDist = 13.8; });
   document.getElementById('btnToon').addEventListener('click', function () {
     toonMode = !toonMode;
     this.textContent = toonMode ? '🎨 카툰 2.5D' : '✨ 리얼 3D';
@@ -746,9 +730,6 @@
       else if (v.kind === 'part') { v.vy -= 9 * dt; v.mesh.position.x += v.vx * dt; v.mesh.position.y += v.vy * dt; v.mesh.position.z += v.vz * dt; v.mesh.scale.setScalar(1 - p * 0.7); v.mesh.material.opacity = 1 - p; }
     }
 
-    camYaw += (targetYaw - camYaw) * Math.min(1, dt * 8);
-    camPitch += (targetPitch - camPitch) * Math.min(1, dt * 8);
-    camDist += (targetDist - camDist) * Math.min(1, dt * 8);
     if (shakeAmt > 0) shakeAmt = Math.max(0, shakeAmt - dt * 1.1);
     var sx = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0, sy = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt : 0;
     camera.position.set(
@@ -761,6 +742,7 @@
   }
 
   window.addEventListener('resize', function () {
+    camDist = window.innerWidth < 720 ? 16.5 : 13.8;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
