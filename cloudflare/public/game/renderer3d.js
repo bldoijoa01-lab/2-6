@@ -393,6 +393,7 @@
   });
 
   // ── 빛나는 룬 석주 기둥 6개 (수직 발광 룬 + 회전하는 부유 에너지 결정 + 포인트 라이트) ──
+  var torchLights = [];
   var pillarCrystals = [];
   var crystalCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   [[-6.1, -5.1], [6.1, -5.1], [-6.35, 0.2], [6.35, 0.2], [-6.1, 4.5], [6.1, 4.5]].forEach(function (pp, pidx) {
@@ -450,7 +451,7 @@
   islandGroup.add(mossIM);
 
   // Corner torches → 석조 기둥 + 화로 + 깃발
-  var torchLights = [], flames = [], embers = [];
+  var flames = [], embers = [];
   var torchMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
   var coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c4 });
   var bannerMat = new THREE.MeshStandardMaterial({ color: 0x8a1f35, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
