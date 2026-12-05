@@ -9,12 +9,11 @@
   // ── 도트 3D: 장면을 작은 해상도로 그린 뒤(최근접 확대) 색 단계 줄이기·디더·외곽선 후처리 ──
   var PX = 3;   // 도트 한 칸 = 화면 PX픽셀. 해상도에 맞춰 자동(?px=N 으로 고정 가능)
   function pickPx() {
-    var m = /[?&]px=(\d)/.exec(location.search); if (m) return Math.max(1, +m[1]);
-    return Math.max(2, Math.min(4, Math.round(Math.min(window.innerWidth, window.innerHeight) / 250)));
+    var m = /[?&]px=(\d)/.exec(location.search); return m ? Math.max(1, +m[1]) : 1;   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
   }
-  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.BasicShadowMap;   // 딱딱한 도트 그림자
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   var pixRT = null, pixScene = null, pixCam = null, pixMat = null;
   var PIX_FS = [
     'uniform sampler2D tC; uniform sampler2D tD; uniform vec2 res; uniform float near; uniform float far; uniform float lv; uniform float expo;',
@@ -40,6 +39,13 @@
   ].join('\n');
   function setupPix(w, h) {
     PX = pickPx();
+    if (PX <= 1) {   // 일반 렌더
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(w, h);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+      if (pixRT) { pixRT.dispose(); pixRT = null; }
+      return;
+    }
+    renderer.toneMapping = THREE.NoToneMapping;
     var rw = Math.max(64, Math.floor(w / PX)), rh = Math.max(64, Math.floor(h / PX));
     renderer.setPixelRatio(1 / PX);
     renderer.setSize(w, h);
@@ -965,8 +971,8 @@
 
     syncUnits(unitsToSync);
     syncPets(petsToSync);
-    renderer.setRenderTarget(pixRT); renderer.render(scene, camera);
-    renderer.setRenderTarget(null); renderer.render(pixScene, pixCam);
+    if (pixRT) { renderer.setRenderTarget(pixRT); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pixScene, pixCam); }
+    else renderer.render(scene, camera);
 
     // 2D Projected Floating Unit HUD
     if (uctx) {

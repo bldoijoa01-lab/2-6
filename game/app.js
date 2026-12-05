@@ -1521,6 +1521,7 @@
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = '';
   function applyMapBg() {
+    if (window.Arena3D) return;
     var si = Math.min(5, G ? G.sem : 0), r = cv.getBoundingClientRect(), hz = r.top + Scenes.HZ * 3 * (r.height / LH) + 4, key = si + ':' + Math.round(hz);
     key += ':' + innerWidth + 'x' + innerHeight + ':' + Math.round(r.left) + ':' + Math.round(r.height);
     if (key === lastMapBg) return; lastMapBg = key;
@@ -1665,6 +1666,7 @@
     if (si === 4) { var gl = c.createLinearGradient(0, H * 0.7, 0, H); gl.addColorStop(0, 'rgba(255,90,20,0)'); gl.addColorStop(1, 'rgba(255,90,20,' + (0.18 + Math.sin(t * 2) * 0.05) + ')'); c.fillStyle = gl; c.fillRect(0, H * 0.7, W, H * 0.3); }
   }
   function drawSeaFx(now) {
+    if (window.Arena3D) return;
     var fc = document.getElementById('seaFx'); if (!fc || !seaFxMeta) return;
     var M = seaFxMeta, P = M.P;
     if (fc.width !== M.W || fc.height !== M.H) { fc.width = M.W; fc.height = M.H; }
@@ -1831,6 +1833,10 @@
   // 화면의 실제 픽셀 해상도로 그린다: 논리 좌표(1000x690) -> AK배, 도트 한 칸 = 정수 픽셀(PD)
   var AK = 1, PD = 3, LW = 1000, LH = 690;
   function fitArena() {
+    if (window.Arena3D) {
+      if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
+      AK = 1; placeStrip(); return;
+    }
     var dpr = window.devicePixelRatio || 1, mobile = innerWidth <= 760;
     var sidePad = mobile ? 0 : (innerWidth <= 1100 ? 276 : 404);
     var availW = Math.max(320, innerWidth - sidePad);
@@ -1851,6 +1857,17 @@
     rs.style.left = Math.round(r.left + 6) + 'px'; rs.style.top = Math.max(Math.round(r.top + 6), 56) + 'px';
   }
   function drawArena(dt) {
+    if (window.Arena3D) {
+      fitArena();
+      var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
+      window.Arena3D.render(dt, {
+        G: G, fight: fight, selUnit: selUnit,
+        interest: interestOf(), myLegend: myLegend(),
+        previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS
+      });
+      if (fight && fight.banner) drawResultOverlay(fight); else hideResultOverlay();
+      return;
+    }
     fitArena();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(AK, 0, 0, AK, 0, 0);
     ctx.imageSmoothingEnabled = false; applyMapBg();
@@ -2015,6 +2032,7 @@
   }
 
   function targetAt(e) {
+    if (window.Arena3D && window.Arena3D.targetAt) return window.Arena3D.targetAt(e);
     var rect = cv.getBoundingClientRect();
     var x = (e.clientX - rect.left) * (LW / rect.width), y = (e.clientY - rect.top) * (LH / rect.height);
     for (var i = 0; i < 9; i++) { var bp = benchPos(i); if (Math.abs(x - bp.x) < 42 && y > bp.y - 44 && y < bp.y + 34) return { loc: 'bench', idx: i }; }
@@ -2080,6 +2098,7 @@
     return '<div class="os-stats"><div class="os-st-h">' + title + ' <small>⚔ 딜량 · 🛡 받은 피해</small></div>' + grp(true, '🟦 우리 팀') + grp(false, '🟥 상대 팀') + '</div>';
   }
   function fightUnitAt(e) {
+    if (window.Arena3D && window.Arena3D.fightUnitAt) return window.Arena3D.fightUnitAt(e, fight);
     if (!fight) return null;
     var rect = cv.getBoundingClientRect(), x = (e.clientX - rect.left) * (LW / rect.width), y = (e.clientY - rect.top) * (LH / rect.height), best = null, bd = 1e9;
     fight.units.forEach(function (u) {
@@ -2106,7 +2125,10 @@
   }
   cv.addEventListener('pointerdown', function (e) {
     if (G.finished || G.peek) return;
-    if (!fight && G.orbs && G.orbs.length) { var orc = cv.getBoundingClientRect(), ox = (e.clientX - orc.left) * (LW / orc.width), oy = (e.clientY - orc.top) * (LH / orc.height); for (var oi = 0; oi < G.orbs.length; oi++) { var oq = proj(G.orbs[oi].gx, G.orbs[oi].gy), orr = Math.max(14, oq.w * 0.5), odx = ox - oq.x, ody = oy - (oq.y - orr * 0.5); if (odx * odx + ody * ody < orr * orr * 1.7) { collectOrb(oi); return; } } }
+    if (!fight && G.orbs && G.orbs.length) {
+      if (window.Arena3D && window.Arena3D.orbAt) { var oi3 = window.Arena3D.orbAt(e, G.orbs); if (oi3 >= 0) { collectOrb(oi3); return; } }
+      else { var orc = cv.getBoundingClientRect(), ox = (e.clientX - orc.left) * (LW / orc.width), oy = (e.clientY - orc.top) * (LH / orc.height); for (var oi = 0; oi < G.orbs.length; oi++) { var oq = proj(G.orbs[oi].gx, G.orbs[oi].gy), orr = Math.max(14, oq.w * 0.5), odx = ox - oq.x, ody = oy - (oq.y - orr * 0.5); if (odx * odx + ody * ody < orr * orr * 1.7) { collectOrb(oi); return; } } }
+    }
     if (fight && !fight.specNames) { var fu = fightUnitAt(e); if (fu) { fight.sel = fu; selUnit = null; if (window.Sfx26) Sfx26.play('equip'); renderFightInfo(); return; } }
     var t = targetAt(e); if (!t) return;
     var u = unitAt(t);

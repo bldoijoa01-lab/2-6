@@ -3278,8 +3278,6 @@
     var row = el('div', 'gm-hubrow');
     [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
-     ['✨', '체스 2.5D 베타', 'A안: 고해상도 2.5D 벡터 셰이딩 + 관절 모션 + 실시간 림라이트', function () { closeHub(); location.href = '/game25d/'; }],
-     ['🧪', '체스 3D 베타', 'B안: Three.js 스타일라이즈드 3D 영웅 모델링 뷰어 · 3v3 전투 데모', function () { closeHub(); location.href = '/game3d/'; }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
