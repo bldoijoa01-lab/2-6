@@ -2825,6 +2825,8 @@
       homeMsg('들어가는 중…'); joinAndLobby(c, true);
     });
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
+    var hmt = document.getElementById('hmTest');
+    if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });
@@ -3342,6 +3344,85 @@
     drawSeaFx(now); drawMini(now);
   }
 
+  function initTestBar() {
+    hideHome();
+    initNewGame(7777);
+    G.gold = 99; G.magnets = 3;
+    G.items = ['pencil', 'pen', 'eraser', 'ruler'];
+    G.board = [
+      { id: G.nextId++, name: '공통국어', star: 1, items: [], r: 1, c: 2 },
+      { id: G.nextId++, name: '공통수학', star: 1, items: [], r: 2, c: 4 }
+    ];
+    G.orbs = [
+      { kind: 'gold', v: 4, gx: 2.2, gy: 5.5 },
+      { kind: 'item', k: 'sharp', gx: 5.2, gy: 5.5 }
+    ];
+    renderAll();
+    var old = document.getElementById('testBar'); if (old) old.remove();
+    var bar = document.createElement('div'); bar.id = 'testBar';
+    var pxMode = 1;
+    function tbtn(label, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', fn); bar.appendChild(b); return b;
+    }
+    tbtn('💰 +50골드', function () { G.gold += 50; renderAll(); });
+    tbtn('⬆️ Lv+1', function () { G.lv = Math.min(9, lvOf() + 1); renderAll(); });
+    tbtn('⭐ 합성 테스트', function () {
+      var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : (G.board[0] || G.bench.find(Boolean));
+      var nm = su ? su.name : '공통국어';
+      var need = su ? 2 : 3;
+      for (var k = 0; k < need; k++) {
+        var ei = G.bench.indexOf(null);
+        if (ei >= 0) G.bench[ei] = { id: G.nextId++, name: nm, star: 1, items: [] };
+      }
+      checkMerges(); renderAll();
+    });
+    tbtn('🎒 템+3 / 🧲+1', function () {
+      for (var k = 0; k < 3; k++) G.items.push(rollItemKey());
+      G.magnets = (G.magnets || 0) + 1;
+      renderAll();
+    });
+    tbtn('🔮 구슬 소환', function () {
+      G.orbs = (G.orbs || []).concat([
+        { kind: 'gold', v: 5, gx: 2.0, gy: 5.2 },
+        { kind: 'item', k: rollItemKey(), gx: 3.7, gy: 5.6 },
+        { kind: 'unit', name: '공통영어', gx: 5.4, gy: 5.2 }
+      ]);
+      renderAll();
+    });
+    tbtn('🗺️ 맵 전환', function () {
+      G.sem = ((G.sem || 0) + 1) % 6;
+      gToast('<b>' + curMap().name + '</b> 테마 전환', '', 2500);
+      renderAll();
+    });
+    var pb = tbtn('🔍 도트(1x)', function () {
+      pxMode = pxMode === 1 ? 2 : pxMode === 2 ? 3 : 1;
+      if (window.__setPx) window.__setPx(pxMode);
+      pb.textContent = '🔍 도트(' + pxMode + 'x)';
+    });
+    tbtn('🧬 증강', function () {
+      var pool = AUGS.slice(), pick = [];
+      for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
+      var m = document.getElementById('modal');
+      showModal('✨ 테스트 증강 선택', '원하는 증강을 골라 바로 테스트하세요', '<div class="os-aug" id="augBox"></div>', []);
+      var box = document.getElementById('augBox');
+      pick.forEach(function (ag) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
+        b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+        b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; renderAll(); });
+        box.appendChild(b);
+      });
+    });
+    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🧑‍🏫 비밀모드', function () {
+      G.secret = !G.secret; rollShopSlots(); renderAll();
+      gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
+    });
+    tbtn('✕ 닫기', function () { bar.remove(); });
+    document.body.appendChild(bar);
+    gToast('<b>🧪 테스트 샌드박스</b><br><small>골드·합성·아이템·자석·구슬·맵·도트필터·비밀모드를 자유롭게 테스트하세요!</small>', 'syn', 5000);
+  }
+
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
     var merged = [], seenC = {};
     (data.subjects || []).forEach(function (s) {   // 공통과목은 1·2 학기 구분 없이 하나로 통합 (공통영어1·2 → 공통영어)
@@ -3415,7 +3496,8 @@
       var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
       hm.saved = keep; showHome();
-      if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
+      if (qs.get('test') === '1') { initTestBar(); }
+      else if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
     }
     rafId = requestAnimationFrame(loop);
   });
