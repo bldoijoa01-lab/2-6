@@ -192,11 +192,13 @@
     _dm.compose(_dp, _dq, _ds); im.setMatrixAt(i, _dm);
   }
 
-  function voxRock(sz) {   // 계단식 상자 바위
+  var rkBase = new THREE.MeshLambertMaterial({ color: 0xb4bbc6 }), rkMid = new THREE.MeshLambertMaterial({ color: 0xc8cfd9 }), rkTop = new THREE.MeshLambertMaterial({ color: 0xe0e5ec }), rkMoss = new THREE.MeshLambertMaterial({ color: 0x74d067 });
+  function voxRock(sz) {   // 파스텔 계단 바위 + 이끼
     var g = new THREE.Group();
-    [[1, 0.5, 1, 0, 0], [0.7, 0.45, 0.7, 0.08, 0.45], [0.4, 0.4, 0.4, -0.05, 0.85]].forEach(function (b) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(b[0] * sz, b[1] * sz, b[2] * sz), cliffMat); m.position.set(b[3] * sz, b[4] * sz * 0.8, 0); g.add(m);
+    [[1, 0.5, 0.9, 0, 0, rkBase], [0.66, 0.4, 0.6, 0.1, 0.42, rkMid], [0.36, 0.26, 0.34, -0.05, 0.74, rkTop]].forEach(function (b, i) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(b[0] * sz, b[1] * sz, b[2] * sz), b[5]); m.position.set(b[3] * sz, b[4] * sz + b[1] * sz / 2, 0); m.rotation.y = i * 0.35; m.castShadow = true; g.add(m);
     });
+    var mo = new THREE.Mesh(new THREE.BoxGeometry(0.5 * sz, 0.07 * sz, 0.4 * sz), rkMoss); mo.position.set(-0.22 * sz, 0.5 * sz, 0.12 * sz); g.add(mo);
     g.rotation.y = rnd() * 3; return g;
   }
   var seaMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].sea, roughness: 0.9, metalness: 0.0, map: texSea });
@@ -338,9 +340,12 @@
   }
   recolorTrees(SEM_THEMES[0].foliage);
   trunkIM.castShadow = true; islandGroup.add(trunkIM); leafIM.forEach(function (im) { im.castShadow = true; islandGroup.add(im); });
-  var NR_ = 26, rockIM = new THREE.InstancedMesh(voxFromCanvas(rockCv, 0.1, 6), voxMat, NR_);
-  for (var rr = 0; rr < NR_; rr++) { var rp = ringPos(), rs = 0.3 + rnd() * 0.4; putInst(rockIM, rr, rp[0], -0.2, rp[1], rs, rs, rs, 0, rnd() * 6.28, 0); }
-  islandGroup.add(rockIM);
+  var NR_ = 26, rkI = [[1, 0.5, 0.9, 0, 0, 0xb4bbc6], [0.66, 0.4, 0.6, 0.1, 0.42, 0xc8cfd9], [0.36, 0.26, 0.34, -0.05, 0.74, 0xe0e5ec], [0.5, 0.07, 0.4, -0.22, 0.5, 0x74d067]].map(function (p) { var im = new THREE.InstancedMesh(cubeUnit, lamW, NR_); im.userData.p = p; im.castShadow = true; return im; });
+  for (var rr = 0; rr < NR_; rr++) {
+    var rp = ringPos(), rs = 0.55 + rnd() * 0.7, ry = rnd() * 6.28, cy = Math.cos(ry), sy = Math.sin(ry);
+    rkI.forEach(function (im, li) { var p = im.userData.p, ox = p[3] * rs * cy, oz = -p[3] * rs * sy + (li === 3 ? 0.12 * rs : 0); putInst(im, rr, rp[0] + ox, -0.2 + p[4] * rs + p[1] * rs / 2, rp[1] + oz, p[0] * rs, p[1] * rs, p[2] * rs, 0, ry + li * 0.0, 0); });
+  }
+  rkI.forEach(function (im) { var c = new THREE.Color(im.userData.p[5]); for (var i = 0; i < NR_; i++) im.setColorAt(i, c); islandGroup.add(im); });
   // 바깥 모서리 망루
   [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p) {
     var tw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.4, 1.6), stoneMat); tw.position.set(p[0], 1.4, p[1]); islandGroup.add(tw);
@@ -393,23 +398,24 @@
   islandGroup.add(mossIM);
 
   // Corner torches → 석조 기둥 + 화로 + 깃발
+  var pilL = new THREE.MeshLambertMaterial({ color: 0xe6dfd2 }), pilM = new THREE.MeshLambertMaterial({ color: 0xcfc7b8 }), pilD = new THREE.MeshLambertMaterial({ color: 0xa79f92 }), pilB = new THREE.MeshLambertMaterial({ color: 0x6b6572 });
   var torchLights = [], flames = [], embers = [];
   var torchMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
   var coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c4 });
   var bannerMat = new THREE.MeshStandardMaterial({ color: 0x8a1f35, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
   [[-5.25, -5.95], [5.25, -5.95], [-5.25, 5.75], [5.25, 5.75]].forEach(function (pt, idx) {
     function bx(w, h, d, y, mat) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(pt[0], y, pt[1]); b.castShadow = true; islandGroup.add(b); return b; }
-    bx(0.8, 0.2, 0.8, 0.1, stoneMat); bx(0.62, 0.24, 0.62, 0.32, stoneMat);            // 도트 계단 받침
-    bx(0.46, 0.5, 0.46, 0.68, stoneMat); bx(0.52, 0.07, 0.52, 0.5, trimGoldMat);       // 기둥 + 금띠
-    bx(0.58, 0.14, 0.58, 1.0, trimGoldMat);                                            // 기둥머리
-    [[-0.27, -0.27], [0.27, -0.27], [-0.27, 0.27], [0.27, 0.27]].forEach(function (o) { var w = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.1), trimGoldMat); w.position.set(pt[0] + o[0], 1.16, pt[1] + o[1]); islandGroup.add(w); });
+    var sL = pilL, sM = pilM, sD = pilD;
+    bx(0.9, 0.16, 0.9, 0.08, sD); bx(0.66, 0.52, 0.66, 0.42, sL); bx(0.74, 0.1, 0.74, 0.72, sM);                   // 받침 + 기둥 + 기둥머리
+    bx(0.7, 0.18, 0.7, 0.86, pilB);                                                                                  // 화로
+    [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].forEach(function (o) { var w = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.12), pilB); w.position.set(pt[0] + o[0], 1.03, pt[1] + o[1]); w.castShadow = true; islandGroup.add(w); });
     var flame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), torchMat);
-    flame.scale.set(1, 1.6, 1); flame.position.set(pt[0], 1.42, pt[1]); islandGroup.add(flame);
-    var core = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), coreMat); core.scale.set(1, 1.7, 1); core.position.set(pt[0], 1.36, pt[1]); islandGroup.add(core);
+    flame.scale.set(1, 1.6, 1); flame.position.set(pt[0], 1.3, pt[1]); islandGroup.add(flame);
+    var core = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), coreMat); core.scale.set(1, 1.7, 1); core.position.set(pt[0], 1.24, pt[1]); islandGroup.add(core);
     flames.push({ a: flame, b: core, ph: idx * 1.7 });
     var inward = pt[0] < 0 ? 1 : -1;
     var ban = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.62, 1, 3), bannerMat);
-    ban.position.set(pt[0] + inward * 0.25, 0.75, pt[1]); ban.rotation.y = Math.PI / 2; ban.userData = { bx: pt[0], ph: idx }; islandGroup.add(ban); flames[flames.length - 1].ban = ban;
+    ban.position.set(pt[0] + inward * 0.4, 0.6, pt[1]); ban.rotation.y = Math.PI / 2; ban.userData = { bx: pt[0], ph: idx }; islandGroup.add(ban); flames[flames.length - 1].ban = ban;
     var eg = new THREE.BufferGeometry(), ea = new Float32Array(14 * 3), ed = [];
     for (var e = 0; e < 14; e++) { ed.push({ t: rnd() * 2, x: (rnd() - 0.5) * 0.3, z: (rnd() - 0.5) * 0.3 }); }
     eg.setAttribute('position', new THREE.BufferAttribute(ea, 3));
