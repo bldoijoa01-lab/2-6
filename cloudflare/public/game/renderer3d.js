@@ -269,7 +269,7 @@
 
   // 절벽 밑동: 울퉁불퉁한 2단 바위 + 고드름 바위 + 떠다니는 파편
   var underRock = new THREE.Mesh(jitter(new THREE.CylinderGeometry(5.5, 1.3, 3.6, 12, 5), 0.7), cliffMat);
-  underRock.position.set(0, -2.2, 0.4);
+  underRock.position.set(0, -2.75, 0.4);
   islandGroup.add(underRock);
   // ── 아레나 주변 대지: 보드 밖에도 땅·나무·바위가 이어져 입체감을 줌 ──
   underRock.scale.set(2.5, 1.15, 2.3);
@@ -575,16 +575,10 @@
   var oreOn = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x9a6a00, emissiveIntensity: 0.55 }), oreOff = new THREE.MeshLambertMaterial({ color: 0x8b94a3 });
   var woodM = new THREE.MeshLambertMaterial({ color: 0xa0703f }), woodD = new THREE.MeshLambertMaterial({ color: 0x6b4423 }), ironM = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
   var glassM = new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), sparkM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  var BOWL = (/[?&]bowl=(\w+)/.exec(location.search) || [0, 'cart'])[1];
   function bxm(g, w, h, d, x, y, z, mat) { var m = new THREE.Mesh(cubeUnit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
-  function makeBowl(kind) {   // 금광석 저장통 초안 3종: cart(광산 수레) / chest(광석 상자) / drum(유리 저장통)
+  function makeBowl() {   // 금광석 저장통: 광산 수레
     var g = new THREE.Group(), on = new THREE.Group(), off = new THREE.Group(), topY;
-    if (kind === 'chest') {
-      bxm(g, 0.52, 0.22, 0.38, 0, 0.11, 0, woodM); bxm(g, 0.56, 0.05, 0.1, 0, 0.12, 0.1, ironM); bxm(g, 0.56, 0.05, 0.1, 0, 0.12, -0.1, ironM);
-      var lid = bxm(g, 0.52, 0.1, 0.38, 0, 0.3, -0.26, woodD); lid.rotation.x = -0.9; bxm(g, 0.08, 0.1, 0.03, 0, 0.22, 0.19, ironM); topY = 0.24;
-    } else if (kind === 'drum') {
-      bxm(g, 0.42, 0.06, 0.42, 0, 0.03, 0, ironM); bxm(g, 0.36, 0.5, 0.36, 0, 0.31, 0, glassM); bxm(g, 0.42, 0.06, 0.42, 0, 0.59, 0, ironM); bxm(g, 0.05, 0.5, 0.05, 0.19, 0.31, 0.19, ironM); bxm(g, 0.05, 0.5, 0.05, -0.19, 0.31, 0.19, ironM); topY = 0.1;
-    } else {
+    if (true) {
       bxm(g, 0.5, 0.05, 0.08, 0.17, 0.02, 0, woodD); bxm(g, 0.5, 0.05, 0.08, -0.17, 0.02, 0, woodD);   // 레일 침목
       bxm(g, 0.1, 0.04, 0.62, 0.17, 0.045, 0, ironM); bxm(g, 0.1, 0.04, 0.62, -0.17, 0.045, 0, ironM);
       bxm(g, 0.42, 0.24, 0.5, 0, 0.24, 0, woodM); bxm(g, 0.46, 0.05, 0.54, 0, 0.37, 0, woodD); bxm(g, 0.44, 0.04, 0.05, 0, 0.24, 0.26, ironM);
@@ -601,9 +595,9 @@
     return g;
   }
   for (var ib = 0; ib < 16; ib++) {
-    var foeB = ib >= 8, k = ib % 8, bg = makeBowl(BOWL);
+    var foeB = ib >= 8, k = ib % 8, bg = makeBowl();
     bg.position.set(foeB ? 4.9 : -4.9, 0.1, foeB ? -3.4 + k * 0.95 : 3.6 - k * 0.95);
-    bg.rotation.y = foeB ? -Math.PI / 2 : Math.PI / 2; if (BOWL === 'chest') bg.rotation.y += Math.PI;
+    bg.rotation.y = foeB ? -Math.PI / 2 : Math.PI / 2;
     islandGroup.add(bg);
     (foeB ? foeBowls : interestBowls).push(bg);
   }
@@ -1169,7 +1163,7 @@
   });
 
   // UI가 가리지 않도록: 위·아래·양옆 UI를 뺀 빈 영역 한가운데로 섬을 맞춤
-  var _fp = [[-4.9, 0, -4.5], [4.9, 0, -4.5], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -4.95], [5.25, 1.5, -4.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+  var _fp = [[-5.1, 0, -5.7], [5.1, 0, -5.7], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -5.95], [5.25, 1.5, -5.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
   function fitView() {
     var w = window.innerWidth, h = window.innerHeight;
     var bot = document.querySelector('.os-bottom'), bh = bot ? bot.getBoundingClientRect().height + 14 : 0;
@@ -1249,10 +1243,10 @@
     floaters.forEach(function (fl) { fl.position.y = fl.userData.baseY + Math.sin(clockTime * 0.8 + fl.userData.phase) * 0.18; fl.rotation.y += fl.userData.spin * (dt || 0.016); });
 
     // Interest bowls
-    var intr = /[?&]lit=1/.test(location.search) ? 8 : (state.interest || 0);
+    var intr = (state.interest || 0);
     var cap = Math.min(8, G.interestCap || 5);
     updBowls(interestBowls, intr, cap, clockTime);
-    var foeG = /[?&]lit=1/.test(location.search) ? 80 : (G.peek && G.peek.gold) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
+    var foeG = (G.peek && G.peek.gold) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
 
     clearFx();
     var unitsToSync = [];
