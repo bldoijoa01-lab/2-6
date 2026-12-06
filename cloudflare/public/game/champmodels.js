@@ -154,6 +154,7 @@
     '진로와 직업:briefcase', '생태와 환경:tree|#58b868|leaf', '인간과 심리:brain', '교육의 이해:book|#e0a040|grad', '보건:firstaid', '인간과 철학:bulb|#b0a0ff|glasses', '논리와 사고:bulb|#60d0e0|cap', '인간과 경제활동:coin|#c0c8d8|hard', '논술:pencil|#e0507a|cap'
   ].join('\n'));
 
+  function R(n) { return SPEC[n] ? n : (SPEC[n + '1'] ? n + '1' : null); }   // 게임은 '공통국어1'을 '공통국어'로 합쳐 씀
   function topOf(parts) { var t = 0; parts.forEach(function (p) { if (p[1] + p[4] > t) t = p[1] + p[4]; }); return t; }
   function acc(kind, t, top) {
     var ex = t.ex, ey = t.ey, ez = t.ez + 1, ew = t.ew, eh = t.eh;
@@ -178,7 +179,7 @@
 
   var MC = {}, BASE = { H: '#ffffff', F: '#222a3a', X: '#e5365a', Y: '#f6c744', R: '#e5365a' };
   function get(name, foe) {
-    var key = name + (foe ? '|f' : ''); if (MC[key]) return MC[key];
+    name = R(name); var key = name + (foe ? '|f' : ''); if (MC[key]) return MC[key];
     var sp = SPEC[name], t = ARCH[sp.a](), p = {}, k;
     for (k in BASE) p[k] = BASE[k];
     for (k in t.pal) p[k] = t.pal[k];
@@ -196,7 +197,7 @@
 
   var sc = {};
   function sprite(name, team, flash) {
-    var key = name + '|' + team + '|' + flash; if (sc[key]) return sc[key];
+    var key = name + '|' + team + '|' + flash; if (sc[key]) return sc[key]; name = R(name);
     var N = 32, m = get(name, team === 1), p = m.pal, parts = m.parts.slice();
     parts.sort(function (a, b) { return (a[2] + a[5]) - (b[2] + b[5]) || b[5] - a[5]; });
     var A = []; for (var i = 0; i < N; i++) A.push(new Array(N).fill(null));
@@ -221,7 +222,7 @@
   var GCACHE = {};
   /* star: 2 = 은관, 3 = 금관 + 반짝이 */
   function mesh(name, foe, star) {
-    var gk = name + '|' + (foe ? 1 : 0) + '|' + (star >= 3 ? 3 : star >= 2 ? 2 : 1), geo = GCACHE[gk];
+    name = R(name); var gk = name + '|' + (foe ? 1 : 0) + '|' + (star >= 3 ? 3 : star >= 2 ? 2 : 1), geo = GCACHE[gk];
     if (!geo) {
       var m = get(name, foe), p = m.pal, U = 0.036, pos = [], nor = [], col = [], parts = m.parts;
       if (star >= 2) { var tp = m.top, hasHat = !!SPEC[name].x && SPEC[name].x !== 'glasses'; var cy = hasHat ? tp + 4 : tp; p = Object.assign({}, p, { S2: star >= 3 ? '#ffd23a' : '#dfe6f2', S3: '#fffbe0' });
@@ -242,5 +243,5 @@
     m2.castShadow = true; m2.position.y = 0.04;
     var grp = new THREE.Group(); grp.add(m2); grp.userData.mats = [mt]; return grp;
   }
-  window.ChampModels = { has: function (n) { return !!SPEC[n]; }, names: Object.keys(SPEC), sprite: sprite, mesh: mesh };
+  window.ChampModels = { has: function (n) { return !!R(n); }, names: Object.keys(SPEC), sprite: sprite, mesh: mesh };
 })();
