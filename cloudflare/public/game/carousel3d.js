@@ -82,14 +82,14 @@
               });
               seen[key] = 1; if (cc.by) { r.g.visible = false; return; }
               var a = cc.i / st.N * 6.2832 + st.rt * cfg.ROT - Math.PI / 2, w = toW(Math.cos(a) * cfg.RING, Math.sin(a) * cfg.RING, phi);
-              r.g.visible = true; r.g.scale.setScalar(2.1); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
+              r.g.visible = true; r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
               if (r.ic) r.ic.position.set(0, 2.0 + Math.sin(T * 3 + cc.i) * 0.1, 0);
-              var sp = proj(w.x, TOP - 0.1, w.z + 1.1); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
+              var sp = proj(w.x, TOP - 0.1, w.z + 0.8); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
             });
             st.ps.forEach(function (p, i) {
               var key = 'p' + i, r = getUnit(key, function () {
                 var g = new THREE.Group(), ch = Arena3D.buildChamp(p.spr, 1, !p.me, cfg.group(p.spr)); g.add(ch);
-                var cage = new THREE.Group(); [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]].forEach(function (o) { box(o[0], 0.9, o[1], 0.07, 1.8, 0.07, 0x46407a, cage); }); [[0, -.6, 1.3, .1], [0, .6, 1.3, .1]].forEach(function (o) { box(o[0], 1.85, o[1], o[2], 0.1, o[3], 0x46407a, cage); }); [[-.6, 0], [.6, 0]].forEach(function (o) { box(o[0], 1.85, o[1], 0.1, 0.1, 1.3, 0x46407a, cage); }); g.add(cage);
+                var cage = new THREE.Group(); box(0, 0.05, 0, 1.5, 0.1, 1.5, 0x46407a, cage, false); [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].forEach(function (o) { box(o[0], 0.3, o[1], 0.12, 0.6, 0.12, 0xffe14d, cage); }); g.add(cage);
                 return { g: g, ch: ch, cage: cage, spr: p.spr, lx: 0, lz: 0, mv: 0, ang: 0 };
               });
               seen[key] = 1;
@@ -97,12 +97,12 @@
               if (sp2 > 0.004) { r.ang += (angDiff(Math.atan2(dx, dz), r.ang)) * 0.35; r.mv += (1 - r.mv) * 0.3; } else { r.mv *= 0.82; r.ang += angDiff(0, r.ang) * 0.1; }
               r.lx = w.x; r.lz = w.z;
               var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
-              r.g.scale.setScalar(2.1); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
+              r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
               r.cage.visible = !st.goDone;
               if (p.got && !r.gi) { r.gi = itemSprite(p.got.item); if (r.gi) { r.gi.position.y = 2.1; r.g.add(r.gi); } }
-              var sp = proj(w.x, TOP + 3.9 + hop, w.z);
-              if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 1.0).y + 10, c: '#4a2f8a', o: '#fff' });
+              var sp = proj(w.x, TOP + 2.9 + hop, w.z);
+              if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 0.8).y + 10, c: '#4a2f8a', o: '#fff' });
             });
           }
           Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
