@@ -1216,7 +1216,7 @@
     });
     (window.__birds || []).forEach(function (b) {
       var u = b.userData, a = clockTime * u.sp + u.ph;
-      b.position.set(Math.cos(a) * u.r, u.y + Math.sin(a * 2) * 0.3, Math.sin(a) * u.r - 4);
+      b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
       b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
     });
     if (window.__petals) { var pa = window.__petals.geometry.attributes.position; for (var qi = 0; qi < pa.count; qi++) { var py = pa.getY(qi) - (dt || 0.016) * 0.35; if (py < -1) py = 8; pa.setY(qi, py); pa.setX(qi, pa.getX(qi) + Math.sin(clockTime + qi) * 0.004); } pa.needsUpdate = true; }
