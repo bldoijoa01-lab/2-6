@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
 <link rel="stylesheet" href="./style.css?v=86">
 
-<link rel="stylesheet" href="./ui3d.css?v=6">
+<link rel="stylesheet" href="./ui3d.css?v=10">
+<link rel="stylesheet" href="./pixelui.css?v=2">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -32,7 +33,6 @@
       <button id="btnPet" class="os-tbtn" type="button" title="리틀 레전드"><img id="petImg" class="px-pet" alt=""></button>
       <button id="btnSide" class="os-tbtn" type="button" title="미니맵·순위·정보">🗺</button>
       <button id="btnMute" class="os-tbtn" type="button" title="배경음/효과음 켜기·끄기">🔊</button>
-      <button id="btnSpeed" class="os-tbtn" type="button">1x</button>
       <button id="btnGuide" class="os-tbtn" type="button">❓</button>
     </div>
   </header>
@@ -103,7 +103,7 @@
         <button id="hmCreate" class="hm-b pri" type="button">🏠 방 만들기</button>
         <div class="hm-row"><button id="hmQuick" class="hm-b" type="button">⚡ 빠른 참가</button><button id="hmSolo" class="hm-b" type="button">🙋 혼자 연습</button></div>
         <div class="hm-join"><input id="hmCode" class="hm-in" inputmode="numeric" maxlength="4" placeholder="방 코드" autocomplete="off"><button id="hmJoin" class="hm-b" type="button">🔑 참가</button></div>
-        <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><a class="hm-b sm" href="/">← 반 홈</a></div>
+        <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><button id="hmTest" class="hm-b sm" type="button">🧪 테스트</button><a class="hm-b sm" href="/">← 반 홈</a></div>
         <div id="hmMsg" class="hm-msg"></div>
       </div>
       <div class="hm-rwrap">
@@ -123,14 +123,17 @@
   </div>
 </div>
 
-<script src="./sprites.js?v=5"></script>
+<script src="./sprites.js?v=6"></script>
+<script src="./pxicons.js?v=1"></script>
+<script src="./champmodels.js?v=4"></script>
 <script src="./icons.js?v=3"></script>
 <script src="./scenes.js?v=6"></script>
 <script src="./sfx.js?v=2"></script>
 <script src="./teachers.js?v=8"></script>
 <script src="../three.min.js"></script>
-<script src="./renderer3d.js?v=12"></script>
-<script src="./app.js?v=104"></script>
+<script src="./renderer3d.js?v=52"></script>
+<script src="./carousel3d.js?v=5"></script>
+<script src="./app.js?v=115"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
 </body>
 </html>

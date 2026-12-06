@@ -552,6 +552,7 @@
           if (G.pvp && G.room && !G.spec && (keep.u.star === 3 || (keep.u.star === 2 && unitStats(keep.u.name, 1).cost >= 4))) roomApi({ op: 'feat', code: G.room, name: keep.u.name, star: keep.u.star, cost: unitStats(keep.u.name, 1).cost });
           if (window.Sfx26) Sfx26.play(keep.u.star >= 3 ? 'merge3' : 'merge2');
           if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
+          if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keep.loc, keep.u.r, keep.u.c, keep.idx, keep.u.star, keep.u.name);
           if (keep.u.star >= 3) triggerCutIn({ kind: 'star3', name: keep.u.name, group: (SUB_MAP[keep.u.name] || {}).group || '교양' });
           keep.u.items = items.slice(0, 3);
           if (items.length > 3) G.items = G.items.concat(items.slice(3));
@@ -1524,6 +1525,14 @@
     { name: '🌋 화산', mat: { a: '#6a4c5a', b: '#563b48', side: '#2e1c26', side2: '#241620', edge: '#ff7a1a' } },
     { name: '🌙 우주 (졸업 앞!)', mat: { a: '#8590d8', b: '#707cc6', side: '#363d86', side2: '#2c3272', edge: '#8ff0ff' } }
   ];
+  // 맵: 참가자마다 하나씩 고정(번호 % 6). 원정 가면 상대 맵, 상대가 놀러 오면 내 맵, 관전/훔쳐보기는 그 사람 맵
+  function mapOfN(n) { return Math.abs(n | 0) % 6; }
+  function currentMapIdx() {
+    var dbg = /[?&]map=(\d)/.exec(location.search); if (dbg) return +dbg[1] % 6;
+    if (G.peek) return mapOfN(G.peek.n);
+    if (fight && fight.oppN && fight.away && fight.intro <= fight.introMax * 0.5) return mapOfN(fight.oppN);
+    return mapOfN(G.me || 0);
+  }
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = '';
   function applyMapBg() {
@@ -1867,8 +1876,8 @@
       fitArena();
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       window.Arena3D.render(dt, {
-        G: G, fight: fight, selUnit: selUnit,
-        interest: interestOf(), myLegend: myLegend(),
+        G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
+        interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS
       });
       if (fight && fight.banner) drawResultOverlay(fight); else hideResultOverlay();
@@ -2066,8 +2075,10 @@
     var uiEl = document.getElementById('unitInfo');
     var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
     if (!su && G._prev) { su = G._prev; isPrev = true; }
-    if (fight && !fight.specNames && (fight.sel || !su)) { renderFightInfo(); }
+    var oldSide = document.getElementById('unitSideTip');
+    if (fight && !fight.specNames && (fight.sel || !su)) { if (oldSide) oldSide.remove(); renderFightInfo(); }
     else if (!su) {
+      if (oldSide) oldSide.remove();
       uiEl.innerHTML = (G.lastStats ? statsHtml(G.lastStats, '📊 지난 전투 통계') : '') + '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 끌어서 옮기고, 상점 쪽에 놓으면 판매돼요.</div>';
     } else {
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
@@ -2077,16 +2088,24 @@
       else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
       var chips = tgs.map(function (t) { var gmx = GROUP_META[t]; return '<span class="os-chip">' + (gmx ? gmx.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('');
       var extra = ss.teacher ? '<div class="os-uinfo-sub">' + [ss.pos, ss.cls ? ss.cls + ' 담임' : '', ss.subj, ss.duty].filter(Boolean).join(' · ') + '</div>' : '';
-      uiEl.innerHTML = '<div class="os-uinfo-card">' +
+      var cardHtml = '<div class="os-uinfo-card">' +
         '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>💰' + st.cost + '</span></div>' +
         (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
         '<div class="os-chips">' + chips + '</div>' + extra +
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
-        '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
+        '<div style="font-size:12px;color:#7dd3fc">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
         (isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');
+      uiEl.innerHTML = cardHtml;
       Array.prototype.forEach.call(uiEl.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
       var bsl = document.getElementById('btnSell'); if (bsl) bsl.addEventListener('click', sellSelected);
+      if (oldSide) oldSide.remove();
+      var ust = document.createElement('div'); ust.id = 'unitSideTip';
+      ust.innerHTML = '<div class="ust-bar"><span>📋 유닛 상세</span><button type="button" class="ust-x" aria-label="닫기">✕</button></div>' + cardHtml.replace('id="btnSell"', 'id="btnSellSide"');
+      ust.querySelector('.ust-x').addEventListener('click', function () { selUnit = null; G._prev = null; ust.remove(); updSelClass(); renderAll(); });
+      Array.prototype.forEach.call(ust.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
+      var bss = ust.querySelector('#btnSellSide'); if (bss) bss.addEventListener('click', sellSelected);
+      document.body.appendChild(ust);
     }
   }
   // ---- 전투 통계 · 전투 중 유닛 정보 ----
@@ -2154,6 +2173,7 @@
     DRAG.moved = true; document.body.classList.add('dragging', 'drag-' + DRAG.kind);
     var g = document.createElement('div'); g.id = 'dragGhost';
     if (DRAG.kind === 'item') g.innerHTML = '<span class="dg-ico">' + ITEMS[G.items[DRAG.data]].ico + '</span>';
+    else if (DRAG.kind === 'magnet') g.innerHTML = '<span class="dg-ico">🧲</span>';
     else {
       var nm = DRAG.kind === 'card' ? G.shop[DRAG.data].name : DRAG.unit.name, sg = SUB_MAP[nm] ? SUB_MAP[nm].group : '교양';
       g.innerHTML = '<img alt="" src="' + Sprites.url(nm, sg) + '">' + (DRAG.unit ? '<b>' + '★'.repeat(DRAG.unit.star || 1) + '</b>' : '');
@@ -2180,6 +2200,16 @@
         if (cb) { var hi = Math.max(d.data, o), lo = Math.min(d.data, o); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll(); return; }
       }
       var u = t && unitAt(t); if (u) { selItemIdx = d.data; equipItem(u); } else { selItemIdx = -1; renderAll(); }
+    } else if (d.kind === 'magnet') {
+      var mu = t && unitAt(t);
+      if (mu && mu.items && mu.items.length && G.magnets > 0) {
+        G.magnets--;
+        while (mu.items.length) G.items.push(mu.items.pop());
+        if (window.Sfx26) Sfx26.play('equip');
+        saveState(); renderAll();
+      } else if (mu && (!mu.items || !mu.items.length)) {
+        gToast('<b>🧲 장착된 아이템이 없어요</b>', '', 2500);
+      }
     } else if (d.kind === 'card') {
       if (t) buyAndPlace(d.data, t); else renderAll();
     }
@@ -2244,6 +2274,17 @@
   }
 
   // ---- UI 렌더링 ----
+  var sideTipTimer = null;
+  function hideSideTip() { var el = document.getElementById('sideTip'); if (el) el.remove(); if (sideTipTimer) { clearTimeout(sideTipTimer); sideTipTimer = null; } }
+  function showSideTip(title, body, meta) {
+    hideSideTip();
+    var d = document.createElement('div'); d.id = 'sideTip';
+    d.innerHTML = '<div class="st-h"><span>' + title + '</span><button type="button" class="st-x" aria-label="닫기">✕</button></div>' +
+      '<div class="st-sub">' + body + '</div>' + (meta ? '<div class="st-meta">' + meta + '</div>' : '');
+    d.querySelector('.st-x').addEventListener('click', hideSideTip);
+    document.body.appendChild(d);
+    sideTipTimer = setTimeout(hideSideTip, 8000);
+  }
   function renderAll() {
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
@@ -2284,14 +2325,21 @@
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
-        d.classList.add('tap'); d.addEventListener('click', function () { if (isLandscapePhone()) { gToast('<b>' + sy.ico + ' ' + sy.name + ' ' + sy.n + '명 · ' + (sy.tier > 0 ? sy.tier + '단계' : '미발동') + '</b><br><small>' + esc(sy.desc || '') + '<br>필요 인원 ' + tl.join('·') + ((sy.mem || []).length ? '<br>' + esc((sy.mem || []).join(', ')) : '') + '</small>', 'syn', 5500); return; } window.__synOpen = window.__synOpen || {}; var k = sy.key || sy.name; window.__synOpen[k] = !window.__synOpen[k]; det.style.display = window.__synOpen[k] ? 'block' : 'none'; });
-        sl.appendChild(d); sl.appendChild(det);
+        d.classList.add('tap'); d.addEventListener('click', function () {
+          var metaTxt = (tl.length ? '필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 · 현재 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' (' + sy.tier + '단계)' : ' (미발동)') : '') +
+            ((sy.mem || []).length ? '<br>필드: ' + esc((sy.mem || []).join(', ')) : '');
+          showSideTip(sy.ico + ' ' + esc(sy.name), esc(sy.desc || '효과 설명 없음'), metaTxt);
+        });
+        sl.appendChild(d);
       });
     }
 
     // 아이템
     var itEl = document.getElementById('itemTray'); itEl.innerHTML = '';
-    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '장착한 아이템을 빼려면 필요해요 (유닛을 눌러 아이템 옆 ✕). 몬스터 구슬·캐러셀·승리 보상으로 얻어요'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>'; itEl.appendChild(mg);
+    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '유닛에 끌어다 놓으면 장착한 아이템을 모두 빼요 (또는 유닛 선택 후 ✕)'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>';
+    mg.addEventListener('pointerdown', function (e) { if (G.magnets > 0 && !fight) dragBind('magnet', 0, e); });
+    mg.addEventListener('click', function () { if (dragSuppress) return; showSideTip('🧲 자석 제거기 ×' + (G.magnets || 0), '자석 제거기를 유닛에 끌어다 놓거나, 유닛을 클릭한 뒤 아이템 옆 ✕ 버튼을 누르면 장착된 아이템을 회수해요.', '몬스터 구슬·캐러셀·승리 보상으로 획득'); });
+    itEl.appendChild(mg);
     if (!G.items.length) {
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
@@ -2300,7 +2348,7 @@
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
-        b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
+        b.addEventListener('click', function () { if (dragSuppress) return; showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), it.combo ? '조합 완성 아이템 · 유닛에 끌어다 놓아 장착' : '유닛에 끌어다 놓아 장착 · 다른 기본템과 포개면 조합템 완성'); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);
@@ -2364,26 +2412,34 @@
   // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
   var car = null;
   function carCands(n) {
-    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
+    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, cmin = mid ? Math.min(3, 1 + Math.floor((G.sem || 0) / 2)) : 2, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax && subjectCost(x) >= cmin; }), out = [], used = {};
+    if (pool.length < (n || 8)) pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; });   // 후보가 모자라면 최소 코스트 제한을 푼다
     while (out.length < (n || 8)) {
-      var sp = pool[Math.floor(rf() * pool.length)];
-      if (used[sp.name]) continue; used[sp.name] = 1;
-      var cl = COMBO_ITEMS.length && (mid || out.length % 2 === 1); out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
+      var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2 + Math.min(5, G.sem || 0) * 0.3); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
+      var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2 + Math.min(5, G.sem || 0) * 0.3); if (pk <= 0) { sp = px; break; } }
+      if (!sp) sp = pool.filter(function (x) { return !used[x.name]; })[0];
+      if (!sp) break; used[sp.name] = 1;
+      var cl = COMBO_ITEMS.length > 0;   // 전부 완성 아이템
+      out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
     }
     return out;
   }
-  function carGive(c) {
+  function carGive(c) {   // 시간이 지날수록(학기 t) 보상이 좋아진다
     G.carDone = true;
-    var u = { id: G.nextId++, name: c.name, star: 1, items: [] }, e = G.bench.indexOf(null);
-    poolTake(c.name);
+    var t = G.carRd > 0 ? Math.min(5, G.sem || 0) : 0, star = t >= 5 ? 3 : t >= 1 ? 2 : 1;
+    var u = { id: G.nextId++, name: c.name, star: star, items: [] }, e = G.bench.indexOf(null);
+    for (var k = 0; k < (star === 3 ? 9 : star === 2 ? 3 : 1); k++) poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
-    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 2 + (G.carRd || 0); G.magnets = (G.magnets || 0) + 1;   // 캐러셀 보너스: 재료템 1개 + 골드
+    var nb = 1 + (t >= 3 ? 1 : 0) + (t >= 5 ? 1 : 0);
+    for (var bi = 0; bi < nb; bi++) G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5 + bi * 17) * BASE_ITEMS.length)]);
+    if (t >= 4 && COMBO_ITEMS.length) G.items.push(COMBO_ITEMS[Math.floor(hsh((G.seed || 1) * 11 + (G.carRd || 0) * 19 + 3) * COMBO_ITEMS.length)]);
+    G.gold += 4 + 3 * t; G.magnets = (G.magnets || 0) + 1;   // 보너스: 학기가 갈수록 ★2 챔피언·재료템·완성템·골드가 늘어난다
     saveState(); renderAll();
   }
   function carEnd() {
     if (!car) return;
-    cancelAnimationFrame(car.raf); window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
+    cancelAnimationFrame(car.raf); if (car.c3) { window.removeEventListener('resize', car.c3.resize); setTimeout(car.c3.dispose, 560); } window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
     var cel = car.el; cel.classList.add('out'); setTimeout(function () { cel.remove(); }, 520);
     var mine = (car.me && car.me.got) || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0] || carCands(1)[0];
     car = null; carGive(mine);
@@ -2411,11 +2467,11 @@
     function setupPlayers(list) {   // list: [{n,name,x,y,...}] 순서 = 서버 자리 순서
       st.N = list.length; st.cs = carCands(st.N).map(function (c, i) { c.i = i; c.by = null; return c; });
       var mi = Math.max(0, list.findIndex(function (q) { return q.n === G.me; })), my = spawnU(mi, st.N); st.phi = Math.PI / 2 - Math.atan2(my.y, my.x);
-      st.ps = list.map(function (q, i) { var sp = spawnU(i, st.N); return { n: q.n, me: i === mi, name: i === mi ? '나' : q.name, spr: i === mi ? '공통국어' : sprName(q.n || i + 1), x: sp.x, y: sp.y, hx: sp.x, hy: sp.y, tx: null, ty: null, sp: SPEED, got: null, face: 1, dx: null, dy: null, sx: sp.x, sy: sp.y, stx: null, sty: null, delay: 0.35 + rf() * 0.9, tgt: -1, re: 0, bot: !net && i !== mi }; });
+      st.ps = list.map(function (q, i) { var sp = spawnU(i, st.N); return { n: q.n, me: i === mi, name: i === mi ? '나' : q.name, spr: i === mi ? '@pet' + myLegend() : sprName(q.n || i + 1), x: sp.x, y: sp.y, hx: sp.x, hy: sp.y, tx: null, ty: null, sp: SPEED, got: null, face: 1, dx: null, dy: null, sx: sp.x, sy: sp.y, stx: null, sty: null, delay: 0.35 + rf() * 0.9, tgt: -1, re: 0, bot: !net && i !== mi }; });
       st.me = st.ps[mi]; if (!net) st.ps.forEach(function (p) { if (p.bot) { p.name = names[Math.floor(rf() * names.length)]; p.sp = 0.26 + rf() * 0.14; } });
     }
     if (!net) setupPlayers(Array.apply(null, Array(8)).map(function (_, i) { return { n: i === 0 ? G.me || 0 : 100 + i, name: '' }; })); else { st.ps = []; st.cs = []; }
-    function fxAt(c) { var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0 }); }
+    function fxAt(c) { var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0, u: champU(c.i) }); }
     function claimed(c, p) {   // 챔피언이 누군가에게 선택됨
       if (c.by) return; c.by = p; p.got = c; fxAt(c); if (window.Sfx26) Sfx26.play(p.me ? 'buy' : 'hit');
       if (p.me) { st.over = st.over || 1.6; document.getElementById('carMsg').textContent = c.name + ' + ' + ITEMS[c.item].name + ' 획득!'; }
@@ -2452,7 +2508,7 @@
       }
       if (!st.goDone) {
         st.goDone = true; st.shown = 0; big.textContent = '출발!'; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop', 'go'); st.goT = 0.9; st.el.classList.add('flash');
-        st.ps.forEach(function (p) { var q = U2S(p.x, p.y); st.fx.push({ x: q.x, y: q.y, t: 0 }); });
+        st.ps.forEach(function (p) { var q = U2S(p.x, p.y); st.fx.push({ x: q.x, y: q.y, t: 0, u: { x: p.x, y: p.y } }); });
         if (window.Sfx26) Sfx26.play('portal'); document.getElementById('carMsg').textContent = '달려가서 챔피언을 잡아요!';
       }
       if (st.goT > 0) { st.goT -= dt; if (st.goT <= 0) { big.textContent = ''; big.classList.remove('pop', 'go'); } }
@@ -2497,7 +2553,15 @@
       t.font = (small ? 11 : 13) + 'px "Galmuri11","Galmuri9",sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.lineJoin = 'round';
       LB.forEach(function (l) { var x = Math.round(l.x * PSz), y = Math.round(l.y * PSz); if (l.o) { t.lineWidth = 4; t.strokeStyle = l.o; t.strokeText(l.t, x, y); } t.fillStyle = l.c; t.fillText(l.t, x, y); });
     }
+    var SE0 = SEAS[Math.min(5, G.sem || 0)] || SEAS[0];
+    st.c3 = window.Car3D ? Car3D.create(el, { land: SE0.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], sea: SE0.sea ? SE0.sea[0] : '#2a6fb0', sky: SE0.sky ? SE0.sky[0] : '#7ec8f5', ROT: ROT, RING: RING, itemIc: itemIc,
+      group: function (n) { return (SUB_MAP[n] || { group: '교양' }).group; }, costCol: function (n) { return parseInt((COST_COLS[subjectCost(SUB_MAP[n] || { type: '' })] || '#ffe14d').slice(1), 16); } }) : null;
+    if (st.c3) { el.style.background = 'transparent'; window.addEventListener('resize', st.c3.resize); }
+    function draw3(now) {
+      var LB = st.c3.frame(st, now); LB.forEach(function (l) { l.x /= PSz; l.y /= PSz; }); drawLabels(LB);
+    }
     function draw(now) {
+      if (st.c3) return draw3(now);
       var c = cvc.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
       var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], T = now / 1000;
       c.clearRect(0, 0, lw, lh);
@@ -2569,7 +2633,7 @@
     cvc.addEventListener('pointerdown', function (e) {
       if (!st.ready || !st.me) return;
       if (!st.goDone) { document.getElementById('carMsg').textContent = '🔒 아직 잠겨 있어요! 곧 출발해요'; return; }
-      var r = cvc.getBoundingClientRect(), u = S2U((e.clientX - r.left) / r.width * st.lw, (e.clientY - r.top) / r.height * st.lh); st.me.tx = u.x; st.me.ty = u.y;
+      var r = cvc.getBoundingClientRect(), u = st.c3 ? st.c3.pick(e.clientX, e.clientY, st.phi) : S2U((e.clientX - r.left) / r.width * st.lw, (e.clientY - r.top) / r.height * st.lh); if (!u) return; st.me.tx = u.x; st.me.ty = u.y;
     });
     st.kd = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 1; }; st.ku = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 0; };
     window.addEventListener('keydown', st.kd); window.addEventListener('keyup', st.ku);
@@ -2796,6 +2860,8 @@
       homeMsg('들어가는 중…'); joinAndLobby(c, true);
     });
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
+    var hmt = document.getElementById('hmTest');
+    if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });
@@ -2848,7 +2914,7 @@
   function pvpBody() {
     var r = G.rs;
     if (r && r.phase === 'fight' && G.fres && G.fres.round === r.round) return { op: 'fres', code: G.room, round: G.fres.round, won: G.fres.won, surv: G.fres.surv, pen: G.fres.pen };
-    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard() };
+    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard(), bench: G.bench.filter(Boolean).map(function (u) { return { name: u.name, star: u.star }; }), gold: G.gold | 0 };
     return { op: 'get', code: G.room };
   }
   function pvpPoll() {
@@ -2900,7 +2966,7 @@
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();
-      var o = r.opp || { n: 0 };
+      var o = r.opp || { n: 0 }; G.oppExtra = o.n ? { bench: o.bench || [], gold: o.gold | 0 } : null;
       if (!G.board.length && !o.n) autoDeploy();
       startCombat(o.n ? { n: o.n, name: o.name, board: o.board, myBoard: r.myBoard } : { n: 0 });
     }
@@ -2985,7 +3051,7 @@
     if (G.rs && G.rs.phase === 'fight' && ((G.fres && G.fres.round === G.rs.round) || G.out)) { stopPeek(); watchFight(n); return; }
     if (G.peek && G.peek.n === n) { stopPeek(); renderAll(); return; }
     function fetchPeek() { roomApi({ op: 'peek', code: G.room, n: n }).then(function (j) {
-      if (!j || !j.peek || fight) return; G.peek = j.peek;
+      if (!j || !j.peek || fight) return; G.peek = j.peek; G.peek.gold = G.peek.gold | 0;
       var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
       document.getElementById('fightLabel').textContent = '👀 ' + j.peek.name + ' 님의 판 구경 중 — 눌러서 돌아가기';
     }); }
@@ -3111,7 +3177,7 @@
   }
   function specShowBoard() {
     var p = specPlayer(SPEC.focus); if (!p || fight) return;
-    G.peek = { n: p.n, name: p.name, hp: p.hp, lg: p.lg | 0, board: p.board || [] };
+    G.peek = { n: p.n, name: p.name, hp: p.hp, lg: p.lg | 0, gold: p.gold | 0, board: p.board || [] };
     var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
     var r = SPEC.rs; document.getElementById('fightLabel').textContent = '📺 ' + p.name + ' 님의 판 · ' + (r.phase === 'prep' ? '준비 중 🛒' : '전투 대기 ⚔️');
   }
@@ -3309,6 +3375,85 @@
     drawSeaFx(now); drawMini(now);
   }
 
+  function initTestBar() {
+    hideHome();
+    initNewGame(7777);
+    G.gold = 99; G.magnets = 3;
+    G.items = ['pencil', 'pen', 'eraser', 'ruler'];
+    G.board = [
+      { id: G.nextId++, name: '공통국어', star: 1, items: [], r: 1, c: 2 },
+      { id: G.nextId++, name: '공통수학', star: 1, items: [], r: 2, c: 4 }
+    ];
+    G.orbs = [
+      { kind: 'gold', v: 4, gx: 2.2, gy: 5.5 },
+      { kind: 'item', k: 'sharp', gx: 5.2, gy: 5.5 }
+    ];
+    renderAll();
+    var old = document.getElementById('testBar'); if (old) old.remove();
+    var bar = document.createElement('div'); bar.id = 'testBar';
+    var pxMode = 2;
+    function tbtn(label, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', fn); bar.appendChild(b); return b;
+    }
+    tbtn('💰 +50골드', function () { G.gold += 50; renderAll(); });
+    tbtn('⬆️ Lv+1', function () { G.lv = Math.min(9, lvOf() + 1); renderAll(); });
+    tbtn('⭐ 합성 테스트', function () {
+      var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : (G.board[0] || G.bench.find(Boolean));
+      var nm = su ? su.name : '공통국어';
+      var need = su ? 2 : 3;
+      for (var k = 0; k < need; k++) {
+        var ei = G.bench.indexOf(null);
+        if (ei >= 0) G.bench[ei] = { id: G.nextId++, name: nm, star: 1, items: [] };
+      }
+      checkMerges(); renderAll();
+    });
+    tbtn('🎒 템+3 / 🧲+1', function () {
+      for (var k = 0; k < 3; k++) G.items.push(rollItemKey());
+      G.magnets = (G.magnets || 0) + 1;
+      renderAll();
+    });
+    tbtn('🔮 구슬 소환', function () {
+      G.orbs = (G.orbs || []).concat([
+        { kind: 'gold', v: 5, gx: 2.0, gy: 5.2 },
+        { kind: 'item', k: rollItemKey(), gx: 3.7, gy: 5.6 },
+        { kind: 'unit', name: '공통영어', gx: 5.4, gy: 5.2 }
+      ]);
+      renderAll();
+    });
+    tbtn('🗺️ 맵 전환', function () {
+      G.sem = ((G.sem || 0) + 1) % 6;
+      gToast('<b>' + curMap().name + '</b> 테마 전환', '', 2500);
+      renderAll();
+    });
+    var pb = tbtn('🔍 도트(2x)', function () {
+      pxMode = pxMode === 1 ? 2 : pxMode === 2 ? 3 : 1;
+      if (window.__setPx) window.__setPx(pxMode);
+      pb.textContent = '🔍 도트(' + pxMode + 'x)';
+    });
+    tbtn('🧬 증강', function () {
+      var pool = AUGS.slice(), pick = [];
+      for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
+      var m = document.getElementById('modal');
+      showModal('✨ 테스트 증강 선택', '원하는 증강을 골라 바로 테스트하세요', '<div class="os-aug" id="augBox"></div>', []);
+      var box = document.getElementById('augBox');
+      pick.forEach(function (ag) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
+        b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+        b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; renderAll(); });
+        box.appendChild(b);
+      });
+    });
+    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🧑‍🏫 비밀모드', function () {
+      G.secret = !G.secret; rollShopSlots(); renderAll();
+      gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
+    });
+    tbtn('✕ 닫기', function () { bar.remove(); });
+    document.body.appendChild(bar);
+    gToast('<b>🧪 테스트 샌드박스</b><br><small>골드·합성·아이템·자석·구슬·맵·도트필터·비밀모드를 자유롭게 테스트하세요!</small>', 'syn', 5000);
+  }
+
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
     var merged = [], seenC = {};
     (data.subjects || []).forEach(function (s) {   // 공통과목은 1·2 학기 구분 없이 하나로 통합 (공통영어1·2 → 공통영어)
@@ -3382,7 +3527,8 @@
       var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
       hm.saved = keep; showHome();
-      if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
+      if (qs.get('test') === '1') { initTestBar(); }
+      else if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
     }
     rafId = requestAnimationFrame(loop);
   });

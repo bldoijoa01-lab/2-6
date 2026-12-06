@@ -552,6 +552,7 @@
           if (G.pvp && G.room && !G.spec && (keep.u.star === 3 || (keep.u.star === 2 && unitStats(keep.u.name, 1).cost >= 4))) roomApi({ op: 'feat', code: G.room, name: keep.u.name, star: keep.u.star, cost: unitStats(keep.u.name, 1).cost });
           if (window.Sfx26) Sfx26.play(keep.u.star >= 3 ? 'merge3' : 'merge2');
           if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
+          if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keep.loc, keep.u.r, keep.u.c, keep.idx, keep.u.star, keep.u.name);
           if (keep.u.star >= 3) triggerCutIn({ kind: 'star3', name: keep.u.name, group: (SUB_MAP[keep.u.name] || {}).group || '교양' });
           keep.u.items = items.slice(0, 3);
           if (items.length > 3) G.items = G.items.concat(items.slice(3));
@@ -2074,8 +2075,10 @@
     var uiEl = document.getElementById('unitInfo');
     var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
     if (!su && G._prev) { su = G._prev; isPrev = true; }
-    if (fight && !fight.specNames && (fight.sel || !su)) { renderFightInfo(); }
+    var oldSide = document.getElementById('unitSideTip');
+    if (fight && !fight.specNames && (fight.sel || !su)) { if (oldSide) oldSide.remove(); renderFightInfo(); }
     else if (!su) {
+      if (oldSide) oldSide.remove();
       uiEl.innerHTML = (G.lastStats ? statsHtml(G.lastStats, '📊 지난 전투 통계') : '') + '<div class="os-uinfo-empty">유닛을 탭하면 상세 정보가 나와요. 끌어서 옮기고, 상점 쪽에 놓으면 판매돼요.</div>';
     } else {
       var st = unitStats(su.name, su.star), ss = SUB_MAP[su.name] || { group: '교양', ai: false };
@@ -2085,16 +2088,24 @@
       else { tgs.push(mainG); if (ss.sub && ss.group !== ss.sub && GROUP_META[ss.group] && ss.group !== '사회' && ss.group !== '과학') tgs.push(ss.group); if (ss.ai) tgs.push('AI'); (ss.tags || []).forEach(function (t) { if (tgs.indexOf(t) < 0) tgs.push(t); }); }
       var chips = tgs.map(function (t) { var gmx = GROUP_META[t]; return '<span class="os-chip">' + (gmx ? gmx.ico : (t === 'AI' ? '🤖' : '')) + ' ' + t + '</span>'; }).join('');
       var extra = ss.teacher ? '<div class="os-uinfo-sub">' + [ss.pos, ss.cls ? ss.cls + ' 담임' : '', ss.subj, ss.duty].filter(Boolean).join(' · ') + '</div>' : '';
-      uiEl.innerHTML = '<div class="os-uinfo-card">' +
+      var cardHtml = '<div class="os-uinfo-card">' +
         '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>💰' + st.cost + '</span></div>' +
         (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
         '<div class="os-chips">' + chips + '</div>' + extra +
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
-        '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
+        '<div style="font-size:12px;color:#7dd3fc">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
         (isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');
+      uiEl.innerHTML = cardHtml;
       Array.prototype.forEach.call(uiEl.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
       var bsl = document.getElementById('btnSell'); if (bsl) bsl.addEventListener('click', sellSelected);
+      if (oldSide) oldSide.remove();
+      var ust = document.createElement('div'); ust.id = 'unitSideTip';
+      ust.innerHTML = '<div class="ust-bar"><span>📋 유닛 상세</span><button type="button" class="ust-x" aria-label="닫기">✕</button></div>' + cardHtml.replace('id="btnSell"', 'id="btnSellSide"');
+      ust.querySelector('.ust-x').addEventListener('click', function () { selUnit = null; G._prev = null; ust.remove(); updSelClass(); renderAll(); });
+      Array.prototype.forEach.call(ust.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
+      var bss = ust.querySelector('#btnSellSide'); if (bss) bss.addEventListener('click', sellSelected);
+      document.body.appendChild(ust);
     }
   }
   // ---- 전투 통계 · 전투 중 유닛 정보 ----
@@ -2162,6 +2173,7 @@
     DRAG.moved = true; document.body.classList.add('dragging', 'drag-' + DRAG.kind);
     var g = document.createElement('div'); g.id = 'dragGhost';
     if (DRAG.kind === 'item') g.innerHTML = '<span class="dg-ico">' + ITEMS[G.items[DRAG.data]].ico + '</span>';
+    else if (DRAG.kind === 'magnet') g.innerHTML = '<span class="dg-ico">🧲</span>';
     else {
       var nm = DRAG.kind === 'card' ? G.shop[DRAG.data].name : DRAG.unit.name, sg = SUB_MAP[nm] ? SUB_MAP[nm].group : '교양';
       g.innerHTML = '<img alt="" src="' + Sprites.url(nm, sg) + '">' + (DRAG.unit ? '<b>' + '★'.repeat(DRAG.unit.star || 1) + '</b>' : '');
@@ -2188,6 +2200,16 @@
         if (cb) { var hi = Math.max(d.data, o), lo = Math.min(d.data, o); G.items.splice(hi, 1); G.items.splice(lo, 1); G.items.push(cb); selItemIdx = -1; if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll(); return; }
       }
       var u = t && unitAt(t); if (u) { selItemIdx = d.data; equipItem(u); } else { selItemIdx = -1; renderAll(); }
+    } else if (d.kind === 'magnet') {
+      var mu = t && unitAt(t);
+      if (mu && mu.items && mu.items.length && G.magnets > 0) {
+        G.magnets--;
+        while (mu.items.length) G.items.push(mu.items.pop());
+        if (window.Sfx26) Sfx26.play('equip');
+        saveState(); renderAll();
+      } else if (mu && (!mu.items || !mu.items.length)) {
+        gToast('<b>🧲 장착된 아이템이 없어요</b>', '', 2500);
+      }
     } else if (d.kind === 'card') {
       if (t) buyAndPlace(d.data, t); else renderAll();
     }
@@ -2252,6 +2274,17 @@
   }
 
   // ---- UI 렌더링 ----
+  var sideTipTimer = null;
+  function hideSideTip() { var el = document.getElementById('sideTip'); if (el) el.remove(); if (sideTipTimer) { clearTimeout(sideTipTimer); sideTipTimer = null; } }
+  function showSideTip(title, body, meta) {
+    hideSideTip();
+    var d = document.createElement('div'); d.id = 'sideTip';
+    d.innerHTML = '<div class="st-h"><span>' + title + '</span><button type="button" class="st-x" aria-label="닫기">✕</button></div>' +
+      '<div class="st-sub">' + body + '</div>' + (meta ? '<div class="st-meta">' + meta + '</div>' : '');
+    d.querySelector('.st-x').addEventListener('click', hideSideTip);
+    document.body.appendChild(d);
+    sideTipTimer = setTimeout(hideSideTip, 8000);
+  }
   function renderAll() {
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
@@ -2292,14 +2325,21 @@
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
-        d.classList.add('tap'); d.addEventListener('click', function () { if (isLandscapePhone()) { gToast('<b>' + sy.ico + ' ' + sy.name + ' ' + sy.n + '명 · ' + (sy.tier > 0 ? sy.tier + '단계' : '미발동') + '</b><br><small>' + esc(sy.desc || '') + '<br>필요 인원 ' + tl.join('·') + ((sy.mem || []).length ? '<br>' + esc((sy.mem || []).join(', ')) : '') + '</small>', 'syn', 5500); return; } window.__synOpen = window.__synOpen || {}; var k = sy.key || sy.name; window.__synOpen[k] = !window.__synOpen[k]; det.style.display = window.__synOpen[k] ? 'block' : 'none'; });
-        sl.appendChild(d); sl.appendChild(det);
+        d.classList.add('tap'); d.addEventListener('click', function () {
+          var metaTxt = (tl.length ? '필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 · 현재 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' (' + sy.tier + '단계)' : ' (미발동)') : '') +
+            ((sy.mem || []).length ? '<br>필드: ' + esc((sy.mem || []).join(', ')) : '');
+          showSideTip(sy.ico + ' ' + esc(sy.name), esc(sy.desc || '효과 설명 없음'), metaTxt);
+        });
+        sl.appendChild(d);
       });
     }
 
     // 아이템
     var itEl = document.getElementById('itemTray'); itEl.innerHTML = '';
-    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '장착한 아이템을 빼려면 필요해요 (유닛을 눌러 아이템 옆 ✕). 몬스터 구슬·캐러셀·승리 보상으로 얻어요'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>'; itEl.appendChild(mg);
+    var mg = document.createElement('div'); mg.className = 'os-mag'; mg.title = '유닛에 끌어다 놓으면 장착한 아이템을 모두 빼요 (또는 유닛 선택 후 ✕)'; mg.innerHTML = '<span>🧲</span> 자석 제거기 <b>×' + (G.magnets || 0) + '</b>';
+    mg.addEventListener('pointerdown', function (e) { if (G.magnets > 0 && !fight) dragBind('magnet', 0, e); });
+    mg.addEventListener('click', function () { if (dragSuppress) return; showSideTip('🧲 자석 제거기 ×' + (G.magnets || 0), '자석 제거기를 유닛에 끌어다 놓거나, 유닛을 클릭한 뒤 아이템 옆 ✕ 버튼을 누르면 장착된 아이템을 회수해요.', '몬스터 구슬·캐러셀·승리 보상으로 획득'); });
+    itEl.appendChild(mg);
     if (!G.items.length) {
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
@@ -2308,7 +2348,7 @@
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
-        b.addEventListener('click', function () { if (dragSuppress) return; gToast('<b>' + it.ico + ' ' + it.name + '</b><br><small>' + it.desc + (it.combo ? '' : ' · 같은 기본템 두 개를 끌어다 합치면 조합템!') + '</small>', '', 4500); });
+        b.addEventListener('click', function () { if (dragSuppress) return; showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), it.combo ? '조합 완성 아이템 · 유닛에 끌어다 놓아 장착' : '유닛에 끌어다 놓아 장착 · 다른 기본템과 포개면 조합템 완성'); });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);
@@ -2379,7 +2419,8 @@
       var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2 + Math.min(5, G.sem || 0) * 0.3); if (pk <= 0) { sp = px; break; } }
       if (!sp) sp = pool.filter(function (x) { return !used[x.name]; })[0];
       if (!sp) break; used[sp.name] = 1;
-      var cl = COMBO_ITEMS.length > 0;   // 전부 완성 아이템 out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
+      var cl = COMBO_ITEMS.length > 0;   // 전부 완성 아이템
+      out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
     }
     return out;
   }
@@ -2819,6 +2860,8 @@
       homeMsg('들어가는 중…'); joinAndLobby(c, true);
     });
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
+    var hmt = document.getElementById('hmTest');
+    if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });
@@ -3332,6 +3375,85 @@
     drawSeaFx(now); drawMini(now);
   }
 
+  function initTestBar() {
+    hideHome();
+    initNewGame(7777);
+    G.gold = 99; G.magnets = 3;
+    G.items = ['pencil', 'pen', 'eraser', 'ruler'];
+    G.board = [
+      { id: G.nextId++, name: '공통국어', star: 1, items: [], r: 1, c: 2 },
+      { id: G.nextId++, name: '공통수학', star: 1, items: [], r: 2, c: 4 }
+    ];
+    G.orbs = [
+      { kind: 'gold', v: 4, gx: 2.2, gy: 5.5 },
+      { kind: 'item', k: 'sharp', gx: 5.2, gy: 5.5 }
+    ];
+    renderAll();
+    var old = document.getElementById('testBar'); if (old) old.remove();
+    var bar = document.createElement('div'); bar.id = 'testBar';
+    var pxMode = 2;
+    function tbtn(label, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', fn); bar.appendChild(b); return b;
+    }
+    tbtn('💰 +50골드', function () { G.gold += 50; renderAll(); });
+    tbtn('⬆️ Lv+1', function () { G.lv = Math.min(9, lvOf() + 1); renderAll(); });
+    tbtn('⭐ 합성 테스트', function () {
+      var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : (G.board[0] || G.bench.find(Boolean));
+      var nm = su ? su.name : '공통국어';
+      var need = su ? 2 : 3;
+      for (var k = 0; k < need; k++) {
+        var ei = G.bench.indexOf(null);
+        if (ei >= 0) G.bench[ei] = { id: G.nextId++, name: nm, star: 1, items: [] };
+      }
+      checkMerges(); renderAll();
+    });
+    tbtn('🎒 템+3 / 🧲+1', function () {
+      for (var k = 0; k < 3; k++) G.items.push(rollItemKey());
+      G.magnets = (G.magnets || 0) + 1;
+      renderAll();
+    });
+    tbtn('🔮 구슬 소환', function () {
+      G.orbs = (G.orbs || []).concat([
+        { kind: 'gold', v: 5, gx: 2.0, gy: 5.2 },
+        { kind: 'item', k: rollItemKey(), gx: 3.7, gy: 5.6 },
+        { kind: 'unit', name: '공통영어', gx: 5.4, gy: 5.2 }
+      ]);
+      renderAll();
+    });
+    tbtn('🗺️ 맵 전환', function () {
+      G.sem = ((G.sem || 0) + 1) % 6;
+      gToast('<b>' + curMap().name + '</b> 테마 전환', '', 2500);
+      renderAll();
+    });
+    var pb = tbtn('🔍 도트(2x)', function () {
+      pxMode = pxMode === 1 ? 2 : pxMode === 2 ? 3 : 1;
+      if (window.__setPx) window.__setPx(pxMode);
+      pb.textContent = '🔍 도트(' + pxMode + 'x)';
+    });
+    tbtn('🧬 증강', function () {
+      var pool = AUGS.slice(), pick = [];
+      for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
+      var m = document.getElementById('modal');
+      showModal('✨ 테스트 증강 선택', '원하는 증강을 골라 바로 테스트하세요', '<div class="os-aug" id="augBox"></div>', []);
+      var box = document.getElementById('augBox');
+      pick.forEach(function (ag) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
+        b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+        b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; renderAll(); });
+        box.appendChild(b);
+      });
+    });
+    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🧑‍🏫 비밀모드', function () {
+      G.secret = !G.secret; rollShopSlots(); renderAll();
+      gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
+    });
+    tbtn('✕ 닫기', function () { bar.remove(); });
+    document.body.appendChild(bar);
+    gToast('<b>🧪 테스트 샌드박스</b><br><small>골드·합성·아이템·자석·구슬·맵·도트필터·비밀모드를 자유롭게 테스트하세요!</small>', 'syn', 5000);
+  }
+
   fetch('./subjects.json').then(function (r) { return r.json(); }).then(function (data) {
     var merged = [], seenC = {};
     (data.subjects || []).forEach(function (s) {   // 공통과목은 1·2 학기 구분 없이 하나로 통합 (공통영어1·2 → 공통영어)
@@ -3405,7 +3527,8 @@
       var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
       hm.saved = keep; showHome();
-      if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
+      if (qs.get('test') === '1') { initTestBar(); }
+      else if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
     }
     rafId = requestAnimationFrame(loop);
   });
