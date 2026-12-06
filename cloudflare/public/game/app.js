@@ -2374,9 +2374,11 @@
   function carCands(n) {
     var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
     while (out.length < (n || 8)) {
-      var sp = pool[Math.floor(rf() * pool.length)];
-      if (used[sp.name]) continue; used[sp.name] = 1;
-      var cl = COMBO_ITEMS.length && (mid || out.length % 2 === 1); out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
+      var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
+      var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2); if (pk <= 0) { sp = px; break; } }
+      if (!sp) sp = pool.filter(function (x) { return !used[x.name]; })[0];
+      if (!sp) break; used[sp.name] = 1;
+      var cl = COMBO_ITEMS.length > 0;   // 전부 완성 아이템 out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
     }
     return out;
   }
@@ -2386,7 +2388,7 @@
     poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
-    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 2 + (G.carRd || 0); G.magnets = (G.magnets || 0) + 1;   // 캐러셀 보너스: 재료템 1개 + 골드
+    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 4 + 2 * (G.carRd || 0); G.magnets = (G.magnets || 0) + 1;   // 캐러셀 보너스: 재료템 1개 + 골드
     saveState(); renderAll();
   }
   function carEnd() {
