@@ -1,0 +1,121 @@
+/* 둥글게 둥글게(캐러셀) 3D 무대: 로직(단위좌표)은 app.js 그대로, 그리는 것만 three.js 복셀 섬으로 */
+(function () {
+  var R3 = 5;   // 단위좌표 1 = 월드 5
+  window.Car3D = {
+    create: function (host, opt) {
+      if (!window.THREE || !window.Arena3D || !Arena3D.buildChamp) return null;
+      var cv = document.createElement('canvas'), rd;
+      cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated';
+      try { rd = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false }); } catch (e) { return null; }
+      rd.setPixelRatio(1); rd.shadowMap.enabled = true; rd.shadowMap.type = THREE.PCFShadowMap; rd.outputEncoding = THREE.sRGBEncoding;
+      host.insertBefore(cv, host.firstChild);
+      var sc = new THREE.Scene(), land = opt.land, sky = new THREE.Color(opt.sky || '#7ec8f5');
+      sc.background = sky; sc.fog = new THREE.Fog(sky, 40, 90);
+      var cam = new THREE.PerspectiveCamera(34, 1, 0.1, 200), lw = 0, lh = 0;
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x9ad0a0, 0.78));
+      var key = new THREE.DirectionalLight(0xfff6e0, 0.7); key.position.set(-6, 14, 8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.left = -12; key.shadow.camera.right = 12; key.shadow.camera.top = 12; key.shadow.camera.bottom = -12; key.shadow.camera.far = 40; key.shadow.bias = -0.0006; sc.add(key);
+      var mats = {}; function M(c) { return mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c })); }
+      var BX = new THREE.BoxGeometry(1, 1, 1);
+      function box(x, y, z, w, h, d, col, par, sh) { var m = new THREE.Mesh(BX, M(col)); m.scale.set(w, h, d); m.position.set(x, y, z); if (sh !== false) { m.castShadow = true; m.receiveShadow = true; } (par || sc).add(m); return m; }
+      function dk(hex, f) { var c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
+      var L0 = new THREE.Color(land[0]).getHex(), L1 = new THREE.Color(land[1]).getHex(), L2 = new THREE.Color(land[2]).getHex();
+      // 바다
+      var sea = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: new THREE.Color(opt.sea || '#2a6fb0') })); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2; sea.receiveShadow = true; sc.add(sea);
+      var foam = []; for (var fi = 0; fi < 46; fi++) { var fa = Math.random() * 6.28, fr = 9 + Math.random() * 16; var fm = box(Math.cos(fa) * fr, -1.15, Math.sin(fa) * fr, 0.9 + Math.random() * 0.8, 0.06, 0.28, 0xffffff, null, false); fm.userData.ph = Math.random() * 6.28; foam.push(fm); }
+      // 섬: 계단식 층 + 잔디 윗면
+      var isl = new THREE.Group(); sc.add(isl);
+      function cyl(r, h, y, col, seg) { var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.96, h, seg || 28), M(col)); m.position.y = y; m.castShadow = true; m.receiveShadow = true; isl.add(m); return m; }
+      for (var li = 0; li < 6; li++) cyl(8.6 - li * 0.18, 0.5, -0.95 + li * 0.5, li % 2 ? dk(L2, 0.85) : L2, 28);
+      cyl(8.7, 0.35, 2.15, L1, 28); cyl(8.2, 0.2, 2.45, L0, 28);
+      var TOP = 2.55;
+      var inner = cyl(6.2, 0.1, TOP - 0.02, dk(L1, 1.05), 28);
+      // 판자 길(도는 길)
+      for (var pi = 0; pi < 56; pi++) { var pa = pi / 56 * 6.2832, pr = R3 * 0.5; var pb = box(Math.cos(pa) * pr * 1.0, TOP + 0.04, Math.sin(pa) * pr * 1.0, 0.62, 0.1, 0.34, pi % 2 ? dk(L0, 0.92) : dk(L0, 1.06), isl, false); pb.rotation.y = -pa; }
+      // 가운데 나침반 문양
+      box(0, TOP + 0.05, 0, 3.6, 0.08, 0.3, dk(L1, 0.7), isl, false); box(0, TOP + 0.05, 0, 0.3, 0.08, 3.6, dk(L1, 0.7), isl, false); box(0, TOP + 0.08, 0, 0.7, 0.1, 0.7, dk(L2, 0.9), isl, false);
+      // 횃불 8개
+      var flames = [];
+      for (var ti = 0; ti < 8; ti++) { var ta = ti / 8 * 6.2832 + 0.39, tx = Math.cos(ta) * 8.0, tz = Math.sin(ta) * 8.0;
+        box(tx, TOP + 0.6, tz, 0.3, 1.2, 0.3, 0x5a3a1e, isl); box(tx, TOP + 1.3, tz, 0.5, 0.18, 0.5, 0x3a2a1a, isl);
+        var f1 = box(tx, TOP + 1.6, tz, 0.34, 0.5, 0.34, 0xff8a1a, isl, false), f2 = box(tx, TOP + 1.7, tz, 0.18, 0.34, 0.18, 0xffe27a, isl, false); f1.userData.ph = f2.userData.ph = ti * 2; flames.push([f1, f2]); }
+      // 돌·풀
+      for (var di = 0; di < 40; di++) { var da = Math.random() * 6.28, dr = 5.4 + Math.random() * 2.4; if (di % 3 === 0) box(Math.cos(da) * dr, TOP + 0.12, Math.sin(da) * dr, 0.34, 0.24, 0.3, 0xaab0bc, isl); else { box(Math.cos(da) * dr, TOP + 0.2, Math.sin(da) * dr, 0.1, 0.36, 0.1, 0x3f9a45, isl, false); box(Math.cos(da) * dr + 0.12, TOP + 0.15, Math.sin(da) * dr, 0.1, 0.26, 0.1, 0x6fcf6a, isl, false); } }
+      // 구름
+      var clouds = []; for (var ci = 0; ci < 6; ci++) { var cg = new THREE.Group(); for (var cj = 0; cj < 4; cj++) box(cj * 1.1 - 1.6, (cj % 2) * 0.35, 0, 1.4, 0.8, 1.2, 0xffffff, cg, false); cg.position.set(-30 + ci * 12, 9 + (ci % 3) * 2, -22 - (ci % 2) * 6); sc.add(cg); clouds.push(cg); }
+      // 캐릭터 풀
+      var pool = {}, itemTex = {}, fxs = [];
+      var _pG = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      function toW(ux, uy, phi) { var c = Math.cos(phi), s = Math.sin(phi); return { x: (ux * c - uy * s) * R3, z: (ux * s + uy * c) * R3 }; }
+      function itemSprite(k) {
+        var t = itemTex[k]; if (!t) { var ic = opt.itemIc(k); if (!ic) return null; var tx = new THREE.CanvasTexture(ic); tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.NearestFilter; t = itemTex[k] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }); }
+        var sp = new THREE.Sprite(t); sp.scale.set(0.5, 0.5, 1); return sp;
+      }
+      function getUnit(key, mk) { var r = pool[key]; if (!r) { r = pool[key] = mk(); sc.add(r.g); } return r; }
+      var tmp = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP);
+      function proj(x, y, z) { tmp.set(x, y, z).project(cam); return { x: (tmp.x * 0.5 + 0.5) * lw, y: (-tmp.y * 0.5 + 0.5) * lh }; }
+      function resize() {
+        lw = host.clientWidth || innerWidth; lh = host.clientHeight || innerHeight; rd.setSize(lw, lh, false); cam.aspect = lw / lh;
+        var th = Math.tan(cam.fov * Math.PI / 360), pit = 58 * Math.PI / 180, d = Math.max(11.4 / (th * cam.aspect), 9.4 / th * 0.98);
+        cam.position.set(0, TOP + d * Math.sin(pit), d * Math.cos(pit) + 0.4); cam.lookAt(0, TOP, 0.3 + (lw < 600 ? 0 : 0)); cam.updateProjectionMatrix();
+      }
+      resize();
+      var api = {
+        resize: resize,
+        pick: function (cx, cy, phi) {
+          var r = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), cam);
+          var h = new THREE.Vector3(); if (!ray.ray.intersectPlane(plane, h)) return null;
+          var c = Math.cos(-phi), s = Math.sin(-phi), X = h.x / R3, Z = h.z / R3; return { x: X * c - Z * s, y: X * s + Z * c };
+        },
+        frame: function (st, now) {
+          var T = now / 1000, LB = [], phi = st.phi || 0, cfg = opt;
+          foam.forEach(function (f) { f.position.x += 0.004; if (f.position.x > 26) f.position.x = -26; f.scale.x = 0.9 + Math.sin(T * 1.4 + f.userData.ph) * 0.4; });
+          flames.forEach(function (f, i) { var fl = Math.sin(T * 9 + f[0].userData.ph) > 0 ? 1 : 0; f[0].scale.y = 0.5 + fl * 0.18; f[1].scale.y = 0.34 + fl * 0.12; });
+          clouds.forEach(function (c, i) { c.position.x += 0.01; if (c.position.x > 40) c.position.x = -40; });
+          var seen = {};
+          if (st.ready) {
+            st.cs.forEach(function (cc) {
+              var key = 'c' + cc.i, r = getUnit(key, function () {
+                var g = new THREE.Group(), ch = Arena3D.buildChamp(cc.name, 1, false, cfg.group(cc.name)); g.add(ch);
+                var ped = box(0, 0.11, 0, 1.0, 0.22, 1.0, cfg.costCol(cc.name), g), ped2 = box(0, 0.24, 0, 0.84, 0.08, 0.84, 0x2b2347, g, false);
+                var ic = itemSprite(cc.item); if (ic) g.add(ic); return { g: g, ch: ch, ic: ic, name: cc.name };
+              });
+              seen[key] = 1; if (cc.by) { r.g.visible = false; return; }
+              var a = cc.i / st.N * 6.2832 + st.rt * cfg.ROT - Math.PI / 2, w = toW(Math.cos(a) * cfg.RING, Math.sin(a) * cfg.RING, phi);
+              r.g.visible = true; r.g.scale.setScalar(1.7); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
+              if (r.ic) r.ic.position.set(0, 2.0 + Math.sin(T * 3 + cc.i) * 0.1, 0);
+              var sp = proj(w.x, TOP - 0.1, w.z + 0.9); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
+            });
+            st.ps.forEach(function (p, i) {
+              var key = 'p' + i, r = getUnit(key, function () {
+                var g = new THREE.Group(), ch = Arena3D.buildChamp(p.spr, 1, !p.me, cfg.group(p.spr)); g.add(ch);
+                var cage = new THREE.Group(); [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]].forEach(function (o) { box(o[0], 0.9, o[1], 0.07, 1.8, 0.07, 0x46407a, cage); }); [[0, -.6, 1.3, .1], [0, .6, 1.3, .1]].forEach(function (o) { box(o[0], 1.85, o[1], o[2], 0.1, o[3], 0x46407a, cage); }); [[-.6, 0], [.6, 0]].forEach(function (o) { box(o[0], 1.85, o[1], 0.1, 0.1, 1.3, 0x46407a, cage); }); g.add(cage);
+                return { g: g, ch: ch, cage: cage, spr: p.spr, lx: 0, lz: 0, mv: 0, ang: 0 };
+              });
+              seen[key] = 1;
+              var w = toW(p.x, p.y, phi), dx = w.x - r.lx, dz = w.z - r.lz, sp2 = Math.hypot(dx, dz);
+              if (sp2 > 0.004) { r.ang += (angDiff(Math.atan2(dx, dz), r.ang)) * 0.35; r.mv += (1 - r.mv) * 0.3; } else { r.mv *= 0.82; r.ang += angDiff(0, r.ang) * 0.1; }
+              r.lx = w.x; r.lz = w.z;
+              var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
+              r.g.scale.setScalar(1.7); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
+              if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
+              r.cage.visible = !st.goDone;
+              if (p.got && !r.gi) { r.gi = itemSprite(p.got.item); if (r.gi) { r.gi.position.y = 2.1; r.g.add(r.gi); } }
+              var sp = proj(w.x, TOP + 3.1 + hop, w.z);
+              if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 0.8).y + 10, c: '#4a2f8a', o: '#fff' });
+            });
+          }
+          Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
+          // 이펙트: 새 fx 를 입자로
+          st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], transparent: true })), a = Math.random() * 6.28, sp = 1 + Math.random() * 2; m.position.set(w.x, TOP + 0.8, w.z); sc.add(m); fxs.push({ m: m, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, l: 1 }); } });
+          for (var q = fxs.length - 1; q >= 0; q--) { var e = fxs[q]; e.l -= 0.025; e.vy -= 0.12; e.m.position.x += e.vx * 0.016; e.m.position.y += e.vy * 0.016; e.m.position.z += e.vz * 0.016; e.m.material.opacity = Math.max(0, e.l); if (e.l <= 0) { sc.remove(e.m); e.m.material.dispose(); fxs.splice(q, 1); } }
+          rd.render(sc, cam);
+          return LB;
+        },
+        dispose: function () { try { rd.dispose(); rd.forceContextLoss(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }
+      };
+      function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; return d; }
+      return api;
+    }
+  };
+})();

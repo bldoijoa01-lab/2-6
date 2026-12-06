@@ -2391,7 +2391,7 @@
   }
   function carEnd() {
     if (!car) return;
-    cancelAnimationFrame(car.raf); window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
+    cancelAnimationFrame(car.raf); if (car.c3) { window.removeEventListener('resize', car.c3.resize); setTimeout(car.c3.dispose, 560); } window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
     var cel = car.el; cel.classList.add('out'); setTimeout(function () { cel.remove(); }, 520);
     var mine = (car.me && car.me.got) || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0] || carCands(1)[0];
     car = null; carGive(mine);
@@ -2423,7 +2423,7 @@
       st.me = st.ps[mi]; if (!net) st.ps.forEach(function (p) { if (p.bot) { p.name = names[Math.floor(rf() * names.length)]; p.sp = 0.26 + rf() * 0.14; } });
     }
     if (!net) setupPlayers(Array.apply(null, Array(8)).map(function (_, i) { return { n: i === 0 ? G.me || 0 : 100 + i, name: '' }; })); else { st.ps = []; st.cs = []; }
-    function fxAt(c) { var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0 }); }
+    function fxAt(c) { var q = cpos(c); st.fx.push({ x: q.x, y: q.y, t: 0, u: champU(c.i) }); }
     function claimed(c, p) {   // 챔피언이 누군가에게 선택됨
       if (c.by) return; c.by = p; p.got = c; fxAt(c); if (window.Sfx26) Sfx26.play(p.me ? 'buy' : 'hit');
       if (p.me) { st.over = st.over || 1.6; document.getElementById('carMsg').textContent = c.name + ' + ' + ITEMS[c.item].name + ' 획득!'; }
@@ -2460,7 +2460,7 @@
       }
       if (!st.goDone) {
         st.goDone = true; st.shown = 0; big.textContent = '출발!'; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop', 'go'); st.goT = 0.9; st.el.classList.add('flash');
-        st.ps.forEach(function (p) { var q = U2S(p.x, p.y); st.fx.push({ x: q.x, y: q.y, t: 0 }); });
+        st.ps.forEach(function (p) { var q = U2S(p.x, p.y); st.fx.push({ x: q.x, y: q.y, t: 0, u: { x: p.x, y: p.y } }); });
         if (window.Sfx26) Sfx26.play('portal'); document.getElementById('carMsg').textContent = '달려가서 챔피언을 잡아요!';
       }
       if (st.goT > 0) { st.goT -= dt; if (st.goT <= 0) { big.textContent = ''; big.classList.remove('pop', 'go'); } }
@@ -2505,7 +2505,15 @@
       t.font = (small ? 11 : 13) + 'px "Galmuri11","Galmuri9",sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.lineJoin = 'round';
       LB.forEach(function (l) { var x = Math.round(l.x * PSz), y = Math.round(l.y * PSz); if (l.o) { t.lineWidth = 4; t.strokeStyle = l.o; t.strokeText(l.t, x, y); } t.fillStyle = l.c; t.fillText(l.t, x, y); });
     }
+    var SE0 = SEAS[Math.min(5, G.sem || 0)] || SEAS[0];
+    st.c3 = window.Car3D ? Car3D.create(el, { land: SE0.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], sea: SE0.sea ? SE0.sea[0] : '#2a6fb0', sky: SE0.sky ? SE0.sky[0] : '#7ec8f5', ROT: ROT, RING: RING, itemIc: itemIc,
+      group: function (n) { return (SUB_MAP[n] || { group: '교양' }).group; }, costCol: function (n) { return parseInt((COST_COLS[subjectCost(SUB_MAP[n] || { type: '' })] || '#ffe14d').slice(1), 16); } }) : null;
+    if (st.c3) { el.style.background = 'transparent'; window.addEventListener('resize', st.c3.resize); }
+    function draw3(now) {
+      var LB = st.c3.frame(st, now); LB.forEach(function (l) { l.x /= PSz; l.y /= PSz; }); drawLabels(LB);
+    }
     function draw(now) {
+      if (st.c3) return draw3(now);
       var c = cvc.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
       var lw = st.lw, lh = st.lh, SE = SEAS[Math.min(5, G.sem || 0)] || SEAS[0], LD = SE.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], T = now / 1000;
       c.clearRect(0, 0, lw, lh);
@@ -2577,7 +2585,7 @@
     cvc.addEventListener('pointerdown', function (e) {
       if (!st.ready || !st.me) return;
       if (!st.goDone) { document.getElementById('carMsg').textContent = '🔒 아직 잠겨 있어요! 곧 출발해요'; return; }
-      var r = cvc.getBoundingClientRect(), u = S2U((e.clientX - r.left) / r.width * st.lw, (e.clientY - r.top) / r.height * st.lh); st.me.tx = u.x; st.me.ty = u.y;
+      var r = cvc.getBoundingClientRect(), u = st.c3 ? st.c3.pick(e.clientX, e.clientY, st.phi) : S2U((e.clientX - r.left) / r.width * st.lw, (e.clientY - r.top) / r.height * st.lh); if (!u) return; st.me.tx = u.x; st.me.ty = u.y;
     });
     st.kd = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 1; }; st.ku = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 0; };
     window.addEventListener('keydown', st.kd); window.addEventListener('keyup', st.ku);

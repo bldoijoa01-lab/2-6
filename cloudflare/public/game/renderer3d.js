@@ -1651,6 +1651,7 @@
     targetAt: targetAt,
     fightUnitAt: fightUnitAt,
     orbAt: orbAt,
-    canvas: canvas
+    canvas: canvas,
+    buildChamp: buildChampMesh
   };
 })();
