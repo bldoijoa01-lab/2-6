@@ -346,11 +346,15 @@
     rkI.forEach(function (im, li) { var p = im.userData.p, ox = p[3] * rs * cy, oz = -p[3] * rs * sy + (li === 3 ? 0.12 * rs : 0); putInst(im, rr, rp[0] + ox, -0.2 + p[4] * rs + p[1] * rs / 2, rp[1] + oz, p[0] * rs, p[1] * rs, p[2] * rs, 0, ry + li * 0.0, 0); });
   }
   rkI.forEach(function (im) { var c = new THREE.Color(im.userData.p[5]); for (var i = 0; i < NR_; i++) im.setColorAt(i, c); islandGroup.add(im); });
-  // 바깥 모서리 망루
-  [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p) {
-    var tw = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.4, 1.6), stoneMat); tw.position.set(p[0], 1.4, p[1]); islandGroup.add(tw);
-    var tc = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, 2.1), trimGoldMat); tc.position.set(p[0], 3.2, p[1]); islandGroup.add(tc);
-    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(function (o) { var m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.5), stoneMat); m.position.set(p[0] + o[0], 3.6, p[1] + o[1]); islandGroup.add(m); });
+  // 바깥 모서리 망루: 돌 기단 + 나무 전망대 + 빨간 지붕 + 깃발
+  [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p, ti) {
+    function tb(w, h, d, x, y, z, hex) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: hex })); m.position.set(p[0] + x, y, p[1] + z); m.castShadow = true; m.receiveShadow = true; islandGroup.add(m); return m; }
+    tb(2.0, 0.5, 2.0, 0, 0.05, 0, 0xb9b2a4); tb(1.6, 1.8, 1.6, 0, 1.2, 0, 0xd9d3c6); tb(1.7, 0.1, 1.7, 0, 0.5, 0, 0xa79f92); tb(1.7, 0.1, 1.7, 0, 1.1, 0, 0xa79f92);
+    tb(0.5, 0.7, 0.1, 0, 0.7, 0.82, 0x6b4a2b); tb(0.3, 0.3, 0.1, 0.45, 1.5, 0.82, 0x8fd0ff);
+    tb(2.2, 0.16, 2.2, 0, 2.18, 0, 0xa0703f);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (o) { tb(0.16, 0.9, 0.16, o[0] * 0.9, 2.7, o[1] * 0.9, 0x8a5a36); });
+    tb(2.5, 0.2, 2.5, 0, 3.25, 0, 0xe0584c); tb(1.9, 0.2, 1.9, 0, 3.45, 0, 0xe0584c); tb(1.3, 0.2, 1.3, 0, 3.65, 0, 0xea6a5e); tb(0.7, 0.2, 0.7, 0, 3.85, 0, 0xf07a6e);
+    tb(0.06, 0.8, 0.06, 0, 4.4, 0, 0x6b4423); tb(0.5, 0.3, 0.04, 0.28, 4.6, 0, ti % 2 ? 0x5ec8ff : 0xffd23f);
   });
   var underLow = new THREE.Mesh(jitter(new THREE.ConeGeometry(1.7, 2.6, 7, 3), 0.5), cliffMat);
   underLow.rotation.x = Math.PI; underLow.position.set(0.3, -5.1, 0.4);
@@ -409,8 +413,9 @@
     bx(0.9, 0.16, 0.9, 0.08, sD); bx(0.66, 0.52, 0.66, 0.42, sL); bx(0.74, 0.1, 0.74, 0.72, sM);                   // 받침 + 기둥 + 기둥머리
     bx(0.7, 0.18, 0.7, 0.86, pilB);                                                                                  // 화로
     [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].forEach(function (o) { var w = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.12), pilB); w.position.set(pt[0] + o[0], 1.03, pt[1] + o[1]); w.castShadow = true; islandGroup.add(w); });
-    var flame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), torchMat);
-    flame.scale.set(1, 1.6, 1); flame.position.set(pt[0], 1.3, pt[1]); islandGroup.add(flame);
+    var flame = new THREE.Group();
+    [[0.36, 0.16, 0, 0xe8501c], [0.28, 0.22, 0.17, null], [0.17, 0.18, 0.34, 0xffe066]].forEach(function (L, li) { var fm = new THREE.Mesh(new THREE.BoxGeometry(L[0], L[1], L[0]), L[3] ? new THREE.MeshBasicMaterial({ color: L[3] }) : torchMat); fm.position.y = L[2]; fm.rotation.y = li * 0.6; flame.add(fm); });
+    flame.scale.set(1, 1.2, 1); flame.position.set(pt[0], 1.3, pt[1]); islandGroup.add(flame);
     var core = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), coreMat); core.scale.set(1, 1.7, 1); core.position.set(pt[0], 1.24, pt[1]); islandGroup.add(core);
     flames.push({ a: flame, b: core, ph: idx * 1.7 });
     var inward = pt[0] < 0 ? 1 : -1;
@@ -574,6 +579,44 @@
       var p = ringPos(), col = FC[c % FC.length];
       for (var f = 0; f < 6; f++) { var fx = p[0] + (rnd() - 0.5) * 0.7, fz = p[1] + (rnd() - 0.5) * 0.7; blk(0.05, 0.2, 0.05, fx, -0.1, fz, L(0x3f9a3f)); blk(0.13, 0.1, 0.13, fx, 0.04, fz, L(col)); blk(0.06, 0.04, 0.06, fx, 0.1, fz, L(0xfff1a8)); }
     }
+  })();
+
+  // ── 언레일드풍 디테일: 소나무, 지형 굴곡, 광석 바위, 상자·통·건초, 레일 ──
+  (function () {
+    var cu = new THREE.BoxGeometry(1, 1, 1), MC = {}, cc = new THREE.Color();
+    function mm(h) { return MC[h] || (MC[h] = new THREE.MeshLambertMaterial({ color: h })); }
+    function bk(w, h, d, x, y, z, hex, ry, sh) { var m = new THREE.Mesh(cu, mm(hex)); m.scale.set(w, h, d); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = sh !== false; m.receiveShadow = true; islandGroup.add(m); return m; }
+    function free(x, z, r) { return !( (x + 10.4) * (x + 10.4) + (z + 3.2) * (z + 3.2) < 14 + r || (x - 10.6) * (x - 10.6) + (z - 2.6) * (z - 2.6) < 12 + r); }
+    function spot() { for (var i = 0; i < 30; i++) { var p = ringPos(); if (free(p[0], p[1], 2) && p[1] < 3.2) return p; } return [13, -8]; }
+    // 지형 굴곡: 잔디 단 + 흙 옆면 (2단)
+    [[-9, 4.6, 2.6, 2.0], [9.8, -4.8, 2.8, 2.2], [-12, -8.2, 3.0, 2.4], [12.6, -8, 2.4, 2.0], [-12.6, 6.8, 2.2, 2.0], [12.8, 7.4, 2.6, 2.2], [1.5, -10.4, 3.4, 2.2], [-6, -10.6, 2.4, 2.0]].forEach(function (h, i) {
+      bk(h[2], 0.45, h[3], h[0], 0.02, h[1], 0x9b6a40); bk(h[2] + 0.1, 0.12, h[3] + 0.1, h[0], 0.3, h[1], 0x7fd062);
+      if (i % 2 === 0) { bk(h[2] * 0.55, 0.4, h[3] * 0.55, h[0] + 0.2, 0.52, h[1] - 0.1, 0x9b6a40); bk(h[2] * 0.6, 0.12, h[3] * 0.6, h[0] + 0.2, 0.78, h[1] - 0.1, 0x8ae06a); }
+      for (var k = 0; k < 3; k++) bk(0.07, 0.14, 0.07, h[0] + (rnd() - 0.5) * h[2] * 0.8, 0.43, h[1] + (rnd() - 0.5) * h[3] * 0.8, 0x4fae45, 0, false);
+    });
+    // 소나무
+    var NP2 = 22, pT = new THREE.InstancedMesh(cu, lamW, NP2), pL = [0, 1, 2, 3].map(function () { return new THREE.InstancedMesh(cu, lamW, NP2); });
+    for (var i = 0; i < NP2; i++) {
+      var p = spot(), sc = 0.8 + rnd() * 0.6, y0 = -0.2;
+      putInst(pT, i, p[0], y0 + 0.25 * sc, p[1], 0.14 * sc, 0.5 * sc, 0.14 * sc, 0, 0, 0); cc.setHex(0x7a5230); pT.setColorAt(i, cc);
+      [[0.95, 0.3, 0.55], [0.75, 0.3, 0.82], [0.55, 0.3, 1.09], [0.3, 0.3, 1.36]].forEach(function (L, li) { putInst(pL[li], i, p[0], y0 + L[2] * sc, p[1], L[0] * sc, L[1] * sc, L[0] * sc, 0, li * 0.5 + i, 0); cc.setHex(0x2f9a5c).offsetHSL(0, 0, li * 0.035 + (rnd() - 0.5) * 0.04); pL[li].setColorAt(i, cc); });
+    }
+    pT.castShadow = true; islandGroup.add(pT); pL.forEach(function (im) { im.castShadow = true; islandGroup.add(im); });
+    // 광석 바위: 큰 바위 + 금/구리/파랑 광맥
+    var ORE = [0xffd23a, 0xe9804a, 0x5ec8ff, 0xf1f5f9];
+    for (var r = 0; r < 9; r++) {
+      var q = spot(), s2 = 0.7 + rnd() * 0.5, ry = rnd() * 6;
+      bk(1.0 * s2, 0.55 * s2, 0.9 * s2, q[0], -0.2 + 0.28 * s2, q[1], 0xb4bbc6, ry); bk(0.65 * s2, 0.42 * s2, 0.6 * s2, q[0] + 0.08, -0.2 + 0.7 * s2, q[1], 0xc8cfd9, ry + 0.4); bk(0.34 * s2, 0.26 * s2, 0.34 * s2, q[0] - 0.04, -0.2 + 1.0 * s2, q[1] + 0.05, 0xe0e5ec, ry + 0.8);
+      for (var k = 0; k < 3; k++) bk(0.12 * s2, 0.12 * s2, 0.12 * s2, q[0] + (rnd() - 0.5) * 0.7 * s2, -0.2 + (0.3 + rnd() * 0.6) * s2, q[1] + 0.42 * s2, ORE[(r + k) % 4], rnd(), false);
+    }
+    // 상자·통·건초·통나무
+    for (var c = 0; c < 6; c++) { var u = spot(), ry2 = rnd() * 1.2; bk(0.5, 0.42, 0.5, u[0], 0.01, u[1], 0xb98550, ry2); bk(0.54, 0.06, 0.54, u[0], 0.24, u[1], 0x8a5a36, ry2); bk(0.12, 0.44, 0.52, u[0], 0.01, u[1], 0x8a5a36, ry2, false); if (c % 2) bk(0.34, 0.3, 0.34, u[0] + 0.1, 0.37, u[1] + 0.05, 0xc99a62, ry2 + 0.5); }
+    for (var b = 0; b < 5; b++) { var v = spot(); bk(0.36, 0.46, 0.36, v[0], 0.03, v[1], 0x9a6a3c); bk(0.4, 0.06, 0.4, v[0], -0.06, v[1], 0x4b5563); bk(0.4, 0.06, 0.4, v[0], 0.18, v[1], 0x4b5563); bk(0.3, 0.04, 0.3, v[0], 0.27, v[1], 0x7a4f2b); }
+    for (var h2 = 0; h2 < 5; h2++) { var w = spot(), ry3 = rnd() * 3; bk(0.7, 0.4, 0.45, w[0], 0.0, w[1], 0xf2cd5a, ry3); bk(0.72, 0.05, 0.47, w[0], 0.08, w[1], 0xd8ae3a, ry3, false); bk(0.72, 0.05, 0.47, w[0], -0.08, w[1], 0xd8ae3a, ry3, false); }
+    for (var l = 0; l < 4; l++) { var m = spot(), ry4 = rnd() * 3; for (var j = 0; j < 3; j++) bk(0.2, 0.2, 0.7, m[0] + (j - 1) * 0.21, -0.08 + (j === 1 ? 0.18 : 0), m[1], 0x9b6a40, ry4); bk(0.21, 0.21, 0.04, m[0], 0.1, m[1] + 0.35, 0xe8c98f, ry4, false); }
+    // 레일 한 구간 (판 오른쪽 아래)
+    for (var t = 0; t < 8; t++) { bk(0.8, 0.06, 0.16, 8.6, -0.17, -9.5 + t * 0.5, 0x8a5a36, 0, false); }
+    bk(0.1, 0.07, 4.1, 8.35, -0.12, -7.6, 0x9aa3b0, 0, false); bk(0.1, 0.07, 4.1, 8.85, -0.12, -7.6, 0x9aa3b0, 0, false);
   })();
 
   // Interest Gold Bowls (up to 8 with augment)
