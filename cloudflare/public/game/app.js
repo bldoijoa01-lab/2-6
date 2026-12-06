@@ -3111,7 +3111,7 @@
   }
   function specShowBoard() {
     var p = specPlayer(SPEC.focus); if (!p || fight) return;
-    G.peek = { n: p.n, name: p.name, hp: p.hp, lg: p.lg | 0, board: p.board || [] };
+    G.peek = { n: p.n, name: p.name, hp: p.hp, lg: p.lg | 0, gold: p.gold | 0, board: p.board || [] };
     var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
     var r = SPEC.rs; document.getElementById('fightLabel').textContent = '📺 ' + p.name + ' 님의 판 · ' + (r.phase === 'prep' ? '준비 중 🛒' : '전투 대기 ⚔️');
   }

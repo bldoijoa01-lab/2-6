@@ -261,9 +261,9 @@
 
   var deckMat = new THREE.MeshLambertMaterial({ color: 0x78c850 });
   var dirtMat = new THREE.MeshLambertMaterial({ color: 0x8a5a36 });
-  var deckMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.2, 11.4), deckMat);
-  deckMesh.position.set(0, -0.1, 0.4);
-  var dirtMesh = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.7, 11.1), dirtMat); dirtMesh.position.set(0, -0.55, 0.4); islandGroup.add(dirtMesh);
+  var deckMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.2, 12.4), deckMat);
+  deckMesh.position.set(0, -0.1, -0.1);
+  var dirtMesh = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.7, 12.1), dirtMat); dirtMesh.position.set(0, -0.55, -0.1); islandGroup.add(dirtMesh);
   deckMesh.receiveShadow = true;
   islandGroup.add(deckMesh);
 
@@ -282,7 +282,7 @@
   function ringPos() {   // 갑판 바깥 땅 위 임의 위치
     for (var t = 0; t < 40; t++) {
       var x = (rnd() - 0.5) * 28, z = (rnd() - 0.5) * 23.5 + 0.2;
-      if (Math.abs(x) < 6.9 && z > -6.4 && z < 7.4) continue;
+      if (Math.abs(x) < 6.9 && z > -7.4 && z < 7.4) continue;
       if (z > 6.8) continue;
       return [x, z];
     }
@@ -397,7 +397,7 @@
   var torchMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
   var coreMat = new THREE.MeshBasicMaterial({ color: 0xfff4c4 });
   var bannerMat = new THREE.MeshStandardMaterial({ color: 0x8a1f35, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
-  [[-5.25, -4.95], [5.25, -4.95], [-5.25, 5.75], [5.25, 5.75]].forEach(function (pt, idx) {
+  [[-5.25, -5.95], [5.25, -5.95], [-5.25, 5.75], [5.25, 5.75]].forEach(function (pt, idx) {
     function bx(w, h, d, y, mat) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(pt[0], y, pt[1]); b.castShadow = true; islandGroup.add(b); return b; }
     bx(0.8, 0.2, 0.8, 0.1, stoneMat); bx(0.62, 0.24, 0.62, 0.32, stoneMat);            // 도트 계단 받침
     bx(0.46, 0.5, 0.46, 0.68, stoneMat); bx(0.52, 0.07, 0.52, 0.5, trimGoldMat);       // 기둥 + 금띠
@@ -482,14 +482,13 @@
   var benchMat = new THREE.MeshLambertMaterial({ color: 0xe4ecf7 });
   var benchGeo = new THREE.BoxGeometry(0.78, 0.16, 0.78);
   var benchRingGeo = new THREE.BoxGeometry(0.84, 0.03, 0.84);
-  for (var bi = 0; bi < 9; bi++) {
-    var bp = benchToWorld(bi);
+  for (var bsd = 0; bsd < 18; bsd++) {
+    var bi = bsd % 9, foeSide = bsd >= 9, bp = benchToWorld(bi); if (foeSide) bp = { x: bp.x, z: -5.05 };
     var bm = new THREE.Mesh(benchGeo, benchMat);
     bm.position.set(bp.x, 0.05, bp.z);
     bm.receiveShadow = true;
-    bm.userData = { loc: 'bench', idx: bi };
     islandGroup.add(bm);
-    benchMeshes.push(bm);
+    if (!foeSide) { bm.userData = { loc: 'bench', idx: bi }; benchMeshes.push(bm); }
     var wd = new THREE.MeshLambertMaterial({ color: 0xa0703f });
     [[0, -0.43, 0.9, 0.08], [0, 0.43, 0.9, 0.08], [-0.43, 0, 0.08, 0.9], [0.43, 0, 0.08, 0.9]].forEach(function (o) {
       var fb = new THREE.Mesh(new THREE.BoxGeometry(o[2], 0.2, o[3]), wd); fb.position.set(bp.x + o[0], 0.1, bp.z + o[1]); fb.castShadow = true; islandGroup.add(fb);
@@ -503,7 +502,7 @@
     var cu = new THREE.BoxGeometry(1, 1, 1), lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), cc = new THREE.Color();
     // 잔디 큐브 판
     var gp = [], gx, gz;
-    for (gx = -5.1; gx <= 5.2; gx += 0.6) for (gz = -4.9; gz <= 5.8; gz += 0.6) gp.push([gx, gz]);
+    for (gx = -5.1; gx <= 5.2; gx += 0.6) for (gz = -5.9; gz <= 5.8; gz += 0.6) gp.push([gx, gz]);
     var gI = new THREE.InstancedMesh(cu, lam, gp.length), gh = gp.map(function () { return rnd(); });
     gp.forEach(function (p, i) { putInst(gI, i, p[0], -0.03 + (gh[i] - 0.5) * 0.02, p[1], 0.58, 0.1, 0.58, 0, 0, 0); });
     gI.receiveShadow = true; islandGroup.add(gI);
@@ -514,20 +513,20 @@
     };
     window.__recolorGrass(SEM_THEMES[0].foliage);
     // 계단식 흙 단면
-    [[10.9, 0.3, 11.5, -0.2, 0xa5744a], [10.5, 0.3, 11.1, -0.5, 0x86593a], [9.8, 0.34, 10.4, -0.82, 0x674329], [8.8, 0.36, 9.4, -1.17, 0x4d3220]].forEach(function (b) {
-      var m = new THREE.Mesh(cu, new THREE.MeshLambertMaterial({ color: b[4] })); m.scale.set(b[0], b[1], b[2]); m.position.set(0, b[3], 0.4); m.receiveShadow = true; m.castShadow = true; islandGroup.add(m);
+    [[10.9, 0.3, 12.5, -0.2, 0xa5744a], [10.5, 0.3, 12.1, -0.5, 0x86593a], [9.8, 0.34, 11.4, -0.82, 0x674329], [8.8, 0.36, 10.4, -1.17, 0x4d3220]].forEach(function (b) {
+      var m = new THREE.Mesh(cu, new THREE.MeshLambertMaterial({ color: b[4] })); m.scale.set(b[0], b[1], b[2]); m.position.set(0, b[3], -0.1); m.receiveShadow = true; m.castShadow = true; islandGroup.add(m);
     });
     // 나무 울타리 (뒤·좌·우)
     var post = [], rails = [];
     function addPost(x, z) { post.push([x, z]); }
-    for (var fx = -5.1; fx <= 5.11; fx += 0.85) addPost(fx, -5.15);
-    for (var fz = -4.3; fz <= 5.9; fz += 0.85) { addPost(-5.3, fz); addPost(5.3, fz); }
+    for (var fx = -5.1; fx <= 5.11; fx += 0.85) addPost(fx, -6.15);
+    for (var fz = -5.3; fz <= 5.9; fz += 0.85) { addPost(-5.3, fz); addPost(5.3, fz); }
     var pI = new THREE.InstancedMesh(cu, lam, post.length), cI = new THREE.InstancedMesh(cu, lam, post.length);
     post.forEach(function (p, i) { putInst(pI, i, p[0], 0.24, p[1], 0.14, 0.5, 0.14, 0, 0, 0); putInst(cI, i, p[0], 0.5, p[1], 0.2, 0.07, 0.2, 0, 0, 0); cc.setHex(0xa0703f); pI.setColorAt(i, cc); cc.setHex(0xfff3d6); cI.setColorAt(i, cc); });
     pI.castShadow = true; cI.castShadow = true; islandGroup.add(pI); islandGroup.add(cI);
     var rl = [];
-    for (var a = -5.1; a < 5.1; a += 0.85) rl.push([a + 0.425, -5.15, 0.85, 0.07]);
-    for (var b = -4.3; b < 5.9; b += 0.85) { rl.push([-5.3, b + 0.425, 0.07, 0.85]); rl.push([5.3, b + 0.425, 0.07, 0.85]); }
+    for (var a = -5.1; a < 5.1; a += 0.85) rl.push([a + 0.425, -6.15, 0.85, 0.07]);
+    for (var b = -5.3; b < 5.9; b += 0.85) { rl.push([-5.3, b + 0.425, 0.07, 0.85]); rl.push([5.3, b + 0.425, 0.07, 0.85]); }
     var rI = new THREE.InstancedMesh(cu, lam, rl.length * 2);
     rl.forEach(function (r, i) { putInst(rI, i * 2, r[0], 0.2, r[1], r[2], 0.06, r[3], 0, 0, 0); putInst(rI, i * 2 + 1, r[0], 0.36, r[1], r[2], 0.06, r[3], 0, 0, 0); cc.setHex(0xb98550); rI.setColorAt(i * 2, cc); rI.setColorAt(i * 2 + 1, cc); });
     rI.castShadow = true; islandGroup.add(rI);
@@ -535,7 +534,7 @@
     var bu = [], NB = 30, bI = new THREE.InstancedMesh(cu, lam, NB * 2);
     for (var i2 = 0; i2 < NB; i2++) {
       var t = i2 / NB * 3, sd = t | 0, f = t - sd, x, z;
-      if (sd === 0) { x = -5.6 + f * 11.2; z = -5.7; } else if (sd === 1) { x = -5.9; z = -4.8 + f * 10.8; } else { x = 5.9; z = -4.8 + f * 10.8; }
+      if (sd === 0) { x = -5.6 + f * 11.2; z = -6.7; } else if (sd === 1) { x = -5.9; z = -5.8 + f * 11.8; } else { x = 5.9; z = -5.8 + f * 11.8; }
       x += (rnd() - 0.5) * 0.3; z += (rnd() - 0.5) * 0.3; var bs = 0.3 + rnd() * 0.22;
       putInst(bI, i2 * 2, x, bs * 0.4 - 0.02, z, bs * 1.2, bs * 0.8, bs, 0, rnd(), 0); cc.setHex(0x4fb04a); bI.setColorAt(i2 * 2, cc);
       putInst(bI, i2 * 2 + 1, x, bs * 0.8, z, bs * 0.8, bs * 0.4, bs * 0.7, 0, rnd(), 0); cc.setHex(0x74d067); bI.setColorAt(i2 * 2 + 1, cc);
@@ -572,22 +571,49 @@
   })();
 
   // Interest Gold Bowls (up to 8 with augment)
-  var interestBowls = [];
-  var bowlMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9, metalness: 0.0 });
-  var coinMatOn = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.9 });
-  var coinMatOff = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8, metalness: 0.2 });
-  for (var ib = 0; ib < 8; ib++) {
-    var bg = new THREE.Group();
-    bg.position.set(-4.85, 0.12, 3.6 - ib * 0.95);
-    var dish = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.14, 10), bowlMat);
-    bg.add(dish);
-    var dring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 5, 12), trimGoldMat); dring.rotation.x = Math.PI / 2; dring.position.y = 0.07; bg.add(dring);
-    var coin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 10), coinMatOff);
-    coin.position.y = 0.08;
-    bg.add(coin);
-    bg.userData = { coin: coin };
+  var interestBowls = [], foeBowls = [];
+  var oreOn = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x9a6a00, emissiveIntensity: 0.55 }), oreOff = new THREE.MeshLambertMaterial({ color: 0x8b94a3 });
+  var woodM = new THREE.MeshLambertMaterial({ color: 0xa0703f }), woodD = new THREE.MeshLambertMaterial({ color: 0x6b4423 }), ironM = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+  var glassM = new THREE.MeshLambertMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.45 }), sparkM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  var BOWL = (/[?&]bowl=(\w+)/.exec(location.search) || [0, 'cart'])[1];
+  function bxm(g, w, h, d, x, y, z, mat) { var m = new THREE.Mesh(cubeUnit, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
+  function makeBowl(kind) {   // 금광석 저장통 초안 3종: cart(광산 수레) / chest(광석 상자) / drum(유리 저장통)
+    var g = new THREE.Group(), on = new THREE.Group(), off = new THREE.Group(), topY;
+    if (kind === 'chest') {
+      bxm(g, 0.52, 0.22, 0.38, 0, 0.11, 0, woodM); bxm(g, 0.56, 0.05, 0.1, 0, 0.12, 0.1, ironM); bxm(g, 0.56, 0.05, 0.1, 0, 0.12, -0.1, ironM);
+      var lid = bxm(g, 0.52, 0.1, 0.38, 0, 0.3, -0.26, woodD); lid.rotation.x = -0.9; bxm(g, 0.08, 0.1, 0.03, 0, 0.22, 0.19, ironM); topY = 0.24;
+    } else if (kind === 'drum') {
+      bxm(g, 0.42, 0.06, 0.42, 0, 0.03, 0, ironM); bxm(g, 0.36, 0.5, 0.36, 0, 0.31, 0, glassM); bxm(g, 0.42, 0.06, 0.42, 0, 0.59, 0, ironM); bxm(g, 0.05, 0.5, 0.05, 0.19, 0.31, 0.19, ironM); bxm(g, 0.05, 0.5, 0.05, -0.19, 0.31, 0.19, ironM); topY = 0.1;
+    } else {
+      bxm(g, 0.5, 0.05, 0.08, 0.17, 0.02, 0, woodD); bxm(g, 0.5, 0.05, 0.08, -0.17, 0.02, 0, woodD);   // 레일 침목
+      bxm(g, 0.1, 0.04, 0.62, 0.17, 0.045, 0, ironM); bxm(g, 0.1, 0.04, 0.62, -0.17, 0.045, 0, ironM);
+      bxm(g, 0.42, 0.24, 0.5, 0, 0.24, 0, woodM); bxm(g, 0.46, 0.05, 0.54, 0, 0.37, 0, woodD); bxm(g, 0.44, 0.04, 0.05, 0, 0.24, 0.26, ironM);
+      bxm(g, 0.06, 0.16, 0.16, 0.24, 0.12, 0.16, ironM); bxm(g, 0.06, 0.16, 0.16, -0.24, 0.12, 0.16, ironM); bxm(g, 0.06, 0.16, 0.16, 0.24, 0.12, -0.16, ironM); bxm(g, 0.06, 0.16, 0.16, -0.24, 0.12, -0.16, ironM);
+      topY = 0.36;
+    }
+    var oreP = [[0, 0, 0, 0.2], [0.13, 0.02, 0.07, 0.15], [-0.12, 0.01, -0.06, 0.16], [0.02, 0.13, -0.02, 0.15], [-0.05, 0.1, 0.1, 0.11], [0.1, 0.1, -0.08, 0.1]];
+    oreP.forEach(function (o, i) {
+      var a = bxm(on, o[3], o[3], o[3], o[0], topY + o[1] + o[3] / 2, o[2], oreOn); a.rotation.y = i * 0.7; a.rotation.x = i * 0.3; a.castShadow = false;
+      var b = bxm(off, o[3] * 0.8, o[3] * 0.7, o[3] * 0.8, o[0], topY + o[1] * 0.5 + o[3] * 0.35, o[2], oreOff); b.rotation.y = i; b.castShadow = false;
+    });
+    var sp = bxm(on, 0.05, 0.05, 0.05, 0.1, topY + 0.36, 0.05, sparkM); sp.castShadow = false;
+    g.add(on); g.add(off); g.userData = { on: on, off: off, spark: sp, topY: topY };
+    return g;
+  }
+  for (var ib = 0; ib < 16; ib++) {
+    var foeB = ib >= 8, k = ib % 8, bg = makeBowl(BOWL);
+    bg.position.set(foeB ? 4.9 : -4.9, 0.1, foeB ? -3.4 + k * 0.95 : 3.6 - k * 0.95);
+    bg.rotation.y = foeB ? -Math.PI / 2 : Math.PI / 2; if (BOWL === 'chest') bg.rotation.y += Math.PI;
     islandGroup.add(bg);
-    interestBowls.push(bg);
+    (foeB ? foeBowls : interestBowls).push(bg);
+  }
+  function updBowls(list, intr, cap, t) {
+    list.forEach(function (bg, idx) {
+      var u = bg.userData, lit = idx < intr;
+      bg.visible = idx < cap; u.on.visible = lit; u.off.visible = !lit;
+      u.on.position.y = lit ? Math.sin(t * 2.5 + idx) * 0.012 : 0;
+      u.spark.visible = lit && Math.sin(t * 4 + idx * 1.7) > 0.55;
+    });
   }
 
   // ── 배경 디테일: 큐브 꽃·풀, 먼 산, 새, 꽃잎 ──
@@ -1223,13 +1249,10 @@
     floaters.forEach(function (fl) { fl.position.y = fl.userData.baseY + Math.sin(clockTime * 0.8 + fl.userData.phase) * 0.18; fl.rotation.y += fl.userData.spin * (dt || 0.016); });
 
     // Interest bowls
-    var intr = state.interest || 0;
+    var intr = /[?&]lit=1/.test(location.search) ? 8 : (state.interest || 0);
     var cap = Math.min(8, G.interestCap || 5);
-    interestBowls.forEach(function (bg, idx) {
-      bg.visible = idx < cap;
-      bg.userData.coin.material = idx < intr ? coinMatOn : coinMatOff;
-      bg.userData.coin.position.y = idx < intr ? 0.12 + Math.sin(clockTime * 2.5 + idx) * 0.02 : 0.06;
-    });
+    updBowls(interestBowls, intr, cap, clockTime);
+    var foeG = /[?&]lit=1/.test(location.search) ? 80 : (G.peek && G.peek.gold) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
 
     clearFx();
     var unitsToSync = [];
