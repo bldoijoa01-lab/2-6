@@ -1012,7 +1012,7 @@
     var g = new THREE.Group();
     var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
     var si = _SUBMAP[name] || {};
-    g.add(group === '잡몹' || si.teacher ? buildCube(name, group, foe, isBoss, si) : buildThing(name, group, foe));
+    g.add(group === '잡몹' || si.teacher ? buildCube(name, group, foe, isBoss, si) : (window.ChampModels && ChampModels.has(name) ? ChampModels.mesh(name, foe) : buildThing(name, group, foe)));
     if (star >= 2) {   // 별 받침: 도트 사각 링
       var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));

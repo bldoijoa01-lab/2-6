@@ -137,6 +137,7 @@
   function build(name, group, team, flash) {
     var key = name + '|' + group + '|' + team + '|' + flash;
     if (cache[key]) return cache[key];
+    if (group !== '잡몹' && window.ChampModels && ChampModels.has(name)) return (cache[key] = ChampModels.sprite(name, team, flash));
     if (group === '잡몹') return (cache[key] = mobBuild(name, flash));
     var h = hash(name), hair = HAIRS[h % HAIRS.length], skin = SKINS[(h >>> 3) % SKINS.length], sty = STY[(h >>> 6) % STY.length];
     var shirt = team === 1 ? '#e11d48' : (SHIRT[group] || '#94a3b8'), head = HEAD[group] || {}, pants = team === 1 ? '#7f1d3a' : '#2b3558';
