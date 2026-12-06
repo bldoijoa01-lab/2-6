@@ -55,3 +55,6 @@ img, canvas, .os-spr, .os-spr-card, .px-pet { image-rendering: pixelated; }
 .g-toast { color: #fff; }
 .os-st-r .b, .os-hpbar { background: var(--ink) !important; }
 @media (max-width: 960px) { .os-syn { box-shadow: none !important; background: none !important; } .os-syn .si { background: #3a4666 !important; } }
+.os-tbtn { width: 34px; height: 30px; padding: 0 !important; }
+.os-tbtn img.pxi { width: 24px; height: 24px; image-rendering: pixelated; display: block; }
+@media (min-width: 961px) { #btnSide { display: none !important; } }
