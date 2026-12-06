@@ -1012,7 +1012,8 @@
     var g = new THREE.Group();
     var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
     var si = _SUBMAP[name] || {};
-    g.add(group === '잡몹' || si.teacher ? buildCube(name, group, foe, isBoss, si) : (window.ChampModels && ChampModels.has(name) ? ChampModels.mesh(name, foe) : buildThing(name, group, foe)));
+    var mdl = group === '잡몹' || si.teacher ? buildCube(name, group, foe, isBoss, si) : (window.ChampModels && ChampModels.has(name) ? ChampModels.mesh(name, foe, star) : buildThing(name, group, foe));
+    g.add(mdl); g.userData.body = mdl;
     if (star >= 2) {   // 별 받침: 도트 사각 링
       var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
       var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));
@@ -1127,21 +1128,69 @@
   var dynamicGroup = new THREE.Group();
   scene.add(dynamicGroup);
 
+  var evoParts = [], evoRings = [], _lastSync = 0;
+  var _pGeo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
+  function spawnEvo(x, y, z, star) {
+    var cols = star >= 3 ? [0xffd23a, 0xfff3a0, 0xffffff, 0xff9ad0] : [0xbfe3ff, 0xffffff, 0x9ad0ff, 0xd0b8ff];
+    for (var i = 0; i < 26; i++) {
+      var m = new THREE.Mesh(_pGeo, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true }));
+      var a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.2;
+      m.position.set(x, y + 0.3, z); dynamicGroup.add(m);
+      evoParts.push({ m: m, vx: Math.cos(a) * sp, vy: 1.4 + Math.random() * 1.8, vz: Math.sin(a) * sp, life: 1 });
+    }
+    var rg = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: star >= 3 ? 0xffd23a : 0x9ad0ff, transparent: true, side: THREE.DoubleSide }));
+    rg.rotation.x = -Math.PI / 2; rg.position.set(x, y + 0.06, z); dynamicGroup.add(rg); evoRings.push({ m: rg, life: 1 });
+  }
+  function glow(rec, v) {
+    var ms = rec.mesh.userData.body && rec.mesh.userData.body.userData.mats;
+    if (!ms) return; for (var i = 0; i < ms.length; i++) if (ms[i].emissive) ms[i].emissive.setRGB(v, v, v);
+  }
   function syncUnits(activeList) {
-    var seen = new Set();
+    var seen = new Set(), nowT = performance.now() / 1000, dt = Math.min(0.1, nowT - (_lastSync || nowT)); _lastSync = nowT;
+    for (var pi = evoParts.length - 1; pi >= 0; pi--) {
+      var ep = evoParts[pi]; ep.life -= dt * 1.3; ep.vy -= 5 * dt;
+      ep.m.position.x += ep.vx * dt; ep.m.position.y += ep.vy * dt; ep.m.position.z += ep.vz * dt;
+      ep.m.material.opacity = Math.max(0, ep.life); ep.m.rotation.x += dt * 6; ep.m.rotation.y += dt * 5;
+      if (ep.life <= 0) { dynamicGroup.remove(ep.m); ep.m.material.dispose(); evoParts.splice(pi, 1); }
+    }
+    for (var ri = evoRings.length - 1; ri >= 0; ri--) {
+      var er = evoRings[ri]; er.life -= dt * 1.4; var rs = 1 + (1 - er.life) * 4; er.m.scale.set(rs, rs, rs); er.m.material.opacity = Math.max(0, er.life);
+      if (er.life <= 0) { dynamicGroup.remove(er.m); er.m.material.dispose(); evoRings.splice(ri, 1); }
+    }
     activeList.forEach(function (item) {
       seen.add(item.key);
-      var rec = unitPool.get(item.key);
+      var rec = unitPool.get(item.key), evolved = false;
       if (!rec || rec.sig !== item.sig) {
-        if (rec) dynamicGroup.remove(rec.mesh);
+        if (rec) { dynamicGroup.remove(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, sig: item.sig };
+        rec = { mesh: mesh, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1 };
         unitPool.set(item.key, rec);
+        if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
       rec.mesh.visible = true;
-      rec.mesh.position.set(item.wx, item.wy || 0.08, item.wz);
-      rec.mesh.rotation.y = rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0);
+      var bx = item.wx, bz = item.wz;
+      /* 이동 감지 → 통통 걷기 */
+      var mvd = Math.hypot(bx - rec.lx, bz - rec.lz); rec.lx = bx; rec.lz = bz;
+      rec.mv += ((dt > 0 && mvd / dt > 0.35 ? 1 : 0) - rec.mv) * Math.min(1, dt * 12);
+      var body = rec.mesh.userData.body, T = nowT + rec.ph, hop = 0, sx = 1, sy = 1, lean = 0, roll = 0, spin = 0;
+      var fl = item.hit ? 1 : 0;
+      if (rec.mv > 0.05) { var wk = Math.sin(T * 15); hop = Math.abs(wk) * 0.07 * rec.mv; roll = wk * 0.1 * rec.mv; sy += (Math.abs(wk) - 0.5) * 0.06 * rec.mv; sx = 2 - sy; }
+      else { var br = Math.sin(T * 2.6); sy += br * 0.03; sx -= br * 0.02; }
+      if (item.atk > 0) { var ap = Math.sin(item.atk * Math.PI); lean = 0.4 * ap; sy += 0.16 * ap; sx -= 0.08 * ap; hop += 0.05 * ap; }
+      if (fl) { roll += Math.sin(T * 60) * 0.12; sx += 0.1; sy -= 0.1; }
+      if (item.scale != null && item.scale < 1) spin = (1 - item.scale) * 6;
+      var evs = 1;
+      if (rec.evo > 0) {
+        rec.evo = Math.max(0, rec.evo - dt / 1.1); var ep2 = 1 - rec.evo;
+        evs = 1 + Math.sin(ep2 * Math.PI) * 0.45 + (ep2 < 0.25 ? -0.2 * (1 - ep2 / 0.25) : 0);
+        spin += Math.sin(ep2 * Math.PI) * Math.PI * 2 * (1 - ep2);
+        hop += Math.sin(ep2 * Math.PI) * 0.35;
+        glow(rec, (Math.sin(ep2 * 28) * 0.5 + 0.5) * (1 - ep2) * 0.9);
+      } else if (rec.born) { rec.born = 0; } else glow(rec, fl ? 0.85 : 0);
+      if (body) { body.position.y = hop; body.scale.set(sx * evs, sy * evs, sx * evs); body.rotation.x = lean; body.rotation.z = roll; }
+      rec.mesh.position.set(bx, item.wy || 0.08, bz);
+      rec.mesh.rotation.y = (rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0)) + spin;
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));
@@ -1398,7 +1447,8 @@
           name: u.name, star: u.star, foe: !!u.foe,
           group: u.group || s.group || '교양',
           isBoss: !!(s.mob && s.mob.boss),
-          wx: wp.x, wy: 0.08, wz: wp.z, rotY: rotY, scale: ssc
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: rotY, scale: ssc,
+          atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0
         });
         if (u.alive) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
       });
