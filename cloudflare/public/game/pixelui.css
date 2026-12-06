@@ -1,0 +1,57 @@
+/* 도트 UI 스킨 — ui3d.css 위에 덮어씀: 직각·단색·계단 테두리·하드 그림자·픽셀 폰트 */
+:root { --ink: #0a0e1c; --pn: #1b2340; --pn2: #262f52; --hi: #4a5a8c; --lo: #10162c; --gold: #f5c842; --gold-hi: #ffe58a; --txt: #f4f6ff; --muted: #9aa8cc;
+  --bg: #1b2340; --bg2: #232c4e; --edge: #0a0e1c; --c1: #8b95aa; --c2: #3fbf78; --c3: #4a8cf0; --c4: #b25cf0; --c5: #f5a623; }
+html, body, button, input, select, textarea { font-family: "Galmuri11", "Galmuri9", "DungGeunMo", system-ui, sans-serif !important; font-synthesis: none; -webkit-font-smoothing: none; font-smooth: never; }
+.os-app *, .os-app, .g-toast, #selX { font-weight: 400 !important; border-radius: 0 !important; text-shadow: 1px 1px 0 #000; letter-spacing: 0; }
+img, canvas, .os-spr, .os-spr-card, .px-pet { image-rendering: pixelated; }
+
+/* 계단식 패널: 안쪽 하이라이트/그림자 + 바깥 검은 외곽선(모서리 notch) */
+.plate, .os-back, .os-tbtn, .hud-round, .os-pill, .os-it, .os-mag, #miniMap, .os-stat > div, .os-uinfo, .os-fight-ov, .g-toast, #selX, .sh-gold, .os-sbtn, .os-abtn, .os-syn-d, .os-feed {
+  background: var(--pn) !important; background-image: none !important; border: 0 !important;
+  box-shadow: inset 3px 3px 0 var(--hi), inset -3px -3px 0 var(--lo), 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink), 0 6px 0 0 rgba(0,0,0,.35) !important; margin-top: 3px; margin-bottom: 3px; }
+.os-top { background: none !important; }
+.os-back, .os-tbtn, .os-sbtn, .os-abtn, #selX { color: var(--gold-hi); cursor: pointer; }
+.os-back:hover, .os-tbtn:hover, .os-sbtn:hover:not(:disabled), .os-abtn:hover:not(:disabled) { background: var(--pn2) !important; filter: none !important; color: #fff; }
+.os-back:active, .os-tbtn:active, .os-sbtn:active:not(:disabled), .os-abtn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 3px 3px 0 var(--lo), inset -3px -3px 0 var(--hi), 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink) !important; }
+.os-sbtn.on, .sh-lock.on { background: #6a5214 !important; color: var(--gold-hi); }
+.os-abtn.pri { background: var(--gold) !important; color: #2c1b02; text-shadow: none; box-shadow: inset 3px 3px 0 #fff0a8, inset -3px -3px 0 #b8860b, 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink), 0 6px 0 0 rgba(0,0,0,.35) !important; }
+.os-sbtn:disabled, .os-abtn:disabled { opacity: .5; }
+.hud-stage { color: var(--gold-hi); } .os-pill { padding: 1px 6px; }
+
+/* 상단 시간바: 칸칸이 끊긴 게이지 */
+#timeBar { height: 8px; background: var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+#timeBar i { background: repeating-linear-gradient(90deg, #5ad0ff 0 6px, transparent 6px 8px); transition: none; }
+.sh-xp { height: 10px; background: var(--ink) !important; }
+.sh-xp i { background: repeating-linear-gradient(90deg, #5ad0ff 0 4px, transparent 4px 6px) !important; }
+.sh-pips i { transform: none; width: 6px; height: 6px; } .sh-pips i.on { background: var(--gold); }
+
+/* 시너지 줄: 팔각 도트 아이콘 + 단색 */
+.os-syn { background: var(--pn) !important; border-left: 0 !important; min-height: 40px; }
+.os-syn .si { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); background: #3a4666 !important; }
+.os-syn.on .si { background: #c9843a !important; } .os-syn.on { box-shadow: inset 3px 3px 0 #8a5a24, inset -3px -3px 0 var(--lo), 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink) !important; }
+.os-syn.max .si { background: var(--gold) !important; } .os-syn.max { background: #3a2c10 !important; }
+.os-syn .tn { background: var(--ink) !important; color: var(--gold-hi) !important; border: 0 !important; min-width: 14px; }
+.os-it.sel { box-shadow: inset 3px 3px 0 #5ad0ff, inset -3px -3px 0 #1a6a9a, 0 0 0 3px var(--ink) !important; }
+.os-it.combo { background: #3a2c10 !important; }
+
+/* 상점 */
+.os-shop-wrap { background: var(--ink) !important; background-image: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.03) 3px 4px) !important; box-shadow: 0 -4px 0 0 var(--hi), 0 -8px 0 0 var(--ink) !important; padding-top: 8px; }
+.os-card { background: #202945 !important; background-image: repeating-conic-gradient(#2a3459 0 25%, transparent 0 50%) !important; background-size: 4px 4px !important; border: 0 !important; transition: none !important;
+  box-shadow: inset 0 0 0 3px var(--cc, var(--c1)), 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink), 0 6px 0 0 rgba(0,0,0,.4) !important; }
+.os-card.c1 { --cc: var(--c1); } .os-card.c2 { --cc: var(--c2); } .os-card.c3 { --cc: var(--c3); } .os-card.c4 { --cc: var(--c4); } .os-card.c5 { --cc: var(--c5); }
+.os-card:hover:not(.bought) { transform: translateY(-4px); filter: brightness(1.12); }
+.os-card .os-spr-card { filter: drop-shadow(0 3px 0 rgba(0,0,0,.55)); }
+.os-card-top { background: var(--cc, var(--c1)) !important; } .os-card.c1 .os-card-top { background: #5b6579 !important; }
+.os-card-tags span { background: var(--ink) !important; color: #dfe8ff; }
+.os-coin { background: var(--gold) !important; border: 0 !important; box-shadow: inset -2px -2px 0 #b8860b, 0 0 0 2px var(--ink); color: #2c1b02; text-shadow: none; }
+.os-card-flag { box-shadow: 0 0 0 2px var(--ink) !important; }
+.os-card.pair { box-shadow: inset 0 0 0 3px #5ad0ff, 0 0 0 3px var(--ink), 0 0 0 6px #5ad0ff !important; }
+.os-card.merge { box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 3px var(--ink), 0 0 0 6px var(--gold) !important; }
+.os-card.soldout::after { background: rgba(0,0,0,.6); }
+
+/* 모달 · 토스트 */
+.os-mcard, .hm-box { background: var(--pn) !important; border: 0 !important; box-shadow: inset 4px 4px 0 var(--hi), inset -4px -4px 0 var(--lo), 0 0 0 4px var(--ink), 0 8px 0 4px rgba(0,0,0,.4) !important; }
+.hm-b.pri { background: var(--gold) !important; box-shadow: inset 3px 3px 0 #fff0a8, inset -3px -3px 0 #b8860b, 0 0 0 3px var(--ink) !important; }
+.g-toast { color: #fff; }
+.os-st-r .b, .os-hpbar { background: var(--ink) !important; }
+@media (max-width: 960px) { .os-syn { box-shadow: none !important; background: none !important; } .os-syn .si { background: #3a4666 !important; } }
