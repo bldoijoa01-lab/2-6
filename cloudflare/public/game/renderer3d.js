@@ -1103,6 +1103,7 @@
   }
 
   function buildPetMesh(legendIdx, foe) {
+    if (window.ChampModels && ChampModels.has('@pet' + (legendIdx | 0))) { var pg = new THREE.Group(), sh0 = new THREE.Mesh(shadowGeo, shadowMat); sh0.position.y = 0.02; pg.add(sh0); var pm0 = ChampModels.mesh('@pet' + (legendIdx | 0), foe, 1); pm0.scale.setScalar(0.9); pg.add(pm0); return pg; }
     var g = new THREE.Group();
     var cols = [0xfbbf24, 0x38bdf8, 0xf472b6, 0x4ade80, 0xa78bfa, 0xfb7185];
     var col = cols[(legendIdx | 0) % cols.length];

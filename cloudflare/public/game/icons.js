@@ -163,6 +163,7 @@
   var petCache = {};
   function pet(i) {
     i = Math.max(0, Math.min(PETS.length - 1, i | 0)); if (petCache[i]) return petCache[i];
+    if (window.ChampModels && ChampModels.has('@pet' + i)) return (petCache[i] = ChampModels.sprite('@pet' + i, 0, 0));
     var P = PETS[i], cv = document.createElement('canvas'); cv.width = 12; cv.height = 12; var c = cv.getContext('2d'), f = [];
     P.g.forEach(function (row, y) { for (var x = 0; x < 10; x++) { var ch = row.charAt(x); if (ch !== '.' && P.pal[ch]) f[(y + 1) * 12 + x + 1] = P.pal[ch]; } });
     c.fillStyle = '#2b2347';
