@@ -58,3 +58,24 @@ img, canvas, .os-spr, .os-spr-card, .px-pet { image-rendering: pixelated; }
 .os-tbtn { width: 34px; height: 30px; padding: 0 !important; }
 .os-tbtn img.pxi { width: 24px; height: 24px; image-rendering: pixelated; display: block; }
 @media (min-width: 961px) { #btnSide { display: none !important; } }
+
+/* 📱 폰: 상점·팝업을 작게 — 판이 가려지지 않게 */
+@media (max-width: 960px), (max-height: 560px) {
+  .os-shop-wrap { padding: 2px 6px 3px !important; box-shadow: 0 -3px 0 0 var(--hi), 0 -6px 0 0 var(--ink) !important; }
+  .sh-bar { margin: 0 0 3px 0 !important; gap: 6px !important; }
+  .sh-lv, .sh-gold b { font-size: 10px !important; } .sh-gold { margin: 0 !important; }
+  .os-odds { display: none !important; } .sh-streak { display: none; }
+  .sh-main { gap: 4px; }
+  .os-shop-ctl { width: 46px !important; gap: 3px !important; }
+  .os-shop-ctl .os-sbtn { padding: 1px !important; font-size: 10px !important; margin: 0 !important; line-height: 1.1; } .os-sbtn small { font-size: 9px; }
+  .os-shop { gap: 4px !important; }
+  .os-card { height: 58px !important; } .os-card .os-spr-card { width: 34px !important; height: 34px !important; top: 3px !important; }
+  .os-card-top { height: 15px !important; padding: 0 3px !important; } .os-card-name { font-size: 9px !important; bottom: 2px !important; max-width: calc(100% - 30px) !important; left: 3px !important; }
+  .os-card-tags, .os-card-role { display: none !important; } .os-coin { min-width: 12px !important; height: 12px !important; font-size: 9px !important; }
+  .os-card-flag { top: -9px !important; font-size: 8px !important; padding: 0 4px !important; }
+  .os-card:hover:not(.bought) { transform: none; }
+  #unitSideTip, #sideTip { width: min(210px, 42vw) !important; top: 40px !important; padding: 6px 8px !important; font-size: 10px !important; line-height: 1.35 !important; max-height: 44vh; overflow-y: auto; }
+  #sideTip { left: 52px !important; } #unitSideTip { right: 6px !important; }
+  #unitSideTip .ust-bar, #sideTip .st-h { font-size: 11px !important; margin-bottom: 3px !important; }
+}
+@media (max-width: 960px) { .os-bottom { width: 100vw; } }
