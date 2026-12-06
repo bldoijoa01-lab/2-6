@@ -2373,6 +2373,7 @@
   var car = null;
   function carCands(n) {
     var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, cmin = mid ? Math.min(3, 1 + Math.floor((G.sem || 0) / 2)) : 2, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax && subjectCost(x) >= cmin; }), out = [], used = {};
+    if (pool.length < (n || 8)) pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; });   // 후보가 모자라면 최소 코스트 제한을 푼다
     while (out.length < (n || 8)) {
       var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2 + Math.min(5, G.sem || 0) * 0.3); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
       var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2 + Math.min(5, G.sem || 0) * 0.3); if (pk <= 0) { sp = px; break; } }
