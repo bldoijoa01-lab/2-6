@@ -450,6 +450,7 @@
   // 8x7 Hex Tiles — 모서리가 둥글게 깎인 돌타일, 질감, 미세한 높이 차이
   var tileMeshes = [];
   var tileMatA = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileA });
+  var tileFoeA = new THREE.MeshLambertMaterial({ color: 0xe8b0a8 }), tileFoeB = new THREE.MeshLambertMaterial({ color: 0xe0a0a0 }), insetFoeA = new THREE.MeshLambertMaterial({ color: 0xf2c4bc }), insetFoeB = new THREE.MeshLambertMaterial({ color: 0xedb8b4 });
   var insetA = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileA }), insetB = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileB });
   var tileMatB = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].tileB });
   var tileSideMat = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].cliff });
@@ -466,11 +467,11 @@
   for (var r = 0; r < 8; r++) {
     for (var c = 0; c < 7; c++) {
       var wp = cellToWorld(r, c);
-      var m = new THREE.Mesh(hexGeo, [(r + c) % 2 ? tileMatA : tileMatB, tileSideMat]);
+      var foeRow = r < 4, m = new THREE.Mesh(hexGeo, [foeRow ? ((r + c) % 2 ? tileFoeA : tileFoeB) : ((r + c) % 2 ? tileMatA : tileMatB), tileSideMat]);
       var jy = 0;
       m.position.set(wp.x, jy, wp.z);
       m.rotation.y = 0;
-      var tin = new THREE.Mesh(insetGeo, (r + c) % 2 ? insetA : insetB); tin.position.y = 0.1; tin.receiveShadow = true; m.add(tin);
+      var tin = new THREE.Mesh(insetGeo, foeRow ? ((r + c) % 2 ? insetFoeA : insetFoeB) : ((r + c) % 2 ? insetA : insetB)); tin.position.y = 0.1; tin.receiveShadow = true; m.add(tin);
       m.receiveShadow = true;
       m.userData = { loc: 'board', r: r, c: c };
       islandGroup.add(m);
@@ -487,6 +488,16 @@
   var tuftIM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.022, 0.15, 4), foliageMat, tufts.length * 3);
   tufts.forEach(function (d, i) { for (var k = 0; k < 3; k++) { var h = 0.7 + rnd() * 0.7; putInst(tuftIM, i * 3 + k, d[0] + (k - 1) * 0.035, d[1] + 0.07 * h, d[2] + (rnd() - 0.5) * 0.03, 1, h, 1, (rnd() - 0.5) * 0.5, 0, (k - 1) * 0.28); } });
   islandGroup.add(tuftIM);
+
+  // 중앙 경계선: 빨강/파랑 큐브 줄 (우리 진영 ↔ 상대 진영)
+  (function () {
+    var cu = new THREE.BoxGeometry(1, 1, 1);
+    for (var i = -9; i <= 9; i++) {
+      var red = i % 2 === 0, m = new THREE.Mesh(cu, new THREE.MeshLambertMaterial({ color: red ? 0xff6b6b : 0x6bb4ff }));
+      m.scale.set(0.24, 0.1, 0.12); m.position.set(i * 0.5, 0.06, 0); m.castShadow = true; islandGroup.add(m);
+    }
+    [-1, 1].forEach(function (sd) { var p = new THREE.Mesh(cu, new THREE.MeshLambertMaterial({ color: 0xfff3d6 })); p.scale.set(0.16, 0.34, 0.16); p.position.set(sd * 4.95, 0.12, 0); p.castShadow = true; islandGroup.add(p); });
+  })();
 
   // 9 Bench Pedestals — 돌 받침 + 금 테두리
   var benchMeshes = [];
@@ -517,8 +528,8 @@
     var gI = new THREE.InstancedMesh(cu, lam, gp.length), gh = gp.map(function () { return rnd(); });
     gp.forEach(function (p, i) { putInst(gI, i, p[0], -0.03 + (gh[i] - 0.5) * 0.02, p[1], 0.58, 0.1, 0.58, 0, 0, 0); });
     gI.receiveShadow = true; islandGroup.add(gI);
-    window.__recolorGrass = function (hex) {
-      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), 0.4).offsetHSL(0, -0.14, -0.03);
+    window.__recolorGrass = function (hex, si) {
+      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.4).offsetHSL(0, si ? -0.05 : -0.14, -0.03);
       gp.forEach(function (p, i) { cc.copy(base).offsetHSL(0, 0, (gh[i] - 0.5) * 0.09 + ((Math.floor(p[0] / 0.6) + Math.floor(p[1] / 0.6)) % 2 ? 0.025 : -0.015)); gI.setColorAt(i, cc); });
       gI.instanceColor.needsUpdate = true; deckMat.color.copy(base).multiplyScalar(0.62);
     };
@@ -565,8 +576,8 @@
     var cu = new THREE.BoxGeometry(1, 1, 1), L = function (h) { return new THREE.MeshLambertMaterial({ color: h }); }, cc = new THREE.Color();
     function blk(w, h, d, x, y, z, mat, sh) { var m = new THREE.Mesh(cu, mat); m.scale.set(w, h, d); m.position.set(x, y, z); if (sh) m.castShadow = true; m.receiveShadow = true; islandGroup.add(m); return m; }
     [[-10.4, -3.2, 4.2, 3.0], [10.6, 2.6, 3.6, 2.6]].forEach(function (p, i) {
-      blk(p[2] + 0.5, 0.06, p[3] + 0.5, p[0], -0.2, p[1], L(0xe8d9a8));          // 모래 둘레
-      var w = blk(p[2], 0.06, p[3], p[0], -0.17, p[1], L(0x62c8f0));              // 물
+      var sandB = blk(p[2] + 0.5, 0.06, p[3] + 0.5, p[0], -0.2, p[1], L(0xe8d9a8));          // 모래 둘레
+      var w = blk(p[2], 0.06, p[3], p[0], -0.17, p[1], L(0x62c8f0)); (window.__ponds = window.__ponds || []).push({ w: w, sand: sandB });              // 물
       blk(p[2] * 0.5, 0.02, p[3] * 0.4, p[0] - 0.3, -0.135, p[1] + 0.1, L(0x9be3ff));
       for (var k = 0; k < 5; k++) blk(0.16 + rnd() * 0.12, 0.14, 0.16 + rnd() * 0.12, p[0] + (rnd() - 0.5) * (p[2] + 0.4), -0.1, p[1] + (rnd() < 0.5 ? -1 : 1) * (p[3] / 2 + 0.35), L(0x9aa3b0), true);   // 물가 돌
       blk(0.5, 0.04, 0.4, p[0] + 0.9, -0.12, p[1] - 0.4, L(0x4fb04a));              // 연잎
@@ -594,14 +605,16 @@
       if (i % 2 === 0) { bk(h[2] * 0.55, 0.4, h[3] * 0.55, h[0] + 0.2, 0.52, h[1] - 0.1, 0x9b6a40); bk(h[2] * 0.6, 0.12, h[3] * 0.6, h[0] + 0.2, 0.78, h[1] - 0.1, 0x8ae06a); }
       for (var k = 0; k < 3; k++) bk(0.07, 0.14, 0.07, h[0] + (rnd() - 0.5) * h[2] * 0.8, 0.43, h[1] + (rnd() - 0.5) * h[3] * 0.8, 0x4fae45, 0, false);
     });
+    window.__hillMats = [mm(0x7fd062), mm(0x8ae06a)];
     // 소나무
     var NP2 = 22, pT = new THREE.InstancedMesh(cu, lamW, NP2), pL = [0, 1, 2, 3].map(function () { return new THREE.InstancedMesh(cu, lamW, NP2); });
     for (var i = 0; i < NP2; i++) {
-      var p = spot(), sc = 0.8 + rnd() * 0.6, y0 = -0.2;
+      var p = spot(), sc = 0.8 + rnd() * 0.6, y0 = -0.2; (window.__pinePos = window.__pinePos || []).push([p[0], p[1], sc]);
       putInst(pT, i, p[0], y0 + 0.25 * sc, p[1], 0.14 * sc, 0.5 * sc, 0.14 * sc, 0, 0, 0); cc.setHex(0x7a5230); pT.setColorAt(i, cc);
       [[0.95, 0.3, 0.55], [0.75, 0.3, 0.82], [0.55, 0.3, 1.09], [0.3, 0.3, 1.36]].forEach(function (L, li) { putInst(pL[li], i, p[0], y0 + L[2] * sc, p[1], L[0] * sc, L[1] * sc, L[0] * sc, 0, li * 0.5 + i, 0); cc.setHex(0x2f9a5c).offsetHSL(0, 0, li * 0.035 + (rnd() - 0.5) * 0.04); pL[li].setColorAt(i, cc); });
     }
     pT.castShadow = true; islandGroup.add(pT); pL.forEach(function (im) { im.castShadow = true; islandGroup.add(im); });
+    window.__pines = [pT].concat(pL);
     // 광석 바위: 큰 바위 + 금/구리/파랑 광맥
     var ORE = [0xffd23a, 0xe9804a, 0x5ec8ff, 0xf1f5f9];
     for (var r = 0; r < 9; r++) {
@@ -617,6 +630,37 @@
     // 레일 한 구간 (판 오른쪽 아래)
     for (var t = 0; t < 8; t++) { bk(0.8, 0.06, 0.16, 8.6, -0.17, -9.5 + t * 0.5, 0x8a5a36, 0, false); }
     bk(0.1, 0.07, 4.1, 8.35, -0.12, -7.6, 0x9aa3b0, 0, false); bk(0.1, 0.07, 4.1, 8.85, -0.12, -7.6, 0x9aa3b0, 0, false);
+  })();
+
+  // ── 맵 6종 전용 소품 (맵 테마에 따라 켜지고 꺼짐) ──
+  (function () {
+    var cu = new THREE.BoxGeometry(1, 1, 1), MC = {}, groups = [0, 1, 2, 3, 4, 5].map(function () { var g = new THREE.Group(); islandGroup.add(g); return g; });
+    function mm(h, em) { var k = h + ':' + (em || 0); return MC[k] || (MC[k] = new THREE.MeshLambertMaterial(em ? { color: h, emissive: em, emissiveIntensity: 0.7 } : { color: h })); }
+    function bk(gi, w, h, d, x, y, z, hex, ry, em) { var m = new THREE.Mesh(cu, mm(hex, em)); m.scale.set(w, h, d); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = !em; m.receiveShadow = true; groups[gi].add(m); return m; }
+    function spot() { for (var i = 0; i < 40; i++) { var p = ringPos(); if (p[1] < 3.2 && !((p[0] + 10.4) * (p[0] + 10.4) + (p[1] + 3.2) * (p[1] + 3.2) < 16 || (p[0] - 10.6) * (p[0] - 10.6) + (p[1] - 2.6) * (p[1] - 2.6) < 14)) return p; } return [13, -9]; }
+    var y0 = -0.2, i, p, sc;
+    // 1 사막: 선인장 · 사암 언덕
+    for (i = 0; i < 16; i++) { p = spot(); sc = 0.7 + rnd() * 0.6; bk(1, 0.24 * sc, 1.0 * sc, 0.24 * sc, p[0], y0 + 0.5 * sc, p[1], 0x4fae6a); bk(1, 0.5 * sc, 0.14 * sc, 0.14 * sc, p[0] + 0.28 * sc, y0 + 0.55 * sc, p[1], 0x4fae6a); bk(1, 0.14 * sc, 0.34 * sc, 0.14 * sc, p[0] + 0.45 * sc, y0 + 0.7 * sc, p[1], 0x4fae6a); if (i % 2) { bk(1, 0.4 * sc, 0.14 * sc, 0.14 * sc, p[0] - 0.26 * sc, y0 + 0.4 * sc, p[1], 0x4fae6a); bk(1, 0.14 * sc, 0.3 * sc, 0.14 * sc, p[0] - 0.42 * sc, y0 + 0.55 * sc, p[1], 0x4fae6a); } bk(1, 0.1, 0.08, 0.1, p[0], y0 + 1.02 * sc, p[1], 0xff7aa8); }
+    for (i = 0; i < 8; i++) { p = spot(); sc = 0.8 + rnd() * 0.7; bk(1, 1.4 * sc, 0.5 * sc, 1.2 * sc, p[0], y0 + 0.25 * sc, p[1], 0xd9915a, 0.4); bk(1, 1.0 * sc, 0.45 * sc, 0.85 * sc, p[0] + 0.1, y0 + 0.68 * sc, p[1], 0xe8a96c, 0.4); bk(1, 0.6 * sc, 0.4 * sc, 0.5 * sc, p[0] + 0.1, y0 + 1.1 * sc, p[1], 0xf2c08a, 0.4); }
+    for (i = 0; i < 8; i++) { p = spot(); bk(1, 0.5, 0.06, 0.3, p[0], y0 + 0.02, p[1], 0xe8c56a, rnd() * 3); }
+    // 2 설원: 눈 쌓인 소나무 캡 · 눈사람 · 얼음 결정
+    (window.__pinePos || []).forEach(function (q) { [[0.5, 0.18, 0.62], [0.36, 0.16, 0.9], [0.22, 0.14, 1.17]].forEach(function (L) { bk(2, L[0] * q[2], L[1], L[0] * q[2], q[0], y0 + L[2] * q[2], q[1], 0xffffff); }); });
+    for (i = 0; i < 8; i++) { p = spot(); sc = 0.8 + rnd() * 0.4; bk(2, 0.55 * sc, 0.5 * sc, 0.55 * sc, p[0], y0 + 0.25 * sc, p[1], 0xffffff); bk(2, 0.42 * sc, 0.4 * sc, 0.42 * sc, p[0], y0 + 0.7 * sc, p[1], 0xffffff); bk(2, 0.3 * sc, 0.3 * sc, 0.3 * sc, p[0], y0 + 1.05 * sc, p[1], 0xffffff); bk(2, 0.06, 0.06, 0.16, p[0], y0 + 1.05 * sc, p[1] + 0.2 * sc, 0xff8a3a); bk(2, 0.05, 0.05, 0.03, p[0] - 0.08, y0 + 1.12 * sc, p[1] + 0.16 * sc, 0x222222); bk(2, 0.05, 0.05, 0.03, p[0] + 0.08, y0 + 1.12 * sc, p[1] + 0.16 * sc, 0x222222); bk(2, 0.46 * sc, 0.08, 0.46 * sc, p[0], y0 + 0.9 * sc, p[1], i % 2 ? 0xe0584c : 0x4a90e2); }
+    for (i = 0; i < 12; i++) { p = spot(); sc = 0.6 + rnd() * 0.9; bk(2, 0.22 * sc, 0.9 * sc, 0.22 * sc, p[0], y0 + 0.45 * sc, p[1], 0xbfeaff, rnd(), 0x2a6a9a); bk(2, 0.16 * sc, 0.6 * sc, 0.16 * sc, p[0] + 0.2 * sc, y0 + 0.3 * sc, p[1] + 0.1, 0xd9f3ff, rnd(), 0x2a6a9a); }
+    for (i = 0; i < 10; i++) { p = spot(); bk(2, 0.8, 0.16, 0.6, p[0], y0 + 0.08, p[1], 0xffffff, rnd() * 3); }
+    // 3 해변: 야자수 · 파라솔 · 조개
+    for (i = 0; i < 14; i++) { p = spot(); sc = 0.8 + rnd() * 0.5; var lean = (rnd() - 0.5) * 0.3; for (var k = 0; k < 5; k++) bk(3, 0.16 * sc, 0.26 * sc, 0.16 * sc, p[0] + lean * k * 0.5, y0 + (0.13 + k * 0.26) * sc, p[1], k % 2 ? 0x9a6a3c : 0xb07a46); var tx = p[0] + lean * 2.5, ty = y0 + 1.35 * sc; for (var l = 0; l < 4; l++) { var a = l * Math.PI / 2 + i; bk(3, (l % 2 ? 0.2 : 0.7) * sc, 0.08, (l % 2 ? 0.7 : 0.2) * sc, tx, ty, p[1], 0x3fbf6a, a); } bk(3, 0.22 * sc, 0.2 * sc, 0.22 * sc, tx, ty - 0.1, p[1], 0xb07a46); }
+    for (i = 0; i < 4; i++) { p = spot(); bk(3, 0.06, 0.9, 0.06, p[0], y0 + 0.45, p[1], 0xf1f5f9); [0xff6b6b, 0xffffff, 0xff6b6b].forEach(function (c, k) { bk(3, 0.9 - k * 0.0, 0.1, 0.3, p[0], y0 + 0.95, p[1] + (k - 1) * 0.3, c); }); bk(3, 0.6, 0.08, 0.5, p[0] + 0.7, y0 + 0.04, p[1], 0xffd23f); }
+    for (i = 0; i < 14; i++) { p = spot(); bk(3, 0.16, 0.06, 0.16, p[0], y0 + 0.03, p[1], i % 2 ? 0xff9ec0 : 0xfff1d6, rnd() * 3); }
+    // 4 화산: 용암 바위 · 마른 나무 · 작은 화산
+    for (i = 0; i < 12; i++) { p = spot(); sc = 0.7 + rnd() * 0.7; bk(4, 1.0 * sc, 0.55 * sc, 0.9 * sc, p[0], y0 + 0.28 * sc, p[1], 0x3a2f38, rnd() * 3); bk(4, 0.6 * sc, 0.4 * sc, 0.55 * sc, p[0] + 0.05, y0 + 0.7 * sc, p[1], 0x4d4048, rnd() * 3); bk(4, 0.1 * sc, 0.5 * sc, 0.06, p[0] + 0.2 * sc, y0 + 0.4 * sc, p[1] + 0.46 * sc, 0xff7a2a, 0, 0xff4a00); bk(4, 0.24 * sc, 0.06, 0.06, p[0] - 0.1, y0 + 0.62 * sc, p[1] + 0.46 * sc, 0xffb347, 0, 0xff6a00); }
+    for (i = 0; i < 10; i++) { p = spot(); sc = 0.8 + rnd() * 0.6; bk(4, 0.14 * sc, 1.1 * sc, 0.14 * sc, p[0], y0 + 0.55 * sc, p[1], 0x2a2227); bk(4, 0.5 * sc, 0.1 * sc, 0.1 * sc, p[0] + 0.2 * sc, y0 + 0.8 * sc, p[1], 0x2a2227, 0.4); bk(4, 0.4 * sc, 0.1 * sc, 0.1 * sc, p[0] - 0.18 * sc, y0 + 0.6 * sc, p[1], 0x2a2227, -0.5); }
+    [[-12, -11], [12.5, -10.5]].forEach(function (v) { bk(4, 4.0, 0.7, 4.0, v[0], 0.2, v[1], 0x4a3a40); bk(4, 3.0, 0.7, 3.0, v[0], 0.85, v[1], 0x5a464c); bk(4, 2.0, 0.7, 2.0, v[0], 1.5, v[1], 0x6a5258); bk(4, 1.1, 0.5, 1.1, v[0], 2.0, v[1], 0xff7a2a, 0, 0xff4a00); });
+    // 5 우주: 크리스탈 · 발광 버섯 · 떠다니는 돌
+    for (i = 0; i < 16; i++) { p = spot(); sc = 0.7 + rnd() * 1.0; var cc = [0xb48cff, 0x5ee0ff, 0xff7ad9][i % 3]; bk(5, 0.26 * sc, 1.0 * sc, 0.26 * sc, p[0], y0 + 0.5 * sc, p[1], cc, rnd(), 0x4a2a9a); bk(5, 0.2 * sc, 0.7 * sc, 0.2 * sc, p[0] + 0.24 * sc, y0 + 0.35 * sc, p[1] + 0.12, cc, rnd(), 0x4a2a9a); bk(5, 0.16 * sc, 0.5 * sc, 0.16 * sc, p[0] - 0.22 * sc, y0 + 0.25 * sc, p[1] - 0.1, cc, rnd(), 0x4a2a9a); }
+    for (i = 0; i < 9; i++) { p = spot(); sc = 0.8 + rnd() * 0.5; bk(5, 0.14 * sc, 0.4 * sc, 0.14 * sc, p[0], y0 + 0.2 * sc, p[1], 0xe8e0ff); bk(5, 0.5 * sc, 0.18 * sc, 0.5 * sc, p[0], y0 + 0.48 * sc, p[1], 0x5ee0ff, 0, 0x1a8aa8); }
+    for (i = 0; i < 8; i++) { p = spot(); sc = 0.5 + rnd() * 0.6; var fl = bk(5, 0.6 * sc, 0.4 * sc, 0.5 * sc, p[0], y0 + 1.1 + rnd(), p[1], 0x7a78c8, rnd() * 3); fl.userData.fl = 1; }
+    window.__bioApply = function (si) { groups.forEach(function (g, gi) { g.visible = gi === si; }); var mead = si === 0; trunkIM.visible = mead; leafIM.forEach(function (im) { im.visible = mead; }); (window.__pines || []).forEach(function (im) { im.visible = si === 0 || si === 2; }); };
   })();
 
   // Interest Gold Bowls (up to 8 with augment)
@@ -751,7 +795,17 @@
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage); recolorTrees(lp.foliage);
     torchMat.color.setHex(lp.torch);
-    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
+    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage, si);
+    if (window.__hillMats) { window.__hillMats[0].color.setHex(lp.foliage).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.5); window.__hillMats[1].color.copy(window.__hillMats[0].color).offsetHSL(0, 0, 0.05); }
+    if (window.__bioApply) window.__bioApply(si);
+    var PW = [0x62c8f0, 0x5fd6c8, 0xcfeaff, 0x35cfe0, 0xff7a2a, 0x8f7aff], PS = [0xe8d9a8, 0xf0d9a0, 0xffffff, 0xf6e6b8, 0x3a2f38, 0x5a54b0];
+    (window.__ponds || []).forEach(function (pd) { pd.w.material.color.setHex(PW[si]); pd.sand.material.color.setHex(PS[si]); });
+    var RP = [[0xb4bbc6, 0xc8cfd9, 0xe0e5ec, 0x74d067], [0xd9a066, 0xe5b87e, 0xf2d3a0, 0xa6d45a], [0xb8d4ea, 0xd4e6f4, 0xffffff, 0x9fe0d0], [0xd8c9a8, 0xe8dcc0, 0xf6eed8, 0x5fd68a], [0x4a3b44, 0x5d4a55, 0x7a6470, 0xff6a2a], [0x6a6fc0, 0x8a8fe0, 0xb9bdff, 0xb48cff]][si];
+    rkBase.color.setHex(RP[0]); rkMid.color.setHex(RP[1]); rkTop.color.setHex(RP[2]); rkMoss.color.setHex(RP[3]);
+    rkI.forEach(function (im, li) { var c = new THREE.Color(RP[li]); for (var q = 0; q < NR_; q++) im.setColorAt(q, c); im.instanceColor.needsUpdate = true; });
+    var mineT = new THREE.Color(0x9fd0ff), foeT = new THREE.Color(0xff9a8a);
+    tileMatA.color.lerp(mineT, 0.22); tileMatB.color.lerp(mineT, 0.22); insetA.color.lerp(mineT, 0.22); insetB.color.lerp(mineT, 0.22);
+    tileFoeA.color.copy(tileMatA.color).lerp(foeT, 0.0).setHex(lp.tileA).offsetHSL(0, 0.04, -0.13).lerp(foeT, 0.4); tileFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, -0.06).lerp(foeT, 0.4); insetFoeA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0).lerp(foeT, 0.4); insetFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03).lerp(foeT, 0.4); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
@@ -1257,7 +1311,7 @@
     var G = state.G;
     if (!G) return;
 
-    applyTheme(G.sem);
+    applyTheme(state.mapIdx != null ? state.mapIdx : G.sem);
 
     // Animate vista
     distIslands.forEach(function (g) {

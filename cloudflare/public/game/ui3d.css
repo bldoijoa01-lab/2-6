@@ -157,3 +157,6 @@ body.has-sel #selX { display: inline-block; }
 
 .os-back, .os-pill, .hud-stage, .hud-round { white-space: nowrap; }
 @media (max-width: 960px) { .os-back { font-size: 11px; padding: 0 5px; } .hud-round { padding: 2px 6px; gap: 3px; } .os-top { height: 36px; } }
+
+/* 자동 배치 / 전투 시작 버튼 제거 — 준비 시간이 끝나면 자동으로 배치·전투 시작 */
+.os-actions { display: none !important; }

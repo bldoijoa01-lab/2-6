@@ -1524,6 +1524,14 @@
     { name: '🌋 화산', mat: { a: '#6a4c5a', b: '#563b48', side: '#2e1c26', side2: '#241620', edge: '#ff7a1a' } },
     { name: '🌙 우주 (졸업 앞!)', mat: { a: '#8590d8', b: '#707cc6', side: '#363d86', side2: '#2c3272', edge: '#8ff0ff' } }
   ];
+  // 맵: 참가자마다 하나씩 고정(번호 % 6). 원정 가면 상대 맵, 상대가 놀러 오면 내 맵, 관전/훔쳐보기는 그 사람 맵
+  function mapOfN(n) { return Math.abs(n | 0) % 6; }
+  function currentMapIdx() {
+    var dbg = /[?&]map=(\d)/.exec(location.search); if (dbg) return +dbg[1] % 6;
+    if (G.peek) return mapOfN(G.peek.n);
+    if (fight && fight.oppN && fight.away && fight.intro <= fight.introMax * 0.5) return mapOfN(fight.oppN);
+    return mapOfN(G.me || 0);
+  }
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = '';
   function applyMapBg() {
@@ -1867,7 +1875,7 @@
       fitArena();
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       window.Arena3D.render(dt, {
-        G: G, fight: fight, selUnit: selUnit,
+        G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS
       });
