@@ -2374,21 +2374,25 @@
   function carCands(n) {
     var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
     while (out.length < (n || 8)) {
-      var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
-      var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2); if (pk <= 0) { sp = px; break; } }
+      var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2 + Math.min(5, G.sem || 0) * 0.3); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
+      var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2 + Math.min(5, G.sem || 0) * 0.3); if (pk <= 0) { sp = px; break; } }
       if (!sp) sp = pool.filter(function (x) { return !used[x.name]; })[0];
       if (!sp) break; used[sp.name] = 1;
       var cl = COMBO_ITEMS.length > 0;   // 전부 완성 아이템 out.push({ name: sp.name, item: cl ? COMBO_ITEMS[Math.floor(rf() * COMBO_ITEMS.length)] : BASE_ITEMS[Math.floor(rf() * BASE_ITEMS.length)] });
     }
     return out;
   }
-  function carGive(c) {
+  function carGive(c) {   // 시간이 지날수록(학기 t) 보상이 좋아진다
     G.carDone = true;
-    var u = { id: G.nextId++, name: c.name, star: 1, items: [] }, e = G.bench.indexOf(null);
-    poolTake(c.name);
+    var t = G.carRd > 0 ? Math.min(5, G.sem || 0) : 0, star = t >= 2 ? 2 : 1;
+    var u = { id: G.nextId++, name: c.name, star: star, items: [] }, e = G.bench.indexOf(null);
+    for (var k = 0; k < (star === 2 ? 3 : 1); k++) poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
-    G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5) * BASE_ITEMS.length)]); G.gold += 4 + 2 * (G.carRd || 0); G.magnets = (G.magnets || 0) + 1;   // 캐러셀 보너스: 재료템 1개 + 골드
+    var nb = 1 + (t >= 3 ? 1 : 0) + (t >= 5 ? 1 : 0);
+    for (var bi = 0; bi < nb; bi++) G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5 + bi * 17) * BASE_ITEMS.length)]);
+    if (t >= 4 && COMBO_ITEMS.length) G.items.push(COMBO_ITEMS[Math.floor(hsh((G.seed || 1) * 11 + (G.carRd || 0) * 19 + 3) * COMBO_ITEMS.length)]);
+    G.gold += 4 + 3 * t; G.magnets = (G.magnets || 0) + 1;   // 보너스: 학기가 갈수록 ★2 챔피언·재료템·완성템·골드가 늘어난다
     saveState(); renderAll();
   }
   function carEnd() {
