@@ -1,6 +1,6 @@
 /* 둥글게 둥글게(캐러셀) 3D 무대: 로직(단위좌표)은 app.js 그대로, 그리는 것만 three.js 복셀 섬으로 */
 (function () {
-  var R3 = 5;   // 단위좌표 1 = 월드 5
+  var K = 1.4, R3 = 5 * K;   // 단위좌표 1 = 월드 5
   window.Car3D = {
     create: function (host, opt) {
       if (!window.THREE || !window.Arena3D || !Arena3D.buildChamp) return null;
@@ -22,25 +22,25 @@
       var L0 = new THREE.Color(land[0]).getHex(), L1 = new THREE.Color(land[1]).getHex(), L2 = new THREE.Color(land[2]).getHex();
       // 바다
       var sea = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: new THREE.Color(opt.sea || '#2a6fb0') })); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2; sea.receiveShadow = true; sc.add(sea);
-      var foam = []; for (var fi = 0; fi < 46; fi++) { var fa = Math.random() * 6.28, fr = 9 + Math.random() * 16; var fm = box(Math.cos(fa) * fr, -1.15, Math.sin(fa) * fr, 0.9 + Math.random() * 0.8, 0.06, 0.28, 0xffffff, null, false); fm.userData.ph = Math.random() * 6.28; foam.push(fm); }
+      var foam = []; for (var fi = 0; fi < 46; fi++) { var fa = Math.random() * 6.28, fr = (9 + Math.random() * 16) * K; var fm = box(Math.cos(fa) * fr, -1.15, Math.sin(fa) * fr, 0.9 + Math.random() * 0.8, 0.06, 0.28, 0xffffff, null, false); fm.userData.ph = Math.random() * 6.28; foam.push(fm); }
       // 섬: 계단식 층 + 잔디 윗면
       var isl = new THREE.Group(); sc.add(isl);
       function cyl(r, h, y, col, seg) { var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.96, h, seg || 28), M(col)); m.position.y = y; m.castShadow = true; m.receiveShadow = true; isl.add(m); return m; }
-      for (var li = 0; li < 6; li++) cyl(8.6 - li * 0.18, 0.5, -0.95 + li * 0.5, li % 2 ? dk(L2, 0.85) : L2, 28);
-      cyl(8.7, 0.35, 2.15, L1, 28); cyl(8.2, 0.2, 2.45, L0, 28);
+      for (var li = 0; li < 6; li++) cyl(8.6 * K - li * 0.18, 0.5, -0.95 + li * 0.5, li % 2 ? dk(L2, 0.85) : L2, 28);
+      cyl(8.7 * K, 0.35, 2.15, L1, 28); cyl(8.2 * K, 0.2, 2.45, L0, 28);
       var TOP = 2.55;
-      var inner = cyl(6.2, 0.1, TOP - 0.02, dk(L1, 1.05), 28);
+      var inner = cyl(6.2 * K, 0.1, TOP - 0.02, dk(L1, 1.05), 28);
       // 판자 길(도는 길)
-      for (var pi = 0; pi < 56; pi++) { var pa = pi / 56 * 6.2832, pr = R3 * 0.5; var pb = box(Math.cos(pa) * pr * 1.0, TOP + 0.04, Math.sin(pa) * pr * 1.0, 0.62, 0.1, 0.34, pi % 2 ? dk(L0, 0.92) : dk(L0, 1.06), isl, false); pb.rotation.y = -pa; }
+      for (var pi = 0; pi < 72; pi++) { var pa = pi / 72 * 6.2832, pr = R3 * 0.5; var pb = box(Math.cos(pa) * pr * 1.0, TOP + 0.04, Math.sin(pa) * pr * 1.0, 0.62 * K, 0.1, 0.34 * K, pi % 2 ? dk(L0, 0.92) : dk(L0, 1.06), isl, false); pb.rotation.y = -pa; }
       // 가운데 나침반 문양
-      box(0, TOP + 0.05, 0, 3.6, 0.08, 0.3, dk(L1, 0.7), isl, false); box(0, TOP + 0.05, 0, 0.3, 0.08, 3.6, dk(L1, 0.7), isl, false); box(0, TOP + 0.08, 0, 0.7, 0.1, 0.7, dk(L2, 0.9), isl, false);
+      box(0, TOP + 0.05, 0, 3.6 * K, 0.08, 0.3, dk(L1, 0.7), isl, false); box(0, TOP + 0.05, 0, 0.3, 0.08, 3.6 * K, dk(L1, 0.7), isl, false); box(0, TOP + 0.08, 0, 0.7, 0.1, 0.7, dk(L2, 0.9), isl, false);
       // 횃불 8개
       var flames = [];
-      for (var ti = 0; ti < 8; ti++) { var ta = ti / 8 * 6.2832 + 0.39, tx = Math.cos(ta) * 8.0, tz = Math.sin(ta) * 8.0;
+      for (var ti = 0; ti < 8; ti++) { var ta = ti / 8 * 6.2832 + 0.39, tx = Math.cos(ta) * 8.0 * K, tz = Math.sin(ta) * 8.0 * K;
         box(tx, TOP + 0.6, tz, 0.3, 1.2, 0.3, 0x5a3a1e, isl); box(tx, TOP + 1.3, tz, 0.5, 0.18, 0.5, 0x3a2a1a, isl);
         var f1 = box(tx, TOP + 1.6, tz, 0.34, 0.5, 0.34, 0xff8a1a, isl, false), f2 = box(tx, TOP + 1.7, tz, 0.18, 0.34, 0.18, 0xffe27a, isl, false); f1.userData.ph = f2.userData.ph = ti * 2; flames.push([f1, f2]); }
       // 돌·풀
-      for (var di = 0; di < 40; di++) { var da = Math.random() * 6.28, dr = 5.4 + Math.random() * 2.4; if (di % 3 === 0) box(Math.cos(da) * dr, TOP + 0.12, Math.sin(da) * dr, 0.34, 0.24, 0.3, 0xaab0bc, isl); else { box(Math.cos(da) * dr, TOP + 0.2, Math.sin(da) * dr, 0.1, 0.36, 0.1, 0x3f9a45, isl, false); box(Math.cos(da) * dr + 0.12, TOP + 0.15, Math.sin(da) * dr, 0.1, 0.26, 0.1, 0x6fcf6a, isl, false); } }
+      for (var di = 0; di < 70; di++) { var da = Math.random() * 6.28, dr = (5.4 + Math.random() * 2.4) * K; if (di % 3 === 0) box(Math.cos(da) * dr, TOP + 0.12, Math.sin(da) * dr, 0.34, 0.24, 0.3, 0xaab0bc, isl); else { box(Math.cos(da) * dr, TOP + 0.2, Math.sin(da) * dr, 0.1, 0.36, 0.1, 0x3f9a45, isl, false); box(Math.cos(da) * dr + 0.12, TOP + 0.15, Math.sin(da) * dr, 0.1, 0.26, 0.1, 0x6fcf6a, isl, false); } }
       // 구름
       var clouds = []; for (var ci = 0; ci < 6; ci++) { var cg = new THREE.Group(); for (var cj = 0; cj < 4; cj++) box(cj * 1.1 - 1.6, (cj % 2) * 0.35, 0, 1.4, 0.8, 1.2, 0xffffff, cg, false); cg.position.set(-30 + ci * 12, 9 + (ci % 3) * 2, -22 - (ci % 2) * 6); sc.add(cg); clouds.push(cg); }
       // 캐릭터 풀
@@ -56,7 +56,7 @@
       function proj(x, y, z) { tmp.set(x, y, z).project(cam); return { x: (tmp.x * 0.5 + 0.5) * lw, y: (-tmp.y * 0.5 + 0.5) * lh }; }
       function resize() {
         lw = host.clientWidth || innerWidth; lh = host.clientHeight || innerHeight; rd.setSize(lw, lh, false); cam.aspect = lw / lh;
-        var th = Math.tan(cam.fov * Math.PI / 360), pit = 58 * Math.PI / 180, d = Math.max(11.4 / (th * cam.aspect), 9.4 / th * 0.98);
+        var th = Math.tan(cam.fov * Math.PI / 360), pit = 58 * Math.PI / 180, d = Math.max(11.4 * K * 0.95 / (th * cam.aspect), 9.4 * K * 0.95 / th * 0.98);
         cam.position.set(0, TOP + d * Math.sin(pit), d * Math.cos(pit) + 0.4); cam.lookAt(0, TOP, 0.3 + (lw < 600 ? 0 : 0)); cam.updateProjectionMatrix();
       }
       resize();
@@ -82,9 +82,9 @@
               });
               seen[key] = 1; if (cc.by) { r.g.visible = false; return; }
               var a = cc.i / st.N * 6.2832 + st.rt * cfg.ROT - Math.PI / 2, w = toW(Math.cos(a) * cfg.RING, Math.sin(a) * cfg.RING, phi);
-              r.g.visible = true; r.g.scale.setScalar(1.7); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
+              r.g.visible = true; r.g.scale.setScalar(2.1); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
               if (r.ic) r.ic.position.set(0, 2.0 + Math.sin(T * 3 + cc.i) * 0.1, 0);
-              var sp = proj(w.x, TOP - 0.1, w.z + 0.9); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
+              var sp = proj(w.x, TOP - 0.1, w.z + 1.1); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
             });
             st.ps.forEach(function (p, i) {
               var key = 'p' + i, r = getUnit(key, function () {
@@ -97,12 +97,12 @@
               if (sp2 > 0.004) { r.ang += (angDiff(Math.atan2(dx, dz), r.ang)) * 0.35; r.mv += (1 - r.mv) * 0.3; } else { r.mv *= 0.82; r.ang += angDiff(0, r.ang) * 0.1; }
               r.lx = w.x; r.lz = w.z;
               var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
-              r.g.scale.setScalar(1.7); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
+              r.g.scale.setScalar(2.1); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
               r.cage.visible = !st.goDone;
               if (p.got && !r.gi) { r.gi = itemSprite(p.got.item); if (r.gi) { r.gi.position.y = 2.1; r.g.add(r.gi); } }
-              var sp = proj(w.x, TOP + 3.1 + hop, w.z);
-              if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 0.8).y + 10, c: '#4a2f8a', o: '#fff' });
+              var sp = proj(w.x, TOP + 3.9 + hop, w.z);
+              if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 1.0).y + 10, c: '#4a2f8a', o: '#fff' });
             });
           }
           Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
