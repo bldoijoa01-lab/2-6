@@ -2372,7 +2372,7 @@
   // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
   var car = null;
   function carCands(n) {
-    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax; }), out = [], used = {};
+    var mid = G.carRd > 0, rf = makeRng((G.seed || 1) * 31 + 7 + (G.carRd || 0) * 101), cmax = mid ? Math.min(5, 3 + G.sem) : 4, cmin = mid ? Math.min(3, 1 + Math.floor((G.sem || 0) / 2)) : 2, pool = getPoolForSem(mid ? G.sem : 0).filter(function (x) { return subjectCost(x) <= cmax && subjectCost(x) >= cmin; }), out = [], used = {};
     while (out.length < (n || 8)) {
       var wt = 0, sp = null; pool.forEach(function (x) { if (!used[x.name]) wt += Math.pow(subjectCost(x), 2 + Math.min(5, G.sem || 0) * 0.3); });   // 비싼 챔피언일수록 잘 나오게 (코스트² 가중)
       var pk = rf() * wt; for (var pj = 0; pj < pool.length; pj++) { var px = pool[pj]; if (used[px.name]) continue; pk -= Math.pow(subjectCost(px), 2 + Math.min(5, G.sem || 0) * 0.3); if (pk <= 0) { sp = px; break; } }
@@ -2384,9 +2384,9 @@
   }
   function carGive(c) {   // 시간이 지날수록(학기 t) 보상이 좋아진다
     G.carDone = true;
-    var t = G.carRd > 0 ? Math.min(5, G.sem || 0) : 0, star = t >= 2 ? 2 : 1;
+    var t = G.carRd > 0 ? Math.min(5, G.sem || 0) : 0, star = t >= 5 ? 3 : t >= 1 ? 2 : 1;
     var u = { id: G.nextId++, name: c.name, star: star, items: [] }, e = G.bench.indexOf(null);
-    for (var k = 0; k < (star === 2 ? 3 : 1); k++) poolTake(c.name);
+    for (var k = 0; k < (star === 3 ? 9 : star === 2 ? 3 : 1); k++) poolTake(c.name);
     if (e >= 0) G.bench[e] = u;
     G.items.push(c.item);
     var nb = 1 + (t >= 3 ? 1 : 0) + (t >= 5 ? 1 : 0);
