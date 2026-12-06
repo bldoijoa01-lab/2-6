@@ -1868,7 +1868,7 @@
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       window.Arena3D.render(dt, {
         G: G, fight: fight, selUnit: selUnit,
-        interest: interestOf(), myLegend: myLegend(),
+        interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS
       });
       if (fight && fight.banner) drawResultOverlay(fight); else hideResultOverlay();
@@ -2848,7 +2848,7 @@
   function pvpBody() {
     var r = G.rs;
     if (r && r.phase === 'fight' && G.fres && G.fres.round === r.round) return { op: 'fres', code: G.room, round: G.fres.round, won: G.fres.won, surv: G.fres.surv, pen: G.fres.pen };
-    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard() };
+    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard(), bench: G.bench.filter(Boolean).map(function (u) { return { name: u.name, star: u.star }; }), gold: G.gold | 0 };
     return { op: 'get', code: G.room };
   }
   function pvpPoll() {
@@ -2900,7 +2900,7 @@
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();
-      var o = r.opp || { n: 0 };
+      var o = r.opp || { n: 0 }; G.oppExtra = o.n ? { bench: o.bench || [], gold: o.gold | 0 } : null;
       if (!G.board.length && !o.n) autoDeploy();
       startCombat(o.n ? { n: o.n, name: o.name, board: o.board, myBoard: r.myBoard } : { n: 0 });
     }
@@ -2985,7 +2985,7 @@
     if (G.rs && G.rs.phase === 'fight' && ((G.fres && G.fres.round === G.rs.round) || G.out)) { stopPeek(); watchFight(n); return; }
     if (G.peek && G.peek.n === n) { stopPeek(); renderAll(); return; }
     function fetchPeek() { roomApi({ op: 'peek', code: G.room, n: n }).then(function (j) {
-      if (!j || !j.peek || fight) return; G.peek = j.peek;
+      if (!j || !j.peek || fight) return; G.peek = j.peek; G.peek.gold = G.peek.gold | 0;
       var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
       document.getElementById('fightLabel').textContent = '👀 ' + j.peek.name + ' 님의 판 구경 중 — 눌러서 돌아가기';
     }); }

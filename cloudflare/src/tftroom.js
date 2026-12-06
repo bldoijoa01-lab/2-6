@@ -9,6 +9,10 @@ const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 50
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const prepMs = (r) => (r < 3 ? PREP_FIRST : PREP);
 
+function cleanBench(b) {
+  if (!Array.isArray(b)) return [];
+  return b.slice(0, 9).map((u) => ({ name: String(u && u.name || '').slice(0, 20), star: Math.max(1, Math.min(3, Number(u && u.star) | 0 || 1)) })).filter((u) => u.name);
+}
 function cleanBoard(b) {
   if (!Array.isArray(b)) return [];
   return b.slice(0, 9).map((u) => ({
@@ -124,7 +128,7 @@ function view(room, me, now) {
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];
     const on = room.pairs[me.n], op = room.players.find((p) => p.n === on);
-    v.opp = on ? { n: on, name: op ? op.name : '?', board: room.boards[on] || [], ghost: !!room.ghost[me.n] } : { n: 0, name: 'AI', board: null, ghost: false };
+    v.opp = on ? { n: on, name: op ? op.name : '?', board: room.boards[on] || [], bench: op && op.bench || [], gold: op ? op.gold | 0 : 0, ghost: !!room.ghost[me.n] } : { n: 0, name: 'AI', board: null, ghost: false };
   }
   if (room.status === 'over') v.standings = standings(room);
   return v;
@@ -230,7 +234,7 @@ export function tftRoomOp(rooms, me, b, now) {
     const res = ok(room); res.body.pool = out; return res;
   }
   if (b.op === 'board' || b.op === 'ready') {
-    if (room.status === 'playing' && room.phase === 'prep' && p.alive) { p.board = cleanBoard(b.board); if (b.op === 'ready') p.ready = true; }
+    if (room.status === 'playing' && room.phase === 'prep' && p.alive) { p.board = cleanBoard(b.board); p.bench = cleanBench(b.bench); p.gold = Math.max(0, Math.min(999, Number(b.gold) | 0)); if (b.op === 'ready') p.ready = true; }
     advance(room, now); return ok(room);
   }
   if (b.op === 'fres') {
@@ -254,7 +258,7 @@ export function tftRoomOp(rooms, me, b, now) {
     const t = room.players.find((x) => x.n === Number(b.n));
     if (!t) return { status: 404, body: { error: 'no_player' } };
     p.peek = { n: t.n, t: now };
-    return { status: 200, body: { ok: true, peek: { n: t.n, name: t.name, hp: t.hp, lg: t.legend | 0, board: t.board || [] } } };
+    return { status: 200, body: { ok: true, peek: { n: t.n, name: t.name, hp: t.hp, lg: t.legend | 0, bench: t.bench || [], gold: t.gold | 0, board: t.board || [] } } };
   }
   if (b.op === 'unpeek') { p.peek = null; return { status: 200, body: { ok: true } }; }
   if (b.op === 'leave') {

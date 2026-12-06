@@ -1246,7 +1246,7 @@
     var intr = (state.interest || 0);
     var cap = Math.min(8, G.interestCap || 5);
     updBowls(interestBowls, intr, cap, clockTime);
-    var foeG = (G.peek && G.peek.gold) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
+    var foeG = (G.peek ? G.peek.gold : state.oppExtra ? state.oppExtra.gold : 0) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
 
     clearFx();
     var unitsToSync = [];
@@ -1407,6 +1407,10 @@
       dynamicGroup.add(om);
       orbPool.push(om);
     });
+    (function () {   // 상대 대기석 유닛
+      var eb = (G.peek && G.peek.bench) || (state.oppExtra && state.oppExtra.bench) || [], S2 = state.SUB_MAP || {};
+      eb.forEach(function (u, i) { var bp = benchToWorld(i), sb = S2[u.name] || {}; unitsToSync.push({ key: 'eb_' + i, sig: u.name + ':' + u.star, name: u.name, star: u.star, foe: true, group: sb.group || '교양', wx: bp.x, wy: 0.16, wz: -5.05, rotY: 0 }); });
+    })();
 
     syncUnits(unitsToSync);
     syncPets(petsToSync);
