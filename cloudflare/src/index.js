@@ -4,6 +4,8 @@
 import ASSETS, { BUILD } from './assets.js';
 import MEALS_MANUAL from './meals_manual.js';
 import FONT from './pretendard.woff2';
+import GAL from './galmuri.woff2';
+import GALB from './galmuri-bold.woff2';   // 게임(수강신청 체스) 도트 폰트 Galmuri11 (OFL) 서브셋
 import OG from './og.jpg';
 import ICON from './icon.png';
 import { parseSummary, ruleSummary, kstISO, addDaysISO, buildAutoDaily, pinnedItems, calOnlyItems, cleanItems, parseMeals, timetableLine, pushText, eveningText } from './daily.js';
@@ -1868,6 +1870,8 @@ export default {
       return new Response(OG, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/icon.png' || url.pathname === '/apple-touch-icon.png' || url.pathname === '/favicon.ico')
       return new Response(ICON, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+    if (url.pathname === '/fonts/galmuri-1.woff2' || url.pathname === '/fonts/galmuri-bold-1.woff2')
+      return new Response(url.pathname.indexOf('bold') > 0 ? GALB : GAL, { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
     if (url.pathname === '/fonts/pretendard-1.woff2')
       return new Response(FONT, { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
     if (url.pathname === '/app' || url.pathname === '/app/apk' || url.pathname === '/app/version') {   // 전자칠판 앱(APK): GitHub가 막힌 학교망에서도 받도록 우리 서버가 대신 전달
