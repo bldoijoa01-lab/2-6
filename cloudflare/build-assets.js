@@ -7,16 +7,37 @@ const types = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
+const zlib = require('zlib');
+// 옵션: --min (esbuild 가 설치돼 있으면 .js/.css 공백·주석 제거, 없으면 경고 후 원본 그대로) / --out=파일경로 (기본 src/assets.js) / --quiet (크기 표 생략)
+const argv = process.argv.slice(2), MIN = argv.includes('--min'), QUIET = argv.includes('--quiet');
+const outArg = argv.find((a) => a.startsWith('--out=')), OUT = outArg ? path.resolve(outArg.slice(6)) : path.join(__dirname, 'src/assets.js');
+let esb = null;
+if (MIN) { try { esb = require('esbuild'); } catch (e) { console.warn('[build-assets] --min: esbuild 가 없어 원본 그대로 내장합니다 (cd cloudflare && npm i -D esbuild 후 다시).'); } }
+function minify(file, code) {
+  if (!esb || /\.min\.js$/.test(file)) return code;   // three.min.js 등 이미 압축된 것은 그대로
+  const ext = path.extname(file);
+  if (ext !== '.js' && ext !== '.css') return code;
+  try { return esb.transformSync(code, { loader: ext === '.css' ? 'css' : 'js', minify: true, target: 'es2018', legalComments: 'none' }).code; }
+  catch (e) { console.warn('[build-assets] 압축 실패, 원본 사용:', file, String(e.message).split('\n')[0]); return code; }
+}
 const pubDir = path.join(__dirname, 'public');
-const out = {};
+const out = {}, rawSize = {};
 function walk(dir, prefix) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
     const key = prefix + '/' + ent.name;
     if (ent.isDirectory()) walk(full, key);
-    else out[key] = { type: types[path.extname(ent.name)] || 'text/plain', body: fs.readFileSync(full, 'utf8') };
+    else { const raw = fs.readFileSync(full, 'utf8'); out[key] = { type: types[path.extname(ent.name)] || 'text/plain', body: minify(full, raw) }; rawSize[key] = Buffer.byteLength(raw); }
   }
 }
 walk(pubDir, '');
 const BUILD = require('crypto').createHash('sha1').update(JSON.stringify(out)).digest('hex').slice(0, 10);   // 내용이 바뀔 때만 바뀌는 배포 버전
-fs.writeFileSync(path.join(__dirname, 'src/assets.js'), 'export default ' + JSON.stringify(out) + ';\nexport const BUILD = ' + JSON.stringify(BUILD) + ';\n');
+fs.writeFileSync(OUT, 'export default ' + JSON.stringify(out) + ';\nexport const BUILD = ' + JSON.stringify(BUILD) + ';\n');
+
+if (!QUIET) {   // 용량 점검용 표: 큰 파일 순 (원본 → 내장본, gzip/brotli 은 엣지 압축 후 전송량의 근사치)
+  const rows = Object.keys(out).map((k) => { const b = Buffer.from(out[k].body); return [k, rawSize[k], b.length, zlib.gzipSync(b, { level: 9 }).length, zlib.brotliCompressSync(b).length]; }).sort((a, b) => b[2] - a[2]);
+  const sum = rows.reduce((t, r) => [t[0] + r[1], t[1] + r[2], t[2] + r[3], t[3] + r[4]], [0, 0, 0, 0]), kb = (n) => (n / 1024).toFixed(1).padStart(8) + 'KB';
+  console.log('[build-assets] ' + Object.keys(out).length + '개 파일, BUILD=' + BUILD + (esb ? ' (--min 적용)' : '') + '\n' + '파일'.padEnd(26) + '    원본      내장본      gzip    brotli');
+  rows.slice(0, 12).forEach((r) => console.log(r[0].padEnd(26) + kb(r[1]) + kb(r[2]) + kb(r[3]) + kb(r[4])));
+  console.log('합계'.padEnd(26) + kb(sum[0]) + kb(sum[1]) + kb(sum[2]) + kb(sum[3]) + '   → ' + path.relative(process.cwd(), OUT));
+}
