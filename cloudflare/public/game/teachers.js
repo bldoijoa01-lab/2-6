@@ -45,22 +45,22 @@
     '2학년부': { ico: '🌿', col: '#4ade80', tiers: [2,4,6,8], desc: '공격·체력 +12/26/44/70%', fx: [{ atk: 0.12, hp: 0.12 }, { atk: 0.26, hp: 0.26 }, { atk: 0.44, hp: 0.44 }, { atk: 0.7, hp: 0.7 }] },
     '3학년부': { ico: '🌳', col: '#16a34a', tiers: [2,4,6,8], desc: '방어 +16/34/56/85 · 치명 +10/22/36/55%', fx: [{ def: 16, crit: 0.1 }, { def: 34, crit: 0.22 }, { def: 56, crit: 0.36 }, { def: 85, crit: 0.55 }] },
     '부장': { ico: '🎖️', col: '#f59e0b', tiers: [2,4,6,8], desc: '스킬피해 +18/40/70/115% · 마나 +3/6/10/16', fx: [{ skill: 0.18, mana: 3 }, { skill: 0.4, mana: 6 }, { skill: 0.7, mana: 10 }, { skill: 1.15, mana: 16 }] },
-    '담임': { ico: '📒', col: '#fb923c', tiers: [2,4,6,8], desc: '체력 +14/30/52/85%', fx: [{ hp: 0.14 }, { hp: 0.3 }, { hp: 0.52 }, { hp: 0.85 }] },
+    '담임': { ico: '📒', col: '#fb923c', tiers: [2,4,6,8], desc: '체력 +12/26/44/70%', fx: [{ hp: 0.12 }, { hp: 0.26 }, { hp: 0.44 }, { hp: 0.7 }] },
     '비담임': { ico: '🕶️', col: '#94a3b8', tiers: [2,4,6,8], desc: '초당 회복 1.5/3/5/8% · 공격 +8/18/30/48%', fx: [{ regen: 0.015, atk: 0.08 }, { regen: 0.03, atk: 0.18 }, { regen: 0.05, atk: 0.3 }, { regen: 0.08, atk: 0.48 }] },
-    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +8/18/32% · 보호막 +60/140/260', all: true, fx: [{ atk: .08, hp: .08, shield: 60 }, { atk: .18, hp: .18, shield: 140 }, { atk: .32, hp: .32, shield: 260, aspd: .12 }] },
+    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +5/13/24% · 보호막 +40/100/200', all: true, fx: [{ atk: .05, hp: .05, shield: 40 }, { atk: .13, hp: .13, shield: 100 }, { atk: .24, hp: .24, shield: 200, aspd: .1 }] },
     '생활안전': { ico: '🦺', col: '#38bdf8', tiers: [2, 3], desc: '방어 +18/40 · 보호막 +160/340', fx: [{ def: 18, shield: 160 }, { def: 40, shield: 340 }] },
     '진로진학': { ico: '🎓', col: '#c084fc', tiers: [2, 3], desc: '공격 +16/35% · 흡혈 12/24%', fx: [{ atk: .16, ls: .12 }, { atk: .35, ls: .24 }] },
-    '상담보건': { ico: '🩺', col: '#f472b6', tiers: [2], desc: '전원 초당 회복 2.5% · 보호막 +160', all: true, fx: [{ regen: 0.025, shield: 160 }] },
-    '급식': { ico: '🍚', col: '#fde047', tiers: [2], desc: '전원 체력 +18% · 초당 회복 2%', all: true, fx: [{ hp: .18, regen: .02 }] },
+    '상담보건': { ico: '🩺', col: '#f472b6', tiers: [2], desc: '전원 초당 회복 1.5% · 보호막 +100', all: true, fx: [{ regen: 0.015, shield: 100 }] },
+    '급식': { ico: '🍚', col: '#fde047', tiers: [2], desc: '전원 체력 +10% · 초당 회복 1%', all: true, fx: [{ hp: .1, regen: .01 }] },
     '평가': { ico: '📝', col: '#f87171', tiers: [2,4,6,8], desc: '치명 +10/20/32/48% · 치명피해 +20/40/65/100%', fx: [{ crit: 0.1, cd: 0.2 }, { crit: 0.2, cd: 0.4 }, { crit: 0.32, cd: 0.65 }, { crit: 0.48, cd: 1.0 }] },
     '교육과정': { ico: '📚', col: '#2dd4bf', tiers: [2, 3], desc: '스킬피해 +18/40% · 마나 +6/12', fx: [{ skill: .18, mana: 6 }, { skill: .4, mana: 12 }] },
     '방과후창체': { ico: '🎒', col: '#fb923c', tiers: [2,4,6,8], desc: '공격 +12/26/45/72%', fx: [{ atk: 0.12 }, { atk: 0.26 }, { atk: 0.45 }, { atk: 0.72 }] },
     '방송사서': { ico: '📻', col: '#67e8f9', tiers: [2], desc: '사거리 +1 · 공속 +22%', fx: [{ range: 1, aspd: .22 }] },
-    '교무기획': { ico: '🗂️', col: '#a3e635', tiers: [2, 3], desc: '전원 공격·체력 +10/22%', all: true, fx: [{ atk: .1, hp: .1 }, { atk: .22, hp: .22 }] },
+    '교무기획': { ico: '🗂️', col: '#a3e635', tiers: [2, 3], desc: '전원 공격·체력 +8/18%', all: true, fx: [{ atk: .08, hp: .08 }, { atk: .18, hp: .18 }] },
     '오송학사': { ico: '🏠', col: '#fb7185', tiers: [1, 2], desc: '김광직 · 김주열 — 전원 방어 +10/24 · 보호막 +80/200 · 둘이 함께면 체력 +12%', all: true, fx: [{ def: 10, shield: 80 }, { def: 24, shield: 200, hp: .12 }] },
     '교무실회의': { ico: '🪑', col: '#fcd34d', tiers: [1], desc: '부장 5명↑ — 전원 공격·체력 +15%', all: true, special: 1, fx: [{ atk: .15, hp: .15 }] },
     '학년협의': { ico: '🤝', col: '#5eead4', tiers: [1], desc: '1·2·3학년부 모두 — 전원 공격·체력 +14%', all: true, special: 1, fx: [{ atk: .14, hp: .14 }] },
-    '담임어벤저스': { ico: '🦸', col: '#fdba74', tiers: [1], desc: '담임 4명↑ — 전원 체력 +18%', all: true, special: 1, fx: [{ hp: .18 }] }
+    '담임어벤저스': { ico: '🦸', col: '#fdba74', tiers: [1], desc: '담임 4명↑ — 전원 체력 +12%', all: true, special: 1, fx: [{ hp: .12 }] }
   };
   window.SECRET = { TEACHERS: TEACHERS, TAGS: T, PW: '0411' };
 })();

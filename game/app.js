@@ -404,7 +404,7 @@
         if (r <= acc) { want = c + 1; break; }
       }
       var list = byCost[want];
-      if (G.secret && window.SECRET && rng() < 0.5) { var tl = window.SECRET.TEACHERS.filter(function (t) { return subjectCost(t) === want; }); if (tl.length) list = tl; }   // 비밀모드: 상점의 절반은 쌤
+      if (G.secret && window.SECRET && rng() < (want >= 5 ? 0.25 : 0.5)) { var tl = window.SECRET.TEACHERS.filter(function (t) { return subjectCost(t) === want; }); if (tl.length) list = tl; }   // 비밀모드: 상점의 절반은 쌤 (5코는 쌤이 3명뿐이라 25%)
       var avail = list.filter(function (x) { return remainOf(x.name) > 0; });
       if (!avail.length) { avail = pool.filter(function (x) { return remainOf(x.name) > 0; }); }
       if (!avail.length) avail = pool;
