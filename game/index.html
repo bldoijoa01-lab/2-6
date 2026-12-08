@@ -8,9 +8,11 @@
 <link rel="stylesheet" href="./style.css?v=86">
 
 <link rel="stylesheet" href="./ui3d.css?v=10">
-<link rel="stylesheet" href="./pixelui.css?v=3">
+<link rel="stylesheet" href="./pixelui.css?v=6">
 </head>
 <body>
+<div id="rotateGuard"><i></i><b>가로 화면으로 돌려주세요</b><span>수강신청 체스는 가로 모드에서만 플레이할 수 있어요.<br>폰을 옆으로 돌리면 바로 이어져요.</span></div>
+<div id="portalFx" aria-hidden="true"><i class="pf-r"></i><i class="pf-r"></i><i class="pf-r"></i><i class="pf-c"></i><b>포탈 이동 중…</b></div>
 <canvas id="gl"></canvas>
 <canvas id="ui2d"></canvas>
 <canvas id="bgScene" aria-hidden="true"></canvas>
@@ -123,17 +125,18 @@
   </div>
 </div>
 
+<script>(function(){var h=document.getElementById("home"),f=document.getElementById("portalFx");if(!h||!f||!window.MutationObserver)return;var was=h.hidden;new MutationObserver(function(){if(was&&h.hidden){f.classList.remove("go");void f.offsetWidth;f.classList.add("go");setTimeout(function(){f.classList.remove("go");},1600);}was=h.hidden;}).observe(h,{attributes:true,attributeFilter:["hidden"]});})();</script>
 <script src="./sprites.js?v=6"></script>
 <script src="./pxicons.js?v=1"></script>
-<script src="./champmodels.js?v=4"></script>
+<script src="./champmodels.js?v=5"></script>
 <script src="./icons.js?v=3"></script>
 <script src="./scenes.js?v=6"></script>
 <script src="./sfx.js?v=2"></script>
 <script src="./teachers.js?v=8"></script>
 <script src="../three.min.js"></script>
-<script src="./renderer3d.js?v=52"></script>
-<script src="./carousel3d.js?v=5"></script>
-<script src="./app.js?v=116"></script>
+<script src="./renderer3d.js?v=53"></script>
+<script src="./carousel3d.js?v=6"></script>
+<script src="./app.js?v=117"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
 </body>
 </html>

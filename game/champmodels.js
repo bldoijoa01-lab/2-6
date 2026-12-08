@@ -240,7 +240,7 @@
     [[0, 0, 1], 1, [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], .8, [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]]];
   var GCACHE = {};
   /* star: 2 = 은관, 3 = 금관 + 반짝이 */
-  function mesh(name, foe, star) {
+  function geoFor(name, foe, star) {   // 지오메트리만 만들어 GCACHE 에 넣음 (mesh·prewarm 공용)
     name = R(name); var gk = name + '|' + (foe ? 1 : 0) + '|' + (star >= 3 ? 3 : star >= 2 ? 2 : 1), geo = GCACHE[gk];
     if (!geo) {
       var m = get(name, foe), p = m.pal, U = 0.036, pos = [], nor = [], col = [], parts = m.parts;
@@ -256,11 +256,33 @@
       });
       geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.userData.shared = 1;   // 여러 유닛이 공유 → renderer3d 의 disposeObj 가 해제하지 않음
       GCACHE[gk] = geo;
     }
+    return geo;
+  }
+  function mesh(name, foe, star) {
+    var geo = geoFor(name, foe, star);
     var mt = new THREE.MeshLambertMaterial({ vertexColors: true }), m2 = new THREE.Mesh(geo, mt);
     m2.castShadow = true; m2.position.y = 0.04;
     var grp = new THREE.Group(); grp.add(m2); grp.userData.mats = [mt]; return grp;
   }
-  window.ChampModels = { has: function (n) { return !!R(n); }, names: Object.keys(SPEC), sprite: sprite, mesh: mesh };
+  /* 유휴 시간에 모델·스프라이트를 미리 만들어 캐시(MC/GCACHE/sc)를 채운다 → 상점에 새 챔피언이 처음 뜰 때·전투 시작 때 생성 비용이 프레임에 얹히지 않음.
+     한 번에 약 3ms 이내만 쓰고 쉬며, 탭이 가려져 있으면 건너뛴다. 3D 지오메트리는 1성(일반/적군)만 — 2·3성은 실제로 쓸 때 만든다. */
+  var warmed = false;
+  function prewarm(done) {
+    if (warmed) return; warmed = true;
+    var names = Object.keys(SPEC), i = 0, ric = window.requestIdleCallback;
+    function step(dl) {
+      var t0 = performance.now(), budget = dl && dl.timeRemaining ? Math.min(6, Math.max(2, dl.timeRemaining())) : 3;
+      while (i < names.length && performance.now() - t0 < budget) {
+        var n = names[i++];
+        try { sprite(n, 0, false); sprite(n, 1, false); sprite(n, 0, true); sprite(n, 1, true); geoFor(n, false, 1); geoFor(n, true, 1); } catch (e) {}
+      }
+      if (i < names.length) next(); else if (done) done(i);
+    }
+    function next() { if (ric) ric(step, { timeout: 1500 }); else setTimeout(step, 40); }
+    next();
+  }
+  window.ChampModels = { has: function (n) { return !!R(n); }, names: Object.keys(SPEC), sprite: sprite, mesh: mesh, prewarm: prewarm, cacheSize: function () { return Object.keys(GCACHE).length; } };
 })();

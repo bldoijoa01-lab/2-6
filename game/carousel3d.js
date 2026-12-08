@@ -112,7 +112,22 @@
           rd.render(sc, cam);
           return LB;
         },
-        dispose: function () { try { rd.dispose(); rd.forceContextLoss(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }
+        dispose: function () {
+          /* 종료 시 장면의 지오메트리·재질·텍스처를 모두 dispose: 공유 지오메트리(GCACHE 등)에 이 렌더러의 'dispose' 리스너가 남아
+             렌더러·WebGL 컨텍스트가 계속 붙잡히는 누수 방지. (공유 자원은 아레나가 다음 사용 때 알아서 다시 올림) */
+          try {
+            sc.traverse(function (o) {
+              if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+              var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+              ms.forEach(function (m) { if (m && m.dispose) m.dispose(); });
+            });
+            Object.keys(mats).forEach(function (k) { mats[k].dispose(); });
+            Object.keys(itemTex).forEach(function (k) { var t = itemTex[k]; if (t) { if (t.map) t.map.dispose(); t.dispose(); } });
+            _pG.dispose(); BX.dispose();
+            fxs.length = 0; pool = {};
+          } catch (e) {}
+          try { rd.dispose(); rd.forceContextLoss(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv);
+        }
       };
       function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; return d; }
       return api;
