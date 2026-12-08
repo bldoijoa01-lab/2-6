@@ -1510,7 +1510,7 @@
     if (!G.locked) rollShopSlots(); else G.locked = false;
   }
 
-  // ---- 증강 (학기 첫 라운드마다 3택1 · 재수강 1회 · 포기 시 +6학점) ----
+  // ---- 증강 (학기 첫 라운드마다 3택1 · 포기 시 +6학점) ----
   function maybeAugment() {
     var idx = gidx(G.sem, G.round);
     if (AUG_ROUNDS.indexOf(idx) < 0 || (G.augDone || []).indexOf(idx) >= 0 || fight) return;
@@ -1519,10 +1519,10 @@
     openAugModal(AUG_ROUNDS.indexOf(idx), true);
   }
   function openAugModal(n, real) {
-    var m = document.getElementById('modal'), rerolled = false;
+    var m = document.getElementById('modal');
     function build(pick) {
       showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>',
-        [{ label: rerolled ? '🔄 재수강 (사용함)' : '🔄 재수강 · 다시 뽑기 (1회)', fn: null, keep: true, id: 'augRe' }, { label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } }]);
+        [{ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } }]);
       var box = document.getElementById('augBox');
       pick.forEach(function (ag) {
         var tr = AUG_TIER[ag.t];
@@ -1543,7 +1543,6 @@
       });
       var fl = document.createElement('div'); fl.className = 'aug-flash t' + top; box.appendChild(fl);
       setTimeout(function () { fl.remove(); }, 1600);
-      var re = document.querySelector('#mBtns .os-abtn'); if (re) { re.disabled = rerolled; re.addEventListener('click', function () { if (rerolled) return; rerolled = true; m.hidden = false; build(augPick(n, pick.map(function (a) { return a.k; }).concat(G.augList || []))); }); }
     }
     build(augPick(n, G.augList || []));
   }
