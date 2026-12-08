@@ -1527,13 +1527,13 @@
       pick.forEach(function (ag) {
         var tr = AUG_TIER[ag.t];
         var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc ' + tr.c;
-        b.innerHTML = '<em>' + tr.n + '</em><big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+        b.innerHTML = '<em>' + tr.n + '</em><i class="aug-orb"><big>' + ag.ico + '</big></i><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
         b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
         box.appendChild(b);
       });
       m.dataset.aug = pick[0].k;
       // 등장 연출: 모달이 튀어나오고, 카드가 하나씩 뒤집히며 공개 (희귀할수록 늦게 · 크게)
-      m.classList.remove('aug-open'); void m.offsetWidth; m.classList.add('aug-open');
+      m.classList.add('aug-modal'); m.classList.remove('aug-open'); void m.offsetWidth; m.classList.add('aug-open');
       var cards = box.children, top = 1, wait = 0.45;
       for (var ci = 0; ci < cards.length; ci++) { top = Math.max(top, pick[ci].t); }
       pick.forEach(function (ag, ci) {
@@ -2698,6 +2698,7 @@
 
   function showModal(title, sub, html, btns) {
     var m = document.getElementById('modal'), oldx = m.querySelector('.os-mx'); if (oldx) oldx.remove();
+    m.classList.remove('aug-modal', 'aug-open');
     document.getElementById('mTitle').textContent = title;
     document.getElementById('mSub').textContent = sub;
     document.getElementById('mBody').innerHTML = html;
