@@ -8,7 +8,7 @@
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;  text-shadow:none; scrollbar-width:thin; scrollbar-color:var(--ink) #fff3d6}
 html,body{margin:0; padding:0; min-height:100%; color:var(--txt); user-select:none; background-color:#cfe9ff; background-attachment:fixed !important}
 body{background:transparent !important; font-smooth:never; -webkit-font-smoothing:none}
-html,body,button,input,select,textarea{font-family:"Galmuri11","Galmuri9","DungGeunMo","Malgun Gothic",system-ui,sans-serif; letter-spacing:0}
+html,body,button,input,select,textarea{font-family:"PretendardL","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif; letter-spacing:0}
 .os-hint,.os-syn-t,.os-ugrp,.os-it small,.os-uinfo-card *{color:#c9c2a8}
 .os-uinfo-empty{display:block; color:#9a93b8; font-size:11px; padding:4px 0; line-height:1.4}
 .os-syn-list{display:flex; flex-direction:column; gap:5px; flex:1; overflow-y:auto}
@@ -211,7 +211,7 @@ body.spec #rankStrip{display:none}
 }
 .os-car-hud{border-radius:0; gap:12px; padding:8px 16px; box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff8e6}
 .os-car-hud b{font-size:18px}
-.os-car-big{position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); font:900 clamp(72px,22vw,160px)/1 Galmuri11,'Galmuri9',system-ui,sans-serif; color:#fff; -webkit-text-stroke:6px #2b2347; paint-order:stroke fill; text-shadow:0 8px 0 #2b2347,0 0 30px rgba(255,225,77,.7); pointer-events:none; opacity:0; z-index:3}
+.os-car-big{position:absolute; left:50%; top:42%; transform:translate(-50%,-50%); font:900 clamp(72px,22vw,160px)/1 PretendardL,system-ui,sans-serif; color:#fff; -webkit-text-stroke:6px #2b2347; paint-order:stroke fill; text-shadow:0 8px 0 #2b2347,0 0 30px rgba(255,225,77,.7); pointer-events:none; opacity:0; z-index:3}
 .os-car-big.pop{animation:carPop .95s ease-out forwards}
 .os-car-big.go{color:#ffe14d; animation:carGo 1.1s ease-out forwards}
 @keyframes carPop{0%{transform:translate(-50%,-50%) scale(2.2); opacity:0}18%{transform:translate(-50%,-50%) scale(1); opacity:1}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(.8); opacity:0}}
@@ -370,3 +370,84 @@ body.bc-vs-on #fightLabel{visibility:hidden}
 .os-mag b{color:#fff; margin-left:auto}
 
 
+/* 증강 등급 */
+.os-augc{position:relative}
+.os-augc em{position:absolute; top:-4px; left:-4px; font-style:normal; font-size:10px; font-weight:900; padding:1px 6px; border:3px solid var(--ink); background:#e3e8ee; color:var(--ink)}
+.os-augc.t1{border-color:#8a96a3}
+.os-augc.t2{border-color:#e0a100; background:#fff8dc}
+.os-augc.t2 em{background:#ffd23f}
+.os-augc.t3{border-color:#a24bff; background:linear-gradient(135deg,#fff0fb,#e8f4ff 50%,#fff7d6); animation:augPrism 1.6s linear infinite}
+.os-augc.t3 em{background:linear-gradient(90deg,#ff7ad9,#7ad7ff,#ffe27a); color:#2a0f4a}
+@keyframes augPrism{0%,100%{box-shadow:0 5px 0 var(--ink),0 0 10px #c58bff}50%{box-shadow:0 5px 0 var(--ink),0 0 20px #7ad7ff}}
+.os-agchip.t1{border-color:#8a96a3}.os-agchip.t2{border-color:#e0a100}.os-agchip.t3{border-color:#a24bff}
+.os-augc b{color:#1b1b2f; font-size:15px}
+.os-augc small{color:#4a4a5e}
+.os-augc.t3 b{color:#3a0f6e}
+.os-augc:hover{background:#fff1a8}
+.os-augc.t3:hover{background:linear-gradient(135deg,#ffe0f6,#d6ecff 50%,#fff0b8)}
+/* 증강 등장 연출 */
+.os-modal.aug-open{animation:augDim .35s ease-out both}
+.os-modal.aug-open .os-mcard{animation:augPop .5s cubic-bezier(.2,1.5,.4,1) both}
+.os-modal.aug-open #mTitle{animation:augTitle .6s ease-out .1s both}
+.os-modal.aug-open .os-augc{opacity:0; transform-origin:50% 100%; animation:augFlip .65s cubic-bezier(.2,1.4,.4,1) both}
+.os-modal.aug-open .os-augc.t3{animation-name:augFlip3}
+.os-modal.aug-open #mBtns{animation:augFade .4s ease-out 1.5s both}
+.os-aug{position:relative; perspective:800px}
+.aug-flash{position:absolute; inset:-30px; pointer-events:none; opacity:0; border-radius:50%}
+.aug-flash.t2{background:radial-gradient(circle,rgba(255,210,63,.75),transparent 62%); animation:augFlash 1s ease-out 1s}
+.aug-flash.t3{background:radial-gradient(circle,rgba(255,255,255,.95),rgba(190,120,255,.6) 35%,transparent 65%); animation:augFlash 1.2s ease-out 1.05s}
+@keyframes augDim{from{background:rgba(0,0,0,0)}}
+@keyframes augPop{0%{transform:scale(.3) translateY(60px); opacity:0}100%{transform:none; opacity:1}}
+@keyframes augTitle{0%{transform:translateY(-30px) scale(1.5); opacity:0; letter-spacing:8px}100%{transform:none; opacity:1}}
+@keyframes augFlip{0%{opacity:0; transform:translateY(80px) rotateY(100deg) scale(.6)}70%{opacity:1; transform:translateY(-8px) rotateY(-8deg) scale(1.04)}100%{opacity:1; transform:none}}
+@keyframes augFlip3{0%{opacity:0; transform:translateY(120px) rotateY(540deg) scale(.3)}60%{opacity:1; transform:translateY(-14px) rotateY(0) scale(1.14)}80%{transform:scale(.97)}100%{opacity:1; transform:none}}
+@keyframes augFade{from{opacity:0; transform:translateY(10px)}}
+@keyframes augFlash{0%{opacity:0; transform:scale(.4)}30%{opacity:1}100%{opacity:0; transform:scale(1.4)}}
+@media (prefers-reduced-motion:reduce){.os-modal.aug-open,.os-modal.aug-open *{animation:none!important; opacity:1!important}}
+
+/* ===== 증강 모달: 세련된 글래스 스타일 (도트 UI에서 분리) ===== */
+#modal.aug-modal{background:radial-gradient(ellipse at 50% 45%,rgba(30,38,80,.55),rgba(4,6,18,.9) 75%); -webkit-backdrop-filter:blur(7px) saturate(1.2); backdrop-filter:blur(7px) saturate(1.2)}
+#modal.aug-modal .os-mcard{width:min(880px,96vw); max-height:94dvh; overflow:visible; background:none!important; border:0!important; box-shadow:none!important; padding:0; color:#fff}
+#modal.aug-modal #mTitle{font-size:30px; font-weight:900; letter-spacing:2px; margin:0 0 4px; background:linear-gradient(180deg,#fff,#b9c6ff); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:none; filter:drop-shadow(0 2px 14px rgba(120,150,255,.55))}
+#modal.aug-modal #mSub{color:#9fb0e0; font-size:13px; margin:0 0 26px; letter-spacing:.5px}
+#modal.aug-modal #mBody{background:none; padding:0; margin:0}
+#modal.aug-modal .os-aug{gap:22px; padding:10px 6px 4px}
+#modal.aug-modal .os-augc{position:relative; overflow:hidden; min-height:300px; padding:26px 18px 22px; gap:12px; justify-content:flex-start; border-radius:20px; border:1px solid var(--tc,#aab8cc); background:linear-gradient(170deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 40%),linear-gradient(180deg,#1b2347,#0d1226); box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.04) inset,0 0 26px -6px var(--tc,#aab8cc); color:#fff; animation-fill-mode:backwards; transition:transform .25s cubic-bezier(.2,1.4,.4,1),box-shadow .25s,filter .25s}
+#modal.aug-modal .os-augc::before{content:''; position:absolute; left:50%; top:-60px; width:260px; height:260px; transform:translateX(-50%); background:radial-gradient(circle,var(--tc,#aab8cc),transparent 65%); opacity:.28; pointer-events:none}
+#modal.aug-modal .os-augc::after{content:''; position:absolute; top:0; left:-80%; width:50%; height:100%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent); transform:skewX(-18deg); transition:left .7s ease}
+#modal.aug-modal .os-augc:hover,#modal.aug-modal .os-augc:focus-visible{transform:translateY(-10px) scale(1.035); background:linear-gradient(170deg,rgba(255,255,255,.14),rgba(255,255,255,.03) 45%),linear-gradient(180deg,#232d5c,#10163a); box-shadow:0 26px 50px rgba(0,0,0,.6),0 0 40px -2px var(--tc,#aab8cc); outline:0}
+#modal.aug-modal .os-augc:hover::after{left:130%}
+#modal.aug-modal .os-augc:active{transform:translateY(-4px) scale(.99)}
+#modal.aug-modal .os-augc em{position:static; order:-1; font-style:normal; font-size:11px; font-weight:900; letter-spacing:2.5px; text-transform:uppercase; padding:3px 12px; border:0; border-radius:99px; color:#10142b; background:var(--tc,#aab8cc)}
+#modal.aug-modal .aug-orb{display:grid; place-items:center; width:92px; height:92px; margin:6px 0 4px; border-radius:50%; font-style:normal; background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),rgba(255,255,255,.04) 55%),radial-gradient(circle,var(--tc,#aab8cc) -40%,transparent 75%); box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 0 30px -4px var(--tc,#aab8cc); animation:augFloat 3s ease-in-out infinite}
+#modal.aug-modal .aug-orb big{font-size:46px; filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+#modal.aug-modal .aug-orb big .px-ic{width:46px; height:46px}
+#modal.aug-modal .os-augc b{font-size:19px; font-weight:900; color:#fff; letter-spacing:.3px}
+#modal.aug-modal .os-augc small{font-size:13px; line-height:1.55; color:#b4c0e6}
+#modal.aug-modal .os-augc.t1{--tc:#aab8cc}
+#modal.aug-modal .os-augc.t2{--tc:#ffc933; background:linear-gradient(170deg,rgba(255,201,51,.16),rgba(255,201,51,.02) 45%),linear-gradient(180deg,#2a2440,#12122a)}
+#modal.aug-modal .os-augc.t2 b{color:#ffe08a}
+#modal.aug-modal .os-augc.t3{--tc:#c58bff; border:2px solid transparent; background:linear-gradient(170deg,rgba(255,255,255,.12),rgba(255,255,255,.02) 45%) padding-box,linear-gradient(180deg,#24193f,#0e0f2c) padding-box,linear-gradient(120deg,#ff7ad9,#7ad7ff,#ffe27a,#a6ff9e,#ff7ad9) border-box; background-size:100% 100%,100% 100%,300% 300%; animation-fill-mode:backwards}
+#modal.aug-modal .os-augc.t3 b{background:linear-gradient(90deg,#ff9be6,#8fe0ff,#ffe9a0); -webkit-background-clip:text; background-clip:text; color:transparent}
+#modal.aug-modal .os-augc.t3 em{background:linear-gradient(90deg,#ff7ad9,#7ad7ff,#ffe27a); color:#241047}
+#modal.aug-modal .os-augc.t3::before{opacity:.45}
+#modal.aug-modal .os-augc.t3{animation-name:augFlip3,augBorder}
+#modal.aug-modal .os-augc.t3{animation-duration:.65s,4s; animation-timing-function:cubic-bezier(.2,1.4,.4,1),linear; animation-iteration-count:1,infinite; animation-fill-mode:backwards,none}
+#modal.aug-modal #mBtns{margin-top:26px; justify-content:center}
+#modal.aug-modal #mBtns .os-abtn{background:rgba(255,255,255,.07)!important; border:1px solid rgba(255,255,255,.22)!important; box-shadow:none!important; border-radius:99px; color:#c4d0f5; padding:9px 22px; font-size:13px; font-weight:700; letter-spacing:.5px; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
+#modal.aug-modal #mBtns .os-abtn:hover{background:rgba(255,255,255,.16)!important; color:#fff}
+@keyframes augFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes augBorder{0%{background-position:0 0,0 0,0% 50%}100%{background-position:0 0,0 0,300% 50%}}
+@media (max-width:640px){#modal.aug-modal .os-aug{grid-template-columns:1fr; gap:12px} #modal.aug-modal .os-augc{min-height:0; flex-direction:row; flex-wrap:wrap; text-align:left; padding:16px; align-items:center} #modal.aug-modal .aug-orb{width:64px; height:64px; margin:0} #modal.aug-modal .aug-orb big{font-size:32px} #modal.aug-modal .os-augc small{flex-basis:100%} #modal.aug-modal #mTitle{font-size:24px}}
+/* 좋은 등급 카드에서 터지는 효과 */
+.aug-fx{position:absolute; width:0; height:0; z-index:5; pointer-events:none}
+.aug-ring{position:absolute; left:-10px; top:-10px; width:20px; height:20px; border-radius:50%; border:3px solid var(--c); box-shadow:0 0 14px var(--c),inset 0 0 10px var(--c); opacity:0; animation:augRing .85s ease-out var(--d) forwards}
+.aug-ring.r2{animation-delay:calc(var(--d) + .14s); animation-duration:1.1s; border-color:#fff; --rs:26}
+.aug-spark{position:absolute; width:7px; height:7px; margin:-3px; border-radius:50%; background:var(--c); box-shadow:0 0 10px var(--c); opacity:0; animation:augSpark .95s cubic-bezier(.1,.7,.3,1) forwards}
+.aug-beam{position:absolute; left:-60px; top:-260px; width:120px; height:520px; background:linear-gradient(180deg,transparent,rgba(217,168,255,.55) 45%,rgba(255,255,255,.7) 50%,rgba(122,215,255,.45) 58%,transparent); filter:blur(8px); opacity:0; animation:augBeam 1s ease-out var(--d) forwards}
+#modal.aug-modal .os-augc.aug-hit{animation:augHit .55s ease-out; z-index:4}
+.aug-fx{--rs:16}
+@keyframes augRing{0%{opacity:1; transform:scale(1)}100%{opacity:0; transform:scale(var(--rs,16))}}
+@keyframes augSpark{0%{opacity:1; transform:translate(0,0) scale(1.2)}100%{opacity:0; transform:translate(var(--x),var(--y)) scale(.2)}}
+@keyframes augBeam{0%{opacity:0; transform:scaleX(.2)}25%{opacity:1; transform:scaleX(1)}100%{opacity:0; transform:scaleX(1.6)}}
+@keyframes augHit{0%{transform:scale(1); filter:brightness(1)}30%{transform:scale(1.09); filter:brightness(1.7)}100%{transform:scale(1); filter:brightness(1)}}

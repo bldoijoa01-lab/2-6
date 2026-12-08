@@ -140,6 +140,53 @@
   }
 
 
+  // ---- 시너지 도감: 모든 시너지의 단계·효과·구성 과목을 검색/필터로 보기 ----
+  function showSynDex() {
+    var SE = window.SECRET && window.SECRET.TAGS || {}, secret = !!(G && G.secret);
+    var cur = {}; try { calcSynergies(G.board).list.forEach(function (x) { cur[x.key || x.name] = x; }); } catch (e) {}
+    function members(g, ai) {
+      var out = [];
+      Object.keys(SUB_MAP).forEach(function (nm) {
+        var s = SUB_MAP[nm]; if (!s || s.mob || s.group === '잡몹') return;
+        if (s.teacher && !secret) return;
+        var hit = ai ? !!s.ai : (s.teacher ? (s.grp === g || (s.tags || []).indexOf(g) >= 0) : ((s.sub || s.group) === g || (s.tags || []).indexOf(g) >= 0));
+        if (hit) out.push(nm);
+      });
+      return out;
+    }
+    var cats = [{ k: 'subj', t: '📚 교과 시너지', l: [] }, { k: 'attr', t: '🏷️ 계열·속성', l: [] }, { k: 'spec', t: '🌟 특별 시너지', l: [] }];
+    if (secret) cats.push({ k: 'tch', t: '🧑‍🏫 선생님 시너지', l: [] });
+    Object.keys(GROUP_META).forEach(function (g) {
+      var m = GROUP_META[g]; if (!m || m.tiers[0] >= 90 || g === '잡몹') return;
+      var isT = !!SE[g]; if (isT && !secret) return;
+      var c = isT ? (m.special || (SE[g] && SE[g].special) ? 'spec' : 'tch') : m.tag ? 'attr' : 'subj';
+      cats.filter(function (x) { return x.k === c; })[0].l.push({ key: g, name: g, ico: m.ico, col: m.col, tiers: m.tiers, desc: m.desc, mem: members(g, false) });
+    });
+    var sp = cats.filter(function (x) { return x.k === 'spec'; })[0];
+    sp.l.unshift({ key: 'AI', name: 'AI특화', ico: '🤖', col: '#67e8f9', tiers: [2, 4, 6, 8], desc: '공격·체력 +12/24/40/65% · 8명이면 전투 중 자율 학습', mem: members('', true) },
+      { key: 'TRIO', name: '수능 트리오', ico: '👑', col: '#fde047', tiers: [3], desc: '국어·수학·영어가 모두 있으면 전 유닛 공격·체력 +12%', mem: [] },
+      { key: 'FUSION', name: '융합 인재', ico: '🌈', col: '#f0abfc', tiers: [6], desc: '서로 다른 교과 6종 이상이면 전 유닛 올스탯 +28%', mem: [] });
+    var body = '<div class="sd"><input id="sdQ" class="sd-q" type="search" placeholder="🔎 시너지·과목 이름 검색" autocomplete="off"><div class="sd-tabs" id="sdTabs"><button type="button" data-k="" class="on">전체</button>' + cats.map(function (c) { return '<button type="button" data-k="' + c.k + '">' + c.t.replace(/^\S+\s/, '') + '</button>'; }).join('') + '</div><div class="sd-list" id="sdList">' +
+      cats.map(function (c) {
+        return '<h4 data-c="' + c.k + '">' + c.t + ' <small>' + c.l.length + '</small></h4>' + c.l.map(function (x) {
+          var st = cur[x.key], tl = x.tiers.filter(function (v) { return v < 90; }), badge = st ? (st.tier > 0 ? '<em class="on">발동 ' + st.tier + '단계 · ' + st.n + '명</em>' : '<em>' + st.n + '명 보유</em>') : '';
+          var mem = x.mem.length ? '<div class="sd-m">구성 · ' + x.mem.slice(0, 16).map(esc).join(', ') + (x.mem.length > 16 ? ' 외 ' + (x.mem.length - 16) + '개' : '') + '</div>' : '';
+          return '<div class="sd-r" data-c="' + c.k + '" data-s="' + esc((x.name + ' ' + x.mem.join(' ')).toLowerCase()) + '" style="--c:' + (x.col || '#8f9cc8') + '"><i class="sd-ic">' + x.ico + '</i><div class="sd-b"><div class="sd-h"><b>' + esc(x.name) + '</b><span class="sd-t">' + tl.map(function (v, i) { return st && st.tier === i + 1 ? '<u>' + v + '</u>' : v; }).join(' › ') + '명</span>' + badge + '</div><div class="sd-d">' + esc(x.desc || '효과 설명 없음') + '</div>' + mem + '</div></div>';
+        }).join('');
+      }).join('') + '</div></div>';
+    showModal('📖 시너지 도감', '같은 교과·계열 과목을 모으면 단계별 효과가 켜져요 · 효과 숫자는 단계 순서대로', body, [{ label: '닫기', pri: true }]);
+    var m = document.getElementById('modal'); m.classList.add('dex-modal');
+    var q = document.getElementById('sdQ'), tab = '';
+    function apply() {
+      var v = (q.value || '').trim().toLowerCase(), shown = {};
+      Array.prototype.forEach.call(document.querySelectorAll('#sdList .sd-r'), function (r) { var ok = (!tab || r.dataset.c === tab) && (!v || r.dataset.s.indexOf(v) >= 0); r.style.display = ok ? '' : 'none'; if (ok) shown[r.dataset.c] = 1; });
+      Array.prototype.forEach.call(document.querySelectorAll('#sdList h4'), function (h) { h.style.display = shown[h.dataset.c] ? '' : 'none'; });
+    }
+    q.addEventListener('input', apply);
+    document.getElementById('sdTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); apply(); });
+  }
+  window.__tftSynDex = showSynDex;
+
   var ALL_SUBJECTS = [];
   var SUB_MAP = {}, NAME_ALIAS = {};
   var G = null;
@@ -174,17 +221,54 @@
   }
   function randInt(n) { return Math.floor(rng() * n); }
 
+  // ---- 증강: 등급(1 실버 · 2 골드 · 3 프리즘) · 학기 시작마다 3택1 · 재수강(다시 뽑기) 1회 · 포기하면 학점 ----
+  function agAdd(k, v) { G.augStats[k] = (G.augStats[k] || 0) + v; }
+  function giveItemKey(k) { if (G.items.length >= 10) { G.gold += 2; return false; } G.items.push(k); return true; }
   var AUGS = [
-    { k: 'atk', ico: '⚔️', name: '열공 모드', desc: '아군 전원 공격력 +12% (영구)', fn: function () { G.augStats.atk += 0.12; } },
-    { k: 'hp', ico: '🛡️', name: '체력 단련', desc: '아군 전원 체력 +15% (영구)', fn: function () { G.augStats.hp += 0.15; } },
-    { k: 'gold', ico: '💰', name: '장학금', desc: '즉시 +14학점', fn: function () { G.gold += 14; } },
-    { k: 'eco', ico: '🏦', name: '저축왕', desc: '이자 상한 +3 (최대 8학점)', fn: function () { G.interestCap = Math.min(8, (G.interestCap || 5) + 3); } },
-    { k: 'aspd', ico: '⚡', name: '벼락치기', desc: '아군 전원 공격속도 +12% (영구)', fn: function () { G.augStats.aspd = (G.augStats.aspd || 0) + 0.12; } },
-    { k: 'item', ico: '🎁', name: '보급품', desc: '기본 시험 아이템 2개', fn: function () { for (var i = 0; i < 2; i++) G.items.push(BASE_ITEMS[randInt(BASE_ITEMS.length)]); } },
-    { k: 'luck', ico: '🍀', name: '수강신청 운', desc: '고코스트 등장 확률 증가 (영구 · 레벨업해도 유지, 확률표에 🍀로 표시)', fn: function () { G.luck = (G.luck || 0) + 1; } },
-    { k: 'heal', ico: '💊', name: '보건실 휴식', desc: '내신 체력 +20, +4학점', fn: function () { G.hp = Math.min(100, G.hp + 20); G.gold += 4; } }
+    // 실버: 가볍고 확실한 보너스 · 소소한 도박
+    { k: 'atk', t: 1, ico: '⚔️', name: '열공 모드', desc: '아군 전원 공격력 +10% (영구)', fn: function () { agAdd('atk', 0.10); } },
+    { k: 'hp', t: 1, ico: '🛡️', name: '체력 단련', desc: '아군 전원 체력 +12% (영구)', fn: function () { agAdd('hp', 0.12); } },
+    { k: 'aspd', t: 1, ico: '⚡', name: '벼락치기', desc: '아군 전원 공격속도 +10% (영구)', fn: function () { agAdd('aspd', 0.10); } },
+    { k: 'gold', t: 1, ico: '💰', name: '장학금', desc: '즉시 +10학점', fn: function () { G.gold += 10; } },
+    { k: 'item', t: 1, ico: '🎁', name: '보급품', desc: '기본 시험 아이템 2개', fn: function () { for (var i = 0; i < 2; i++) giveItemKey(BASE_ITEMS[randInt(BASE_ITEMS.length)]); } },
+    { k: 'luck', t: 1, ico: '🍀', name: '수강신청 운', desc: '고코스트 등장 확률 증가 (영구 · 레벨업해도 유지, 확률표에 🍀로 표시)', fn: function () { G.luck = (G.luck || 0) + 1; } },
+    { k: 'heal', t: 1, ico: '💊', name: '보건실 휴식', desc: '내신 체력 +20, +4학점', fn: function () { G.hp = Math.min(100, G.hp + 20); G.gold += 4; } },
+    { k: 'xp', t: 1, ico: '📖', name: '청강 신청', desc: '경험치 +8 (레벨업 노려보기)', fn: function () { addXp(8); } },
+    { k: 'mag', t: 1, ico: '🧲', name: '분실물 센터', desc: '자석 제거기 +2 · 기본 아이템 1개', fn: function () { G.magnets = (G.magnets || 0) + 2; giveItemKey(BASE_ITEMS[randInt(BASE_ITEMS.length)]); } },
+    { k: 'lotto', t: 1, ico: '🎰', name: '학점 복권', desc: '긁어 보자! 즉시 0~24학점 중 랜덤 (평균 12)', fn: function () { var n = randInt(25); G.gold += n; gToast('<b>🎰 복권 결과: 💰 +' + n + '학점!</b>' + (n >= 20 ? '<br><small>대박이다!!</small>' : n <= 2 ? '<br><small>…꽝. 다음엔 되겠지</small>' : ''), 'syn', 3000); } },
+    // 골드: 빌드를 바꾸는 보너스
+    { k: 'crit', t: 2, ico: '✏️', name: '컴퓨터용 사인펜', desc: '아군 전원 치명타 확률 +15% · 치명타 피해 +40%', fn: function () { agAdd('crit', 0.15); agAdd('cd', 0.4); } },
+    { k: 'ls', t: 2, ico: '🧛', name: '야자 흡혈', desc: '아군 전원 피해 흡혈 +12% (때릴수록 회복)', fn: function () { agAdd('ls', 0.12); } },
+    { k: 'skill', t: 2, ico: '🔮', name: '암기왕', desc: '아군 전원 스킬 위력 +40%', fn: function () { agAdd('skill', 0.4); } },
+    { k: 'shield', t: 2, ico: '🧥', name: '방탄 교복', desc: '전투 시작 보호막 +220 · 방어 +25', fn: function () { agAdd('shield', 220); agAdd('def', 25); } },
+    { k: 'pop', t: 2, ico: '🏫', name: '정원 확대', desc: '필드에 내보낼 수 있는 인원 +1 (영구)', fn: function () { G.popBonus = (G.popBonus || 0) + 1; } },
+    { k: 'combo', t: 2, ico: '🧪', name: '완성품 택배', desc: '합성이 끝난 완성 아이템 1개', fn: function () { giveItemKey(COMBO_ITEMS[randInt(COMBO_ITEMS.length)]); } },
+    { k: 'freeroll', t: 2, ico: '🎟️', name: '재수강 쿠폰', desc: '앞으로 상점 새로고침 8번 무료', fn: function () { G.freeRolls = (G.freeRolls || 0) + 8; } },
+    { k: 'eco', t: 2, ico: '🏦', name: '저축왕', desc: '이자 상한 +3 (최대 8학점) · +3학점', fn: function () { G.interestCap = Math.min(8, (G.interestCap || 5) + 3); G.gold += 3; } },
+    { k: 'allin', t: 2, ico: '🎲', name: '올인 베팅', desc: '50%: 공격·체력 +28% / 50%: 내신 체력 -8 (하지만 +10학점 위로금)', fn: function () { if (rng() < 0.5) { agAdd('atk', 0.28); agAdd('hp', 0.28); gToast('<b>🎲 성공!! 공격·체력 +28%</b>', 'syn', 3000); } else { G.hp = Math.max(1, G.hp - 8); G.gold += 10; gToast('<b>🎲 실패… 내신 -8, 위로금 💰 +10</b>', '', 3000); } } },
+    // 프리즘: 판을 뒤집는 보너스
+    { k: 'art', t: 3, ico: '🏆', name: '유물 상자', desc: '전교 1등 트로피급 유물 아이템 1개 (랜덤)', fn: function () { giveItemKey(ARTIFACTS[randInt(ARTIFACTS.length)]); } },
+    { k: 'honor', t: 3, ico: '👑', name: '장학생 선발', desc: '아군 전원 공격·체력 +18% · +15학점', fn: function () { agAdd('atk', 0.18); agAdd('hp', 0.18); G.gold += 15; } },
+    { k: 'burst', t: 3, ico: '🔥', name: '야자 풀가동', desc: '아군 전원 공속 +22% · 치명타 +12% · 흡혈 +6%', fn: function () { agAdd('aspd', 0.22); agAdd('crit', 0.12); agAdd('ls', 0.06); } },
+    { k: 'whiz', t: 3, ico: '🧠', name: '만점 설계', desc: '아군 전원 스킬 +60% · 공격 +10% · 보호막 +120', fn: function () { agAdd('skill', 0.6); agAdd('atk', 0.10); agAdd('shield', 120); } },
+    { k: 'skip', t: 3, ico: '🎓', name: '월반', desc: '레벨 +2 (경험치 즉시 지급 · 필드 인원 증가)', fn: function () { for (var i = 0; i < 2 && lvOf() < 9; i++) addXp(XP_NEED[lvOf()] - (G.xp || 0)); } },
+    { k: 'rich', t: 3, ico: '💎', name: '이자 폭주', desc: '이자 상한 8학점으로 + 즉시 +12학점', fn: function () { G.interestCap = 8; G.gold += 12; } }
   ];
-  var AUG_ROUNDS = [3, 10, 16];   // 2-1 · 3-2 · 4-2
+  var AUG_ROUNDS = [3, 9, 15, 21, 27];   // 2-1 · 2-2 · 3-1 · 3-2 · 졸업 학기 (학기 첫 라운드)
+  var AUG_TIER = { 1: { n: '실버', c: 't1' }, 2: { n: '골드', c: 't2' }, 3: { n: '프리즘', c: 't3' } };
+  var AUG_ODDS = [[80, 20, 0], [55, 40, 5], [30, 55, 15], [15, 55, 30], [0, 50, 50]];   // n번째 증강의 실버/골드/프리즘 확률
+  function augPick(n, taken) {
+    var o = AUG_ODDS[Math.max(0, Math.min(AUG_ODDS.length - 1, n))], pick = [], used = {};
+    (taken || []).forEach(function (k) { used[k] = 1; });
+    for (var i = 0; i < 3; i++) {
+      var r = rng() * 100, t = r < o[0] ? 1 : r < o[0] + o[1] ? 2 : 3;
+      var pool = AUGS.filter(function (a) { return a.t === t && !used[a.k]; });
+      if (!pool.length) pool = AUGS.filter(function (a) { return !used[a.k]; });
+      var a = pool[randInt(pool.length)]; used[a.k] = 1; pick.push(a);
+    }
+    return pick.sort(function (x, y) { return x.t - y.t; });
+  }
+  function augChosen(ag) { if (G.augList) G.augList.push(ag.k); }
   var SKILL_DESC = { '국어': '대상 주변 범위 피해', '수학': '가장 약한 적 저격 (체력 낮으면 처형)', '영어': '공속 급증 + 3연사', '사회': '아군 전체 보호막', '과학': '범위 폭발 + 화상', '체육': '적 후열로 돌진 + 기절', '예술': '아군 회복 + 공격 버프', '기술가정정보': '가까운 적 3명 연쇄 타격', '제2외국어': '침묵 + 짧은 기절', '교양': '가장 아픈 아군 회복·보호막' };
   var XP_NEED = { 3: 4, 4: 8, 5: 12, 6: 18, 7: 26, 8: 36 };
   function lvOf() { return G.lv || POP_CAPS[Math.min(5, G.sem)]; }
@@ -485,7 +569,7 @@
       wins: 0,
       losses: 0,
       finished: false,
-      lv: 3, xp: 0, taken: {}, augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: []
+      lv: 3, xp: 0, taken: {}, augStats: { atk: 0, hp: 0 }, popBonus: 0, interestCap: 5, luck: 0, augDone: [], augList: [], freeRolls: 0
     };
     G._rngFn = makeRng(seed);
     enemyCacheKey = ''; enemyCache = null;
@@ -738,7 +822,8 @@
     saveState(); renderAll();
   }
 
-  function snapshotBoard() { var ag = { atk: G.augStats.atk || 0, hp: G.augStats.hp || 0, aspd: G.augStats.aspd || 0 }; return G.board.map(function (u) { return { id: u.id, name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
+  var AG_KEYS = ['atk', 'hp', 'aspd', 'crit', 'cd', 'ls', 'skill', 'shield', 'def'];
+  function snapshotBoard() { var ag = {}; AG_KEYS.forEach(function (k) { ag[k] = G.augStats[k] || 0; }); return G.board.map(function (u) { return { id: u.id, name: u.name, star: u.star, items: (u.items || []).slice(0, 3), r: u.r, c: u.c, ag: ag }; }); }
 
   // ---- AI 상대 생성 (학기·라운드별 난이도 + 중간/기말 보스) ----
   var enemyCacheKey = '', enemyCache = null;
@@ -798,6 +883,7 @@
     // 증강(영구 보너스)
     var ag = u.ag || {};
     if (ag.atk) atk *= (1 + ag.atk); if (ag.hp) hp *= (1 + ag.hp); if (ag.aspd) aspd *= (1 + ag.aspd);
+    if (ag.crit) crit += ag.crit; if (ag.cd) critDmg += ag.cd; if (ag.ls) lifesteal += ag.ls; if (ag.skill) skillMul += ag.skill; if (ag.shield) shield += ag.shield; if (ag.def) def += ag.def;
 
     var itemBoost = 1 + tagItem;
     (u.items || []).forEach(function (ik) {
@@ -1550,24 +1636,52 @@
     if (!G.locked) rollShopSlots(); else G.locked = false;
   }
 
-  // ---- 증강 (3·8·13라운드 시작에 3택1) ----
+  // ---- 증강 (학기 첫 라운드마다 3택1 · 포기 시 +6학점) ----
   function maybeAugment() {
     var idx = gidx(G.sem, G.round);
     if (AUG_ROUNDS.indexOf(idx) < 0 || (G.augDone || []).indexOf(idx) >= 0 || fight) return;
     G.augDone.push(idx);
-    var pool = AUGS.slice(), pick = [];
-    for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
     saveState();
+    openAugModal(AUG_ROUNDS.indexOf(idx), true);
+  }
+  function openAugModal(n, real) {
     var m = document.getElementById('modal');
-    showModal('✨ 증강 선택', '이번 학기 한 번만! 하나를 골라 영구 강화해요', '<div class="os-aug" id="augBox"></div>', []);
-    var box = document.getElementById('augBox');
-    pick.forEach(function (ag) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
-      b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
-      b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; saveState(); renderAll(); });
-      box.appendChild(b);
-    });
-    m.dataset.aug = pick[0].k; m._augFirst = pick[0];
+    function build(pick) {
+      showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>',
+        [{ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } }]);
+      var box = document.getElementById('augBox');
+      pick.forEach(function (ag) {
+        var tr = AUG_TIER[ag.t];
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc ' + tr.c;
+        b.innerHTML = '<em>' + tr.n + '</em><i class="aug-orb"><big>' + ag.ico + '</big></i><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
+        b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
+        box.appendChild(b);
+      });
+      m.dataset.aug = pick[0].k;
+      // 등장 연출: 모달이 튀어나오고, 카드가 하나씩 뒤집히며 공개 (희귀할수록 늦게 · 크게)
+      m.classList.add('aug-modal'); m.classList.remove('aug-open'); void m.offsetWidth; m.classList.add('aug-open');
+      var cards = box.children, top = 1, wait = 0.45;
+      for (var ci = 0; ci < cards.length; ci++) { top = Math.max(top, pick[ci].t); }
+      pick.forEach(function (ag, ci) {
+        var d = wait + ci * 0.28 + (ag.t - 1) * 0.12; cards[ci].style.animationDelay = d + 's';
+        cards[ci].style.pointerEvents = 'none'; setTimeout(function () { cards[ci].style.pointerEvents = ''; }, (d + 0.6) * 1000);
+        if (window.Sfx26) setTimeout(function () { try { Sfx26.play(ag.t === 3 ? 'merge3' : ag.t === 2 ? 'merge2' : 'buy'); } catch (e) {} }, (d + 0.25) * 1000);
+      });
+      // 골드·프리즘은 공개되는 순간 '그 카드'에서 빛이 터짐 (링·불꽃·빛기둥 + 카드 펄스)
+      pick.forEach(function (ag, ci) {
+        if (ag.t < 2) return;
+        var d = wait + ci * 0.28 + (ag.t - 1) * 0.12 + 0.42, card = cards[ci], big = ag.t === 3;
+        var fx = document.createElement('div'); fx.className = 'aug-fx'; fx.style.left = (card.offsetLeft + card.offsetWidth / 2) + 'px'; fx.style.top = (card.offsetTop + card.offsetHeight / 2 - 20) + 'px';
+        fx.style.setProperty('--d', d + 's'); fx.style.setProperty('--c', big ? '#d9a8ff' : '#ffd23f');
+        var h = '<i class="aug-ring"></i>' + (big ? '<i class="aug-ring r2"></i><i class="aug-beam"></i>' : '');
+        var n = big ? 26 : 12, cols = ['#ff7ad9', '#7ad7ff', '#ffe27a', '#a6ff9e', '#fff'];
+        for (var q = 0; q < n; q++) { var ang = Math.random() * 6.283, dist = (big ? 110 : 80) + Math.random() * (big ? 120 : 60); h += '<i class="aug-spark" style="--x:' + Math.round(Math.cos(ang) * dist) + 'px;--y:' + Math.round(Math.sin(ang) * dist) + 'px;' + (big ? '--c:' + cols[q % cols.length] + ';' : '') + 'animation-delay:calc(var(--d) + ' + (Math.random() * 0.12).toFixed(2) + 's)"></i>'; }
+        fx.innerHTML = h; box.appendChild(fx);
+        setTimeout(function () { card.classList.add('aug-hit'); }, d * 1000);
+        setTimeout(function () { fx.remove(); card.classList.remove('aug-hit'); }, (d + 1.6) * 1000);
+      });
+    }
+    build(augPick(n, G.augList || []));
   }
   function closeAugForced() {
     var m = document.getElementById('modal');
@@ -2160,8 +2274,9 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
 
-  function updSelClass() { var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
+  function updSelClass() { var inF = !!(fight && !fight.specNames && !G.spec); document.body.classList.toggle('in-fight', inF); var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
   setInterval(updSelClass, 150);
+  (function () { var t = document.getElementById('statTog'); if (t) t.addEventListener('click', function () { document.body.classList.toggle('stat-min'); }); })();
   (function () { var b = document.createElement('button'); b.type = 'button'; b.id = 'selX'; b.textContent = '✕ 닫기'; b.addEventListener('click', function () { selUnit = null; if (fight) fight.sel = null; updSelClass(); renderAll(); }); document.body.appendChild(b); })();
   function renderInfoPanel() {
     if (isLandscapePhone() && !document.body.classList.contains('spec')) document.body.classList.toggle('side-open', !!(typeof selUnit!=='undefined' && selUnit));
@@ -2395,7 +2510,7 @@
     var xl = document.getElementById('hudLv'); if (xl) { xl.textContent = 'Lv' + lvOf(); var need = XP_NEED[lvOf()] || 1; document.getElementById('xpFill').style.width = (lvOf() >= 9 ? 100 : Math.min(100, (G.xp || 0) / need * 100)) + '%'; document.getElementById('xpTxt').textContent = lvOf() >= 9 ? 'MAX' : (G.xp || 0) + '/' + need; }
     var bx = document.getElementById('btnXp');
     if (bx) { bx.innerHTML = lvOf() >= 9 ? '📈 MAX' : '📈 경험치<br><small>4학점</small>'; bx.disabled = G.finished || lvOf() >= 9 || G.gold < 4; }
-    var br = document.getElementById('btnReroll'); if (br) br.disabled = G.finished || G.gold < 2;
+    var br = document.getElementById('btnReroll'); if (br) { br.disabled = G.finished || (G.gold < 2 && !(G.freeRolls > 0)); br.title = G.freeRolls > 0 ? '🎟️ 무료 새로고침 ' + G.freeRolls + '회 남음' : ''; }
     var mh = document.getElementById('miniHint'); if (mh && !miniHintTimer) mh.textContent = G.pvp ? '섬을 누르면 구경' : '포탈 원정 경로';
     document.getElementById('btnLock').textContent = G.locked ? '🔒' : '🔓';
     document.getElementById('btnLock').classList.toggle('on', G.locked);
@@ -2409,11 +2524,11 @@
     if (!syn.list.length) {
       sl.innerHTML = '<div class="os-uinfo-empty">필드에 과목을 배치하면 교과 시너지가 켜져요.</div>';
     } else {
-      syn.list.forEach(function (sy) {
+      syn.list.slice().sort(function (a, b) { return (b.tier > 0) - (a.tier > 0) || b.tier / b.tiers.length - a.tier / a.tiers.length || b.n - a.n; }).forEach(function (sy) {   // 롤체처럼 발동 중인 것부터
         var d = document.createElement('div');
         d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '') + (synUp[sy.name] ? ' tier-up' : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
-        d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">/' + sy.tiers.join('·') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
+        d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">' + sy.tiers.filter(function (x) { return x < 90; }).map(function (x, i) { return i + 1 === sy.tier ? '<u>' + x + '</u>' : x; }).join(' › ') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
         var open = !!(window.__synOpen && window.__synOpen[sy.key || sy.name]);
         var det = document.createElement('div'); det.className = 'os-syn-d'; det.style.display = open ? 'block' : 'none';
         var tl = (sy.tiers || []).filter(function (x) { return x < 90; });
@@ -2504,7 +2619,7 @@
     var odds = curOdds();
     document.getElementById('oddsBar').innerHTML = odds.map(function (p, idx) {
       return '<span class="os-odd" style="color:' + COST_COLS[idx + 1] + '">' + (idx + 1) + '코 ' + p + '%</span>';
-    }).join('') + (G.luck ? '<span class="os-odd" title="증강 수강신청 운 적용 중 (레벨업해도 유지)">🍀×' + G.luck + '</span>' : '');
+    }).join('') + (G.luck ? '<span class="os-odd" title="증강 수강신청 운 적용 중 (레벨업해도 유지)">🍀×' + G.luck + '</span>' : '') + (G.freeRolls > 0 ? '<span class="os-odd" title="재수강 쿠폰: 무료 새로고침">🎟️×' + G.freeRolls + '</span>' : '') + (G.augList || []).map(function (k) { var a = AUGS.filter(function (x) { return x.k === k; })[0]; return a ? '<span class="os-odd os-agchip ' + AUG_TIER[a.t].c + '" title="' + a.name + ': ' + a.desc + '">' + a.ico + '</span>' : ''; }).join('');
   }
 
   // ---- 둥글게 둥글게: 시작 캐러셀 (직접 뛰어가서 챔피언 + 아이템을 잡는다) ----
@@ -2741,6 +2856,7 @@
 
   function showModal(title, sub, html, btns) {
     var m = document.getElementById('modal'), oldx = m.querySelector('.os-mx'); if (oldx) oldx.remove();
+    m.classList.remove('aug-modal', 'aug-open', 'dex-modal');
     document.getElementById('mTitle').textContent = title;
     document.getElementById('mSub').textContent = sub;
     document.getElementById('mBody').innerHTML = html;
@@ -3195,9 +3311,11 @@
   [['.os-pill.hp', '❤️ 내신 체력', '0이 되면 탈락해요. 지면 상대 생존 유닛 수만큼 더 깎여요.'], ['.os-pill.pop', '👥 필드 인원', '필드에 낼 수 있는 과목 수예요. 레벨이 오르면 늘어나요.'], ['.sh-gold', '💰 학점(골드)', '10골드마다 이자 +1 (최대 5). 연승·연패 보너스도 받아요.'], ['#oddsBar', '🎲 상점 확률', '내 레벨에서 1~5코스트 과목이 나올 확률이에요. 레벨이 오르면 비싼 과목이 잘 나와요.'], ['.sh-lv', '📈 레벨 / 경험치', '경험치를 사거나 매 라운드 +3 얻으면 레벨업해요. 레벨이 높을수록 필드 인원이 늘어요.'], ['#pillTimer', '⏱️ 남은 시간', '준비 시간이 끝나면 자동으로 전투가 시작돼요.']].forEach(function (h) {
     var el = document.querySelector(h[0]); if (el) { el.addEventListener('click', function () { gToast('<b>' + h[1] + '</b><br><small>' + h[2] + '</small>', '', 4500); }); el.style.cursor = 'help'; }
   });
+  document.getElementById('btnSynDex').addEventListener('click', showSynDex);
   document.getElementById('btnReroll').addEventListener('click', function () {
-    if (G.finished || G.gold < 2) return;
-    G.gold -= 2; rollShopSlots(); if (window.Sfx26) Sfx26.play('reroll'); saveState(); renderAll();
+    if (G.finished || (G.gold < 2 && !(G.freeRolls > 0))) return;
+    if (G.freeRolls > 0) G.freeRolls--; else G.gold -= 2;
+    rollShopSlots(); if (window.Sfx26) Sfx26.play('reroll'); saveState(); renderAll();
   });
   var hoverT = null;   // 마우스가 올라간 유닛 칸 (E 판매 · W 이동용)
   document.addEventListener('mousemove', function (e) {
@@ -3520,8 +3638,8 @@
       { id: G.nextId++, name: '공통수학', star: 1, items: [], r: 2, c: 4 }
     ];
     G.orbs = [
-      { kind: 'gold', v: 4, gx: 2.2, gy: 5.5 },
-      { kind: 'item', k: 'sharp', gx: 5.2, gy: 5.5 }
+      { k: 'gold', v: 4, gx: 2.2, gy: 5.5 },
+      { k: 'item', v: 'sharp', gx: 5.2, gy: 5.5 }
     ];
     renderAll();
     var old = document.getElementById('testBar'); if (old) old.remove();
@@ -3550,9 +3668,9 @@
     });
     tbtn('🔮 구슬 소환', function () {
       G.orbs = (G.orbs || []).concat([
-        { kind: 'gold', v: 5, gx: 2.0, gy: 5.2 },
-        { kind: 'item', k: rollItemKey(), gx: 3.7, gy: 5.6 },
-        { kind: 'unit', name: '공통영어', gx: 5.4, gy: 5.2 }
+        { k: 'gold', v: 5, gx: 2.0, gy: 5.2 },
+        { k: 'item', v: rollItemKey(), gx: 3.7, gy: 5.6 },
+        { k: 'xp', v: 2, gx: 5.4, gy: 5.2 }
       ]);
       renderAll();
     });
@@ -3566,19 +3684,7 @@
       if (window.__setPx) window.__setPx(pxMode);
       pb.textContent = '🔍 도트(' + pxMode + 'x)';
     });
-    tbtn('🧬 증강', function () {
-      var pool = AUGS.slice(), pick = [];
-      for (var i = 0; i < 3; i++) pick.push(pool.splice(randInt(pool.length), 1)[0]);
-      var m = document.getElementById('modal');
-      showModal('✨ 테스트 증강 선택', '원하는 증강을 골라 바로 테스트하세요', '<div class="os-aug" id="augBox"></div>', []);
-      var box = document.getElementById('augBox');
-      pick.forEach(function (ag) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc';
-        b.innerHTML = '<big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
-        b.addEventListener('click', function () { ag.fn(); m.hidden = true; m.dataset.aug = ''; renderAll(); });
-        box.appendChild(b);
-      });
-    });
+    tbtn('🧬 증강', function () { openAugModal(Math.floor(Math.random() * AUG_ROUNDS.length), false); });
     tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
     tbtn('🧑‍🏫 비밀모드', function () {
       G.secret = !G.secret; rollShopSlots(); renderAll();

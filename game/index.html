@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="./style.css?v=86">
 
 <link rel="stylesheet" href="./ui3d.css?v=10">
-<link rel="stylesheet" href="./pixelui.css?v=7">
+<link rel="stylesheet" href="./pixelui.css?v=10">
 </head>
 <body>
 <div id="rotateGuard"><i></i><b>가로 화면으로 돌려주세요</b><span>수강신청 체스는 가로 모드에서만 플레이할 수 있어요.<br>폰을 옆으로 돌리면 바로 이어져요.</span></div>
@@ -41,6 +41,7 @@
   <aside class="os-left">
     <div class="os-panel-h">✨ 시너지 <small id="synCount"></small></div>
     <div id="synList" class="os-syn-list"></div>
+    <button id="btnSynDex" class="os-abtn sd-btn" type="button">📖 시너지 도감</button>
     <div class="os-panel-h" style="margin-top:10px">🎒 시험 아이템 <small>끌어서 장착</small></div>
     <div id="itemTray" class="os-items"></div>
   </aside>
@@ -55,10 +56,6 @@
     <canvas id="miniMap" width="176" height="124"></canvas>
     <div class="os-panel-h ph-stat">📊 내 전적</div>
     <div id="statBox" class="os-stat"></div>
-    <div class="os-panel-h">📋 선택 유닛 정보</div>
-    <div id="unitInfo" class="os-uinfo">
-      <div class="os-uinfo-empty">필드나 대기석에서 과목 유닛을 탭하면 상세 스탯·스킬·판매가가 표시돼요.</div>
-    </div>
     <div id="rankPanel" hidden>
       <div class="os-panel-h" style="margin-top:10px">🏆 방 순위</div>
       <div id="pvpRank" class="os-rk"></div>
@@ -66,6 +63,10 @@
       <div id="emoRow" class="os-emo"></div>
     </div>
   </aside>
+
+  <!-- 전투 중 통계·유닛 정보: 미니맵 왼쪽에 뜸 (준비 중엔 유닛을 탭하면 #unitSideTip이 같은 자리에 뜸) -->
+  <div id="unitInfo" class="os-uinfo"></div>
+  <button id="statTog" type="button" title="전투 통계 접기/펴기">📊</button>
 
   <div class="os-bottom">
   <div id="bench" hidden></div>
