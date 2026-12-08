@@ -13,13 +13,19 @@ function cleanBench(b) {
   if (!Array.isArray(b)) return [];
   return b.slice(0, 9).map((u) => ({ name: String(u && u.name || '').slice(0, 20), star: Math.max(1, Math.min(3, Number(u && u.star) | 0 || 1)) })).filter((u) => u.name);
 }
+const AG_CAP = { atk: 1.5, hp: 1.5, aspd: 1, crit: 0.8, cd: 2, ls: 0.6, skill: 2, shield: 1500, def: 150 };
+function cleanAg(a) {
+  const o = {};
+  for (const k of Object.keys(AG_CAP)) o[k] = Math.max(0, Math.min(AG_CAP[k], Number(a && a[k]) || 0));
+  return o;
+}
 function cleanBoard(b) {
   if (!Array.isArray(b)) return [];
   return b.slice(0, 9).map((u) => ({
     name: String(u && u.name || '').slice(0, 20), star: Math.max(1, Math.min(3, Number(u && u.star) | 0 || 1)),
     items: Array.isArray(u && u.items) ? u.items.slice(0, 3).map((x) => String(x).slice(0, 16)) : [],
     r: Math.max(0, Math.min(3, Number(u && u.r) | 0)), c: Math.max(0, Math.min(6, Number(u && u.c) | 0)),
-    ag: { atk: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.atk) || 0)), hp: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.hp) || 0)), aspd: Math.max(0, Math.min(1, Number(u && u.ag && u.ag.aspd) || 0)) },
+    ag: cleanAg(u && u.ag),
   })).filter((u) => u.name);
 }
 // 공용 챔피언 풀(롤체 방식): room.taken[이름] = 풀에서 빠진 장수, p.hold[이름] = 내가 들고 있는 장수 (탈락·퇴장 시 풀로 반환)

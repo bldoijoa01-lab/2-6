@@ -370,3 +370,18 @@ body.bc-vs-on #fightLabel{visibility:hidden}
 .os-mag b{color:#fff; margin-left:auto}
 
 
+/* 증강 등급 */
+.os-augc{position:relative}
+.os-augc em{position:absolute; top:-4px; left:-4px; font-style:normal; font-size:10px; font-weight:900; padding:1px 6px; border:3px solid var(--ink); background:#e3e8ee; color:var(--ink)}
+.os-augc.t1{border-color:#8a96a3}
+.os-augc.t2{border-color:#e0a100; background:#fff8dc}
+.os-augc.t2 em{background:#ffd23f}
+.os-augc.t3{border-color:#a24bff; background:linear-gradient(135deg,#fff0fb,#e8f4ff 50%,#fff7d6); animation:augPrism 1.6s linear infinite}
+.os-augc.t3 em{background:linear-gradient(90deg,#ff7ad9,#7ad7ff,#ffe27a); color:#2a0f4a}
+@keyframes augPrism{0%,100%{box-shadow:0 5px 0 var(--ink),0 0 10px #c58bff}50%{box-shadow:0 5px 0 var(--ink),0 0 20px #7ad7ff}}
+.os-agchip.t1{border-color:#8a96a3}.os-agchip.t2{border-color:#e0a100}.os-agchip.t3{border-color:#a24bff}
+.os-augc b{color:#1b1b2f; font-size:15px}
+.os-augc small{color:#4a4a5e}
+.os-augc.t3 b{color:#3a0f6e}
+.os-augc:hover{background:#fff1a8}
+.os-augc.t3:hover{background:linear-gradient(135deg,#ffe0f6,#d6ecff 50%,#fff0b8)}
