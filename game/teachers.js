@@ -37,6 +37,7 @@
     var HEAD4 = { '교무기획': 1, '교육연구': 1, '교육과정운영': 1, '1학년': 1, '2학년': 1, '3학년': 1 };
     if (pos === '교장' || pos === '전교장' || pos === '사감') { cost = 5; type = '진로(고시외)'; } else if (pos === '교감' || (pos === '부장' && HEAD4[duty])) { cost = 4; type = '융합'; } else if (pos === '부장') { cost = 3; type = '진로'; } else if (cls) { cost = 2; type = '일반'; } else { cost = 1; type = '공통'; }
     if (nm === '김주열') tags.push('오송학사');   // 오송학사 = 사감 김광직 + 김주열
+    if (nm === '채희병' || nm === '장인숙' || nm === '허민지') { cost = 2; type = '일반'; }   // 시너지 상대가 적거나 단독으론 과한 쌤: 시뮬레이션으로 코스트 재조정
     TEACHERS.push({ name: nm, group: ART[grp] || grp || tags[0], grp: grp, tags: tags, type: type, ai: false, teacher: true, pos: pos === '전교장' ? '전 교장' : pos, cls: cls, subj: sub, duty: duty });
   });
   // 태그 시너지: tiers = 발동 인원, fx = 단계별 효과(해당 태그를 가진 유닛에게), all=true 면 전원에게
