@@ -6,6 +6,8 @@
     spk: ['............', '......o.....', '.....oko.o..', '..oooako..o.', '..okkkko.o.o', '..okkkko.o.o', '..oooako.o.o', '.....oko..o.', '......o.o...', '............', '............', '............'],
     mute: ['............', '......o.....', '.....oko....', '..oooako.o.o', '..okkkko..o.', '..okkkko..o.', '..oooako.o.o', '.....oko....', '......o.....', '............', '............', '............'],
     ask: ['............', '....oooo....', '...oyyyyo...', '..oyyooyyo..', '..oyyooyyo..', '.....oyyo...', '....oyyo....', '....oyyo....', '............', '....oyyo....', '....oyyo....', '............'],
+    dusk: ['............', '.....g......', '..g..g..g...', '............', '....oooo....', '...oyyyyo...', '..oyyyyyyo..', '..oyyyyyyo..', 'oooooooooooo', '.bbbbbbbbbb.', '..bbbbbbbb..', '............'],
+    sun: ['.....g......', '.g...g...g..', '...oooooo...', '..oyyyyyyo..', 'gooyyyyyyoog', '..oyyyyyyo..', '..oyyyyyyo..', '...oooooo...', '.g...g...g..', '.....g......', '............', '............'],
     cat: ['............', '.oo......oo.', '.opo....opo.', '.oyyoooooyyo', '.oyyyyyyyyo.', '.oywoyyowyo.', '.oyoyyyyoyo.', '.oyyyoppyyo.', '.oyyyyooyyo.', '..oyyyyyyo..', '...oooooo...', '............']
   };
   function url(k) {
@@ -20,10 +22,12 @@
   }
   function init() {
     var map = { btnSide: function () { return 'map'; }, btnGuide: function () { return 'ask'; },
+      btnTod: function () { var off = false; try { off = localStorage.getItem('tftTod') === 'off'; } catch (e) {} return off ? 'sun' : 'dusk'; },
       btnMute: function () { return window.Sfx26 && Sfx26.isMuted && Sfx26.isMuted() ? 'mute' : 'spk'; } };
     Object.keys(map).forEach(function (id) {
       var b = document.getElementById(id); if (!b || b.dataset.px) return; b.dataset.px = 1;
       setIcon(b, map[id](b));
+      if (id === 'btnTod') b.addEventListener('click', function () { setTimeout(function () { setIcon(b, map[id](b)); }, 0); setTimeout(function () { setIcon(b, map[id](b)); }, 120); });
       if (id === 'btnMute') {
         var upd = function () { setIcon(b, map[id](b)); };
         b.addEventListener('click', function () { setTimeout(upd, 0); setTimeout(upd, 120); });

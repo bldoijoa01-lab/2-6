@@ -286,6 +286,11 @@
 
   // ---- 포탈 시스템: 준비시간엔 내 섬, 전투시간엔 포탈을 타고 친구 섬으로 원정(또는 친구가 내 섬에 방문) ----
   var retFx = null;
+  function todOn() { try { return localStorage.getItem('tftTod') !== 'off'; } catch (e) { return true; } }
+  function todTarget() {   // 학기 안에서 낮(0) → 노을(0.5) → 밤(1)
+    var n = G.sem === 0 ? 3 : 6, k = Math.max(0, Math.min(n - 1, G.round | 0));
+    return n > 1 ? k / (n - 1) : 0;
+  }
   var arrive = null;   // 게임 시작(캐러셀 끝) 도착 연출: 맵에 포탈이 열리고 내 레전드가 걸어 나옴
   function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산
@@ -2070,7 +2075,7 @@
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       var pfx = portalState(dt);
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, myPetFx: pfx.pet,
+        portal3d: pfx.portal, myPetFx: pfx.pet, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
@@ -3298,6 +3303,12 @@
   document.getElementById('btnXp').addEventListener('click', buyXp);
 
   // ---- 버튼 이벤트 ----
+  var btnTod = document.getElementById('btnTod');
+  if (btnTod) {
+    var syncTod = function () { var on = todOn(); btnTod.title = on ? '시간대 변화 켜짐 (누르면 낮 고정)' : '낮 고정 (누르면 시간대 변화)'; };
+    syncTod();
+    btnTod.addEventListener('click', function () { try { localStorage.setItem('tftTod', todOn() ? 'off' : 'on'); } catch (e) {} syncTod(); });
+  }
   var btnMute = document.getElementById('btnMute');
   if (btnMute && window.Sfx26) {
     btnMute.textContent = Sfx26.isMuted() ? '🔇' : '🔊';

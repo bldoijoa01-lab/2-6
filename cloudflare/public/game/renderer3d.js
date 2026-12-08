@@ -988,11 +988,48 @@
   selRing.visible = false;
   islandGroup.add(selRing);
 
+
+  // ---- 시간대(낮 → 노을 → 밤): 학기 안에서 라운드가 지나면 하늘·조명·안개가 천천히 변함. tod 0=낮, 0.5=노을, 1=밤 ----
+  var tod = { cur: 0, applied: -1, base: null, skyAt: -1 }, starPts = null;
+  (function () {
+    var N = 260, pos = new Float32Array(N * 3);
+    for (var i = 0; i < N; i++) { var a = Math.random() * 6.283, el = 0.12 + Math.random() * 1.2, r = 84; pos[i * 3] = Math.cos(a) * Math.cos(el) * r; pos[i * 3 + 1] = Math.sin(el) * r; pos[i * 3 + 2] = Math.sin(a) * Math.cos(el) * r; }
+    var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    starPts = new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xfff6d8, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    starPts.visible = false; scene.add(starPts);
+  })();
+  var _tc1 = new THREE.Color(), _tc2 = new THREE.Color();
+  function todMix(day, dusk, night, p) { _tc1.set(day); if (p < 0.5) return _tc1.lerp(_tc2.set(dusk), p / 0.5); _tc1.set(dusk); return _tc1.lerp(_tc2.set(night), (p - 0.5) / 0.5); }
+  function todNum(day, dusk, night, p) { return p < 0.5 ? day + (dusk - day) * (p / 0.5) : dusk + (night - dusk) * ((p - 0.5) / 0.5); }
+  function applyTod(dt, on, target) {
+    var tgt = on ? Math.max(0, Math.min(1, target || 0)) : 0;
+    tod.cur += (tgt - tod.cur) * Math.min(1, (dt || 0.016) * 0.9);
+    if (Math.abs(tgt - tod.cur) < 0.002) tod.cur = tgt;
+    var p = tod.cur;
+    if (Math.abs(p - tod.applied) < 0.004) return;
+    tod.applied = p;
+    if (!tod.base) tod.base = { hemi: hemi.intensity, key: keyLight.intensity, rim: rimLight.intensity };
+    var lp = SEM_THEMES[curSem >= 0 ? curSem : 0], B = tod.base, night = p < 0.5 ? 0 : (p - 0.5) / 0.5;
+    scene.fog.color.copy(todMix(lp.fog, '#ffb48a', '#232a5c', p));
+    hemi.color.copy(todMix(lp.hemiSky, '#ffd2ae', '#8394ff', p)); hemi.intensity = B.hemi * todNum(1, 0.9, 0.78, p);
+    keyLight.color.copy(todMix(lp.key, '#ff9a5a', '#7088d8', p)); keyLight.intensity = B.key * todNum(1, 0.85, 0.5, p);
+    rimLight.color.copy(todMix(lp.rim, '#ffb07a', '#5f78e0', p)); rimLight.intensity = B.rim * todNum(1, 1, 1.2, p);
+    seaMat.color.setHex(lp.sea).multiplyScalar(0.78 * todNum(1, 0.85, 0.5, p));
+    torchLights.forEach(function (tl) { if (tl.userData.bi == null) tl.userData.bi = tl.intensity; tl.intensity = tl.userData.bi * (1 + night * 1.3); });
+    starPts.visible = night > 0.05; starPts.material.opacity = Math.min(1, night * 1.2);
+    if (Math.abs(p - tod.skyAt) > 0.025 || p === 0 || p === 1) {   // 하늘 그라데이션은 조금씩 바뀔 때만 다시 그림
+      tod.skyAt = p;
+      var old = skyMat.map;
+      skyMat.map = makeSkyTex({ skyTop: '#' + todMix(lp.skyTop, '#ff7a5c', '#0b0e2e', p).getHexString(), skyMid: '#' + todMix(lp.skyMid, '#ffb07a', '#222a66', p).getHexString(), skyBot: '#' + todMix(lp.skyBot, '#ffe0b0', '#3b4a95', p).getHexString() });
+      skyMat.needsUpdate = true; if (old && old.dispose) old.dispose();
+    }
+  }
+
   // Apply Semester Map Theme
   function applyTheme(sem) {
     var si = Math.max(0, Math.min(5, sem | 0));
     if (si === curSem) return;
-    curSem = si;
+    curSem = si; tod.applied = -1; tod.skyAt = -1;
     var lp = SEM_THEMES[si];
     skyMat.map = makeSkyTex(lp);
     skyMat.needsUpdate = true;
@@ -1907,6 +1944,7 @@
     }
 
     applyTheme(state.mapIdx != null ? state.mapIdx : G.sem);
+    applyTod(dt, state.todOn, state.tod);
 
     // Animate vista
     if (texSea && texSea.offset) { texSea.offset.x = (clockTime * 0.015) % 1; texSea.offset.y = (clockTime * 0.008) % 1; }
