@@ -336,6 +336,8 @@
   // Main Arena Island
   var islandGroup = new THREE.Group();
   scene.add(islandGroup);
+  var DECOR = [];   // 장식 구역 경계: 맵이 난잡해 보여서 기본은 '깔끔' 모드(?decor=full 로 예전 모습)
+  function dcMark(n) { DECOR.push([n, islandGroup.children.length]); }
   var stoneMat = new THREE.MeshLambertMaterial({ color: 0xd8d2c6, map: texBrick });
   var trimGoldMat = new THREE.MeshLambertMaterial({ color: 0xf3c04a });
 
@@ -368,6 +370,7 @@
     }
     return [12, 0];
   }
+  dcMark('billboard');
   // ── 도트 소품: 캔버스에 손으로 찍은 나무/바위를 세워 둔 빌보드 ──
   function shadeCss(hex, f) { var c = new THREE.Color(hex); c.multiplyScalar(f); return '#' + c.getHexString(); }
   function pxDisc(g, cx, cy, r, col) { g.fillStyle = col; for (var y = -r; y <= r; y++) for (var x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.fillRect(cx + x, cy + y, 1, 1); }
@@ -424,6 +427,7 @@
     rkI.forEach(function (im, li) { var p = im.userData.p, ox = p[3] * rs * cy, oz = -p[3] * rs * sy + (li === 3 ? 0.12 * rs : 0); putInst(im, rr, rp[0] + ox, -0.2 + p[4] * rs + p[1] * rs / 2, rp[1] + oz, p[0] * rs, p[1] * rs, p[2] * rs, 0, ry + li * 0.0, 0); });
   }
   rkI.forEach(function (im) { var c = new THREE.Color(im.userData.p[5]); for (var i = 0; i < NR_; i++) im.setColorAt(i, c); islandGroup.add(im); });
+  dcMark('tower');
   // 바깥 모서리 망루: 돌 기단 + 나무 전망대 + 빨간 지붕 + 깃발
   var TWM = {};
   [[-12.2, -10], [12.2, -10], [-12.2, 10.4], [12.2, 10.4]].forEach(function (p, ti) {
@@ -456,6 +460,7 @@
   var rimMesh = new THREE.Mesh(new THREE.BoxGeometry(11.05, 0.12, 11.65), trimGoldMat);
   rimMesh.position.set(0, -0.02, 0.4);
 
+  dcMark('arch');
   // ── 전장 중앙 경계 룬띠 + 양옆 석조 아치 포탈 + 화로/등불 + 앞쪽 계단 ──
   var midLine = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.03, 0.08), trimGoldMat);
   midLine.position.set(0, 0.095, 0.0);
@@ -493,6 +498,7 @@
     lamp.position.set(lp[0], 1.15, lp[1]); islandGroup.add(lamp);
   });
 
+  dcMark('trees');
   // ── 히어로 복셀 나무 10그루 (아레나 좌/우/뒤를 감싸는 2톤 잎사귀 + 빛나는 꽃/열매) ──
   var foliageHiMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.8, flatShading: true });
   foliageHiMat.color.offsetHSL(0, 0.08, 0.14);
@@ -520,6 +526,7 @@
     islandGroup.add(tg);
   });
 
+  dcMark('pillars');
   // ── 빛나는 룬 석주 기둥 6개 (수직 발광 룬 + 회전하는 부유 에너지 결정 + 포인트 라이트) ──
   var torchLights = [];
   var pillarCrystals = [];
@@ -554,6 +561,7 @@
     islandGroup.add(pg);
   });
 
+  dcMark('battle');
   // 가장자리 성가퀴(좌·우·뒤) + 금 모서리
   var merGeo = new THREE.BoxGeometry(0.42, 0.24, 0.3), capGeo = new THREE.BoxGeometry(0.47, 0.05, 0.35);
   var merPts = [];
@@ -566,6 +574,7 @@
   });
   
 
+  dcMark('vines');
   // 갑판 가장자리에서 늘어진 이끼/덩굴
   var mossMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.9, flatShading: true });
   var mossPts = [];
@@ -578,6 +587,7 @@
   mossPts.forEach(function (m, i) { putInst(mossIM, i, m[0], -0.42 - m[2] * 0.5, m[1], 1, m[2], 1, Math.PI, rnd() * 3, 0); });
   islandGroup.add(mossIM);
 
+  dcMark('torch');
   // Corner torches → 석조 기둥 + 화로 + 깃발
   var pilL = new THREE.MeshLambertMaterial({ color: 0xe6dfd2 }), pilM = new THREE.MeshLambertMaterial({ color: 0xcfc7b8 }), pilD = new THREE.MeshLambertMaterial({ color: 0xa79f92 }), pilB = new THREE.MeshLambertMaterial({ color: 0x6b6572 });
   var torchLights = [], flames = [], embers = [];
@@ -706,6 +716,7 @@
     var br = new THREE.Mesh(benchRingGeo, trimGoldMat); br.position.set(bp.x, 0.05, bp.z); br.visible = false; islandGroup.add(br);
   }
 
+  dcMark('board');
   // ── 판 마감: 복셀 잔디 판 + 계단식 흙 단면 + 나무 울타리 + 덤불/버섯 ──
   (function () {
     var cu = new THREE.BoxGeometry(1, 1, 1), lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), cc = new THREE.Color();
@@ -758,6 +769,7 @@
     mI.castShadow = true; islandGroup.add(mI);
   })();
 
+  dcMark('outer');
   // ── 바깥 마감: 연못, 디딤돌 길, 꽃밭, 표지판 ──
   (function () {
     var cu = new THREE.BoxGeometry(1, 1, 1), LC = {}, L = function (h) { return LC[h] || (LC[h] = new THREE.MeshLambertMaterial({ color: h })); }, LD = function (h) { var mt = new THREE.MeshLambertMaterial({ color: h }); mt.userData.dyn = 1; return mt; }, cc = new THREE.Color();   // L: 같은 색은 재질 공유(병합용), LD: 테마로 색이 바뀌는 연못용 단독 재질
@@ -779,6 +791,7 @@
     }
   })();
 
+  dcMark('unrailed');
   // ── 언레일드풍 디테일: 소나무, 지형 굴곡, 광석 바위, 상자·통·건초, 레일 ──
   (function () {
     var cu = new THREE.BoxGeometry(1, 1, 1), MC = {}, cc = new THREE.Color();
@@ -819,6 +832,7 @@
     bk(0.1, 0.07, 4.1, 8.35, -0.12, -7.6, 0x9aa3b0, 0, false); bk(0.1, 0.07, 4.1, 8.85, -0.12, -7.6, 0x9aa3b0, 0, false);
   })();
 
+  dcMark('mapprops');
   // ── 맵 6종 전용 소품 (맵 테마에 따라 켜지고 꺼짐) ──
   (function () {
     var cu = new THREE.BoxGeometry(1, 1, 1), MC = {}, groups = [0, 1, 2, 3, 4, 5].map(function () { var g = new THREE.Group(); islandGroup.add(g); return g; });
@@ -851,6 +865,7 @@
     window.__bioApply = function (si) { groups.forEach(function (g, gi) { g.visible = gi === si; }); var mead = si === 0; trunkIM.visible = mead; leafIM.forEach(function (im) { im.visible = mead; }); (window.__pines || []).forEach(function (im) { im.visible = si === 0 || si === 2; }); };
   })();
 
+  dcMark('bowls');
   // Interest Gold Bowls (up to 8 with augment)
   var interestBowls = [], foeBowls = [];
   var oreOn = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x9a6a00, emissiveIntensity: 0.55 }), oreOff = new THREE.MeshLambertMaterial({ color: 0x8b94a3 });
@@ -942,6 +957,13 @@
     window.__petals.visible = false; scene.add(window.__petals);
   })();
 
+  (function declutter() {
+    var full = /[?&]decor=full/.test(location.search); if (full) return;
+    var HIDE = { billboard: 1, tower: 1, trees: 1, pillars: 1, vines: 1, outer: 1, unrailed: 1, mapprops: 1 };
+    var end = islandGroup.children.length, kill = [];
+    DECOR.forEach(function (d, k) { if (!HIDE[d[0]]) return; var to = k + 1 < DECOR.length ? DECOR[k + 1][1] : end; for (var j = d[1]; j < to; j++) kill.push(islandGroup.children[j]); });
+    kill.forEach(function (o) { if (o) islandGroup.remove(o); });
+  })();
   // Tile Hover Ring
   var hoverRing = new THREE.Mesh(
     new THREE.RingGeometry(0.46, 0.57, 6),
