@@ -56,7 +56,7 @@
       function proj(x, y, z) { tmp.set(x, y, z).project(cam); return { x: (tmp.x * 0.5 + 0.5) * lw, y: (-tmp.y * 0.5 + 0.5) * lh }; }
       function resize() {
         lw = host.clientWidth || innerWidth; lh = host.clientHeight || innerHeight; rd.setSize(lw, lh, false); cam.aspect = lw / lh;
-        var th = Math.tan(cam.fov * Math.PI / 360), pit = 58 * Math.PI / 180, d = Math.max(11.4 * K * 0.95 / (th * cam.aspect), 9.4 * K * 0.95 / th * 0.98);
+        var th = Math.tan(cam.fov * Math.PI / 360), pit = 44 * Math.PI / 180, d = Math.max(11.4 * K * 0.95 / (th * cam.aspect), 9.4 * K * 0.95 / th * 0.98 * Math.sin(pit) / 0.848 + 1.2);
         cam.position.set(0, TOP + d * Math.sin(pit), d * Math.cos(pit) + 0.4); cam.lookAt(0, TOP, 0.3 + (lw < 600 ? 0 : 0)); cam.updateProjectionMatrix();
       }
       resize();

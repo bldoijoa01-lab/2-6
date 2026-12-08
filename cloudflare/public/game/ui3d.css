@@ -155,6 +155,7 @@ body.has-sel #selX { display: inline-block; }
   .os-left { width: 44px; top: 44px; left: 4px; }
   .os-left .os-panel-h, .os-left .os-hint, .os-left #itemTray, .os-left .os-it { display: none; }
   .os-syn { grid-template-columns: 1fr; min-height: 0; padding: 0; background: none; border: 0; }
+  .os-left .os-uinfo-empty { display: none; } body.show-side .os-left .os-uinfo-empty { display: block; }
   .os-syn .sn, .os-syn .tt { display: none; } .os-syn .si { grid-column: 1; width: 34px; height: 38px; } .os-syn .tn { left: 22px; top: 22px; }
   body.show-side .os-left { width: 178px; background: var(--bg); } body.show-side .os-left .os-panel-h, body.show-side .os-left #itemTray, body.show-side .os-left .os-it { display: flex; }
   body.show-side .os-syn { grid-template-columns: 34px 1fr; } body.show-side .os-syn .sn, body.show-side .os-syn .tt { display: block; }
