@@ -134,6 +134,16 @@ function view(room, me, now) {
   return v;
 }
 
+// 진행 중·대기 중인 방을 모두 끝낸 방으로 바꿈 (결과 화면은 남기고 3분 뒤 자동 삭제). 반환값: 종료한 방 수
+export function endAllRooms(rooms, now) {
+  let n = 0;
+  for (const r of rooms.values()) {
+    if (r.status === 'over') continue;
+    r.status = 'over'; r.phase = 'over'; r.overAt = now; r.updatedAt = now; r.ended = 'admin'; n++;
+  }
+  return n;
+}
+
 export function tftRoomOp(rooms, me, b, now) {
   for (const [k, r] of rooms) {
     if (now - r.updatedAt > 20 * 60 * 1000 || (r.status === 'over' && now - (r.overAt || r.updatedAt) > 3 * 60 * 1000)) { rooms.delete(k); continue; }   // 끝난 방은 3분 뒤(결과 볼 시간), 아무도 안 쓰는 방은 20분 뒤 삭제
@@ -155,6 +165,10 @@ export function tftRoomOp(rooms, me, b, now) {
     rooms.set(code, room); return ok(room);
   }
   const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  if (b.op === 'endall') {   // 관리자·교사·칠판 전용: 모든 방 강제 종료
+    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+    return { status: 200, body: { ok: true, ended: endAllRooms(rooms, now) } };
+  }
   if (b.op === 'list') {   // 방 목록: 공개방은 누구나, 비공개방은 선생님·관리자·칠판만 (탁구처럼 코드 없이 목록에서 바로 참가·구경)
     const list = [];
     for (const r of rooms.values()) if (r.status !== 'over' && (r.pub !== false || me.power)) list.push(listRoom(r));   // 끝난 방은 목록에서 바로 숨김

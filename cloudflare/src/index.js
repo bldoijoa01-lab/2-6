@@ -8,7 +8,7 @@ import OG from './og.jpg';
 import ICON from './icon.png';
 import { parseSummary, ruleSummary, kstISO, addDaysISO, buildAutoDaily, pinnedItems, calOnlyItems, cleanItems, parseMeals, timetableLine, pushText, eveningText } from './daily.js';
 import { sendPush } from './webpush.js';
-import { tftRoomOp } from './tftroom.js';
+import { tftRoomOp, endAllRooms } from './tftroom.js';
 const enc = new TextEncoder();
 const TTL = 60 * 60 * 24 * 30, BOARD_TTL = 60 * 60 * 24 * 365;   // 전자칠판 계정은 1년 유지(교실 PC가 매번 로그아웃되지 않게)
 const isStu = (x) => x.role !== 'teacher' && x.role !== 'board' && x.role !== 'manager' && x.role !== 'other';   // 학생 명단에서 교사·전자칠판·운영 전용·타반 계정 제외
@@ -280,6 +280,10 @@ export class Board {
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
   async tftRun(me, body) {
     if (!this.tftLoaded) { this.tftLoaded = true; try { const saved = await this.state.storage.get('tftrooms'); if (Array.isArray(saved)) for (const [k, v] of saved) if (!this.tftRooms.has(k)) this.tftRooms.set(k, v); } catch (e) {} }   // 배포·재시작·메모리 정리 뒤에도 방이 유지되도록 저장소에서 복구
+    if (this.env.TFT_RESET && !this.tftResetChecked) {   // 배포 때 변수 TFT_RESET 값이 새로 바뀌면 그 값으로 딱 한 번 모든 방을 종료
+      this.tftResetChecked = true;
+      try { if ((await this.state.storage.get('tftResetDone')) !== this.env.TFT_RESET) { endAllRooms(this.tftRooms, Date.now()); await this.state.storage.put('tftResetDone', this.env.TFT_RESET); } } catch (e) {}
+    }
     const r = tftRoomOp(this.tftRooms, me, body, Date.now());
     try {   // 방 상태가 바뀌었거나 5초가 지나면 저장 (폴링마다 쓰지 않도록)
       let sig = ''; for (const [k, v] of this.tftRooms) sig += k + v.status + v.round + v.phase + v.players.length + ',';
