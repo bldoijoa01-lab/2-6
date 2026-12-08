@@ -385,3 +385,22 @@ body.bc-vs-on #fightLabel{visibility:hidden}
 .os-augc.t3 b{color:#3a0f6e}
 .os-augc:hover{background:#fff1a8}
 .os-augc.t3:hover{background:linear-gradient(135deg,#ffe0f6,#d6ecff 50%,#fff0b8)}
+/* 증강 등장 연출 */
+.os-modal.aug-open{animation:augDim .35s ease-out both}
+.os-modal.aug-open .os-mcard{animation:augPop .5s cubic-bezier(.2,1.5,.4,1) both}
+.os-modal.aug-open #mTitle{animation:augTitle .6s ease-out .1s both}
+.os-modal.aug-open .os-augc{opacity:0; transform-origin:50% 100%; animation:augFlip .65s cubic-bezier(.2,1.4,.4,1) both}
+.os-modal.aug-open .os-augc.t3{animation-name:augFlip3}
+.os-modal.aug-open #mBtns{animation:augFade .4s ease-out 1.5s both}
+.os-aug{position:relative; perspective:800px}
+.aug-flash{position:absolute; inset:-30px; pointer-events:none; opacity:0; border-radius:50%}
+.aug-flash.t2{background:radial-gradient(circle,rgba(255,210,63,.75),transparent 62%); animation:augFlash 1s ease-out 1s}
+.aug-flash.t3{background:radial-gradient(circle,rgba(255,255,255,.95),rgba(190,120,255,.6) 35%,transparent 65%); animation:augFlash 1.2s ease-out 1.05s}
+@keyframes augDim{from{background:rgba(0,0,0,0)}}
+@keyframes augPop{0%{transform:scale(.3) translateY(60px); opacity:0}100%{transform:none; opacity:1}}
+@keyframes augTitle{0%{transform:translateY(-30px) scale(1.5); opacity:0; letter-spacing:8px}100%{transform:none; opacity:1}}
+@keyframes augFlip{0%{opacity:0; transform:translateY(80px) rotateY(100deg) scale(.6)}70%{opacity:1; transform:translateY(-8px) rotateY(-8deg) scale(1.04)}100%{opacity:1; transform:none}}
+@keyframes augFlip3{0%{opacity:0; transform:translateY(120px) rotateY(540deg) scale(.3)}60%{opacity:1; transform:translateY(-14px) rotateY(0) scale(1.14)}80%{transform:scale(.97)}100%{opacity:1; transform:none}}
+@keyframes augFade{from{opacity:0; transform:translateY(10px)}}
+@keyframes augFlash{0%{opacity:0; transform:scale(.4)}30%{opacity:1}100%{opacity:0; transform:scale(1.4)}}
+@media (prefers-reduced-motion:reduce){.os-modal.aug-open,.os-modal.aug-open *{animation:none!important; opacity:1!important}}

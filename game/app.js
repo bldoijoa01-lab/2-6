@@ -1528,10 +1528,21 @@
         var tr = AUG_TIER[ag.t];
         var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc ' + tr.c;
         b.innerHTML = '<em>' + tr.n + '</em><big>' + ag.ico + '</big><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
-        b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
+        b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
         box.appendChild(b);
       });
       m.dataset.aug = pick[0].k;
+      // 등장 연출: 모달이 튀어나오고, 카드가 하나씩 뒤집히며 공개 (희귀할수록 늦게 · 크게)
+      m.classList.remove('aug-open'); void m.offsetWidth; m.classList.add('aug-open');
+      var cards = box.children, top = 1, wait = 0.45;
+      for (var ci = 0; ci < cards.length; ci++) { top = Math.max(top, pick[ci].t); }
+      pick.forEach(function (ag, ci) {
+        var d = wait + ci * 0.28 + (ag.t - 1) * 0.12; cards[ci].style.animationDelay = d + 's';
+        cards[ci].style.pointerEvents = 'none'; setTimeout(function () { cards[ci].style.pointerEvents = ''; }, (d + 0.6) * 1000);
+        if (window.Sfx26) setTimeout(function () { try { Sfx26.play(ag.t === 3 ? 'merge3' : ag.t === 2 ? 'merge2' : 'buy'); } catch (e) {} }, (d + 0.25) * 1000);
+      });
+      var fl = document.createElement('div'); fl.className = 'aug-flash t' + top; box.appendChild(fl);
+      setTimeout(function () { fl.remove(); }, 1600);
       var re = document.querySelector('#mBtns .os-abtn'); if (re) { re.disabled = rerolled; re.addEventListener('click', function () { if (rerolled) return; rerolled = true; m.hidden = false; build(augPick(n, pick.map(function (a) { return a.k; }).concat(G.augList || []))); }); }
     }
     build(augPick(n, G.augList || []));
