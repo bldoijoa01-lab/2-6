@@ -2134,8 +2134,9 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
 
-  function updSelClass() { var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
+  function updSelClass() { var inF = !!(fight && !fight.specNames && !G.spec); document.body.classList.toggle('in-fight', inF); var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
   setInterval(updSelClass, 150);
+  (function () { var t = document.getElementById('statTog'); if (t) t.addEventListener('click', function () { document.body.classList.toggle('stat-min'); }); })();
   (function () { var b = document.createElement('button'); b.type = 'button'; b.id = 'selX'; b.textContent = '✕ 닫기'; b.addEventListener('click', function () { selUnit = null; if (fight) fight.sel = null; updSelClass(); renderAll(); }); document.body.appendChild(b); })();
   function renderInfoPanel() {
     if (isLandscapePhone() && !document.body.classList.contains('spec')) document.body.classList.toggle('side-open', !!(typeof selUnit!=='undefined' && selUnit));
@@ -3454,8 +3455,8 @@
       { id: G.nextId++, name: '공통수학', star: 1, items: [], r: 2, c: 4 }
     ];
     G.orbs = [
-      { kind: 'gold', v: 4, gx: 2.2, gy: 5.5 },
-      { kind: 'item', k: 'sharp', gx: 5.2, gy: 5.5 }
+      { k: 'gold', v: 4, gx: 2.2, gy: 5.5 },
+      { k: 'item', v: 'sharp', gx: 5.2, gy: 5.5 }
     ];
     renderAll();
     var old = document.getElementById('testBar'); if (old) old.remove();
@@ -3484,9 +3485,9 @@
     });
     tbtn('🔮 구슬 소환', function () {
       G.orbs = (G.orbs || []).concat([
-        { kind: 'gold', v: 5, gx: 2.0, gy: 5.2 },
-        { kind: 'item', k: rollItemKey(), gx: 3.7, gy: 5.6 },
-        { kind: 'unit', name: '공통영어', gx: 5.4, gy: 5.2 }
+        { k: 'gold', v: 5, gx: 2.0, gy: 5.2 },
+        { k: 'item', v: rollItemKey(), gx: 3.7, gy: 5.6 },
+        { k: 'xp', v: 2, gx: 5.4, gy: 5.2 }
       ]);
       renderAll();
     });
