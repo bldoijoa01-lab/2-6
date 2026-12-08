@@ -465,6 +465,7 @@
   var midLine = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.03, 0.08), trimGoldMat);
   midLine.position.set(0, 0.095, 0.0);
   islandGroup.add(tag(midLine));
+  dcMark('archs');
   [-5.95, 5.95].forEach(function (ax) {
     var sgn = ax < 0 ? 1 : -1;
     [-0.95, 0.95].forEach(function (az) {
@@ -484,6 +485,7 @@
     portalCore.position.set(ax + sgn * 0.05, 1.15, 0.4);
     islandGroup.add(portalCore);
   });
+  dcMark('archend');
   // 앞쪽 계단 장식
   for (var si0 = 0; si0 < 3; si0++) {
     var stp = new THREE.Mesh(new THREE.BoxGeometry(5.6 - si0 * 0.5, 0.14, 0.48), stoneMat);
@@ -959,7 +961,8 @@
 
   (function declutter() {
     var full = /[?&]decor=full/.test(location.search); if (full) return;
-    var HIDE = { billboard: 1, tower: 1, trees: 1, pillars: 1, vines: 1, outer: 1, unrailed: 1, mapprops: 1 };
+    var HIDE = { tower: 1, archs: 1, pillars: 1 };   // 망루(키 큰 전망대 기둥)·아치만 숨김, 나머지 장식은 그대로
+    var hq = /[?&]hide=([a-z,]+)/.exec(location.search); if (hq) { HIDE = {}; hq[1].split(',').forEach(function (k) { HIDE[k] = 1; }); }   // 점검용
     var end = islandGroup.children.length, kill = [];
     DECOR.forEach(function (d, k) { if (!HIDE[d[0]]) return; var to = k + 1 < DECOR.length ? DECOR[k + 1][1] : end; for (var j = d[1]; j < to; j++) kill.push(islandGroup.children[j]); });
     kill.forEach(function (o) { if (o) islandGroup.remove(o); });
