@@ -317,6 +317,8 @@
     '미적분Ⅱ': 4, '전자기와 양자': 4, '화학 반응의 세계': 4, '생물의 유전': 4, '행성우주과학': 4, '데이터 과학': 4,
     '주제 탐구 독서': 5, '수학과제 탐구': 5, '심화 영어': 5, '인공지능 기초': 5, '역사로 탐구하는 현대 세계': 5
   };
+  var POWER = {};   // 유닛별 위력 보정(체력·공격 배율). 시뮬레이션으로 같은 코스트 안 승률이 비슷해지게 맞춘 값
+  window.__tftPower = POWER;
   function subjectCost(s) { return (s && COST_OVERRIDE[s.name]) || COST_MAP[s.type] || 2; }
   function isRangedGroup(g) { return g === '영어' || g === '수학' || g === '과학'; }   // (물리·화학 등은 s.group 이 과학이라 포함)
   function unitStats(subName, star) {
@@ -324,7 +326,8 @@
     var c = s ? subjectCost(s) : 1;
     var mult = (star || 1) >= 3 ? 3.24 : (star || 1) === 2 ? 1.8 : 1;
     if (s && s.mob) return { cost: 1, hp: Math.round(300 * mult * s.mob.hpm), atk: Math.round(30 * mult * s.mob.atkm), aspd: s.mob.aspd, range: s.mob.ranged ? 3 : 1, def: s.mob.def };
-    if (G && G.secret && s && !s.teacher) mult *= 1.15;   // 비밀모드: 과목(교과) 유닛의 지위를 높여 쌤 유닛과 균형
+    if (POWER[subName]) mult *= POWER[subName];
+    if (G && G.secret && s && !s.teacher) mult *= 1.06;   // 비밀모드: 과목(교과) 유닛의 지위를 높여 쌤 유닛과 균형
     var rg = !!(s && isRangedGroup(s.group));   // 원딜 버프: 뒤에서 쏘는 대신 공격·체력·공속을 올려 줌
     return {
       cost: c,
