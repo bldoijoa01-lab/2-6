@@ -60,6 +60,7 @@
         cam.position.set(0, TOP + d * Math.sin(pit), d * Math.cos(pit) + 0.4); cam.lookAt(0, TOP, 0.3 + (lw < 600 ? 0 : 0)); cam.updateProjectionMatrix();
       }
       resize();
+      var lastNow = 0;
       var api = {
         resize: resize,
         pick: function (cx, cy, phi) {
@@ -68,10 +69,13 @@
           var c = Math.cos(-phi), s = Math.sin(-phi), X = h.x / R3, Z = h.z / R3; return { x: X * c - Z * s, y: X * s + Z * c };
         },
         frame: function (st, now) {
+          var dt = lastNow ? Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)) : 1 / 60;
+          lastNow = now;
+          var step60 = dt * 60;
           var T = now / 1000, LB = [], phi = st.phi || 0, cfg = opt;
-          foam.forEach(function (f) { f.position.x += 0.004; if (f.position.x > 26) f.position.x = -26; f.scale.x = 0.9 + Math.sin(T * 1.4 + f.userData.ph) * 0.4; });
+          foam.forEach(function (f) { f.position.x += 0.24 * dt; if (f.position.x > 26) f.position.x = -26; f.scale.x = 0.9 + Math.sin(T * 1.4 + f.userData.ph) * 0.4; });
           flames.forEach(function (f, i) { var fl = Math.sin(T * 9 + f[0].userData.ph) > 0 ? 1 : 0; f[0].scale.y = 0.5 + fl * 0.18; f[1].scale.y = 0.34 + fl * 0.12; });
-          clouds.forEach(function (c, i) { c.position.x += 0.01; if (c.position.x > 40) c.position.x = -40; });
+          clouds.forEach(function (c, i) { c.position.x += 0.6 * dt; if (c.position.x > 40) c.position.x = -40; });
           var seen = {};
           if (st.ready) {
             st.cs.forEach(function (cc) {
@@ -90,16 +94,37 @@
               var key = 'p' + i, r = getUnit(key, function () {
                 var g = new THREE.Group(), ch = Arena3D.buildChamp(p.spr, 1, !p.me, cfg.group(p.spr)); g.add(ch);
                 var cage = new THREE.Group(); box(0, 0.05, 0, 1.5, 0.1, 1.5, 0x46407a, cage, false); [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]].forEach(function (o) { box(o[0], 0.3, o[1], 0.12, 0.6, 0.12, 0xffe14d, cage); }); g.add(cage);
-                return { g: g, ch: ch, cage: cage, spr: p.spr, lx: 0, lz: 0, mv: 0, ang: 0 };
+                return { g: g, ch: ch, cage: cage, spr: p.spr, lx: 0, lz: 0, mv: 0, ang: 0, cageT: 0, cageSpark: false };
               });
               seen[key] = 1;
               var w = toW(p.x, p.y, phi), dx = w.x - r.lx, dz = w.z - r.lz, sp2 = Math.hypot(dx, dz);
-              if (sp2 > 0.004) { r.ang += (angDiff(Math.atan2(dx, dz), r.ang)) * 0.35; r.mv += (1 - r.mv) * 0.3; } else { r.mv *= 0.82; r.ang += angDiff(0, r.ang) * 0.1; }
+              var a1 = 1 - Math.pow(1 - 0.35, step60), m1 = 1 - Math.pow(1 - 0.3, step60), m0 = Math.pow(0.82, step60), a0 = 1 - Math.pow(1 - 0.1, step60);
+              if (sp2 > 0.24 * dt) { r.ang += angDiff(Math.atan2(dx, dz), r.ang) * a1; r.mv += (1 - r.mv) * m1; }
+              else { r.mv *= m0; r.ang += angDiff(0, r.ang) * a0; }
               r.lx = w.x; r.lz = w.z;
               var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
               r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
-              r.cage.visible = !st.goDone;
+              if (!st.goDone) {
+                r.cageT = 0; r.cageSpark = false;
+                r.cage.visible = true; r.cage.position.y = 0; r.cage.scale.set(1, 1, 1);
+              } else {
+                if (!r.cageSpark) {
+                  r.cageSpark = true;
+                  for (var si = 0; si < 8; si++) {
+                    var sm = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffe14d, 0xffffff, 0x9ad0ff][si % 3], transparent: true }));
+                    var sa = si / 8 * 6.2832 + Math.random() * 0.3, ssp = 1.4 + Math.random() * 1.4;
+                    sm.position.set(w.x + Math.cos(sa) * 0.7, TOP + 0.45, w.z + Math.sin(sa) * 0.7);
+                    sc.add(sm);
+                    fxs.push({ m: sm, vx: Math.cos(sa) * ssp, vy: 1.4 + Math.random() * 1.6, vz: Math.sin(sa) * ssp, l: 0.45 });
+                  }
+                }
+                r.cageT = Math.min(0.25, r.cageT + dt);
+                var pCage = r.cageT / 0.25, eCage = pCage * pCage;
+                r.cage.position.y = -0.85 * eCage;
+                r.cage.scale.set(1 - 0.25 * eCage, Math.max(0.05, 1 - 0.95 * eCage), 1 - 0.25 * eCage);
+                r.cage.visible = r.cageT < 0.25;
+              }
               if (p.got && !r.gi) { r.gi = itemSprite(p.got.item); if (r.gi) { r.gi.position.y = 2.1; r.g.add(r.gi); } }
               var sp = proj(w.x, TOP + 2.9 + hop, w.z);
               if (p.me) LB.push({ t: '나', x: sp.x, y: sp.y - 4, c: '#2b2347', o: '#ffe14d' }); else LB.push({ t: (p.name || '').slice(0, 6), x: sp.x, y: proj(w.x, TOP - 0.15, w.z + 0.8).y + 10, c: '#4a2f8a', o: '#fff' });
@@ -108,7 +133,16 @@
           Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
           // 이펙트: 새 fx 를 입자로
           st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], transparent: true })), a = Math.random() * 6.28, sp = 1 + Math.random() * 2; m.position.set(w.x, TOP + 0.8, w.z); sc.add(m); fxs.push({ m: m, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, l: 1 }); } });
-          for (var q = fxs.length - 1; q >= 0; q--) { var e = fxs[q]; e.l -= 0.025; e.vy -= 0.12; e.m.position.x += e.vx * 0.016; e.m.position.y += e.vy * 0.016; e.m.position.z += e.vz * 0.016; e.m.material.opacity = Math.max(0, e.l); if (e.l <= 0) { sc.remove(e.m); e.m.material.dispose(); fxs.splice(q, 1); } }
+          for (var q = fxs.length - 1; q >= 0; q--) {
+            var e = fxs[q];
+            e.l -= 1.5 * dt;
+            e.vy -= 7.2 * dt;
+            e.m.position.x += e.vx * dt;
+            e.m.position.y += e.vy * dt;
+            e.m.position.z += e.vz * dt;
+            e.m.material.opacity = Math.max(0, Math.min(1, e.l));
+            if (e.l <= 0) { sc.remove(e.m); e.m.material.dispose(); fxs.splice(q, 1); }
+          }
           rd.render(sc, cam);
           return LB;
         },

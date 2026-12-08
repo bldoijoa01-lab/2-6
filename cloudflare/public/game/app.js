@@ -411,7 +411,9 @@
     if (at >= 0) { G.bench[at] = null; G.gold += gold; saveState(); }
     else { var bi = G.board.findIndex(function (u) { return u.id === uid && u.star === 1; }); if (bi >= 0) { G.board.splice(bi, 1); G.gold += gold; saveState(); } }
   }
+  var _shopRollAnim = false;
   function rollShopSlots() {
+    _shopRollAnim = true;
     var pool = getPoolForSem(G.sem);
     var odds = curOdds();
     var byCost = { 1: [], 2: [], 3: [], 4: [], 5: [] };
@@ -572,7 +574,10 @@
           if (G.pvp && G.room && !G.spec && (keep.u.star === 3 || (keep.u.star === 2 && unitStats(keep.u.name, 1).cost >= 4))) roomApi({ op: 'feat', code: G.room, name: keep.u.name, star: keep.u.star, cost: unitStats(keep.u.name, 1).cost });
           if (window.Sfx26) Sfx26.play(keep.u.star >= 3 ? 'merge3' : 'merge2');
           if (window.Fx2D) { var mp = keep.loc === 'board' ? cellGeo(4 + keep.u.r, keep.u.c) : benchPos(keep.idx); Fx2D.mergeFx(mp.cx || mp.x, mp.cy || mp.y, keep.u.star); }
-          if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keep.loc, keep.u.r, keep.u.c, keep.idx, keep.u.star, keep.u.name);
+          var mSrcs = [rm1, rm2].map(function (rm) {
+            return rm.loc === 'board' ? { loc: 'board', r: rm.u.r, c: rm.u.c } : { loc: 'bench', idx: rm.idx };
+          });
+          if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keep.loc, keep.u.r, keep.u.c, keep.idx, keep.u.star, keep.u.name, mSrcs);
           if (keep.u.star >= 3) triggerCutIn({ kind: 'star3', name: keep.u.name, group: (SUB_MAP[keep.u.name] || {}).group || '교양' });
           keep.u.items = items.slice(0, 3);
           if (items.length > 3) G.items = G.items.concat(items.slice(3));
@@ -626,7 +631,11 @@
       keep.star++; keep.items = items.slice(0, 3);
       if (window.Sfx26) Sfx26.play(keep.star >= 3 ? 'merge3' : 'merge2');
       if (window.Fx2D) { var mp2 = keepE.loc === 'board' ? cellGeo(4 + keep.r, keep.c) : benchPos(keepE.idx); Fx2D.mergeFx(mp2.cx || mp2.x, mp2.cy || mp2.y, keep.star); }
-      if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keepE.loc, keep.r, keep.c, keepE.idx, keep.star, keep.name);
+      var mSrcs2 = [
+        rmE.loc === 'board' ? { loc: 'board', r: rmE.u.r, c: rmE.u.c } : { loc: 'bench', idx: rmE.idx },
+        { loc: 'shop', slot: i }
+      ];
+      if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keepE.loc, keep.r, keep.c, keepE.idx, keep.star, keep.name, mSrcs2);
       if (keep.star >= 3) triggerCutIn({ kind: 'star3', name: keep.name, group: (SUB_MAP[keep.name] || {}).group || '교양' });
       if (items.length > 3) G.items = G.items.concat(items.slice(3));
       if (rmE.loc === 'board') G.board.splice(G.board.indexOf(rmE.u), 1); else G.bench[rmE.idx] = null;
@@ -869,7 +878,10 @@
   function fxPt(gx, gy) { var p0 = fxy(gx, gy); return scr(p0.x, p0.y); }
   function ring(x, y, r, col, l) { addFx({ k: 'ring', x: x, y: y, r: 0.1, max: r, l: l || 0.4, m: l || 0.4, col: col }); if (window.Fx2D && fight) { var q = fxPt(x, y); Fx2D.ring(q.x, q.y, r * q.w, col, l || 0.4); } }
   function beam(a, b, col) { addFx({ k: 'beam', x: a.x, y: a.y, x2: b.x, y2: b.y, l: 0.18, m: 0.18, col: col }); if (window.Fx2D && fight) { var q1 = fxPt(a.x, a.y), q2 = fxPt(b.x, b.y); Fx2D.beam(q1.x, q1.y, q2.x, q2.y, col); } }
-  function pop(u, txt, col, big) { fight.pops.push({ x: u.x, y: u.y - 0.55, txt: txt, col: col, life: big ? 1.1 : 0.7, big: !!big }); }
+  function pop(u, txt, col, big) {
+    var life = big ? 1.1 : 0.7;
+    fight.pops.push({ x: u.x + (Math.random() - 0.5) * 0.22, y: u.y - 0.55, vx: (Math.random() - 0.5) * 0.9, txt: txt, col: col, life: life, maxLife: life, big: !!big });
+  }
 
   function damageUnit(src, tgt, raw, kind) {
     if (!tgt.alive) return 0;
@@ -903,7 +915,8 @@
     if (window.Sfx26) Sfx26.play(isCrit ? 'crit' : 'hit');
     if (window.Fx2D && fight) { var qh = fxPt(tgt.x, tgt.y); Fx2D.hit(qh.x, qh.y, isCrit ? '#fde047' : col, isCrit, kind === 'skill'); }
     if (isCrit) { fight.shake = Math.max(fight.shake, 0.12); fight.hitStop = Math.max(fight.hitStop || 0, 0.03); }
-    fight.pops.push({ x: tgt.x, y: tgt.y - 0.35, txt: (isCrit ? '💥' : '') + dmg, col: kind === 'skill' ? '#c084fc' : isCrit ? '#fbbf24' : '#ffffff', life: isCrit ? 0.9 : 0.65, big: isCrit });
+    var plife = isCrit ? 0.9 : 0.65;
+    fight.pops.push({ x: tgt.x + (Math.random() - 0.5) * 0.26, y: tgt.y - 0.35, vx: (Math.random() - 0.5) * 1.25, txt: (isCrit ? '💥' : '') + dmg, col: kind === 'skill' ? '#c084fc' : isCrit ? '#fbbf24' : '#ffffff', life: plife, maxLife: plife, big: isCrit });
     if (tgt.hp <= 0) {
       var tm = tgt.team;
       if (tgt.revive > 0) {
@@ -955,7 +968,7 @@
       if (!weak) return; beam(u, weak, col); damageUnit(u, weak, dmg * 1.3, 'skill');
       if (weak.alive && weak.hp < weak.maxHp * 0.22) { weak.hp = 0; weak.alive = false; weak.dieT = 0.55; pop(weak, '✔ 정답!', '#fde047', true); sparks(weak.x, weak.y, '#fde047', 14, 4); }
     } else if (u.group === '영어') {   // 원어민 속독: 공속 급증 + 즉시 3연사
-      u.buffAsp = 4; if (tgt) for (var k = 0; k < 3; k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08 });
+      u.buffAsp = 4; if (tgt) for (var k = 0; k < 3; k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, sx: u.x, sy: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08, isSkill: true });
     } else if (u.group === '사회') {   // 합의 도출: 아군 전체 보호막
       allies.forEach(function (a) { a.shield += Math.round(130 * mul); ring(a.x, a.y, 0.6, col, 0.4); });
     } else if (u.group === '과학') {   // 화학 폭발: 범위 피해 + 화상
@@ -963,8 +976,13 @@
       enemies.forEach(function (e) { if (dist2(e, tgt) <= 2.0) { damageUnit(u, e, dmg * 0.7, 'skill'); e.burnT = 3; e.burnDps = u.atk * 0.3 * mul; e.burnSrc = u; } });
     } else if (u.group === '체육') {   // 전력 질주: 적 후열로 돌진 + 기절
       var far = null, fd = -1; enemies.forEach(function (e) { var d = dist2(u, e); if (d > fd) { fd = d; far = e; } });
-      if (!far) return; sparks(u.x, u.y, col, 8, 3); u.x = far.x + (u.x < far.x ? -0.6 : 0.6); u.y = far.y; u.px = u.x; u.py = u.y;
-      ring(u.x, u.y, 1.2, col, 0.4); damageUnit(u, far, dmg * 1.1, 'skill'); far.stun = 1.2; pop(far, '💫', '#fde047', false);
+      if (!far) return;
+      var tx = Math.max(0.2, Math.min(7.3, far.x + (u.x < far.x ? -0.6 : 0.6))), ty = Math.max(0.2, Math.min(7.8, far.y));
+      var ddx = tx - u.x, ddy = ty - u.y, dlen = Math.hypot(ddx, ddy) || 1;
+      sparks(u.x, u.y, col, 8, 3);
+      u.adx = ddx / dlen; u.ady = ddy / dlen;
+      u.dash = 0.18; u.dashMax = 0.18; u.dashSX = u.x; u.dashSY = u.y; u.dashTX = tx; u.dashTY = ty;
+      u.dashTgt = far; u.dashDmg = dmg * 1.1; u.dashCol = col; u.dashTrailT = 0;
     } else if (u.group === '예술') {   // 앙상블 합주: 아군 회복 + 공격 버프
       allies.forEach(function (a) { a.hp = Math.min(a.maxHp, a.hp + Math.round(70 * mul)); a.buffAtk = 5; ring(a.x, a.y, 0.6, col, 0.4); sparks(a.x, a.y, col, 4, 1.5); });
     } else if (u.group === '기술가정정보') {   // 알고리즘: 가까운 3명 연쇄 타격
@@ -1023,6 +1041,31 @@
       if (u.burnT > 0) { u.burnT -= dt; u.hp -= u.burnDps * dt; u.dmgTaken = (u.dmgTaken || 0) + u.burnDps * dt; if (u.burnSrc) u.burnSrc.dmgDone = (u.burnSrc.dmgDone || 0) + u.burnDps * dt; if (u.hp <= 0) { u.hp = 0; u.alive = false; u.dieT = 0.55; sparks(u.x, u.y, '#fb923c', 10, 3); } }
       if (u.stun > 0) { u.stun -= dt; return; }
       if (u.spawnT > 0) return;
+      if (u.dash > 0) {
+        u.dash -= dt;
+        var dp = 1 - Math.max(0, u.dash) / (u.dashMax || 0.18);
+        var de = dp < 0.5 ? 2 * dp * dp : 1 - Math.pow(-2 * dp + 2, 2) / 2;
+        u.x = u.dashSX + (u.dashTX - u.dashSX) * de;
+        u.y = u.dashSY + (u.dashTY - u.dashSY) * de;
+        u.dashTrailT = (u.dashTrailT || 0) - dt;
+        if (u.dashTrailT <= 0) {
+          u.dashTrailT = 0.03;
+          addFx({ k: 'dash', x: u.x, y: u.y, l: 0.24, m: 0.24, col: u.dashCol || '#fb923c' });
+          sparks(u.x, u.y, u.dashCol || '#fb923c', 3, 2.2);
+        }
+        if (u.dash <= 0) {
+          u.x = u.dashTX; u.y = u.dashTY; u.dash = 0;
+          ring(u.x, u.y, 1.2, u.dashCol || '#fb923c', 0.4);
+          sparks(u.x, u.y, u.dashCol || '#fb923c', 10, 3.5);
+          if (u.dashTgt && u.dashTgt.alive) {
+            damageUnit(u, u.dashTgt, u.dashDmg, 'skill');
+            u.dashTgt.stun = Math.max(u.dashTgt.stun || 0, 1.2);
+            pop(u.dashTgt, '💫', '#fde047', false);
+          }
+          u.dashTgt = null;
+        }
+        return;
+      }
       var enemies = (u.team === 0 ? t1 : t0).filter(function (e) { return e.alive; });
       var tgt = nearestTo(u, enemies);
       if (!tgt) return;
@@ -1045,7 +1088,7 @@
           u.mana += u.manaRate;
           if (u.mana >= 100 && u.silence <= 0) { u.mana = 0; castSkill(u, enemies, u.team === 0 ? t0 : t1); afterCast(u, u.team === 0 ? t0 : t1); }
           else if (u.mana >= 100) { u.mana = 90; }
-          else if (u.range >= 2) fight.projs.push({ x: u.x, y: u.y, tgt: tgt, src: u, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff', mul: 1, delay: 0 });
+          else if (u.range >= 2) fight.projs.push({ x: u.x, y: u.y, sx: u.x, sy: u.y, tgt: tgt, src: u, col: GROUP_META[u.group] ? GROUP_META[u.group].col : '#fff', mul: 1, delay: 0, isSkill: false });
           else damageUnit(u, tgt, u.atk * (u.buffAtk > 0 ? 1.2 : 1), 'melee');
         }
       }
@@ -1060,8 +1103,10 @@
       else { p.x += (dx / d) * 9 * dt; p.y += (dy / d) * 9 * dt; addFx({ k: 'tr', x: p.x, y: p.y, l: 0.2, m: 0.2, col: p.col }); }
     }
     for (var j = fight.pops.length - 1; j >= 0; j--) {
-      fight.pops[j].life -= dt; fight.pops[j].y -= 0.7 * dt;
-      if (fight.pops[j].life <= 0) fight.pops.splice(j, 1);
+      var pp = fight.pops[j];
+      pp.life -= dt; pp.y -= 0.72 * dt;
+      if (pp.vx) { pp.x += pp.vx * dt; pp.vx *= Math.max(0, 1 - dt * 3.5); }
+      if (pp.life <= 0) fight.pops.splice(j, 1);
     }
   }
 
@@ -1325,6 +1370,7 @@
       fight.duel = { dmg: dmg, meHp: Math.max(0, G.hp), meIsLoser: !won, oppName: fight.oppName || '상대', oppHp: op ? op.hp : null, show: !fight.specNames && !G.spec && (!won || !!op) }; })();
     if (fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
     if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
+    if (window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact(won ? 'win' : 'lose', { dur: 3.6 });
     if (window.Fx2D) { if (won) { Fx2D.victoryFx(); setTimeout(function () { if (Fx2D.victoryFx) Fx2D.victoryFx(); }, 700); setTimeout(function () { Fx2D.victoryFx(); }, 1400); } else Fx2D.defeatFx(); }
     fight.shake = won ? 0.3 : 0.55;
   }
@@ -1372,8 +1418,9 @@
     G.orbs = orbs;
     gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
   }
-  function collectOrb(i) {
+  function collectOrb(i, silent) {
     var o = (G.orbs || [])[i]; if (!o) return; G.orbs.splice(i, 1);
+    if (!silent && window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact('orb', { gx: o.gx, gy: o.gy });
     var msg;
     if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
     else if (o.k === 'xp') { addXp(o.v); msg = '📈 경험치 +' + o.v; }
@@ -1384,7 +1431,7 @@
     if (window.Sfx26) Sfx26.play(o.k === 'item' || o.k === 'mag' ? 'equip' : 'buy');
     saveState(); renderAll();
   }
-  function collectAllOrbs() { while (G && G.orbs && G.orbs.length) collectOrb(0); }
+  function collectAllOrbs() { while (G && G.orbs && G.orbs.length) collectOrb(0, true); }
   function drawOrbs() {
     if (fight || !G || !G.orbs || !G.orbs.length) return;
     var t = performance.now() / 1000;
@@ -1430,6 +1477,7 @@
       G.losses++;
       G.streak = G.streak <= 0 ? G.streak - 1 : -1;
     }
+    if (window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact(won ? 'win' : 'lose', { dur: 1.8 });
     G.gold += won ? 1 : 0;
 
     if (G.pvp) {   // 체력·라운드 진행은 서버가 결정. 결과만 보고하고 다음 라운드를 기다림
@@ -1911,7 +1959,13 @@
         portal3d: pfx.portal, myPetFx: pfx.pet,
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
-        previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS
+        previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
+        drag: (DRAG && DRAG.moved) ? {
+          kind: DRAG.kind,
+          unitId: DRAG.unit ? DRAG.unit.id : null,
+          hover: hoverCell,
+          overSell: DRAG.kind === 'unit' && document.body.classList.contains('drag-sell')
+        } : null
       });
       if (fight && fight.banner) drawResultOverlay(fight); else hideResultOverlay();
       return;
@@ -1936,7 +1990,12 @@
       var order = f.units.filter(function (u) { return u.alive || u.dieT > 0; }).sort(function (a, b) { return a.y - b.y; });
       order.forEach(function (u) {
         var p0 = fpos(u), q = scr(p0.x, p0.y), off = 0, odx = 0, ody = 0;
-        if (u.atkT > 0) { off = Math.sin((1 - u.atkT / 0.2) * Math.PI) * (u.range >= 2 ? 0.1 : 0.32); odx = u.adx * (fight.flip ? -1 : 1); ody = u.ady * (fight.flip ? -1 : 1); }
+        if (u.atkT > 0) {
+          var at2 = 1 - u.atkT / 0.2;
+          var ac2 = at2 < 0.25 ? -0.38 * Math.sin((at2 / 0.25) * Math.PI * 0.5) : at2 < 0.45 ? -0.38 + 1.38 * (1 - Math.pow(1 - (at2 - 0.25) / 0.20, 3)) : Math.pow(1 - (at2 - 0.45) / 0.55, 2);
+          off = u.range >= 2 ? (at2 < 0.25 ? (at2 / 0.25) * 0.05 : at2 < 0.45 ? 0.05 - ((at2 - 0.25) / 0.20) * 0.22 : -0.17 * Math.pow(1 - (at2 - 0.45) / 0.55, 2)) : ac2 * 0.36;
+          odx = u.adx * (fight.flip ? -1 : 1); ody = u.ady * (fight.flip ? -1 : 1);
+        }
         var trv = fight.intro > 0 && u.team === (fight.away ? fight.myTeam : 1 - fight.myTeam), pz = fight.intro > 0 ? 1 - fight.intro / fight.introMax : 1, ssc = 1;
         if (fight.intro > 0 && trv) ssc = fight.away ? (pz < 0.5 ? 1 - pz * 2 : pz * 2 - 1) : (pz < 0.5 ? 0 : pz * 2 - 1);
         if (ssc < 0.98) { var ux = q.x + odx * off * q.w, uy = q.y + ody * off * q.h; ctx.save(); ctx.translate(ux, uy); ctx.scale(Math.max(0.01, ssc), Math.max(0.01, ssc)); ctx.globalAlpha = Math.max(0.05, ssc); ctx.translate(-ux, -uy); }
@@ -1954,6 +2013,7 @@
         var p0 = fxy(e.x, e.y), q = scr(p0.x, p0.y), a = Math.max(0, e.l / e.m);
         if (e.k === 'sp') { ctx.globalAlpha = a; ctx.fillStyle = e.col; ctx.fillRect(q.x, q.y, e.sz, e.sz); }
         else if (e.k === 'tr') { ctx.globalAlpha = a * 0.6; ctx.fillStyle = e.col; ctx.beginPath(); ctx.arc(q.x, q.y, 4 * a + 1, 0, 6.283); ctx.fill(); }
+        else if (e.k === 'dash') { ctx.globalAlpha = a * 0.45; ctx.fillStyle = e.col; ctx.beginPath(); ctx.arc(q.x, q.y, q.w * 0.25 * a + 2, 0, 6.283); ctx.fill(); }
         ctx.globalAlpha = 1;
       });
       f.pops.forEach(function (p) {
@@ -2342,7 +2402,8 @@
 
     // 시너지
     var syn = calcSynergies(G.board);
-    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
+    var synUp = {};
+    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { synUp[sy.name] = sy.tier; gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
     document.getElementById('synCount').textContent = syn.activeCount + ' 활성';
     var sl = document.getElementById('synList'); sl.innerHTML = '';
     if (!syn.list.length) {
@@ -2350,7 +2411,7 @@
     } else {
       syn.list.forEach(function (sy) {
         var d = document.createElement('div');
-        d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '');
+        d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '') + (synUp[sy.name] ? ' tier-up' : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
         d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">/' + sy.tiers.join('·') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
         var open = !!(window.__synOpen && window.__synOpen[sy.key || sy.name]);
@@ -2410,6 +2471,8 @@
     });
 
     // 상점 5칸
+    var doShopAnim = _shopRollAnim;
+    _shopRollAnim = false;
     var shEl = document.getElementById('shop'); shEl.innerHTML = '';
     G.shop.forEach(function (sl0, i) {
       var s = SUB_MAP[sl0.name], c = s ? subjectCost(s) : 1;
@@ -2417,6 +2480,7 @@
       var merge = !sl0.bought && own1 >= 2, pair = !sl0.bought && own > 0;
       var card = document.createElement('button'); card.type = 'button';
       card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (merge ? ' merge' : (pair ? ' pair' : '')) + (!sl0.bought && remainOf(sl0.name) <= 0 ? ' soldout' : '');
+      if (doShopAnim) { card.classList.add('roll-in'); card.style.setProperty('--ri', i); }
       card.innerHTML = (merge ? '<span class="os-card-flag mg">✨ 합성!</span>' : (pair ? '<span class="os-card-flag ow">보유 ×' + own + '</span>' : '')) + (roleOf(sl0.name) ? '<span class="os-card-role">' + roleOf(sl0.name).ico + '<em>' + roleOf(sl0.name).sh + '</em></span>' : '') + '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +
