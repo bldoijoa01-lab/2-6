@@ -203,7 +203,7 @@
   // ---- 포탈 시스템: 준비시간엔 내 섬, 전투시간엔 포탈을 타고 친구 섬으로 원정(또는 친구가 내 섬에 방문) ----
   var retFx = null;
   var arrive = null;   // 게임 시작(캐러셀 끝) 도착 연출: 맵에 포탈이 열리고 내 레전드가 걸어 나옴
-  function startArrival() { arrive = { t: 0, dur: 3.2 }; if (window.Sfx26) Sfx26.play('portal'); }
+  function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산
     var out = { portal: null, pet: null };
     if (retFx) { retFx.t += dt || 0.016; if (retFx.t > 1.0) retFx = null; }
@@ -211,11 +211,11 @@
       arrive.t += dt || 0.016; var t = arrive.t, D = arrive.dur;
       if (t >= D) arrive = null;
       else {
-        var op = t < 0.7 ? t / 0.7 : t > D - 0.8 ? (D - t) / 0.8 : 1;
+        var op = t < 0.3 ? t / 0.3 : t > D - 0.4 ? (D - t) / 0.4 : 1;
         out.portal = { gx: 3.5, gy: 6.4, p: op, away: false };
-        var u = Math.max(0, Math.min(1, (t - 0.7) / 1.5)), e = u * u * (3 - 2 * u), sx = -0.3, sz = 2.7, hx = -4.8, hz = 4.5;
-        if (t < 0.7) out.pet = { wx: sx, wz: sz, scale: 0.01, hop: 0, rotY: 0.7 };
-        else out.pet = { wx: sx + (hx - sx) * e, wz: sz + (hz - sz) * e, scale: Math.min(1, 0.2 + u * 2.4), hop: u < 1 ? Math.abs(Math.sin(u * Math.PI * 5)) * 0.4 * (1 - u) : 0, rotY: u < 1 ? Math.atan2(hx - sx, hz - sz) : 0.7 };
+        var u = Math.max(0, Math.min(1, (t - 0.3) / 0.8)), e = u * u * (3 - 2 * u), sx = -0.3, sz = 2.7, hx = -4.8, hz = 4.5;
+        if (t < 0.3) out.pet = { wx: sx, wz: sz, scale: 0.01, hop: 0, rotY: 0.7 };
+        else out.pet = { wx: sx + (hx - sx) * e, wz: sz + (hz - sz) * e, scale: Math.min(1, 0.2 + u * 2.4), hop: u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * 0.4 * (1 - u) : 0, rotY: u < 1 ? Math.atan2(hx - sx, hz - sz) : 0.7 };
       }
     }
     if (!out.portal && fight && fight.intro > 0) out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.sin(Math.PI * Math.min(1, 1 - fight.intro / fight.introMax)), away: !!fight.away };
