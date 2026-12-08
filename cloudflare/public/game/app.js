@@ -1541,8 +1541,19 @@
         cards[ci].style.pointerEvents = 'none'; setTimeout(function () { cards[ci].style.pointerEvents = ''; }, (d + 0.6) * 1000);
         if (window.Sfx26) setTimeout(function () { try { Sfx26.play(ag.t === 3 ? 'merge3' : ag.t === 2 ? 'merge2' : 'buy'); } catch (e) {} }, (d + 0.25) * 1000);
       });
-      var fl = document.createElement('div'); fl.className = 'aug-flash t' + top; box.appendChild(fl);
-      setTimeout(function () { fl.remove(); }, 1600);
+      // 골드·프리즘은 공개되는 순간 '그 카드'에서 빛이 터짐 (링·불꽃·빛기둥 + 카드 펄스)
+      pick.forEach(function (ag, ci) {
+        if (ag.t < 2) return;
+        var d = wait + ci * 0.28 + (ag.t - 1) * 0.12 + 0.42, card = cards[ci], big = ag.t === 3;
+        var fx = document.createElement('div'); fx.className = 'aug-fx'; fx.style.left = (card.offsetLeft + card.offsetWidth / 2) + 'px'; fx.style.top = (card.offsetTop + card.offsetHeight / 2 - 20) + 'px';
+        fx.style.setProperty('--d', d + 's'); fx.style.setProperty('--c', big ? '#d9a8ff' : '#ffd23f');
+        var h = '<i class="aug-ring"></i>' + (big ? '<i class="aug-ring r2"></i><i class="aug-beam"></i>' : '');
+        var n = big ? 26 : 12, cols = ['#ff7ad9', '#7ad7ff', '#ffe27a', '#a6ff9e', '#fff'];
+        for (var q = 0; q < n; q++) { var ang = Math.random() * 6.283, dist = (big ? 110 : 80) + Math.random() * (big ? 120 : 60); h += '<i class="aug-spark" style="--x:' + Math.round(Math.cos(ang) * dist) + 'px;--y:' + Math.round(Math.sin(ang) * dist) + 'px;' + (big ? '--c:' + cols[q % cols.length] + ';' : '') + 'animation-delay:calc(var(--d) + ' + (Math.random() * 0.12).toFixed(2) + 's)"></i>'; }
+        fx.innerHTML = h; box.appendChild(fx);
+        setTimeout(function () { card.classList.add('aug-hit'); }, d * 1000);
+        setTimeout(function () { fx.remove(); card.classList.remove('aug-hit'); }, (d + 1.6) * 1000);
+      });
     }
     build(augPick(n, G.augList || []));
   }
