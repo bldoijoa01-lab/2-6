@@ -1470,6 +1470,40 @@
     });
   }
 
+
+  // ---- 맵 위에 생기는 3D 포탈 (게임 시작 도착 · 원정 · 귀환). state.portal3d = { gx, gy, p(0~1 열림), away } ----
+  var portalGrp = new THREE.Group(), portalDisc, portalGlow, portalBits = [], portalRing = [];
+  (function () {
+    portalGrp.visible = false; scene.add(portalGrp);
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d');
+    var rg = g.createRadialGradient(64, 64, 4, 64, 64, 62); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    for (var arm = 0; arm < 4; arm++) { g.beginPath(); for (var i = 0; i <= 40; i++) { var t = i / 40, a = arm * Math.PI / 2 + t * 5.2, r = 6 + t * 54; var x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 7; g.stroke(); }
+    var tex = new THREE.CanvasTexture(cv);
+    portalDisc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), new THREE.MeshBasicMaterial({ map: tex, color: 0xc77dff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    portalDisc.position.y = 1.7; portalDisc.position.z = 0.04; portalGrp.add(portalDisc);
+    var core = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshBasicMaterial({ color: 0x0b0418, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+    core.position.y = 1.7; portalGrp.add(core);
+    var gl = new THREE.Mesh(new THREE.CircleGeometry(2.3, 32), new THREE.MeshBasicMaterial({ color: 0x6b21c8, transparent: true, opacity: 0.3, depthWrite: false }));
+    gl.rotation.x = -Math.PI / 2; gl.position.y = 0.06; portalGlow = gl; portalGrp.add(gl);
+    var N = 22, bm = new THREE.MeshBasicMaterial({ color: 0x3b0f6b }), bm2 = new THREE.MeshBasicMaterial({ color: 0x6d28d9 });
+    for (var k = 0; k < N; k++) {
+      var a2 = k / N * Math.PI * 2, b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), k % 2 ? bm : bm2);
+      b.position.set(Math.cos(a2) * 1.62, 1.7 + Math.sin(a2) * 1.62, 0); b.rotation.z = a2; portalGrp.add(b); portalRing.push(b);
+    }
+    var sm = new THREE.MeshBasicMaterial({ color: 0xc9a6ff, transparent: true, opacity: 0.95, depthWrite: false });
+    for (var q = 0; q < 14; q++) { var sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), sm); sp.userData = { ph: Math.random() * 6.28, sp: 0.7 + Math.random() * 1.2, r: 0.3 + Math.random() * 1.1 }; portalGrp.add(sp); portalBits.push(sp); }
+  })();
+  function updPortal(pt, t) {
+    if (!pt || !(pt.p > 0.01)) { portalGrp.visible = false; return; }
+    var w = gridToWorld(pt.gx, pt.gy), e = Math.min(1, pt.p), sc = e < 1 ? 1 - Math.pow(1 - e, 3) * (1 + 0.25 * Math.cos(e * 9)) : 1;
+    portalGrp.visible = true; portalGrp.position.set(w.x, 0.05, w.z); var ps = 0.78 * Math.max(0.01, sc); portalGrp.scale.set(ps, ps, ps);
+    var col = pt.away ? 0x5b3df0 : 0x9b30e8; portalDisc.material.color.setHex(col); portalGlow.material.color.setHex(col);
+    portalDisc.rotation.z = -t * 2.4; portalGlow.material.opacity = 0.22 + 0.08 * Math.sin(t * 6);
+    portalRing.forEach(function (b, i) { b.rotation.z += 0.02; b.position.z = Math.sin(t * 3 + i) * 0.04; });
+    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph; b.position.set(Math.cos(a) * d.r * 1.3, 1.7 + Math.sin(a * 1.3) * d.r * 1.3, 0.1 + Math.sin(a * 2) * 0.15); });
+  }
+
   function syncPets(pets) {
     var seen = new Set();
     pets.forEach(function (p) {
@@ -1482,7 +1516,8 @@
         rec = { mesh: mesh, lg: p.lg };
         petPool.set(p.key, rec);
       }
-      rec.mesh.position.set(p.wx, 0.1 + Math.sin(Date.now() * 0.004) * 0.08, p.wz);
+      rec.mesh.position.set(p.wx, 0.1 + Math.sin(Date.now() * 0.004) * 0.08 + (p.hop || 0), p.wz);
+      rec.mesh.scale.setScalar(p.scale == null ? 1 : Math.max(0.01, p.scale));
       rec.mesh.rotation.y = p.rotY || 0;
     });
     petPool.forEach(function (rec, k) {
@@ -1701,6 +1736,7 @@
     var foeG = (G.peek ? G.peek.gold : state.oppExtra ? state.oppExtra.gold : 0) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
 
     clearFx();
+    updPortal(state.portal3d, clockTime);
     var unitsToSync = [];
     var hudUnits = [];
     var petsToSync = [];
@@ -1842,7 +1878,7 @@
           wx: wp.x, wy: 0.08, wz: wp.z, rotY: 0, scale: 0.92
         });
       });
-      petsToSync.push({ key: 'me', lg: state.myLegend, wx: -4.8, wz: 4.5, rotY: 0.7 });
+      var mpf = state.myPetFx; petsToSync.push({ key: 'me', lg: state.myLegend, wx: mpf ? mpf.wx : -4.8, wz: mpf ? mpf.wz : 4.5, rotY: mpf ? mpf.rotY : 0.7, scale: mpf ? mpf.scale : 1, hop: mpf ? mpf.hop : 0 });
       ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) {
         petsToSync.push({ key: 'vis_' + vi, lg: vv.lg | 0, wx: 4.9, wz: 3.4 - vi * 1.1, rotY: -0.7 });
       });
