@@ -391,7 +391,9 @@
     if (at >= 0) { G.bench[at] = null; G.gold += gold; saveState(); }
     else { var bi = G.board.findIndex(function (u) { return u.id === uid && u.star === 1; }); if (bi >= 0) { G.board.splice(bi, 1); G.gold += gold; saveState(); } }
   }
+  var _shopRollAnim = false;
   function rollShopSlots() {
+    _shopRollAnim = true;
     var pool = getPoolForSem(G.sem);
     var odds = curOdds();
     var byCost = { 1: [], 2: [], 3: [], 4: [], 5: [] };
@@ -2378,7 +2380,8 @@
 
     // 시너지
     var syn = calcSynergies(G.board);
-    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
+    var synUp = {};
+    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { synUp[sy.name] = sy.tier; gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
     document.getElementById('synCount').textContent = syn.activeCount + ' 활성';
     var sl = document.getElementById('synList'); sl.innerHTML = '';
     if (!syn.list.length) {
@@ -2386,7 +2389,7 @@
     } else {
       syn.list.forEach(function (sy) {
         var d = document.createElement('div');
-        d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '');
+        d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '') + (synUp[sy.name] ? ' tier-up' : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
         d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">/' + sy.tiers.join('·') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
         var open = !!(window.__synOpen && window.__synOpen[sy.key || sy.name]);
@@ -2446,6 +2449,8 @@
     });
 
     // 상점 5칸
+    var doShopAnim = _shopRollAnim;
+    _shopRollAnim = false;
     var shEl = document.getElementById('shop'); shEl.innerHTML = '';
     G.shop.forEach(function (sl0, i) {
       var s = SUB_MAP[sl0.name], c = s ? subjectCost(s) : 1;
@@ -2453,6 +2458,7 @@
       var merge = !sl0.bought && own1 >= 2, pair = !sl0.bought && own > 0;
       var card = document.createElement('button'); card.type = 'button';
       card.className = 'os-card c' + c + (sl0.bought ? ' bought' : '') + (merge ? ' merge' : (pair ? ' pair' : '')) + (!sl0.bought && remainOf(sl0.name) <= 0 ? ' soldout' : '');
+      if (doShopAnim) { card.classList.add('roll-in'); card.style.setProperty('--ri', i); }
       card.innerHTML = (merge ? '<span class="os-card-flag mg">✨ 합성!</span>' : (pair ? '<span class="os-card-flag ow">보유 ×' + own + '</span>' : '')) + (roleOf(sl0.name) ? '<span class="os-card-role">' + roleOf(sl0.name).ico + '<em>' + roleOf(sl0.name).sh + '</em></span>' : '') + '<div class="os-card-top"><span class="os-card-cost">💰 ' + c + '</span><span class="os-card-rem" title="풀에 남은 장수">×' + remainOf(sl0.name) + '</span></div>' +
         '<img class="os-spr os-spr-card" alt="" src="' + Sprites.url(sl0.name, s ? s.group : '교양') + '">' +
         '<div class="os-card-name">' + sl0.name + '</div>' +

@@ -213,4 +213,30 @@ img, canvas, .os-spr, .os-spr-card, .px-pet { image-rendering: pixelated; }
 @keyframes pfCore { 0% { transform: scale(0); } 40% { transform: scale(1.2); } 75% { transform: scale(1); opacity: 1; } 100% { transform: scale(26); opacity: 1; } }
 @keyframes pfBg { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pfTxt { 0% { opacity: 0; } 30%, 70% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #portalFx.go { animation-duration: .4s; } #portalFx .pf-r, #portalFx .pf-c { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #portalFx.go { animation-duration: .4s; } #portalFx .pf-r, #portalFx .pf-c { animation: none; } .os-card.roll-in, .os-card.merge.roll-in, .os-syn.tier-up, .os-syn.tier-up .si { animation: none !important; } }
+
+/* 상점 리롤 카드 순차 팝인 (35ms 간격) & 시너지 단계 상승 펄스 */
+@keyframes shopCardIn {
+  0%   { opacity: 0; transform: translateY(10px) scale(.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.os-card.roll-in {
+  animation: shopCardIn 200ms cubic-bezier(.22, 1, .36, 1) calc(var(--ri, 0) * 35ms) backwards;
+}
+.os-card.merge.roll-in {
+  animation: shopCardIn 200ms cubic-bezier(.22, 1, .36, 1) calc(var(--ri, 0) * 35ms) backwards,
+             mgGlow .9s steps(2) calc(var(--ri, 0) * 35ms + 200ms) infinite;
+}
+@keyframes synTierUp {
+  0%   { transform: scale(1); filter: brightness(1); }
+  28%  { transform: scale(1.07); filter: brightness(1.65) drop-shadow(0 0 8px rgba(255, 229, 138, .9)); }
+  60%  { transform: scale(.99); filter: brightness(1.25) drop-shadow(0 0 4px rgba(255, 229, 138, .5)); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+@keyframes synIconFlash {
+  0%   { transform: scale(1); filter: brightness(1); }
+  30%  { transform: scale(1.16); filter: brightness(1.9) saturate(1.4); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+.os-syn.tier-up { animation: synTierUp 560ms cubic-bezier(.22, 1, .36, 1); z-index: 2; }
+.os-syn.tier-up .si { animation: synIconFlash 560ms ease-out; }

@@ -1766,6 +1766,18 @@
 
   // UI가 가리지 않도록: 위·아래·양옆 UI를 뺀 빈 영역 한가운데로 섬을 맞춤
   var _fp = [[-5.1, 0, -5.7], [5.1, 0, -5.7], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -5.95], [5.25, 1.5, -5.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+  var _camFit = { w: 1, h: 1, bx: 0, by: 0, top: 46, fh: 200, baseK: 1, mul: 1 };
+  var _redMot = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function applyCamZoom(mul) {
+    var k = _camFit.baseK * mul;
+    camera.zoom = k;
+    var mx = _camFit.w / 2 + (_camFit.bx - _camFit.w / 2) * k;
+    var my = _camFit.h / 2 + (_camFit.by - _camFit.h / 2) * k;
+    var sx = _camFit.w / 2 - mx;
+    var sy = (_camFit.top + _camFit.fh / 2) - my;
+    camera.setViewOffset(_camFit.w, _camFit.h, -sx, -sy, _camFit.w, _camFit.h);
+    camera.updateProjectionMatrix();
+  }
   function fitView() {
     var w = window.innerWidth, h = window.innerHeight;
     var bot = document.querySelector('.os-bottom'), bh = bot ? bot.getBoundingClientRect().height + 14 : 0;
@@ -1777,11 +1789,8 @@
     _fp.forEach(function (p) { var v = p.clone().project(camera); var px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
     var bw = x1 - x0, bhh = y1 - y0, bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
     var k = Math.min(1.7, fw / bw, fh / bhh) * 0.98;
-    camera.zoom = k;
-    var mx = w / 2 + (bx - w / 2) * k, my = h / 2 + (by - h / 2) * k;
-    var sx = w / 2 - mx, sy = (top + fh / 2) - my;
-    camera.setViewOffset(w, h, -sx, -sy, w, h);
-    camera.updateProjectionMatrix();
+    _camFit.w = w; _camFit.h = h; _camFit.bx = bx; _camFit.by = by; _camFit.top = top; _camFit.fh = fh; _camFit.baseK = k;
+    applyCamZoom(_camFit.mul);
   }
   window.__fit3d = fitView;
   if (window.ResizeObserver) { var _bo = document.querySelector('.os-bottom'); if (_bo) new ResizeObserver(function () { fitView(); }).observe(_bo); }
@@ -1821,12 +1830,21 @@
     if (_covT) qualityTick((_now - _covT) / 1000); _covT = _now;
     var _hasActiveTween = false;
     unitPool.forEach(function (r) { if (r.tw || r.landT > 0) _hasActiveTween = true; });
-    if (Q.prep30 && !state.fight && !state.drag && !mergeEffects.length && !petAnim.kind && !_hasActiveTween) {   // 준비 단계 30fps 제한: 건너뛴 프레임의 dt 는 모아서 다음 프레임에 반영
+    if (Q.prep30 && !state.fight && !state.drag && !mergeEffects.length && !petAnim.kind && !_hasActiveTween && Math.abs(_camFit.mul - 1.0) <= 0.0002) {   // 준비 단계 30fps 제한: 건너뛴 프레임의 dt 는 모아서 다음 프레임에 반영
       _skipDt += dt || 0.016;
       if (_skipDt < 0.030) { _covT = _now; return; }
       dt = _skipDt; _skipDt = 0;
     } else _skipDt = 0;
     clockTime += dt || 0.016;
+
+    var zDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    var zTarget = (!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0;
+    if (Math.abs(_camFit.mul - zTarget) > 0.0002) {
+      var zAlpha = 1 - Math.exp(-zDt * 4.5);
+      _camFit.mul += (zTarget - _camFit.mul) * zAlpha;
+      if (Math.abs(_camFit.mul - zTarget) <= 0.0002) _camFit.mul = zTarget;
+      applyCamZoom(_camFit.mul);
+    }
 
     applyTheme(state.mapIdx != null ? state.mapIdx : G.sem);
 
