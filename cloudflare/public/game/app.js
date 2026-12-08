@@ -125,7 +125,7 @@
   var COMBOS = {}; (function () { for (var i = 0; i < 8; i++) for (var j = i; j < 8; j++) COMBOS[[BASE_ORDER[i], BASE_ORDER[j]].sort().join('+')] = 'c_' + BASE_LTR[i] + BASE_LTR[j]; })();
   window.__tftG = function () { return G; };   // 점검용
   window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
-  window.__tftSel = function (loc, idx) { selUnit = { loc: loc, idx: idx }; renderAll(); };
+  window.__tftSel = function (loc, idx) { var u = loc === 'board' ? G.board[idx] : G.bench[idx]; selUnit = { loc: loc, idx: idx, id: u && u.id }; if (u && loc === 'board') { selUnit.r = u.r; selUnit.c = u.c; } renderAll(); };
   var COMBO_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].combo; });
   var ARTIFACTS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].art; });
   function combineItems(a, b) { var A = ITEMS[a], B = ITEMS[b]; if (!A || !B || !A.base || !B.base) return null; return COMBOS[[a, b].sort().join('+')] || null; }
@@ -596,21 +596,21 @@
     if (emptyBench >= 0) {
       G.bench[emptyBench] = u;
       checkMerges(benchOnly);
-    } else if (benchOnly) {
-      var idxs = [];
-      G.bench.forEach(function (bu, bi) { if (bu && bu.name === sl.name && bu.star === 1 && idxs.length < 2) idxs.push(bi); });
-      var keep = G.bench[idxs[0]], rm = G.bench[idxs[1]];
-      var items = [].concat(keep.items || [], rm.items || []);
+    } else {
+      // 벤치가 가득 찼을 때: 이미 가진 같은 과목 ★1 두 장에 합쳐서 바로 ★2 (새 유닛을 필드에 임시로 올리지 않음 — 필드 칸 겹침·인원 초과 방지)
+      var cand = [];
+      if (!benchOnly) G.board.forEach(function (bu) { if (bu.name === sl.name && bu.star === 1) cand.push({ loc: 'board', u: bu }); });
+      G.bench.forEach(function (bu, bi) { if (bu && bu.name === sl.name && bu.star === 1) cand.push({ loc: 'bench', idx: bi, u: bu }); });
+      var keepE = cand[0], rmE = cand[1], keep = keepE.u;
+      var items = [].concat(keep.items || [], rmE.u.items || []);
       keep.star++; keep.items = items.slice(0, 3);
       if (window.Sfx26) Sfx26.play(keep.star >= 3 ? 'merge3' : 'merge2');
-      if (window.Fx2D) { var mp2 = benchPos(idxs[0]); Fx2D.mergeFx(mp2.x, mp2.y, keep.star); }
+      if (window.Fx2D) { var mp2 = keepE.loc === 'board' ? cellGeo(4 + keep.r, keep.c) : benchPos(keepE.idx); Fx2D.mergeFx(mp2.cx || mp2.x, mp2.cy || mp2.y, keep.star); }
+      if (window.Arena3D && window.Arena3D.mergeFx) window.Arena3D.mergeFx(keepE.loc, keep.r, keep.c, keepE.idx, keep.star, keep.name);
       if (keep.star >= 3) triggerCutIn({ kind: 'star3', name: keep.name, group: (SUB_MAP[keep.name] || {}).group || '교양' });
       if (items.length > 3) G.items = G.items.concat(items.slice(3));
-      G.bench[idxs[1]] = null;
-      checkMerges(true);
-    } else {
-      u.r = 0; u.c = 0; G.board.push(u); // temporary before immediate merge
-      checkMerges(false);
+      if (rmE.loc === 'board') G.board.splice(G.board.indexOf(rmE.u), 1); else G.bench[rmE.idx] = null;
+      checkMerges(benchOnly);
     }
     saveState(); renderAll();
   }
@@ -3115,9 +3115,10 @@
   var hoverT = null;   // 마우스가 올라간 유닛 칸 (E 판매 · W 이동용)
   document.addEventListener('mousemove', function (e) {
     if (!G || car || DRAG) return;
-    var el = e.target && e.target.closest ? e.target.closest('.bn-slot,.bench-slot,[data-bench]') : null;
+    if (e.target !== cv) { hoverT = null; return; }   // 상점·패널 등 UI 위에서는 뒤에 가려진 유닛을 잡지 않음
     try { var t = targetAt(e); hoverT = t && unitAt(t) ? t : null; } catch (_) { hoverT = null; }
   });
+  window.__tftHover = function () { return hoverT; };   // 점검용
   function hotUnitT() {   // 마우스 아래 유닛 → 없으면 선택된 유닛
     if (hoverT && unitAt(hoverT)) return hoverT;
     syncSel();
