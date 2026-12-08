@@ -615,7 +615,18 @@
     saveState(); renderAll();
   }
 
+  function syncSel() {   // 구매·합성으로 배열이 바뀌면 선택 정보를 실제 유닛에 다시 맞춤 (엉뚱한 유닛 판매 방지)
+    if (!selUnit || !G) return;
+    var u = null;
+    if (selUnit.id != null) {
+      var bi = G.board.findIndex(function (x) { return x.id === selUnit.id; });
+      if (bi >= 0) { selUnit.loc = 'board'; selUnit.idx = bi; selUnit.r = G.board[bi].r; selUnit.c = G.board[bi].c; u = G.board[bi]; }
+      else { var ci = G.bench.findIndex(function (x) { return x && x.id === selUnit.id; }); if (ci >= 0) { selUnit.loc = 'bench'; selUnit.idx = ci; u = G.bench[ci]; } }
+      if (!u) selUnit = null;
+    }
+  }
   function sellSelected() {
+    syncSel();
     if (G.finished || !selUnit || (fight && selUnit.loc === 'board')) return;
     var u = selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx];
     if (!u) return;
@@ -2158,10 +2169,10 @@
     var t = targetAt(e); if (!t) return;
     var u = unitAt(t);
     if (fight) {
-      if (t.loc === 'bench' && u) { selUnit = { loc: 'bench', idx: t.idx }; renderAll(); }
+      if (t.loc === 'bench' && u) { selUnit = { loc: 'bench', idx: t.idx, id: u.id }; renderAll(); }
       return;
     }
-    if (u) { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c } : { loc: 'bench', idx: t.idx }; dragBind('unit', { loc: selUnit.loc, idx: selUnit.idx, r: selUnit.r, c: selUnit.c }, e, u); renderAll(); }   // 탭=정보 보기, 끌기=이동
+    if (u) { selUnit = t.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(u), r: t.r, c: t.c, id: u.id } : { loc: 'bench', idx: t.idx, id: u.id }; dragBind('unit', { loc: selUnit.loc, idx: selUnit.idx, r: selUnit.r, c: selUnit.c, id: u.id }, e, u); renderAll(); }   // 탭=정보 보기, 끌기=이동
   });
   // ---- 드래그로 옮기기: 유닛(필드↔대기석 이동·교체) · 아이템(유닛에 끌어 장착, 아이템끼리 합성) · 상점 카드(끌어서 사고 바로 배치) · 유닛을 상점 쪽으로 끌면 판매 ----
   var DRAG = null, dragSuppress = false, dragGhost = null;
@@ -2286,6 +2297,7 @@
     sideTipTimer = setTimeout(hideSideTip, 8000);
   }
   function renderAll() {
+    syncSel();
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
     document.getElementById('hudSem').textContent = rdLabel(G.sem, G.round);
@@ -2370,7 +2382,7 @@
       }
       slot.addEventListener('click', function () {
         if (fight) return;
-        if (u) { selUnit = { loc: 'bench', idx: idx }; renderAll(); }
+        if (u) { selUnit = { loc: 'bench', idx: idx, id: u.id }; renderAll(); }
       });
       bnEl.appendChild(slot);
     });
@@ -3100,13 +3112,48 @@
     if (G.finished || G.gold < 2) return;
     G.gold -= 2; rollShopSlots(); if (window.Sfx26) Sfx26.play('reroll'); saveState(); renderAll();
   });
-  window.addEventListener('keydown', function (e) {   // 단축키: R 리롤 · F 경험치 · L 잠금
-    if (!G || e.ctrlKey || e.metaKey || e.altKey || car || fight || !document.getElementById('home').hidden || !document.getElementById('modal').hidden) return;
-    var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-    var k = (e.key || '').toLowerCase();
-    if (k === 'r' || k === 'ㄱ') document.getElementById('btnReroll').click();
+  var hoverT = null;   // 마우스가 올라간 유닛 칸 (E 판매 · W 이동용)
+  document.addEventListener('mousemove', function (e) {
+    if (!G || car || DRAG) return;
+    var el = e.target && e.target.closest ? e.target.closest('.bn-slot,.bench-slot,[data-bench]') : null;
+    try { var t = targetAt(e); hoverT = t && unitAt(t) ? t : null; } catch (_) { hoverT = null; }
+  });
+  function hotUnitT() {   // 마우스 아래 유닛 → 없으면 선택된 유닛
+    if (hoverT && unitAt(hoverT)) return hoverT;
+    syncSel();
+    if (selUnit) return selUnit.loc === 'board' ? { loc: 'board', r: selUnit.r, c: selUnit.c, idx: selUnit.idx } : { loc: 'bench', idx: selUnit.idx };
+    return null;
+  }
+  window.addEventListener('keydown', function (e) {   // 롤체 단축키: D 리롤 · F 경험치 · E 판매 · W 이동 · 1~5 상점 구매 (+ R 리롤 · L 잠금 · Esc 선택 해제)
+    if (!G || e.ctrlKey || e.metaKey || e.altKey || car || !document.getElementById('home').hidden || !document.getElementById('modal').hidden) return;
+    var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    var k = (e.key || '').toLowerCase(), cd = e.code || '';
+    if (k === 'escape') { if (selUnit) { selUnit = null; renderAll(); } return; }
+    if (e.repeat && !/^Digit/.test(cd)) return;
+    var dg = /^Digit([1-5])$/.exec(cd);
+    if (dg) { buySlot(Number(dg[1]) - 1); e.preventDefault(); return; }
+    if (k === 'd' || k === 'ㅇ' || k === 'r' || k === 'ㄱ') { if (!fight) document.getElementById('btnReroll').click(); }
     else if (k === 'f' || k === 'ㄹ') { var bx = document.getElementById('btnXp'); if (bx && !bx.disabled) bx.click(); }
     else if (k === 'l' || k === 'ㅣ') document.getElementById('btnLock').click();
+    else if (k === 'e' || k === 'ㄷ') {
+      var ht = hoverT && unitAt(hoverT) ? hoverT : null;
+      if (!ht) { sellSelected(); return; }
+      var hu = unitAt(ht);
+      selUnit = ht.loc === 'board' ? { loc: 'board', idx: G.board.indexOf(hu), r: ht.r, c: ht.c, id: hu.id } : { loc: 'bench', idx: ht.idx, id: hu.id };
+      hoverT = null; sellSelected();
+    }
+    else if (k === 'w' || k === 'ㅈ') {
+      if (fight) return;
+      var wt = hotUnitT(); if (!wt) return;
+      var wu = unitAt(wt); if (!wu) return;
+      if (wt.loc === 'board') { var fb = G.bench.indexOf(null); if (fb >= 0) { moveUnit({ loc: 'board', r: wt.r, c: wt.c }, { loc: 'bench', idx: fb }); selUnit = null; hoverT = null; saveState(); renderAll(); } }
+      else {
+        if (G.board.length >= popCap()) return;
+        var spot = null;
+        for (var rr = 3; rr >= 0 && !spot; rr--) for (var cc = 0; cc < 7 && !spot; cc++) if (!G.board.some(function (x) { return x.r === rr && x.c === cc; })) spot = { r: rr, c: cc };
+        if (spot) { moveUnit({ loc: 'bench', idx: wt.idx }, { loc: 'board', r: spot.r, c: spot.c }); selUnit = null; hoverT = null; saveState(); renderAll(); }
+      }
+    }
   });
   document.getElementById('btnLock').addEventListener('click', function () {
     G.locked = !G.locked; saveState(); renderAll();
