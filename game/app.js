@@ -140,6 +140,53 @@
   }
 
 
+  // ---- 시너지 도감: 모든 시너지의 단계·효과·구성 과목을 검색/필터로 보기 ----
+  function showSynDex() {
+    var SE = window.SECRET && window.SECRET.TAGS || {}, secret = !!(G && G.secret);
+    var cur = {}; try { calcSynergies(G.board).list.forEach(function (x) { cur[x.key || x.name] = x; }); } catch (e) {}
+    function members(g, ai) {
+      var out = [];
+      Object.keys(SUB_MAP).forEach(function (nm) {
+        var s = SUB_MAP[nm]; if (!s || s.mob || s.group === '잡몹') return;
+        if (s.teacher && !secret) return;
+        var hit = ai ? !!s.ai : (s.teacher ? (s.grp === g || (s.tags || []).indexOf(g) >= 0) : ((s.sub || s.group) === g || (s.tags || []).indexOf(g) >= 0));
+        if (hit) out.push(nm);
+      });
+      return out;
+    }
+    var cats = [{ k: 'subj', t: '📚 교과 시너지', l: [] }, { k: 'attr', t: '🏷️ 계열·속성', l: [] }, { k: 'spec', t: '🌟 특별 시너지', l: [] }];
+    if (secret) cats.push({ k: 'tch', t: '🧑‍🏫 선생님 시너지', l: [] });
+    Object.keys(GROUP_META).forEach(function (g) {
+      var m = GROUP_META[g]; if (!m || m.tiers[0] >= 90 || g === '잡몹') return;
+      var isT = !!SE[g]; if (isT && !secret) return;
+      var c = isT ? (m.special || (SE[g] && SE[g].special) ? 'spec' : 'tch') : m.tag ? 'attr' : 'subj';
+      cats.filter(function (x) { return x.k === c; })[0].l.push({ key: g, name: g, ico: m.ico, col: m.col, tiers: m.tiers, desc: m.desc, mem: members(g, false) });
+    });
+    var sp = cats.filter(function (x) { return x.k === 'spec'; })[0];
+    sp.l.unshift({ key: 'AI', name: 'AI특화', ico: '🤖', col: '#67e8f9', tiers: [2, 4, 6, 8], desc: '공격·체력 +12/24/40/65% · 8명이면 전투 중 자율 학습', mem: members('', true) },
+      { key: 'TRIO', name: '수능 트리오', ico: '👑', col: '#fde047', tiers: [3], desc: '국어·수학·영어가 모두 있으면 전 유닛 공격·체력 +12%', mem: [] },
+      { key: 'FUSION', name: '융합 인재', ico: '🌈', col: '#f0abfc', tiers: [6], desc: '서로 다른 교과 6종 이상이면 전 유닛 올스탯 +28%', mem: [] });
+    var body = '<div class="sd"><input id="sdQ" class="sd-q" type="search" placeholder="🔎 시너지·과목 이름 검색" autocomplete="off"><div class="sd-tabs" id="sdTabs"><button type="button" data-k="" class="on">전체</button>' + cats.map(function (c) { return '<button type="button" data-k="' + c.k + '">' + c.t.replace(/^\S+\s/, '') + '</button>'; }).join('') + '</div><div class="sd-list" id="sdList">' +
+      cats.map(function (c) {
+        return '<h4 data-c="' + c.k + '">' + c.t + ' <small>' + c.l.length + '</small></h4>' + c.l.map(function (x) {
+          var st = cur[x.key], tl = x.tiers.filter(function (v) { return v < 90; }), badge = st ? (st.tier > 0 ? '<em class="on">발동 ' + st.tier + '단계 · ' + st.n + '명</em>' : '<em>' + st.n + '명 보유</em>') : '';
+          var mem = x.mem.length ? '<div class="sd-m">구성 · ' + x.mem.slice(0, 16).map(esc).join(', ') + (x.mem.length > 16 ? ' 외 ' + (x.mem.length - 16) + '개' : '') + '</div>' : '';
+          return '<div class="sd-r" data-c="' + c.k + '" data-s="' + esc((x.name + ' ' + x.mem.join(' ')).toLowerCase()) + '" style="--c:' + (x.col || '#8f9cc8') + '"><i class="sd-ic">' + x.ico + '</i><div class="sd-b"><div class="sd-h"><b>' + esc(x.name) + '</b><span class="sd-t">' + tl.map(function (v, i) { return st && st.tier === i + 1 ? '<u>' + v + '</u>' : v; }).join(' › ') + '명</span>' + badge + '</div><div class="sd-d">' + esc(x.desc || '효과 설명 없음') + '</div>' + mem + '</div></div>';
+        }).join('');
+      }).join('') + '</div></div>';
+    showModal('📖 시너지 도감', '같은 교과·계열 과목을 모으면 단계별 효과가 켜져요 · 효과 숫자는 단계 순서대로', body, [{ label: '닫기', pri: true }]);
+    var m = document.getElementById('modal'); m.classList.add('dex-modal');
+    var q = document.getElementById('sdQ'), tab = '';
+    function apply() {
+      var v = (q.value || '').trim().toLowerCase(), shown = {};
+      Array.prototype.forEach.call(document.querySelectorAll('#sdList .sd-r'), function (r) { var ok = (!tab || r.dataset.c === tab) && (!v || r.dataset.s.indexOf(v) >= 0); r.style.display = ok ? '' : 'none'; if (ok) shown[r.dataset.c] = 1; });
+      Array.prototype.forEach.call(document.querySelectorAll('#sdList h4'), function (h) { h.style.display = shown[h.dataset.c] ? '' : 'none'; });
+    }
+    q.addEventListener('input', apply);
+    document.getElementById('sdTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); apply(); });
+  }
+  window.__tftSynDex = showSynDex;
+
   var ALL_SUBJECTS = [];
   var SUB_MAP = {}, NAME_ALIAS = {};
   var G = null;
@@ -2710,7 +2757,7 @@
 
   function showModal(title, sub, html, btns) {
     var m = document.getElementById('modal'), oldx = m.querySelector('.os-mx'); if (oldx) oldx.remove();
-    m.classList.remove('aug-modal', 'aug-open');
+    m.classList.remove('aug-modal', 'aug-open', 'dex-modal');
     document.getElementById('mTitle').textContent = title;
     document.getElementById('mSub').textContent = sub;
     document.getElementById('mBody').innerHTML = html;
@@ -3165,6 +3212,7 @@
   [['.os-pill.hp', '❤️ 내신 체력', '0이 되면 탈락해요. 지면 상대 생존 유닛 수만큼 더 깎여요.'], ['.os-pill.pop', '👥 필드 인원', '필드에 낼 수 있는 과목 수예요. 레벨이 오르면 늘어나요.'], ['.sh-gold', '💰 학점(골드)', '10골드마다 이자 +1 (최대 5). 연승·연패 보너스도 받아요.'], ['#oddsBar', '🎲 상점 확률', '내 레벨에서 1~5코스트 과목이 나올 확률이에요. 레벨이 오르면 비싼 과목이 잘 나와요.'], ['.sh-lv', '📈 레벨 / 경험치', '경험치를 사거나 매 라운드 +3 얻으면 레벨업해요. 레벨이 높을수록 필드 인원이 늘어요.'], ['#pillTimer', '⏱️ 남은 시간', '준비 시간이 끝나면 자동으로 전투가 시작돼요.']].forEach(function (h) {
     var el = document.querySelector(h[0]); if (el) { el.addEventListener('click', function () { gToast('<b>' + h[1] + '</b><br><small>' + h[2] + '</small>', '', 4500); }); el.style.cursor = 'help'; }
   });
+  document.getElementById('btnSynDex').addEventListener('click', showSynDex);
   document.getElementById('btnReroll').addEventListener('click', function () {
     if (G.finished || (G.gold < 2 && !(G.freeRolls > 0))) return;
     if (G.freeRolls > 0) G.freeRolls--; else G.gold -= 2;
