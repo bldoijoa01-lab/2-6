@@ -2382,11 +2382,11 @@
     if (!syn.list.length) {
       sl.innerHTML = '<div class="os-uinfo-empty">필드에 과목을 배치하면 교과 시너지가 켜져요.</div>';
     } else {
-      syn.list.forEach(function (sy) {
+      syn.list.slice().sort(function (a, b) { return (b.tier > 0) - (a.tier > 0) || b.tier / b.tiers.length - a.tier / a.tiers.length || b.n - a.n; }).forEach(function (sy) {   // 롤체처럼 발동 중인 것부터
         var d = document.createElement('div');
         d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
-        d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">/' + sy.tiers.join('·') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
+        d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">' + sy.tiers.filter(function (x) { return x < 90; }).map(function (x, i) { return i + 1 === sy.tier ? '<u>' + x + '</u>' : x; }).join(' › ') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');
         var open = !!(window.__synOpen && window.__synOpen[sy.key || sy.name]);
         var det = document.createElement('div'); det.className = 'os-syn-d'; det.style.display = open ? 'block' : 'none';
         var tl = (sy.tiers || []).filter(function (x) { return x < 90; });

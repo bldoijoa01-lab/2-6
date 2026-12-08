@@ -158,3 +158,22 @@ body.in-fight #statTog { display: block; } body.in-fight.stat-min #statTog { bac
 #modal.aug-modal .os-augc.t3 b { background: none; -webkit-text-fill-color: #e3c4ff; color: #e3c4ff; }
 #modal.aug-modal #mBtns .os-abtn { border-radius: 0 !important; border: 0 !important; background: var(--pn) !important; color: var(--gold-hi); padding: 8px 18px; backdrop-filter: none; box-shadow: inset 0 0 0 2px var(--edge), var(--bevel), var(--notch), var(--drop) !important; }
 #modal.aug-modal #mBtns .os-abtn:hover { box-shadow: inset 0 0 0 2px var(--gold), var(--bevel), var(--notch), var(--drop) !important; background: var(--pn2) !important; }
+
+/* ===== 시너지 목록: 롤체처럼 좁고 촘촘하게 (아이콘 + 이름 + 2 › 4 › 6, 발동 중인 것 먼저, 미발동은 흐리게) ===== */
+@media (min-width: 961px) {
+  .os-left { width: 132px; }
+  .os-left .os-panel-h { margin: 4px 0 4px; }
+  .os-syn-list { gap: 0; }
+  .os-syn { grid-template-columns: 28px 1fr !important; column-gap: 6px !important; min-height: 32px !important; padding: 2px 6px 2px 3px !important; margin: 4px 0 !important; background: rgba(7,11,24,.8) !important;
+    box-shadow: inset 3px 0 0 0 var(--bar, #4a5c9a), var(--notch) !important; }
+  .os-syn.on { --bar: #e08a3a; background: rgba(34,24,16,.85) !important; } .os-syn.max { --bar: var(--gold); background: rgba(44,34,8,.88) !important; }
+  .os-syn:not(.on):not(.max) { opacity: .85; background: rgba(7,11,24,.9) !important; } .os-syn:not(.on):not(.max) .si { filter: grayscale(.75); }
+  .os-syn .si { width: 28px !important; height: 28px !important; font-size: 14px !important; grid-row: 1 / 3; }
+  .os-syn .tn { left: 15px !important; top: 15px !important; min-width: 13px !important; height: 13px !important; line-height: 13px !important; font-size: 10px !important; padding: 0 1px; }
+  .os-syn .sn { font-size: 12px !important; line-height: 1.1; }
+  .os-syn .tt { font-size: 10px !important; line-height: 1.1; color: #8f9cc8; letter-spacing: 0 !important; }
+  .os-syn .tt u { text-decoration: none; color: var(--gold-hi); }
+  .os-syn.on .tt u, .os-syn.max .tt u { text-shadow: 0 0 6px rgba(255,214,90,.6); }
+  .os-left .os-it { margin: 2px; }
+  .os-left .os-panel-h small { display: none; } .os-left .os-panel-h { white-space: nowrap; }
+}
