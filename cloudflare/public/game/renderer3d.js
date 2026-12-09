@@ -101,11 +101,11 @@
 
   var SEM_THEMES = [
     { name: '🌳 초원', skyTop: '#6bc4ff', skyMid: '#a9e3ff', skyBot: '#f6fcff', sea: 0x6fd0f2, fog: 0xd4f0ff, hemiSky: 0xffffff, hemiGnd: 0xa8e0a0, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf6ecc8, tileB: 0xe8dba8, cliff: 0x9a6b43, foliage: 0x5fcf5f, torch: 0xffb84a },
-    { name: '🌵 사막', skyTop: '#ff9f5e', skyMid: '#ffd09a', skyBot: '#fff2d6', sea: 0x66d6d0, fog: 0xffe9c8, hemiSky: 0xffffff, hemiGnd: 0xe8cf8a, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf8dfa6, tileB: 0xeccb8c, cliff: 0xb98050, foliage: 0xa6d45a, torch: 0xff9436 },
-    { name: '❄️ 설원', skyTop: '#86c4ff', skyMid: '#cfe9ff', skyBot: '#ffffff', sea: 0x8fd8f5, fog: 0xe4f3ff, hemiSky: 0xffffff, hemiGnd: 0xcfe6f2, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf0f8ff, tileB: 0xd6ebf8, cliff: 0x8fa9c4, foliage: 0x7fcfae, torch: 0x7dd3fc },
+    { name: '🌵 사막', skyTop: '#ff9f5e', skyMid: '#ffd09a', skyBot: '#fff2d6', sea: 0xe6c783, fog: 0xffe9c8, hemiSky: 0xffffff, hemiGnd: 0xe8cf8a, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf8dfa6, tileB: 0xeccb8c, cliff: 0xb98050, foliage: 0xa6d45a, torch: 0xff9436 },
+    { name: '❄️ 설원', skyTop: '#86c4ff', skyMid: '#cfe9ff', skyBot: '#ffffff', sea: 0xd8ecf8, fog: 0xe4f3ff, hemiSky: 0xffffff, hemiGnd: 0xcfe6f2, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf0f8ff, tileB: 0xd6ebf8, cliff: 0x8fa9c4, foliage: 0x7fcfae, torch: 0x7dd3fc },
     { name: '🌴 해변', skyTop: '#4fc3f0', skyMid: '#9fe6ff', skyBot: '#fff8dc', sea: 0x35cfe0, fog: 0xd6f6ff, hemiSky: 0xffffff, hemiGnd: 0xd8e8b0, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xf8e6b4, tileB: 0xeed198, cliff: 0xb48a5a, foliage: 0x5fd68a, torch: 0xf59e0b },
-    { name: '🌋 화산', skyTop: '#ff8f72', skyMid: '#ffc09a', skyBot: '#ffe6c8', sea: 0xf08a6a, fog: 0xffd8bf, hemiSky: 0xffffff, hemiGnd: 0xd09a90, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xc4a2a8, tileB: 0xae8c94, cliff: 0x6a4650, foliage: 0xd0705a, torch: 0xff5a1f },
-    { name: '🌙 우주', skyTop: '#5a55d8', skyMid: '#8b86f0', skyBot: '#cfcaff', sea: 0x7a7ae8, fog: 0xbdb8ff, hemiSky: 0xffffff, hemiGnd: 0xa79de8, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xa4aef5, tileB: 0x8f9ce6, cliff: 0x6a6fc0, foliage: 0xb48cff, torch: 0x7dd3fc }
+    { name: '🌋 화산', skyTop: '#ff8f72', skyMid: '#ffc09a', skyBot: '#ffe6c8', sea: 0xff7a2e, fog: 0xffd8bf, hemiSky: 0xffffff, hemiGnd: 0xd09a90, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xc4a2a8, tileB: 0xae8c94, cliff: 0x6a4650, foliage: 0xd0705a, torch: 0xff5a1f },
+    { name: '🌙 우주', skyTop: '#5a55d8', skyMid: '#8b86f0', skyBot: '#cfcaff', sea: 0x1d1860, fog: 0xbdb8ff, hemiSky: 0xffffff, hemiGnd: 0xa79de8, key: 0xfffaf0, rim: 0xbfe6ff, tileA: 0xa4aef5, tileB: 0x8f9ce6, cliff: 0x6a6fc0, foliage: 0xb48cff, torch: 0x7dd3fc }
   ];
 
   var curSem = -1;
@@ -729,7 +729,7 @@
     gp.forEach(function (p, i) { putInst(gI, i, p[0], -0.03 + (gh[i] - 0.5) * 0.02, p[1], 0.58, 0.1, 0.58, 0, 0, 0); });
     gI.receiveShadow = true; islandGroup.add(gI);
     window.__recolorGrass = function (hex, si) {
-      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.4).offsetHSL(0, si ? -0.05 : -0.14, -0.03);
+      var base = new THREE.Color(hex).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.4).offsetHSL(0, si ? -0.05 : -0.14, -0.03); if (si > 0) base.setHex([0, 0xe6c98a, 0xe8f2fa, 0xf2dfa8, 0x6a4a48, 0x5a52b0][si]);
       gp.forEach(function (p, i) { cc.copy(base).offsetHSL(0, 0, (gh[i] - 0.5) * 0.09 + ((Math.floor(p[0] / 0.6) + Math.floor(p[1] / 0.6)) % 2 ? 0.025 : -0.015)); gI.setColorAt(i, cc); });
       gI.instanceColor.needsUpdate = true; deckMat.color.copy(base).multiplyScalar(0.62);
     };
@@ -867,6 +867,80 @@
     window.__bioApply = function (si) { groups.forEach(function (g, gi) { g.visible = gi === si; }); var mead = si === 0; trunkIM.visible = mead; leafIM.forEach(function (im) { im.visible = mead; }); (window.__pines || []).forEach(function (im) { im.visible = si === 0 || si === 2; }); };
   })();
 
+  // ════════ 맵 6종 "진짜 다른 섬": 맵마다 대형 구조물 · 바닥 · 날씨 입자가 다름 (색만 바꾸지 않음) ════════
+  var MAPDRESS = (function () {
+    var cu = new THREE.BoxGeometry(1, 1, 1), MC = {}, GY = -0.2, groups = [0, 1, 2, 3, 4, 5].map(function () { var g = new THREE.Group(); islandGroup.add(g); return g; });
+    function mat(h, em) { var k = h + ':' + (em || 0); return MC[k] || (MC[k] = new THREE.MeshLambertMaterial(em ? { color: h, emissive: em, emissiveIntensity: 0.9 } : { color: h })); }
+    function bx(gi, x, y, z, w, h, d, hex, ry, em) { var m = new THREE.Mesh(cu, mat(hex, em)); m.scale.set(w, h, d); m.position.set(x, GY + y + h / 2, z); if (ry) m.rotation.y = ry; m.castShadow = !em; m.receiveShadow = true; groups[gi].add(m); return m; }
+    function stack(gi, x, z, base, n, step, hh, cols, ry) { for (var i = 0; i < n; i++) bx(gi, x, i * hh, z, Math.max(0.3, base - i * step), hh, Math.max(0.3, base - i * step), cols[i % cols.length], ry); }
+    var i, k, q;
+    // ── 0 초원 · 봄 교정: 종탑 + 벚꽃나무 + 축구 골대 ──
+    bx(0, -11.2, 0, -2.6, 2.6, 3.6, 2.6, 0xc9714a); bx(0, -11.2, 3.6, -2.6, 3.0, 0.3, 3.0, 0x7a4a34); bx(0, -11.2, 3.9, -2.6, 2.0, 1.4, 2.0, 0xe8dcc0);
+    bx(0, -11.2, 5.3, -2.6, 2.4, 0.4, 2.4, 0xb23a3a); bx(0, -11.2, 5.7, -2.6, 1.4, 0.5, 1.4, 0xb23a3a); bx(0, -11.2, 4.5, -1.28, 0.9, 0.9, 0.12, 0xffffff, 0, 0x888888); bx(0, -11.2, 0.4, -1.28, 0.8, 1.3, 0.14, 0x5a3a24);
+    [[-0.7, 1.9], [0.7, 1.9], [-0.7, 0.9], [0.7, 0.9]].forEach(function (w) { bx(0, -11.2 + w[0], w[1], -1.28, 0.5, 0.5, 0.1, 0x9fd8ff, 0, 0x335577); });
+    [[11, -2.5, 1.1], [12.6, 1.4, 0.9], [10.6, 3.2, 0.8], [-9.6, 4.2, 0.9]].forEach(function (c) { bx(0, c[0], 0, c[1], 0.34 * c[2], 1.5 * c[2], 0.34 * c[2], 0x6b4a34); [[1.9, 0.9, 1], [1.4, 1.5, 1.1], [1.0, 2.0, 0.9]].forEach(function (L, j) { bx(0, c[0] + (j - 1) * 0.1, 1.2 * c[2] + j * 0.6 * c[2], c[1], L[0] * c[2] + 0.4, 0.7 * c[2], L[0] * c[2] + 0.4, j % 2 ? 0xffb8d4 : 0xffd6e6); }); });
+    bx(0, 11.4, 0, 5.2, 0.12, 1.5, 0.12, 0xffffff); bx(0, 11.4, 1.4, 5.2, 0.12, 0.12, 2.2, 0xffffff); bx(0, 11.4, 0, 6.3, 0.12, 1.5, 0.12, 0xffffff);
+    // ── 1 사막 · 유적: 계단식 피라미드 2기 + 오벨리스크 + 모래언덕 ──
+    stack(1, -11.2, -3.2, 6.0, 7, 0.8, 0.8, [0xe0b36a, 0xd9a35a, 0xe8c07a], 0.1); bx(1, -11.2, 5.6, -3.2, 0.5, 0.5, 0.5, 0xffd23a, 0.78, 0x886600);
+    stack(1, 12.4, -5.2, 4.2, 5, 0.8, 0.8, [0xd9a35a, 0xe8c07a], -0.15);
+    bx(1, 10.2, 0, 1.6, 0.7, 4.2, 0.7, 0xe0b36a); bx(1, 10.2, 4.2, 1.6, 0.5, 0.5, 0.5, 0xffd23a, 0.78, 0x886600); bx(1, 10.2, 0, 1.6, 1.2, 0.35, 1.2, 0xc99552);
+    [[-10.4, 3.6, 4.2], [11.6, 4.6, 3.6], [-12.8, -9.6, 4.8], [13.6, -1.6, 3.4]].forEach(function (d) { bx(1, d[0], 0, d[1], d[2], 0.7, d[2] * 0.7, 0xe8c27c, rnd()); bx(1, d[0], 0.7, d[1], d[2] * 0.62, 0.6, d[2] * 0.45, 0xf0cf8f, rnd()); bx(1, d[0], 1.3, d[1], d[2] * 0.32, 0.4, d[2] * 0.25, 0xf6dba2, rnd()); });
+    [[-9.6, 1.0], [12.2, 3.4]].forEach(function (c) { for (k = 0; k < 4; k++) bx(1, c[0], 0.5 + k * 0.5, c[1], 0.34, 0.5, 0.34, 0x3f9a58, 0, 0); bx(1, c[0] + 0.34, 1.6, c[1], 0.5, 0.2, 0.2, 0x3f9a58); bx(1, c[0] + 0.55, 1.8, c[1], 0.2, 0.7, 0.2, 0x3f9a58); bx(1, c[0] - 0.34, 1.2, c[1], 0.5, 0.2, 0.2, 0x3f9a58); bx(1, c[0] - 0.55, 1.4, c[1], 0.2, 0.6, 0.2, 0x3f9a58); });
+    // ── 2 설원 · 얼음 마을: 대형 전나무 + 이글루 + 얼음 결정 + 눈사람 ──
+    [[-10.6, -1, 1.5], [-12.4, 2.6, 1.2], [-9.4, 4.6, 1.0], [11, -3, 1.6], [12.6, 1, 1.2], [10.2, 4, 1.0], [-11.6, -6, 1.3], [13, -6.4, 1.3]].forEach(function (f) {
+      var sc = f[2]; bx(2, f[0], 0, f[1], 0.34 * sc, 0.8 * sc, 0.34 * sc, 0x5a3a2a);
+      [[1.9, 0.6], [1.5, 1.2], [1.1, 1.8], [0.7, 2.4]].forEach(function (L, j) { bx(2, f[0], (0.7 + j * 0.62) * sc, f[1], L[0] * sc, 0.5 * sc, L[0] * sc, j % 2 ? 0xdff1ff : 0x3d7f6a); bx(2, f[0], (1.05 + j * 0.62) * sc, f[1], L[0] * sc * 0.8, 0.14 * sc, L[0] * sc * 0.8, 0xffffff); });
+    });
+    [[-10.4, 1.0, 0.9]].forEach(function (g) { for (k = 0; k < 4; k++) bx(2, g[0], k * 0.62, g[1], 3.4 - k * 0.95, 0.62, 3.0 - k * 0.85, k % 2 ? 0xeaf6ff : 0xffffff); bx(2, g[0] + 1.35, 0, g[1], 0.5, 0.9, 1.0, 0x2a3a5a); bx(2, g[0], 2.5, g[1], 0.5, 0.3, 0.5, 0xbfeaff, 0, 0x2a6a9a); });
+    for (i = 0; i < 6; i++) { var ix = i < 3 ? 10.4 + i * 0.9 : -12.6 + (i - 3) * 0.9, iz = 6.2 - (i % 3) * 3.2, ih = 1.4 + (i % 3) * 0.7; bx(2, ix, 0, iz, 0.55, ih, 0.55, 0xbfeaff, rnd(), 0x2a6a9a); bx(2, ix + 0.3, 0, iz + 0.2, 0.35, ih * 0.6, 0.35, 0xdff4ff, rnd(), 0x2a6a9a); }
+    // ── 3 해변 · 휴양지: 키 큰 야자수 + 구조대 망루 + 파라솔 + 서프보드 ──
+    [[-10.2, -1.6, 1.4, 0.3], [-12.2, 2.4, 1.2, -0.25], [-9.2, 5, 1.1, 0.2], [10.8, -3.6, 1.5, -0.3], [12.4, 1.8, 1.2, 0.25], [9.8, 4.6, 1.0, -0.2], [-12.8, -6, 1.3, 0.2]].forEach(function (pm) {
+      var sc = pm[2]; for (k = 0; k < 5; k++) bx(3, pm[0] + pm[3] * k * 0.2, k * 0.5 * sc, pm[1], 0.34 * sc, 0.5 * sc, 0.34 * sc, k % 2 ? 0xb88a52 : 0xa87a45);
+      var tx = pm[0] + pm[3] * 5 * 0.2, ty = 2.5 * sc; [0, 1.57, 0.78, -0.78].forEach(function (r, j) { bx(3, tx, ty + (j > 1 ? -0.12 : 0.1), pm[1], 2.6 * sc, 0.16 * sc, 0.55 * sc, j % 2 ? 0x2f9a58 : 0x3fb868, r); }); bx(3, tx, ty - 0.3, pm[1], 0.5 * sc, 0.5 * sc, 0.5 * sc, 0x6b4a24);
+    });
+    bx(3, 11.6, 0, 1.0, 0.16, 2.6, 0.16, 0xf1f5f9); bx(3, 12.8, 0, 1.0, 0.16, 2.6, 0.16, 0xf1f5f9); bx(3, 11.6, 0, 2.2, 0.16, 2.6, 0.16, 0xf1f5f9); bx(3, 12.8, 0, 2.2, 0.16, 2.6, 0.16, 0xf1f5f9);
+    bx(3, 12.2, 2.6, 1.6, 2.0, 1.2, 1.9, 0xffffff); bx(3, 12.2, 3.8, 1.6, 2.4, 0.22, 2.3, 0xff5a5a); bx(3, 12.2, 3.2, 0.62, 1.0, 0.5, 0.1, 0x9fe0ff, 0, 0x225577);
+    [[-10.2, 1.4, 0xff6b6b], [-9.4, -3.6, 0x5ac8ff], [10.2, 6, 0xffd23a]].forEach(function (u) { bx(3, u[0], 0, u[1], 0.08, 2.0, 0.08, 0xf1f5f9); [0, 1, 2, 3].forEach(function (r) { bx(3, u[0], 1.9, u[1], 1.9 - r * 0.0, 0.12, 0.42, r % 2 ? 0xffffff : u[2], r * 0.785); }); });
+    [[-11.4, 4.6, 0xffd23a], [-8.9, 6, 0xff6b9a], [10.0, -0.6, 0x5ac8ff]].forEach(function (sb) { bx(3, sb[0], 0, sb[1], 0.5, 1.9, 0.14, sb[2], 0.3); bx(3, sb[0], 0.1, sb[1], 0.2, 1.4, 0.18, 0xffffff, 0.3); });
+    // ── 4 화산 · 용암 지대: 큰 화산 + 용암 웅덩이 + 흑요석 가시 ──
+    stack(4, -11.4, -3.4, 7.0, 6, 1.0, 0.9, [0x3a2f38, 0x4a3a40, 0x2f262c], 0.2); bx(4, -11.4, 5.4, -3.4, 2.2, 0.35, 2.2, 0xff7a2a, 0, 0xcc4400); bx(4, -11.4, 5.7, -3.4, 1.4, 0.3, 1.4, 0xffd23a, 0, 0xff8800);
+    [[-0.2, 0xff7a2a], [0.5, 0xff9a3a]].forEach(function (v, j) { bx(4, -9.6 + j * 0.2, 0.1, -1.4 + j * 0.3, 0.5, 4.2 - j * 1.0, 0.5, v[1], 0, 0xcc4400); });
+    stack(4, 12.8, -6.2, 5.0, 5, 0.9, 0.9, [0x3a2f38, 0x4a3a40], -0.2); bx(4, 12.8, 4.5, -6.2, 1.8, 0.3, 1.8, 0xff7a2a, 0, 0xcc4400);
+    [[10.6, 2.4, 3.0, 2.2], [-10.6, 4.6, 2.4, 1.8], [11.6, 6, 2.0, 1.6], [-8.8, -0.4, 1.8, 1.4]].forEach(function (l) { bx(4, l[0], -0.12, l[1], l[2], 0.14, l[3], 0xff6a22, 0.3, 0xdd4400); bx(4, l[0], -0.05, l[1], l[2] * 0.6, 0.12, l[3] * 0.6, 0xffc34a, 0.3, 0xff8800); });
+    for (i = 0; i < 12; i++) { var ox = (i % 2 ? 1 : -1) * (9.2 + (i * 7 % 5) * 0.8), oz = -7 + ((i * 5) % 14), oh = 1.2 + (i % 4) * 0.5; bx(4, ox, 0, oz, 0.4, oh, 0.4, 0x1c1620, rnd()); bx(4, ox + 0.1, oh, oz, 0.22, 0.4, 0.22, 0x1c1620, rnd()); }
+    // ── 5 우주 · 크리스탈 별: 거대 수정 군락 + 떠다니는 바위 + 고리 행성 ──
+    [[-11.0, -2.0, 1.5], [-12.6, 3.4, 1.1], [11.2, -4.0, 1.6], [12.4, 2.2, 1.2], [-9.4, 6.0, 0.9], [10.4, 6.2, 1.0]].forEach(function (c, j) {
+      var cols = [0xb48cff, 0x5ee0ff, 0xff7ad9]; for (k = 0; k < 4; k++) { var cc = cols[(j + k) % 3], hh = (2.2 + k * 0.9 - (k % 2) * 0.5) * c[2]; bx(5, c[0] + (k - 1.5) * 0.5 * c[2], 0, c[1] + (k % 2 ? 0.3 : -0.2) * c[2], 0.5 * c[2], hh, 0.5 * c[2], cc, rnd() * 0.8, 0x3a2a99); bx(5, c[0] + (k - 1.5) * 0.5 * c[2], hh, c[1] + (k % 2 ? 0.3 : -0.2) * c[2], 0.3 * c[2], 0.5 * c[2], 0.3 * c[2], cc, 0, 0x5a3ab9); }
+    });
+    for (i = 0; i < 9; i++) { var fx = (i % 2 ? 1 : -1) * (8 + (i * 3 % 5) * 1.3), fy = 2.2 + (i * 13 % 7) * 0.5, fz = -8 + ((i * 7) % 15); var fr = bx(5, fx, fy, fz, 1.0 + (i % 3) * 0.4, 0.5, 0.9 + (i % 2) * 0.4, 0x6f6cc0, rnd() * 3); fr.userData.fl = 1; bx(5, fx, fy + 0.5, fz, 0.7, 0.24, 0.6, 0x9a98e8, rnd() * 3); }
+    groups.forEach(function (g) { bakeStatic(g, true); });
+    // 하늘의 고리 행성 (우주 맵 전용)
+    var planet = new THREE.Group();
+    var pl = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8f7aff, fog: false })); planet.add(pl);
+    var pl2 = new THREE.Mesh(new THREE.SphereGeometry(6.05, 20, 14, 0, 6.3, 0.9, 0.5), new THREE.MeshBasicMaterial({ color: 0x5a46d8, fog: false })); planet.add(pl2);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(8.4, 12, 40), new THREE.MeshBasicMaterial({ color: 0xcfc2ff, side: THREE.DoubleSide, transparent: true, opacity: 0.8, fog: false })); ring.rotation.x = 1.25; ring.rotation.y = 0.3; planet.add(ring);
+    planet.position.set(-26, 16, -42); planet.visible = false; scene.add(planet);
+    // 날씨 입자: 꽃잎 / 모래바람 / 눈 / 반짝임 / 불씨 / 별가루
+    var AMB = [{ c: 0xffc6de, s: 3, vx: 0.5, vy: -0.55, sw: 0.7, add: 0 }, { c: 0xf0cf8f, s: 2, vx: 3.2, vy: -0.05, sw: 0.25, add: 0 }, { c: 0xffffff, s: 3, vx: 0.35, vy: -1.15, sw: 0.5, add: 0 },
+      { c: 0xcff6ff, s: 2, vx: 0.2, vy: 0.4, sw: 0.5, add: 1 }, { c: 0xff8a30, s: 3, vx: 0.35, vy: 1.35, sw: 0.45, add: 1 }, { c: 0xcdb4ff, s: 3, vx: 0.0, vy: 0.14, sw: 0.9, add: 1 }];
+    var N = 170, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 34; pos[i * 3 + 1] = Math.random() * 10; pos[i * 3 + 2] = -12 + Math.random() * 21; seed[i] = Math.random() * 6.28; }
+    var ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var amat = new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+    var apts = new THREE.Points(ag, amat); apts.frustumCulled = false; scene.add(apts);
+    var cfg = AMB[0];
+    return {
+      apply: function (si) { groups.forEach(function (g, gi) { g.visible = gi === si; }); planet.visible = si === 5; cfg = AMB[si]; amat.color.setHex(cfg.c); amat.size = cfg.s; amat.blending = cfg.add ? THREE.AdditiveBlending : THREE.NormalBlending; amat.needsUpdate = true; seaMat.emissive.setHex(si === 4 ? 0xaa3a00 : 0x000000); seaMat.emissiveIntensity = si === 4 ? 0.75 : 0; },
+      update: function (dt, t) {
+        var a = ag.attributes.position.array; dt = Math.min(dt || 0.016, 0.05);
+        for (var j = 0; j < N; j++) { var ix = j * 3; a[ix] += (cfg.vx + Math.sin(t * 0.9 + seed[j]) * cfg.sw) * dt; a[ix + 1] += cfg.vy * dt; a[ix + 2] += Math.cos(t * 0.7 + seed[j]) * cfg.sw * 0.3 * dt;
+          if (a[ix + 1] < -0.5) a[ix + 1] = 10; else if (a[ix + 1] > 10) a[ix + 1] = -0.4; if (a[ix] > 17) a[ix] = -17; else if (a[ix] < -17) a[ix] = 17; }
+        ag.attributes.position.needsUpdate = true; planet.rotation.y += dt * 0.02;
+      }
+    };
+  })();
+  (function () { var prev = window.__bioApply; window.__bioApply = function (si) { if (prev) prev(si); MAPDRESS.apply(si); if (window.__genApply) window.__genApply(si); }; })();
+
   dcMark('bowls');
   // Interest Gold Bowls (up to 8 with augment)
   var interestBowls = [], foeBowls = [];
@@ -965,7 +1039,14 @@
     var hq = /[?&]hide=([a-z,]+)/.exec(location.search); if (hq) { HIDE = {}; hq[1].split(',').forEach(function (k) { HIDE[k] = 1; }); }   // 점검용
     var end = islandGroup.children.length, kill = [];
     DECOR.forEach(function (d, k) { if (!HIDE[d[0]]) return; var to = k + 1 < DECOR.length ? DECOR[k + 1][1] : end; for (var j = d[1]; j < to; j++) kill.push(islandGroup.children[j]); });
+    var GEN = { trees: [0], billboard: [0], outer: [0, 3], unrailed: [0, 2] }, gens = [];
+    DECOR.forEach(function (d, k) { if (!GEN[d[0]] || HIDE[d[0]]) return; var to = k + 1 < DECOR.length ? DECOR[k + 1][1] : end, g = new THREE.Group(), list = []; for (var j = d[1]; j < to; j++) list.push(islandGroup.children[j]); gens.push({ g: g, on: GEN[d[0]], list: list }); });
     kill.forEach(function (o) { if (o) islandGroup.remove(o); });
+    // 모든 맵에 똑같이 깔려 있던 공통 장식(나무·연못·소나무 등)은 어울리는 맵에서만 보이게 묶음
+    gens.forEach(function (e) { islandGroup.add(e.g); e.list.forEach(function (o) { if (o && o.parent === islandGroup) e.g.add(o); }); });
+    gens.forEach(function (e) { bakeStatic(e.g, false); });   // 마지막 전체 병합에 섞이지 않도록 묶음 안에서 먼저 병합 (그래야 맵별로 켜고 끌 수 있음)
+    window.__genApply = function (si) { gens.forEach(function (e) { e.g.visible = e.on.indexOf(si) >= 0; }); };
+    if (curSem >= 0) window.__genApply(curSem);
   })();
   // Tile Hover Ring
   var hoverRing = new THREE.Mesh(
@@ -1016,7 +1097,7 @@
     rimLight.color.copy(todMix(lp.rim, '#ffb07a', '#5f78e0', p)); rimLight.intensity = B.rim * todNum(1, 1, 1.2, p);
     seaMat.color.setHex(lp.sea).multiplyScalar(0.78 * todNum(1, 0.85, 0.5, p));
     torchLights.forEach(function (tl) { if (tl.userData.bi == null) tl.userData.bi = tl.intensity; tl.intensity = tl.userData.bi * (1 + night * 1.3); });
-    starPts.visible = night > 0.05; starPts.material.opacity = Math.min(1, night * 1.2);
+    var spc = curSem === 5; starPts.visible = night > 0.05 || spc; starPts.material.opacity = Math.max(spc ? 0.95 : 0, Math.min(1, night * 1.2));
     if (Math.abs(p - tod.skyAt) > 0.025 || p === 0 || p === 1) {   // 하늘 그라데이션은 조금씩 바뀔 때만 다시 그림
       tod.skyAt = p;
       var old = skyMat.map;
@@ -1045,8 +1126,8 @@
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage); recolorTrees(lp.foliage);
     torchMat.color.setHex(lp.torch);
-    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage, si);
-    if (window.__hillMats) { window.__hillMats[0].color.setHex(lp.foliage).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.5); window.__hillMats[1].color.copy(window.__hillMats[0].color).offsetHSL(0, 0, 0.05); }
+    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); if (si > 0) deckMat.color.setHex([0, 0xe0c27c, 0xeef6fc, 0xf0dca4, 0x4a3a40, 0x3a3a8a][si]); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage, si);
+    if (window.__hillMats) { window.__hillMats[0].color.setHex(lp.foliage).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.5); if (si > 0) window.__hillMats[0].color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); window.__hillMats[1].color.copy(window.__hillMats[0].color).offsetHSL(0, 0, 0.05); }
     if (window.__bioApply) window.__bioApply(si);
     var PW = [0x62c8f0, 0x5fd6c8, 0xcfeaff, 0x35cfe0, 0xff7a2a, 0x8f7aff], PS = [0xe8d9a8, 0xf0d9a0, 0xffffff, 0xf6e6b8, 0x3a2f38, 0x5a54b0];
     (window.__ponds || []).forEach(function (pd) { pd.w.material.color.setHex(PW[si]); pd.sand.material.color.setHex(PS[si]); });
@@ -1055,7 +1136,7 @@
     rkI.forEach(function (im, li) { var c = new THREE.Color(RP[li]); for (var q = 0; q < NR_; q++) im.setColorAt(q, c); im.instanceColor.needsUpdate = true; });
     var mineT = new THREE.Color(0x9fd0ff), foeT = new THREE.Color(0xff9a8a);
     tileMatA.color.lerp(mineT, 0.22); tileMatB.color.lerp(mineT, 0.22); insetA.color.lerp(mineT, 0.22); insetB.color.lerp(mineT, 0.22);
-    tileFoeA.color.copy(tileMatA.color).lerp(foeT, 0.0).setHex(lp.tileA).offsetHSL(0, 0.04, -0.13).lerp(foeT, 0.4); tileFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, -0.06).lerp(foeT, 0.4); insetFoeA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0).lerp(foeT, 0.4); insetFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03).lerp(foeT, 0.4); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
+    tileFoeA.color.copy(tileMatA.color).lerp(foeT, 0.0).setHex(lp.tileA).offsetHSL(0, 0.04, -0.13).lerp(foeT, 0.4); tileFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, -0.06).lerp(foeT, 0.4); insetFoeA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0).lerp(foeT, 0.4); insetFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03).lerp(foeT, 0.4); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); if (si > 0) groundMat.color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
@@ -1945,6 +2026,7 @@
 
     applyTheme(state.mapIdx != null ? state.mapIdx : G.sem);
     applyTod(dt, state.todOn, state.tod);
+    MAPDRESS.update(dt, clockTime);
 
     // Animate vista
     if (texSea && texSea.offset) { texSea.offset.x = (clockTime * 0.015) % 1; texSea.offset.y = (clockTime * 0.008) % 1; }
