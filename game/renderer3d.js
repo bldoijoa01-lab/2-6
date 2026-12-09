@@ -36,6 +36,7 @@
   function setQuality(l, why) {
     Q.lvl = Math.max(0, Math.min(3, l)); if (Q.lvl >= 3) Q.prep30 = true;
     Q.log.push([Q.lvl, why, Math.round(performance.now())]);
+    try { var sz = Q.lvl >= 2 ? 1024 : 2048; if (keyLight.shadow.mapSize.x !== sz) { keyLight.shadow.mapSize.set(sz, sz); if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; } } } catch (e) {}
     try { resize(); } catch (e) {}
   }
   window.__q3d = Q; window.__setQuality = function (l) { Q.mode = 'manual'; setQuality(l, 'manual'); };
@@ -2120,10 +2121,24 @@
 
     if (fight) {
       // Combat units
+      var iz = fight.intro > 0 ? 1 - fight.intro / fight.introMax : 1, trT = fight.away ? fight.myTeam : 1 - fight.myTeam, trN = 0, trK = {}, seg = function (a, b) { return Math.max(0, Math.min(1, (iz - a) / (b - a))); }, sm = function (x) { return x * x * (3 - 2 * x); };
+      if (iz < 1) fight.units.forEach(function (u2, i2) { if (u2.team === trT) trK[i2] = trN++; });
       fight.units.forEach(function (u, ui) {
         if (!u.alive && !(u.dieT > 0)) return;
         var gx = fight.flip ? 7.5 - u.x : u.x;
         var gy = fight.flip ? 8 - u.y : u.y;
+        var isc = 1, ihop = 0;
+        if (iz < 1) {   // 롤체식 포탈 이동: 포탈이 열리고 → 차례로 걸어 들어가 → 도착한 섬 포탈에서 걸어 나온다
+          var tr = u.team === trT, dd = tr && trN > 1 ? trK[ui] / (trN - 1) : 0, pgx = 3.5, pgy = fight.away ? 6.4 : 1.8, hgx = gx, hgy = gy, tt;
+          if (fight.away) {
+            if (tr) {
+              if (iz < 0.5) { tt = sm(seg(0.1 + dd * 0.16, 0.38 + dd * 0.12)); gx = hgx + (pgx - hgx) * tt; gy = hgy + (pgy - hgy) * tt; isc = tt > 0.7 ? Math.max(0.001, 1 - (tt - 0.7) / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0); }
+              else { tt = sm(seg(0.56 + dd * 0.14, 0.86 + dd * 0.1)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.3 ? Math.max(0.001, tt / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0); }
+            } else isc = iz < 0.5 ? 0.001 : sm(seg(0.5, 0.64));
+          } else if (tr) {
+            tt = sm(seg(0.12 + dd * 0.18, 0.5 + dd * 0.2)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.25 ? Math.max(0.001, tt / 0.25) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0);
+          }
+        }
         var off = 0, odx = 0, ody = 0;
         if (u.atkT > 0) {
           off = atkOffset(1 - u.atkT / 0.2, u.range >= 2);
@@ -2140,14 +2155,14 @@
           name: u.name, star: u.star, foe: !!u.foe,
           group: u.group || s.group || '교양',
           isBoss: !!(s.mob && s.mob.boss),
-          wx: wp.x, wy: 0.08, wz: wp.z, rotY: rotY, scale: 1,
+          wx: wp.x, wy: 0.08 + ihop, wz: wp.z, rotY: rotY, scale: isc,
           alive: !!u.alive, dieT: u.dieT || 0,
           range: u.range || 1, dash: u.dash || 0,
           spawnT: u.spawnT || 0, stun: u.stun || 0, burnT: u.burnT || 0, silence: u.silence || 0,
           atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0,
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
-        if (u.alive) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
       });
 
       // Projectiles

@@ -45,6 +45,22 @@
     scene.add(new THREE.HemisphereLight(0xffffff, 0x9ac88a, 1.0));
     var sun = new THREE.DirectionalLight(0xfff4dc, 0.9); sun.position.set(-8, 10, 6); scene.add(sun);
     var rnd = rngOf(opt.seed || 7);
+
+    // 정적 상자들을 색별 1개 메시로 합쳐 드로우콜을 크게 줄인다 (나무·풀·울타리·벤치·땅 등 수백 개 → 한 자릿수)
+    function bakeStatic() {
+      scene.updateMatrixWorld(true);
+      var list = []; scene.traverse(function (o) { if (o.isMesh && !o.isInstancedMesh && !o.userData.dyn && o.geometry && o.geometry.type === 'BoxGeometry' && o.material && o.material.isMeshLambertMaterial && !o.material.transparent && !o.material.emissive.getHex()) list.push(o); });
+      var pos = [], nor = [], col = [], idx = [], base = 0, c = new THREE.Color();
+      list.forEach(function (m) {
+        var g = m.geometry, p = g.attributes.position, n = g.attributes.normal, mm = m.matrixWorld, nm = new THREE.Matrix3().getNormalMatrix(mm), v = new THREE.Vector3();
+        c.copy(m.material.color);
+        for (var k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(mm); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+        for (k = 0; k < g.index.count; k++) idx.push(g.index.array[k] + base); base += p.count;
+        m.parent.remove(m); g.dispose();
+      });
+      var bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.setIndex(idx);
+      scene.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    }
     var i, a, r;
     // 떠 있는 복셀 땅: 체커 잔디 + 흙 단면(계단식)
     var dirt = new THREE.Mesh(new THREE.BoxGeometry(44, 2.4, 32), new THREE.MeshLambertMaterial({ color: 0x8a5a36 })); dirt.position.set(0, -1.3, 0); scene.add(dirt);
@@ -65,7 +81,7 @@
     box(loco, 1.1, 0.5, 0.06, 0.8, 1.72, 0.66, 0xbfe6ff); box(loco, 0.5, 0.5, 0.5, -1.6, 0.6, 0, 0xffd23a);
     var wheels = []; [-0.9, 0.2, 1.0].forEach(function (x) { [-0.7, 0.7].forEach(function (z) { wheels.push(box(loco, 0.6, 0.6, 0.16, x, 0.3, z, 0x15171f)); }); });
     var wag = [], nW = 9; for (i = 0; i < nW; i++) { var wg = new THREE.Group(); wg.position.x = -5.4 + i * 3.3 - 0.0; box(wg, 2.8, 0.2, 1.3, 0, 0.3, 0, 0x2a2f46); var wb = box(wg, 2.6, 0.9, 1.2, 0, 0.9, 0, 0x6b6f80); box(wg, 2.7, 0.12, 1.3, 0, 1.4, 0, 0x2a2f46); [-1, 1].forEach(function (xx) { box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, 0.66, 0x15171f); box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, -0.66, 0x15171f); }); train.add(wg); wag.push(wb); }
-    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material.transparent = true; smoke.push(sm); }
+    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material.transparent = true; sm.userData.dyn = 1; smoke.push(sm); }
     // 역 간판
     box(scene, 0.2, 2.2, 0.2, -6.2, 1.1, -3.6, 0x7a5230); box(scene, 0.2, 2.2, 0.2, -3.4, 1.1, -3.6, 0x7a5230); box(scene, 3.4, 0.9, 0.2, -4.8, 2.4, -3.6, 0xffd23a); box(scene, 3.0, 0.6, 0.22, -4.8, 2.4, -3.6, 0x2a2f46);
     // 상자·석탄·바위
@@ -74,10 +90,12 @@
     // 잔디 조각 / 꽃
     for (i = 0; i < 200; i++) { a = (rnd() - 0.5) * 40; r = (rnd() - 0.3) * 26 + 1; if (r < -2) continue; var fl = rnd() < 0.3; box(scene, fl ? 0.16 : 0.12, fl ? 0.2 : 0.34, fl ? 0.16 : 0.12, a, fl ? 0.1 : 0.17, r, fl ? [0xff6fa8, 0xfff06a, 0xffffff, 0xb78cff][i % 4] : 0x4fae52); }
     // 각진 나무 (좌/우/뒤쪽 가장자리)
+    train.traverse(function (o) { o.userData.dyn = 1; });
     var trees = [[-19, -1.5], [-20, 2.5], [-19.5, 7], [19, -0.4], [20, 3], [19.4, 8], [-18, -5.5], [18, -5.8], [-15, -10.5], [15.4, -10.6], [-8, -11.5], [4, -12], [11, -11.5], [-21, 11], [21, 12], [-12, 13.5], [12, 14]];
     trees.forEach(function (t, k) { var sc = 0.9 + rnd() * 0.5, pink = k % 4 === 1; box(scene, 0.5 * sc, 1.6 * sc, 0.5 * sc, t[0], 0.8 * sc, t[1], 0x7a5230); box(scene, 2.0 * sc, 1.2 * sc, 2.0 * sc, t[0], 2.1 * sc, t[1], pink ? 0xf6a8c8 : 0x3fae5a); box(scene, 1.3 * sc, 0.9 * sc, 1.3 * sc, t[0], 3.0 * sc, t[1], pink ? 0xffc2dc : 0x57c96d); });
     // 구름
-    var clouds = []; for (i = 0; i < 10; i++) { var cg = new THREE.Group(); [[0, 0, 0, 3, 1, 1.6], [1.2, 0.5, 0.2, 2, 1, 1.4], [-1.2, 0.3, 0, 1.8, 0.8, 1.2]].forEach(function (b) { box(cg, b[3], b[4], b[5], b[0], b[1], b[2], 0xffffff); }); cg.position.set(-50 + i * 10.5 + rnd() * 3, 9 + rnd() * 6, -22 - rnd() * 14); scene.add(cg); clouds.push(cg); }
+    var clouds = []; for (i = 0; i < 10; i++) { var cg = new THREE.Group(); [[0, 0, 0, 3, 1, 1.6], [1.2, 0.5, 0.2, 2, 1, 1.4], [-1.2, 0.3, 0, 1.8, 0.8, 1.2]].forEach(function (b) { box(cg, b[3], b[4], b[5], b[0], b[1], b[2], 0xffffff); }); cg.position.set(-50 + i * 10.5 + rnd() * 3, 9 + rnd() * 6, -22 - rnd() * 14); scene.add(cg); clouds.push(cg); cg.traverse(function (o) { o.userData.dyn = 1; }); }
+    bakeStatic();
     // 반딧불
 
     // 플레이어
@@ -137,7 +155,7 @@
     }
     function destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); try { renderer.dispose(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }
     raf = requestAnimationFrame(frame);
-    return { set: set, emote: emote, destroy: destroy, coins: function () { return score; } };
+    window.__l3info = function () { return renderer.info.render; }; return { set: set, emote: emote, destroy: destroy, coins: function () { return score; } };
   }
   window.Lobby3D = { create: create };
 })();

@@ -123,6 +123,7 @@
   };
   var BASE_ORDER = ['pencil', 'pen', 'tape', 'eraser', 'ruler', 'sharp', 'marker', 'tumbler'], BASE_LTR = 'petrshmu'.split('');
   var COMBOS = {}; (function () { for (var i = 0; i < 8; i++) for (var j = i; j < 8; j++) COMBOS[[BASE_ORDER[i], BASE_ORDER[j]].sort().join('+')] = 'c_' + BASE_LTR[i] + BASE_LTR[j]; })();
+  window.__tftFight = function () { return fight; };
   window.__tftG = function () { return G; };   // 점검용
   window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
   window.__tftSel = function (loc, idx) { var u = loc === 'board' ? G.board[idx] : G.bench[idx]; selUnit = { loc: loc, idx: idx, id: u && u.id }; if (u && loc === 'board') { selUnit.r = u.r; selUnit.c = u.c; } renderAll(); };
@@ -312,7 +313,16 @@
         else out.pet = { wx: sx + (hx - sx) * e, wz: sz + (hz - sz) * e, scale: Math.min(1, 0.2 + u * 2.4), hop: u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * 0.4 * (1 - u) : 0, rotY: u < 1 ? Math.atan2(hx - sx, hz - sz) : 0.7 };
       }
     }
-    if (!out.portal && fight && fight.intro > 0) out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.sin(Math.PI * Math.min(1, 1 - fight.intro / fight.introMax)), away: !!fight.away };
+    if (!out.portal && fight && fight.intro > 0) {
+      var iz = Math.min(1, 1 - fight.intro / fight.introMax), pp;
+      if (fight.away) pp = iz < 0.5 ? Math.min(iz / 0.1, 1, (0.5 - iz) / 0.06) : Math.min((iz - 0.5) / 0.08, 1, (1 - iz) / 0.1); else pp = Math.min(iz / 0.1, 1, (1 - iz) / 0.15);
+      out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.max(0, pp), away: !!fight.away };
+      if (fight.away) {   // 내 레전드도 포탈로 뛰어들었다가 상대 섬 포탈에서 나온다
+        var hx2 = -4.8, hz2 = 4.5, pw = { x: (3.5 - 3.75) * 1.18, z: (6.4 - 4) * 1.12 }, pe;
+        if (iz < 0.5) { pe = Math.max(0, Math.min(1, (iz - 0.08) / 0.3)); pe = pe * pe * (3 - 2 * pe); out.pet = { wx: hx2 + (pw.x - hx2) * pe, wz: hz2 + (pw.z - hz2) * pe, scale: pe > 0.7 ? Math.max(0.01, 1 - (pe - 0.7) / 0.3) : 1, hop: Math.abs(Math.sin(pe * 9)) * 0.3 * (pe > 0 && pe < 1 ? 1 : 0), rotY: Math.atan2(pw.x - hx2, pw.z - hz2) }; }
+        else { pe = Math.max(0, Math.min(1, (iz - 0.56) / 0.3)); pe = pe * pe * (3 - 2 * pe); out.pet = { wx: pw.x + (hx2 - pw.x) * pe, wz: pw.z + (hz2 - pw.z) * pe, scale: pe < 0.3 ? Math.max(0.01, pe / 0.3) : 1, hop: Math.abs(Math.sin(pe * 9)) * 0.3 * (pe > 0 && pe < 1 ? 1 : 0), rotY: Math.atan2(hx2 - pw.x, hz2 - pw.z) }; }
+      }
+    }
     if (!out.portal && retFx) out.portal = { gx: 3.5, gy: 6.4, p: Math.sin(Math.PI * Math.min(1, retFx.t)), away: true };
     return out;
   }
@@ -960,7 +970,7 @@
     var hostH = hashSeed(G.seed, gidx(G.sem, G.round), Math.min(myN, oppN) + 7, Math.max(myN, oppN) + 11) % 2, iLow = myN < oppN;
     fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
-    fight.intro = fight.introMax = 1.5;
+    fight.intro = fight.introMax = 2.3;
     if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); Sfx26.play('portal'); }
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
@@ -3132,6 +3142,7 @@
     var code = room.code, started = false;
     var sh = lobbyShell('🏠 ' + (room.title || '방') + ' #' + code, room.pub === false ? '🔒 비공개 — 코드를 알려 주세요' : '목록에 공개된 방이에요 · 코드로도 들어올 수 있어요');
     lobbyEl.classList.add('os-lobby3d');
+    sh.bar = document.createElement('div'); sh.bar.className = 'l3-bar'; var barW = document.createElement('div'); barW.className = 'l3-barw'; barW.appendChild(sh.bar); sh.body.parentNode.insertBefore(barW, sh.btns);
     sh.body.innerHTML = '<div class="os-bigcode">' + code + '</div><div id="rmPl" class="os-plist"></div><div class="l3-hud"><span id="wrScore" class="l3-score">🪙 0</span><span id="wrEmo" class="l3-emo"></span></div><div id="rmMsg" class="os-lmsg"></div>';
     var l3emo = sh.body.querySelector('#wrEmo'), l3sc = sh.body.querySelector('#wrScore');
     var wr = window.Lobby3D ? Lobby3D.create(lobbyEl, { me: me, seed: Number(code) || 7, icons: EMO_ICONS, onScore: function (n) { l3sc.textContent = '🪙 ' + n; } }) : { set: function () {}, emote: function () {} };
@@ -3141,7 +3152,7 @@
       l3emo.appendChild(b);
     });
     var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
-    lbtn(sh.btns, '🔗 초대 링크 복사', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
+    lbtn(sh.btns, '🔗 초대', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
     var go = lbtn(sh.btns, '▶ 게임 시작', true, function () {
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
@@ -3150,8 +3161,10 @@
     function begin(r) { if (started) return; started = true; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       room = r; var isHost = r.host === me; wr.set(r.players, r.max);
-      sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
-      pl.innerHTML = r.players.map(function (p) { return '<span class="os-chip' + (p.n === r.host ? ' host' : '') + '">' + (p.n === r.host ? '👑 ' : '') + esc(p.name) + '</span>'; }).join('');
+      sh.sub.textContent = r.players.length + ' / ' + (r.max || 12) + '명 · ' + (isHost ? (r.players.length >= (r.max || 12) ? '모두 모였어요! 시작하세요' : '친구를 기다리는 중') : '방장이 시작하길 기다리는 중');
+      var LC = ['#fbbf24', '#38bdf8', '#f472b6', '#4ade80', '#a78bfa', '#fb7185', '#fb923c', '#2dd4bf'], mx = r.max || 12, shown = Math.min(mx, 8);
+      pl.innerHTML = r.players.map(function (p) { return '<div class="l3-pr' + (p.n === me ? ' me' : '') + '"><i style="background:' + LC[Math.abs(p.n) % 8] + '"></i><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<em>👑</em>' : '') + '</div>'; }).join('') + Array(Math.max(0, shown - r.players.length) + 1).join('<div class="l3-pr empty"><i></i><b>대기 중…</b></div>') + (mx > 8 && r.players.length > 8 ? '' : '') + (mx > shown ? '<div class="l3-more">+' + (mx - shown) + '자리 더</div>' : '');
+      sh.title.textContent = '🏠 ' + (r.title || '방'); sh.bar.style.width = Math.min(100, r.players.length / mx * 100) + '%';
       var full = r.players.length >= (r.max || 12);
       go.style.display = isHost ? '' : 'none'; go.disabled = !full; go.textContent = full ? '▶ 게임 시작' : '⏳ ' + r.players.length + '/' + (r.max || 12) + ' 모이면 시작';
       if (isHost && !full && r.players.length >= 2) { early.style.display = ''; early.textContent = '지금 ' + r.players.length + '명으로 시작'; } else early.style.display = 'none';
