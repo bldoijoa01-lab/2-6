@@ -3149,7 +3149,7 @@
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
     function begin(r) { if (started) return; started = true; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
-      room = r; var isHost = r.host === me; wr.set(r.players);
+      room = r; var isHost = r.host === me; wr.set(r.players, r.max);
       sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
       pl.innerHTML = r.players.map(function (p) { return '<span class="os-chip' + (p.n === r.host ? ' host' : '') + '">' + (p.n === r.host ? '👑 ' : '') + esc(p.name) + '</span>'; }).join('');
       var full = r.players.length >= (r.max || 12);
