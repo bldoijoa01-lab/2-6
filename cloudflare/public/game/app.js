@@ -154,6 +154,11 @@
       });
       return out;
     }
+    var own = {}; if (G) G.board.concat(G.bench).forEach(function (u) { if (u) own[u.name] = 1; });
+    function chip(nm) {   // 챔피언 칩: 도트 얼굴 + 이름 (코스트 색 테두리, 내가 가진 챔피언은 강조)
+      var s = SUB_MAP[nm] || { group: '교양' }, c = 1; try { c = subjectCost(s); } catch (e) {}
+      return '<span class="sd-chip c' + c + (own[nm] ? ' own' : '') + '" title="' + esc(nm) + ' · ' + c + '학점"><img alt="" src="' + Sprites.url(nm, s.group) + '"><small>' + esc(nm) + '</small></span>';
+    }
     var cats = [{ k: 'subj', t: '📚 교과 시너지', l: [] }, { k: 'attr', t: '🏷️ 계열·속성', l: [] }, { k: 'spec', t: '🌟 특별 시너지', l: [] }];
     if (secret) cats.push({ k: 'tch', t: '🧑‍🏫 선생님 시너지', l: [] });
     Object.keys(GROUP_META).forEach(function (g) {
@@ -164,13 +169,13 @@
     });
     var sp = cats.filter(function (x) { return x.k === 'spec'; })[0];
     sp.l.unshift({ key: 'AI', name: 'AI특화', ico: '🤖', col: '#67e8f9', tiers: [2, 4, 6, 8], desc: '공격·체력 +12/24/40/65% · 8명이면 전투 중 자율 학습', mem: members('', true) },
-      { key: 'TRIO', name: '수능 트리오', ico: '👑', col: '#fde047', tiers: [3], desc: '국어·수학·영어가 모두 있으면 전 유닛 공격·체력 +12%', mem: [] },
+      { key: 'TRIO', name: '수능 트리오', ico: '👑', col: '#fde047', tiers: [3], desc: '국어·수학·영어가 모두 있으면 전 유닛 공격·체력 +12%', mem: members('국어', false).concat(members('수학', false), members('영어', false)).filter(function (n, i, a) { return a.indexOf(n) === i; }) },
       { key: 'FUSION', name: '융합 인재', ico: '🌈', col: '#f0abfc', tiers: [6], desc: '서로 다른 교과 6종 이상이면 전 유닛 올스탯 +28%', mem: [] });
     var body = '<div class="sd"><input id="sdQ" class="sd-q" type="search" placeholder="🔎 시너지·과목 이름 검색" autocomplete="off"><div class="sd-tabs" id="sdTabs"><button type="button" data-k="" class="on">전체</button>' + cats.map(function (c) { return '<button type="button" data-k="' + c.k + '">' + c.t.replace(/^\S+\s/, '') + '</button>'; }).join('') + '</div><div class="sd-list" id="sdList">' +
       cats.map(function (c) {
         return '<h4 data-c="' + c.k + '">' + c.t + ' <small>' + c.l.length + '</small></h4>' + c.l.map(function (x) {
           var st = cur[x.key], tl = x.tiers.filter(function (v) { return v < 90; }), badge = st ? (st.tier > 0 ? '<em class="on">발동 ' + st.tier + '단계 · ' + st.n + '명</em>' : '<em>' + st.n + '명 보유</em>') : '';
-          var mem = x.mem.length ? '<div class="sd-m">구성 · ' + x.mem.slice(0, 16).map(esc).join(', ') + (x.mem.length > 16 ? ' 외 ' + (x.mem.length - 16) + '개' : '') + '</div>' : '';
+          var mem = x.mem.length ? '<div class="sd-m"><span class="sd-ml">필요한 챔피언 ' + x.mem.length + '명 · 가진 ' + x.mem.filter(function (nm) { return own[nm]; }).length + '명</span>' + x.mem.map(chip).join('') + '</div>' : (x.key === 'FUSION' ? '<div class="sd-m"><span class="sd-ml">서로 다른 교과 6종을 모으면 돼요 (아무 챔피언이나 가능)</span></div>' : '');
           return '<div class="sd-r" data-c="' + c.k + '" data-s="' + esc((x.name + ' ' + x.mem.join(' ')).toLowerCase()) + '" style="--c:' + (x.col || '#8f9cc8') + '"><i class="sd-ic">' + x.ico + '</i><div class="sd-b"><div class="sd-h"><b>' + esc(x.name) + '</b><span class="sd-t">' + tl.map(function (v, i) { return st && st.tier === i + 1 ? '<u>' + v + '</u>' : v; }).join(' › ') + '명</span>' + badge + '</div><div class="sd-d">' + esc(x.desc || '효과 설명 없음') + '</div>' + mem + '</div></div>';
         }).join('');
       }).join('') + '</div></div>';
@@ -2314,7 +2319,7 @@
       var bsl = document.getElementById('btnSell'); if (bsl) bsl.addEventListener('click', sellSelected);
       if (oldSide) oldSide.remove();
       var ust = document.createElement('div'); ust.id = 'unitSideTip';
-      ust.innerHTML = '<div class="ust-bar"><span>📋 유닛 상세</span><button type="button" class="ust-x" aria-label="닫기">✕</button></div>' + cardHtml.replace('id="btnSell"', 'id="btnSellSide"');
+      ust.innerHTML = '<div class="ust-bar"><span>📋 유닛 상세</span><button type="button" class="ust-x" aria-label="닫기">✕ 닫기</button></div>' + cardHtml.replace('id="btnSell"', 'id="btnSellSide"');
       ust.querySelector('.ust-x').addEventListener('click', function () { selUnit = null; G._prev = null; ust.remove(); updSelClass(); renderAll(); });
       Array.prototype.forEach.call(ust.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
       var bss = ust.querySelector('#btnSellSide'); if (bss) bss.addEventListener('click', sellSelected);
@@ -2367,8 +2372,15 @@
       if (window.Arena3D && window.Arena3D.orbAt) { var oi3 = window.Arena3D.orbAt(e, G.orbs); if (oi3 >= 0) { collectOrb(oi3); return; } }
       else { var orc = cv.getBoundingClientRect(), ox = (e.clientX - orc.left) * (LW / orc.width), oy = (e.clientY - orc.top) * (LH / orc.height); for (var oi = 0; oi < G.orbs.length; oi++) { var oq = proj(G.orbs[oi].gx, G.orbs[oi].gy), orr = Math.max(14, oq.w * 0.5), odx = ox - oq.x, ody = oy - (oq.y - orr * 0.5); if (odx * odx + ody * ody < orr * orr * 1.7) { collectOrb(oi); return; } } }
     }
+    if (selItemIdx >= 0) { var te = targetAt(e), ue = te && unitAt(te); if (ue) { equipItem(ue); return; } }
     if (fight && !fight.specNames) { var fu = fightUnitAt(e); if (fu) { fight.sel = fu; selUnit = null; if (window.Sfx26) Sfx26.play('equip'); renderFightInfo(); return; } }
-    var t = targetAt(e); if (!t) return;
+    var t = targetAt(e);
+    if (!t || !unitAt(t)) {   // 빈 땅·허공을 누르면 열려 있던 유닛 설명/선택을 닫음
+      if (selItemIdx >= 0) { selItemIdx = -1; renderAll(); return; }
+      if (fight && fight.sel) { fight.sel = null; updSelClass(); renderFightInfo(); }
+      else if (selUnit) { selUnit = null; G._prev = null; var us = document.getElementById('unitSideTip'); if (us) us.remove(); updSelClass(); renderAll(); }
+      return;
+    }
     var u = unitAt(t);
     if (fight) {
       if (t.loc === 'bench' && u) { selUnit = { loc: 'bench', idx: t.idx, id: u.id }; renderAll(); }
@@ -2454,6 +2466,20 @@
     G.magnets--;
     var ik = u.items.splice(qi, 1)[0]; G.items.push(ik);
     if (window.Sfx26) Sfx26.play('equip'); saveState(); renderAll();
+  }
+  var _itClick = { idx: -1, t: 0 };
+  function quickEquip(idx) {   // 더블클릭: 선택한 유닛에, 없으면 아이템이 가장 적은 필드 유닛에 바로 장착
+    if (G.finished || G.peek) return;
+    var ik = G.items[idx]; if (!ik) return;
+    var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, cands = [];
+    if (su && !(fight && selUnit.loc === 'bench')) cands.push(su);
+    else {
+      G.board.slice().sort(function (a, b) { return (a.items || []).length - (b.items || []).length; }).forEach(function (c) { cands.push(c); });
+      if (!fight) G.bench.forEach(function (c) { if (c) cands.push(c); });
+    }
+    var t = cands.filter(function (c) { var its = c.items || []; return its.length < 3 || its.some(function (x) { return combineItems(ik, x); }); })[0];
+    if (!t) { selItemIdx = -1; gToast('<b>장착할 수 있는 유닛이 없어요</b><br><small>유닛 하나에 아이템은 최대 3개예요</small>', '', 2200); renderAll(); return; }
+    selItemIdx = idx; equipItem(t);
   }
   function equipItem(u) {
     if (selItemIdx < 0 || !u) return;
@@ -2563,7 +2589,15 @@
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
-        b.addEventListener('click', function () { if (dragSuppress) return; showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), it.combo ? '조합 완성 아이템 · 유닛에 끌어다 놓아 장착' : '유닛에 끌어다 놓아 장착 · 다른 기본템과 포개면 조합템 완성'); });
+        b.addEventListener('click', function () {
+          if (dragSuppress) return;
+          var now = Date.now();
+          if (_itClick.idx === idx && now - _itClick.t < 450) { _itClick = { idx: -1, t: 0 }; quickEquip(idx); return; }   // 더블클릭/더블탭: 자동 장착
+          _itClick = { idx: idx, t: now };
+          selItemIdx = selItemIdx === idx ? -1 : idx;   // 한 번 누르면 선택 → 유닛을 누르면 장착
+          renderAll();
+          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요');
+        });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
         itEl.appendChild(b);

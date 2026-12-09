@@ -384,3 +384,16 @@ body.in-fight #statTog { display: block; } body.in-fight.stat-min #statTog { bac
 .sd-d { margin-top: 3px; font-size: 12px; color: #dfe6ff; line-height: 1.45; word-break: keep-all; }
 .sd-m { margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 @media (max-width: 960px) { .sd-btn { display: none; } body.show-side .sd-btn { display: block; } }
+
+/* 시너지 도감: 필요한 챔피언 칩 */
+.sd-m { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+.sd-m .sd-ml { flex: 0 0 100%; font-size: 12px; color: #c3cdea; }
+.sd-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 2px; background: #141a38; box-shadow: inset 0 0 0 2px #46507a; font-size: 11px; color: #dfe6ff; }
+.sd-chip img { width: 26px; height: 26px; image-rendering: pixelated; }
+.sd-chip.c1 { box-shadow: inset 0 0 0 2px #6b7a90; } .sd-chip.c2 { box-shadow: inset 0 0 0 2px #3fbf78; } .sd-chip.c3 { box-shadow: inset 0 0 0 2px #4a9cff; }
+.sd-chip.c4 { box-shadow: inset 0 0 0 2px #b36bff; } .sd-chip.c5 { box-shadow: inset 0 0 0 2px #ffb62e; }
+.sd-chip.own { background: #3a3018; color: #ffe58a; }
+.sd-chip.own::after { content: '✔'; color: #7dff9a; font-size: 11px; margin-left: 2px; }
+
+/* 유닛 설명 패널 닫기 버튼: 눈에 띄게 */
+#unitSideTip .ust-x, #sideTip .st-x { width: auto !important; min-width: 56px; padding: 0 10px; font-size: 13px !important; color: var(--gold-hi) !important; background: var(--pn2); box-shadow: inset 0 0 0 2px var(--edge); }
