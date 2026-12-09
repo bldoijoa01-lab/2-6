@@ -1728,13 +1728,11 @@
     { name: '🌋 화산', mat: { a: '#6a4c5a', b: '#563b48', side: '#2e1c26', side2: '#241620', edge: '#ff7a1a' } },
     { name: '🌙 우주 (졸업 앞!)', mat: { a: '#8590d8', b: '#707cc6', side: '#363d86', side2: '#2c3272', edge: '#8ff0ff' } }
   ];
-  // 맵: 참가자마다 하나씩 고정(번호 % 6). 원정 가면 상대 맵, 상대가 놀러 오면 내 맵, 관전/훔쳐보기는 그 사람 맵
+  // 맵: 판(시드)마다 랜덤 1개 (같은 방은 전원 동일)
   function mapOfN(n) { return Math.abs(n | 0) % 6; }
   function currentMapIdx() {
     var dbg = /[?&]map=(\d)/.exec(location.search); if (dbg) return +dbg[1] % 6;
-    if (G.peek) return mapOfN(G.peek.n);
-    if (fight && fight.oppN && fight.away && fight.intro <= fight.introMax * 0.5) return mapOfN(fight.oppN);
-    return mapOfN(G.me || 0);
+    return hashSeed(G.seed || 1, 4242, 17, 3) % 6;   // 판(시드)마다 랜덤으로 하나 — 같은 방 사람들은 모두 같은 맵
   }
   function curMap() { return MAPS[Math.min(5, G ? G.sem : 0)]; }
   var lastMapBg = '';
@@ -3130,10 +3128,61 @@
     });
   }
   function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
+  // ---- 대기실 놀이터: 참가자가 픽셀 캐릭터로 돌아다님(위치는 시간+번호로 계산해 모두에게 똑같이 보임) · 이모트 · 떨어지는 코인 줍기 ----
+  function waitRoom(plaza, emoEl, scoreEl, code, me) {
+    var players = [], els = {}, coins = [], score = 0, seq = 0, raf = 0, bubbles = {};
+    var names = ALL_SUBJECTS.map(function (x) { return x.name; }); if (!names.length) names = ['국어'];
+    function sprFor(n) { var nm = names[hashSeed(n, 5, 5, 5) % names.length], sj = ALL_SUBJECTS.filter(function (x) { return x.name === nm; })[0]; return Sprites.url(nm, sj ? sj.group : '교양'); }
+    EMO_ICONS.forEach(function (ic, k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'os-emo-b'; b.title = EMO_TIPS[k]; b.textContent = ic;
+      b.addEventListener('click', function () { bubbles[me] = { k: k, t: Date.now() }; roomApi({ op: 'emote', code: code, k: k }); });
+      emoEl.appendChild(b);
+    });
+    function pos(n, t) {
+      var a = (n % 97) * 1.7;
+      return { x: 50 + 38 * Math.sin(t / 2300 + a) * Math.cos(t / 5100 + a * 0.6), y: 56 + 26 * Math.sin(t / 1900 + a * 1.3 + 1) };
+    }
+    function tick() {
+      if (!plaza.isConnected) { raf = 0; return; }
+      var t = Date.now();
+      players.forEach(function (p) {
+        var e = els[p.n]; if (!e) return;
+        var q = pos(p.n, t), q2 = pos(p.n, t + 120);
+        e.style.left = q.x + '%'; e.style.top = q.y + '%'; e.style.zIndex = Math.round(q.y);
+        e.firstChild.style.transform = 'scaleX(' + (q2.x < q.x ? -1 : 1) + ') translateY(' + (Math.sin(t / 130 + p.n) > 0 ? -2 : 0) + 'px)';
+        var b = bubbles[p.n], bb = e.lastChild;
+        if (b && t - b.t < 3200) { bb.textContent = EMO_ICONS[b.k]; bb.style.opacity = 1; } else bb.style.opacity = 0;
+      });
+      coins.forEach(function (c, i) { c.y += 0.5; c.el.style.top = c.y + '%'; if (c.y > 105) { c.el.remove(); c.dead = 1; } });
+      coins = coins.filter(function (c) { return !c.dead; });
+      if (coins.length < 4 && Math.random() < 0.05) {
+        var el = document.createElement('button'); el.type = 'button'; el.className = 'wr-coin'; el.textContent = '🪙'; var c = { y: -5, el: el }; el.style.left = (6 + Math.random() * 88) + '%';
+        el.addEventListener('pointerdown', function (ev) { ev.preventDefault(); c.dead = 1; c.y = 999; el.remove(); score++; scoreEl.textContent = '🪙 ' + score; });
+        plaza.appendChild(el); coins.push(c);
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    return {
+      set: function (list) {
+        players = list; var seen = {};
+        list.forEach(function (p) {
+          seen[p.n] = 1;
+          if (p.em >= 0 && p.n !== me) bubbles[p.n] = { k: p.em, t: bubbles[p.n] && bubbles[p.n].k === p.em ? bubbles[p.n].t : Date.now() };
+          if (els[p.n]) return;
+          var e = document.createElement('div'); e.className = 'wr-pc' + (p.n === me ? ' me' : '');
+          e.innerHTML = '<img alt="" src="' + sprFor(p.n) + '"><i class="wr-nm"></i><b class="wr-bb"></b>'; e.querySelector('.wr-nm').textContent = p.name;
+          e.insertBefore(e.querySelector('img'), e.firstChild); plaza.appendChild(e); els[p.n] = e;
+        });
+        Object.keys(els).forEach(function (k) { if (!seen[k]) { els[k].remove(); delete els[k]; } });
+        if (!raf) raf = requestAnimationFrame(tick);
+      }
+    };
+  }
   function lobby(room, me) {
     var code = room.code, started = false;
     var sh = lobbyShell('🏠 ' + (room.title || '방') + ' #' + code, room.pub === false ? '🔒 비공개 — 코드를 알려 주세요' : '목록에 공개된 방이에요 · 코드로도 들어올 수 있어요');
-    sh.body.innerHTML = '<div class="os-bigcode">' + code + '</div><div id="rmPl" class="os-plist"></div><div id="rmMsg" class="os-lmsg"></div>';
+    sh.body.innerHTML = '<div class="os-bigcode">' + code + '</div><div id="rmPl" class="os-plist"></div><div class="wr-wrap"><div id="wrPlaza" class="wr-plaza"></div><div class="wr-bar"><span id="wrScore" class="wr-score">🪙 0</span><span id="wrEmo" class="wr-emo"></span></div></div><div id="rmMsg" class="os-lmsg"></div>';
+    var wr = waitRoom(sh.body.querySelector('#wrPlaza'), sh.body.querySelector('#wrEmo'), sh.body.querySelector('#wrScore'), code, me);
     var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
     lbtn(sh.btns, '🔗 초대 링크 복사', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
     var go = lbtn(sh.btns, '▶ 게임 시작', true, function () {
@@ -3142,7 +3191,7 @@
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
     function begin(r) { if (started) return; started = true; closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
-      room = r; var isHost = r.host === me;
+      room = r; var isHost = r.host === me; wr.set(r.players);
       sh.sub.textContent = r.players.length + '/' + (r.max || 12) + '명 참가 중' + (isHost ? ' · 준비되면 시작을 눌러요' : ' · 방장이 시작하길 기다리는 중');
       pl.innerHTML = r.players.map(function (p) { return '<span class="os-chip' + (p.n === r.host ? ' host' : '') + '">' + (p.n === r.host ? '👑 ' : '') + esc(p.name) + '</span>'; }).join('');
       go.style.display = isHost ? '' : 'none';
@@ -3150,6 +3199,7 @@
     }
     paint(room);
     lobbyTimer = setInterval(function () {
+      if (lobbyEl && lobbyEl.__wr) lobbyEl.__wr();
       roomApi({ op: 'get', code: code }).then(function (j) {
         if (started) return;
         if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }); }
