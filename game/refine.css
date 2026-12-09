@@ -1,0 +1,66 @@
+/* 세련된 도트 — pixelui.css 위에 덮어씀.
+   원칙: ① 도트(Galmuri 폰트·계단 모서리·도트 아이콘)는 유지 ② 두꺼운 3px 이중 테두리 대신 2px 외곽선 + 얇은 윗 하이라이트
+         ③ 불투명 색 블록 대신 어두운 반투명 패널 ④ 포인트 색은 골드(재화·주요 버튼) 하나만, 등급색은 얇은 띠로만 ⑤ 여백은 4px 배수로 통일 */
+:root { --ink: #070a18; --pn: rgba(13,18,40,.86); --pn2: rgba(30,40,82,.92); --hi: rgba(255,255,255,.08); --lo: rgba(0,0,0,.3);
+  --line: rgba(120,140,210,.30); --txt: #eef2ff; --muted: #8e9bc4; --gold: #f2c14e; --gold-hi: #ffe08a; --accent: #6fb6ff; }
+
+/* ── 공통 패널: 얇은 윗 하이라이트 + 2px 계단 외곽선 + 부드러운 아랫 그림자 ── */
+.plate, .hud-round, .os-pill, .os-mag, #miniMap, .os-stat > div, .os-uinfo, .os-fight-ov, .g-toast, .sh-gold, .os-syn-d, .os-feed, #unitSideTip, #sideTip {
+  background: var(--pn) !important;
+  box-shadow: inset 0 2px 0 var(--hi), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink), 0 6px 0 0 rgba(0,0,0,.22) !important;
+}
+.os-uinfo, #unitSideTip, #sideTip { box-shadow: inset 0 0 0 2px var(--line), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink), 0 8px 0 0 rgba(0,0,0,.25) !important; }
+
+/* ── 버튼: 단색 + 아랫면 음영. 골드는 주요 버튼에만 ── */
+.os-back, .os-tbtn, .os-sbtn, .os-abtn, #selX, .os-it, .hm-b {
+  background: #1f2a58 !important; color: var(--txt) !important;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.10), inset 0 -3px 0 rgba(0,0,0,.30), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important;
+  text-shadow: 1px 1px 0 rgba(0,0,0,.55);
+}
+.os-back:hover, .os-tbtn:hover, .os-sbtn:hover:not(:disabled), .os-abtn:hover:not(:disabled), .os-it:hover { background: #2a3770 !important; color: #fff !important; }
+.os-back:active, .os-tbtn:active, .os-sbtn:active:not(:disabled), .os-abtn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(0,0,0,.35), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-abtn.pri, .hm-b.pri { background: var(--gold) !important; color: #2a1a02 !important; text-shadow: none;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(120,70,0,.45), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-abtn.pri:hover:not(:disabled) { background: #ffd467 !important; color: #2a1a02 !important; }
+.os-sbtn.on, .sh-lock.on { background: #5a4616 !important; color: var(--gold-hi) !important; }
+.os-it.sel { box-shadow: inset 0 0 0 2px var(--accent), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-it.combo { background: #3a3014 !important; }
+
+/* ── 시너지 줄: 반투명 + 켜진 줄은 왼쪽 포인트 띠 ── */
+.os-syn { background: rgba(13,18,40,.72) !important; box-shadow: inset 0 0 0 2px rgba(120,140,210,.16), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; min-height: 36px; }
+.os-syn.on { background: rgba(32,44,92,.86) !important; box-shadow: inset 4px 0 0 var(--accent), inset 0 0 0 2px rgba(120,140,210,.22), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-syn.max { background: rgba(58,44,16,.9) !important; box-shadow: inset 4px 0 0 var(--gold), inset 0 0 0 2px rgba(242,193,78,.28), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-syn.on .si { background: #4a62b8 !important; } .os-syn.max .si { background: var(--gold) !important; }
+.os-syn .tn { background: rgba(0,0,0,.45) !important; color: var(--gold-hi) !important; }
+
+/* ── 상점 바: 스캔라인·두꺼운 윗 테두리 제거 → 위로 번지는 어두운 그라데이션 ── */
+.os-shop-wrap { background: linear-gradient(180deg, rgba(7,10,24,0) 0, rgba(7,10,24,.86) 18px, rgba(7,10,24,.94) 100%) !important; background-image: linear-gradient(180deg, rgba(7,10,24,0) 0, rgba(7,10,24,.86) 18px, rgba(7,10,24,.94) 100%) !important; box-shadow: 0 -2px 0 0 rgba(120,140,210,.22) !important; }
+.os-card { background: #151c3c !important; background-image: none !important;
+  box-shadow: inset 0 4px 0 var(--cc, var(--c1)), inset 0 0 0 2px rgba(120,140,210,.14), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink), 0 6px 0 0 rgba(0,0,0,.28) !important; }
+.os-card:hover:not(.bought) { transform: translateY(-3px); filter: brightness(1.1); }
+.os-card-top { background: transparent !important; }
+.os-card.c1 .os-card-top { background: transparent !important; }
+.os-card-tags span { background: rgba(255,255,255,.07) !important; color: #aab6dc !important; font-size: 10px; }
+.os-card.pair { box-shadow: inset 0 4px 0 var(--cc, var(--c1)), inset 0 0 0 2px var(--accent), 0 -2px 0 0 var(--ink), 0 2px 0 0 var(--ink), -2px 0 0 0 var(--ink), 2px 0 0 0 var(--ink) !important; }
+.os-card.merge { box-shadow: inset 0 4px 0 var(--cc, var(--c1)), inset 0 0 0 2px var(--gold), 0 0 0 2px var(--ink), 0 0 12px rgba(242,193,78,.35) !important; }
+.os-coin { background: var(--gold) !important; box-shadow: inset 0 -2px 0 rgba(120,70,0,.5), 0 0 0 2px var(--ink) !important; }
+
+/* ── 모달: 두꺼운 3중 테두리 → 한 겹 ── */
+.os-mcard, .hm-box { background: rgba(13,18,40,.96) !important; box-shadow: inset 0 2px 0 var(--hi), inset 0 0 0 2px var(--line), 0 0 0 2px var(--ink), 0 10px 0 2px rgba(0,0,0,.3) !important; }
+
+/* ── 글자: 본문은 흰색 계열, 보조 설명은 muted, 그림자는 약하게 ── */
+.os-app *, .os-app, .g-toast, #selX { text-shadow: 1px 1px 0 rgba(0,0,0,.5); }
+.os-back, .os-tbtn { color: var(--txt) !important; }
+.hud-stage { color: var(--gold-hi); }
+small, .os-uinfo-empty, .os-hint { color: var(--muted); }
+
+/* ── 게이지: 칸 사이를 더 촘촘하게, 색은 포인트 하나(하늘색) ── */
+#timeBar i, .sh-xp i { background: repeating-linear-gradient(90deg, #6fb6ff 0 4px, transparent 4px 6px) !important; }
+
+/* ── 패널 제목: 탭 모양 박스 대신 작은 라벨 + 가는 밑줄 (정보 위계를 글자 크기·색으로) ── */
+.os-panel-h { background: rgba(7,10,24,.72) !important; box-shadow: inset 0 -2px 0 var(--line) !important; margin: 0 0 4px !important; padding: 3px 8px 5px !important; font-size: 12px !important; color: #d5deff !important; letter-spacing: 1px; width: 100% !important; box-sizing: border-box; }
+.os-panel-h small { color: #8e9bc4 !important; font-size: 10px; margin-left: 4px; }
+/* ── 화면 가장자리를 살짝 어둡게(비네팅): 중앙의 판에 시선이 모이고 UI 패널이 또렷해짐 ── */
+body::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(4,7,20,.42) 100%); }
+/* ── 상점 바 위쪽 번짐을 조금 더 진하게 ── */
+.os-shop-wrap { background: linear-gradient(180deg, rgba(7,10,24,.6) 0, rgba(7,10,24,.94) 14px, rgba(7,10,24,.96) 100%) !important; background-image: linear-gradient(180deg, rgba(7,10,24,.6) 0, rgba(7,10,24,.94) 14px, rgba(7,10,24,.96) 100%) !important; }
