@@ -2097,7 +2097,7 @@
 
     clearFx();
     updPortal(state.portal3d, clockTime);
-    var unitsToSync = [];
+    var unitsToSync = [], auraList = [];
     var hudUnits = [];
     var petsToSync = [];
     var fight = state.fight;
@@ -2284,6 +2284,7 @@
           target: { loc: 'board', r: u.r, c: u.c }
         });
         hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: false });
+        if (state.synAura && state.synAura[u.name]) auraList.push({ x: wp.x, z: wp.z, col: state.synAura[u.name] });
       });
       // Bench Units in 3D!
       G.bench.forEach(function (u, idx) {
@@ -2346,6 +2347,11 @@
     })();
 
     var isPrepNow = !fight && !G.peek;
+    (function () {   // 시너지 활성 챔피언 발밑 오라(교과 색 링, 천천히 맥동)
+      var pool = window._auraPool || (window._auraPool = []), tt = performance.now() / 700;
+      while (pool.length < auraList.length) { var g = new THREE.RingGeometry(0.46, 0.62, 28); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 4; var g2 = new THREE.RingGeometry(0.62, 0.7, 28); g2.rotateX(-Math.PI / 2); var o2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x0c1030, transparent: true, opacity: 0.8, depthWrite: false })); m.add(o2); scene.add(m); pool.push(m); }
+      pool.forEach(function (m, i) { var a = auraList[i]; if (!a) { m.visible = false; return; } m.visible = true; m.position.set(a.x, 0.07, a.z); m.material.color.set(a.col); var k = 1 + 0.08 * Math.sin(tt + i); m.scale.set(k, 1, k); });
+    })();
     syncUnits(unitsToSync, _wasPrep && isPrepNow);
     _wasPrep = isPrepNow;
     syncPets(petsToSync, dt || 0.016);
