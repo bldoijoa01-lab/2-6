@@ -15,7 +15,7 @@
   /* ── 화질 단계(성능): 기본 auto — 처음엔 지금과 똑같이(DPR 상한 2) 그리다가, 프레임이 계속 느리면 DPR 상한을 1.5 → 1.25 → 1 로 낮추고
         마지막 단계에선 준비 단계 렌더를 30fps 로 제한. 올라가는 방향(복구)은 없음(깜빡임 방지).
         수동: ?q=hi(고정·최고) / ?q=low(저사양 시작) , 또는 localStorage.osong_q = 'hi'|'low'|'auto'. ?fps30=1 이면 준비 단계 30fps 만 따로 켬. ── */
-  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [2, 1.5, 1.25, 1], log: [] };
+  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [2.5, 1.5, 1.25, 1], log: [] };
   (function () {
     var m = 'auto';
     try { var qm = /[?&]q=(hi|low|auto)\b/.exec(location.search); m = qm ? qm[1] : (localStorage.getItem('osong_q') || 'auto'); if (!/^(hi|low|auto)$/.test(m)) m = 'auto'; } catch (e) {}
@@ -59,7 +59,9 @@
     '  float e = 0.0;',
     '  vec2 o[4]; o[0] = vec2(px.x, 0.0); o[1] = vec2(-px.x, 0.0); o[2] = vec2(0.0, px.y); o[3] = vec2(0.0, -px.y);',
     '  for (int i = 0; i < 4; i++) { float dn = lin(texture2D(tD, vUv + o[i]).r); float t = 0.045 * d0 + 0.05; if (dn - d0 > t) e = 1.0; }',
-    '  vec3 col = aces(c);',
+    '  float ao = 0.0; vec2 ao_[8]; ao_[0] = vec2(3.,0.); ao_[1] = vec2(-3.,0.); ao_[2] = vec2(0.,3.); ao_[3] = vec2(0.,-3.); ao_[4] = vec2(2.,2.); ao_[5] = vec2(-2.,2.); ao_[6] = vec2(2.,-2.); ao_[7] = vec2(-2.,-2.);',
+    '  for (int j = 0; j < 8; j++) { float dn2 = lin(texture2D(tD, vUv + ao_[j] * px).r); ao += clamp((d0 - dn2) / d0 * 9.0, 0.0, 1.0); }',
+    '  vec3 col = aces(c); col *= 1.0 - ao * 0.055;',   /* 화면공간 AO: 가까운 물체 옆 먼 쪽이 어두워져 입체감 */
     '  float L = dot(col, vec3(0.299, 0.587, 0.114));',
     '  col = mix(vec3(L), col, 1.38);',                                   /* 채도 ↑ */
     '  col = (col - 0.5) * 1.16 + 0.5;',                                   /* 대비 ↑ */
@@ -81,7 +83,7 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 1.5));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 0.8));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
     var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
     renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);
@@ -119,9 +121,9 @@
   var curSem = -1;
   scene.fog = new THREE.FogExp2(SEM_THEMES[0].fog, 0.006);
 
-  var hemi = new THREE.HemisphereLight(0xffffff, 0xa8e0a0, 0.5);
+  var hemi = new THREE.HemisphereLight(0xffffff, 0xa8e0a0, 0.38);
   scene.add(hemi);
-  var keyLight = new THREE.DirectionalLight(0xfffaf0, 0.62);
+  var keyLight = new THREE.DirectionalLight(0xfffaf0, 0.92);
   keyLight.position.set(9, 17, 9);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048); keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02;
@@ -132,7 +134,7 @@
   keyLight.shadow.camera.top = 12;
   keyLight.shadow.camera.bottom = -12;
   scene.add(keyLight);
-  var rimLight = new THREE.DirectionalLight(0xbfe6ff, 0.15);
+  var rimLight = new THREE.DirectionalLight(0xbfe6ff, 0.3);
   rimLight.position.set(-9, 7, -9);
   scene.add(rimLight);
 
