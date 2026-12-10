@@ -2189,6 +2189,7 @@
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
         if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
       });
 
       // Projectiles

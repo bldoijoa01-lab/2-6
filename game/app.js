@@ -3387,7 +3387,7 @@
     function fetchPeek() { roomApi({ op: 'peek', code: G.room, n: n }).then(function (j) {
       if (!j || !j.peek || fight) return; var _pk = G.peek && G.peek.n === j.peek.n ? JSON.stringify(G.peek.board) : null; G.peek = j.peek; G.peek.gold = G.peek.gold | 0; if (_pk !== JSON.stringify(G.peek.board)) renderAll();   // 판이 바뀌었을 때만 시너지/정보 패널 갱신
       var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
-      document.getElementById('fightLabel').textContent = '👀 ' + j.peek.name + ' 님의 판 구경 중 — 눌러서 돌아가기';
+      document.getElementById('fightLabel').textContent = '👀 ' + j.peek.name + ' 님의 판 구경 중 · ❤ ' + (j.peek.hp | 0) + ' · 💰 ' + (j.peek.gold | 0) + ' — 눌러서 돌아가기';
     }); }
     if (peekTimer) clearInterval(peekTimer);
     fetchPeek(); peekTimer = setInterval(fetchPeek, 1500);
