@@ -15,7 +15,7 @@
   /* ── 화질 단계(성능): 기본 auto — 처음엔 지금과 똑같이(DPR 상한 2) 그리다가, 프레임이 계속 느리면 DPR 상한을 1.5 → 1.25 → 1 로 낮추고
         마지막 단계에선 준비 단계 렌더를 30fps 로 제한. 올라가는 방향(복구)은 없음(깜빡임 방지).
         수동: ?q=hi(고정·최고) / ?q=low(저사양 시작) , 또는 localStorage.osong_q = 'hi'|'low'|'auto'. ?fps30=1 이면 준비 단계 30fps 만 따로 켬. ── */
-  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [2.5, 1.5, 1.25, 1], log: [] };
+  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [3, 1.5, 1.25, 1], log: [] };
   (function () {
     var m = 'auto';
     try { var qm = /[?&]q=(hi|low|auto)\b/.exec(location.search); m = qm ? qm[1] : (localStorage.getItem('osong_q') || 'auto'); if (!/^(hi|low|auto)$/.test(m)) m = 'auto'; } catch (e) {}
@@ -83,7 +83,7 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 0.8));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 0.7));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
     var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
     renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);
@@ -496,12 +496,6 @@
     islandGroup.add(portalCore);
   });
   dcMark('archend');
-  // 앞쪽 계단 장식
-  for (var si0 = 0; si0 < 3; si0++) {
-    var stp = new THREE.Mesh(new THREE.BoxGeometry(5.6 - si0 * 0.5, 0.14, 0.48), stoneMat);
-    stp.position.set(0, -0.05 - si0 * 0.14, 6.2 + si0 * 0.42);
-    islandGroup.add(tag(stp));
-  }
   // 광장 주변 복셀 등불
   [[-7.8, -5.8], [7.8, -5.8], [-7.8, 5.2], [7.8, 5.2], [-9.2, 0.4], [9.2, 0.4]].forEach(function (lp) {
     var post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.25, 0.18), stoneMat);
