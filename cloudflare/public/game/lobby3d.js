@@ -134,10 +134,12 @@
     cv.addEventListener('pointerdown', pick);
     function resize() { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.fov = cam.aspect < 1 ? 62 : 48; cam.updateProjectionMatrix(); }
     addEventListener('resize', resize); resize();
+    var _lt = 0;
     function frame() {
       if (dead) return; raf = requestAnimationFrame(frame);
       if (!cv.isConnected) { destroy(); return; }
       var t = Date.now(), tt = t / 1000;
+      if (t - _lt < 26) return; _lt = t;   // 대기실은 ~38fps 로 충분(배터리·발열 절약)
       var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
       list.forEach(function (p) {
         var g = pl[p.n]; if (!g) return; var q = pos(p.n, t), q2 = pos(p.n, t + 150), moving = Math.hypot(q2.x - q.x, q2.z - q.z);
