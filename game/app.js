@@ -299,6 +299,22 @@
   }
   var arrive = null;   // 게임 시작(캐러셀 끝) 도착 연출: 맵에 포탈이 열리고 내 레전드가 걸어 나옴
   function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
+  // ---- 내 레전드(펫) 이동: 바닥을 누르면(우클릭/탭) 그곳으로 걸어가고, 지나가다 구슬에 닿으면 줍는다 (롤체 방식) ----
+  window.__tftPet = function () { return petW; };
+  var petW = { x: -4.8, z: 4.5, rot: 0.7, tx: null, tz: null, orb: null, hop: 0, t: 0 };
+  function orbWorld(o) { return { x: ((o.gx != null ? o.gx : 3.5) - 3.75) * 1.18, z: ((o.gy != null ? o.gy : 5.0) - 4) * 1.12 }; }
+  function petGo(wx, wz, orb) { petW.tx = Math.max(-5.4, Math.min(5.4, wx)); petW.tz = Math.max(-4.6, Math.min(6.4, wz)); petW.orb = orb || null; }
+  function petStep(dt) {
+    dt = Math.min(0.05, dt || 0.016); petW.t += dt; petW.hop = 0;
+    if (petW.tx != null) {
+      var dx = petW.tx - petW.x, dz = petW.tz - petW.z, d = Math.hypot(dx, dz), st = 4.6 * dt;
+      if (d <= st) { petW.x = petW.tx; petW.z = petW.tz; petW.tx = petW.tz = null; petW.orb = null; }
+      else { petW.x += dx / d * st; petW.z += dz / d * st; var tr = Math.atan2(dx, dz), df = tr - petW.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); petW.rot += df * Math.min(1, dt * 14); petW.hop = Math.abs(Math.sin(petW.t * 13)) * 0.13; }
+    }
+    if (G && G.orbs && G.orbs.length && !fight) {   // 닿은 구슬은 자동으로 줍는다
+      for (var oi = G.orbs.length - 1; oi >= 0; oi--) { var ow = orbWorld(G.orbs[oi]); if (Math.hypot(ow.x - petW.x, ow.z - petW.z) < 0.55) collectOrb(oi, true); }
+    }
+  }
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산
     var out = { portal: null, pet: null };
     if (retFx) { retFx.t += dt || 0.016; if (retFx.t > 1.0) retFx = null; }
@@ -318,7 +334,7 @@
       if (fight.away) pp = iz < 0.5 ? Math.min(iz / 0.1, 1, (0.5 - iz) / 0.06) : Math.min((iz - 0.5) / 0.08, 1, (1 - iz) / 0.1); else pp = Math.min(iz / 0.1, 1, (1 - iz) / 0.15);
       out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.max(0, pp), away: !!fight.away };
       if (fight.away) {   // 내 레전드도 포탈로 뛰어들었다가 상대 섬 포탈에서 나온다
-        var hx2 = -4.8, hz2 = 4.5, pw = { x: (3.5 - 3.75) * 1.18, z: (6.4 - 4) * 1.12 }, pe;
+        var hx2 = petW.x, hz2 = petW.z, pw = { x: (3.5 - 3.75) * 1.18, z: (6.4 - 4) * 1.12 }, pe;
         if (iz < 0.5) { pe = Math.max(0, Math.min(1, (iz - 0.08) / 0.3)); pe = pe * pe * (3 - 2 * pe); out.pet = { wx: hx2 + (pw.x - hx2) * pe, wz: hz2 + (pw.z - hz2) * pe, scale: pe > 0.7 ? Math.max(0.01, 1 - (pe - 0.7) / 0.3) : 1, hop: Math.abs(Math.sin(pe * 9)) * 0.3 * (pe > 0 && pe < 1 ? 1 : 0), rotY: Math.atan2(pw.x - hx2, pw.z - hz2) }; }
         else { pe = Math.max(0, Math.min(1, (iz - 0.56) / 0.3)); pe = pe * pe * (3 - 2 * pe); out.pet = { wx: pw.x + (hx2 - pw.x) * pe, wz: pw.z + (hz2 - pw.z) * pe, scale: pe < 0.3 ? Math.max(0.01, pe / 0.3) : 1, hop: Math.abs(Math.sin(pe * 9)) * 0.3 * (pe > 0 && pe < 1 ? 1 : 0), rotY: Math.atan2(hx2 - pw.x, hz2 - pw.z) }; }
       }
@@ -363,7 +379,7 @@
     var names = ['나', '1반', '3반', '4반', '5반', '7반', '8반', '9반'], out = []; names.forEach(function (nm, i) { out.push({ n: i === 0 ? 0 : i, name: i === 0 ? '내 섬' : '2-' + nm.replace('반', '') + '반'.replace('', ''), alive: true, hp: 100, me: i === 0, ai: true }); }); return out;
   }
   function drawMini(now) {
-    if (!miniCv || !G) return; if (now - miniT < 66) return; miniT = now;
+    if (!miniCv || !G || miniCv.offsetParent === null) return;   // 숨겨진 미니맵은 그리지 않음 if (now - miniT < 66) return; miniT = now;
     var dpr = window.devicePixelRatio || 1, cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
     if (miniCv.width !== Math.round(176 * k)) { miniCv.width = Math.round(176 * k); miniCv.height = Math.round(124 * k); }
     var c = miniCv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
@@ -972,6 +988,7 @@
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
     fight.intro = fight.introMax = 2.3;
     if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); Sfx26.play('portal'); }
+    try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     renderAll();
@@ -2087,9 +2104,9 @@
     if (window.Arena3D) {
       fitArena();
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
-      var pfx = portalState(dt);
+      var pfx = portalState(dt); petStep(dt);
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, myPetFx: pfx.pet, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
@@ -2300,7 +2317,9 @@
   function renderInfoPanel() {
     if (isLandscapePhone() && !document.body.classList.contains('spec')) document.body.classList.toggle('side-open', !!(typeof selUnit!=='undefined' && selUnit));
     var uiEl = document.getElementById('unitInfo');
-    var su = selUnit ? (selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
+    var su = selUnit ? (selUnit.loc === 'peek' ? (G.peek && G.peek.board || [])[selUnit.idx] : selUnit.loc === 'board' ? G.board[selUnit.idx] : G.bench[selUnit.idx]) : null, isPrev = false;
+    if (selUnit && selUnit.loc === 'peek' && !G.peek) { selUnit = null; su = null; }
+    var isPeekU = !!(su && selUnit && selUnit.loc === 'peek');
     if (!su && G._prev) { su = G._prev; isPrev = true; }
     var oldSide = document.getElementById('unitSideTip');
     if (fight && !fight.specNames && (fight.sel || !su)) { if (oldSide) oldSide.remove(); renderFightInfo(); }
@@ -2322,7 +2341,7 @@
         '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
         '<div style="font-size:12px;color:#7dd3fc">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
-        (isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');
+        (isPeekU ? '<div class="os-uinfo-empty">👀 ' + esc(G.peek.name) + ' 님의 챔피언</div></div>' : isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');
       uiEl.innerHTML = cardHtml;
       Array.prototype.forEach.call(uiEl.querySelectorAll('.os-eqb'), function (b) { b.addEventListener('click', function () { unequipItem(su, Number(b.dataset.i)); }); });
       var bsl = document.getElementById('btnSell'); if (bsl) bsl.addEventListener('click', sellSelected);
@@ -2336,19 +2355,25 @@
     }
   }
   // ---- 전투 통계 · 전투 중 유닛 정보 ----
+  var statMode = 'd';   // 전투 통계 기준: d 딜량 · t 받은 피해 · h 회복
   function statsHtml(list, title) {
-    var rows = list.filter(function (u) { return (u.d || 0) + (u.t || 0) + (u.h || 0) > 0 || true; });
-    var mx = 1; rows.forEach(function (u) { mx = Math.max(mx, u.d || 0, u.t || 0); });
+    var M = { d: ['⚔ 딜량', 'd'], t: ['🛡 받은 피해', 't'], h: ['💚 회복', 'h'] }, k = M[statMode] ? statMode : 'd';
+    var mx = 1, tot = [0, 0]; list.forEach(function (u) { mx = Math.max(mx, u[k] || 0); tot[u.mine ? 0 : 1] += u[k] || 0; });
+    var sum = Math.max(1, tot[0] + tot[1]);
     function grp(mine, lab) {
-      var g = rows.filter(function (u) { return u.mine === mine; }).sort(function (a, b) { return (b.d || 0) - (a.d || 0); });
+      var g = list.filter(function (u) { return !!u.mine === mine; }).sort(function (a, b) { return (b[k] || 0) - (a[k] || 0) || (b.alive ? 1 : 0) - (a.alive ? 1 : 0); });
       if (!g.length) return '';
-      var td = 0, tt = 0; g.forEach(function (u) { td += u.d || 0; tt += u.t || 0; });
-      return '<div class="os-st-g"><b>' + lab + '</b> <small>딜 ' + Math.round(td) + ' · 받은 피해 ' + Math.round(tt) + '</small></div>' + g.map(function (u) {
-        return '<div class="os-st-r' + (u.alive ? '' : ' dead') + '"><span class="n">' + esc(u.name) + (u.star > 1 ? '★' + u.star : '') + '</span><span class="b"><i class="d" style="width:' + Math.round((u.d || 0) / mx * 100) + '%"></i><em>⚔ ' + Math.round(u.d || 0) + '</em></span><span class="b"><i class="t" style="width:' + Math.round((u.t || 0) / mx * 100) + '%"></i><em>🛡 ' + Math.round(u.t || 0) + '</em></span></div>';
+      return '<div class="os-st-g ' + (mine ? 'me' : 'foe') + '"><b>' + lab + '</b><small>' + Math.round(tot[mine ? 0 : 1]) + '</small></div>' + g.map(function (u) {
+        var sg = (SUB_MAP[u.name] || {}).group || '교양', v = Math.round(u[k] || 0);
+        return '<div class="os-st-r ' + (mine ? 'me' : 'foe') + (u.alive ? '' : ' dead') + '"><img class="st-ic" alt="" src="' + Sprites.url(u.name, sg) + '"><span class="st-n">' + esc(u.name) + (u.star > 1 ? '<u>★' + u.star + '</u>' : '') + '</span><span class="st-b"><i style="width:' + Math.round((u[k] || 0) / mx * 100) + '%"></i></span><span class="st-v">' + (u.alive ? '' : '✖ ') + v + '</span></div>';
       }).join('');
     }
-    return '<div class="os-stats"><div class="os-st-h">' + title + ' <small>⚔ 딜량 · 🛡 받은 피해</small></div>' + grp(true, '🟦 우리 팀') + grp(false, '🟥 상대 팀') + '</div>';
+    return '<div class="os-stats"><div class="os-st-h">' + title + '</div>' +
+      '<div class="st-tabs">' + Object.keys(M).map(function (m) { return '<button type="button" data-sm="' + m + '" class="' + (m === k ? 'on' : '') + '">' + M[m][0] + '</button>'; }).join('') + '</div>' +
+      '<div class="st-vs"><i class="me" style="width:' + Math.round(tot[0] / sum * 100) + '%"></i><i class="foe" style="width:' + Math.round(tot[1] / sum * 100) + '%"></i></div>' +
+      '<div class="st-list">' + grp(true, '우리 팀') + grp(false, '상대 팀') + '</div></div>';
   }
+  (function () { var ui = document.getElementById('unitInfo'); if (ui) ui.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sm]'); if (!b) return; statMode = b.dataset.sm; if (fight) renderFightInfo(); else if (G) renderAll(); }); })();
   function fightUnitAt(e) {
     if (window.Arena3D && window.Arena3D.fightUnitAt) return window.Arena3D.fightUnitAt(e, fight);
     if (!fight) return null;
@@ -2375,19 +2400,27 @@
       '<button type="button" class="os-sell" id="btnStatBack">📊 통계 보기</button></div>';
     var bk = document.getElementById('btnStatBack'); if (bk) bk.addEventListener('click', function () { fight.sel = null; renderFightInfo(); });
   }
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!G || G.finished || G.peek || !window.Arena3D || !Arena3D.groundAt) return; var gp = Arena3D.groundAt(e); if (gp) petGo(gp.wx, gp.wz); });   // 우클릭 = 이동(롤체)
   cv.addEventListener('pointerdown', function (e) {
+    if (G.peek && !G.finished && !fight) {   // 친구 판 구경: 챔피언을 누르면 정보, 빈 곳이면 닫기
+      var pt = targetAt(e);
+      if (pt && pt.loc === 'peek') { selUnit = { loc: 'peek', idx: pt.idx }; if (window.Sfx26) Sfx26.play('equip'); renderAll(); }
+      else if (selUnit) { selUnit = null; var us2 = document.getElementById('unitSideTip'); if (us2) us2.remove(); updSelClass(); renderAll(); }
+      return;
+    }
     if (G.finished || G.peek) return;
     if (!fight && G.orbs && G.orbs.length) {
-      if (window.Arena3D && window.Arena3D.orbAt) { var oi3 = window.Arena3D.orbAt(e, G.orbs); if (oi3 >= 0) { collectOrb(oi3); return; } }
+      if (window.Arena3D && window.Arena3D.orbAt) { var oi3 = window.Arena3D.orbAt(e, G.orbs); if (oi3 >= 0) { var ow3 = orbWorld(G.orbs[oi3]); petGo(ow3.x, ow3.z, G.orbs[oi3]); return; } }
       else { var orc = cv.getBoundingClientRect(), ox = (e.clientX - orc.left) * (LW / orc.width), oy = (e.clientY - orc.top) * (LH / orc.height); for (var oi = 0; oi < G.orbs.length; oi++) { var oq = proj(G.orbs[oi].gx, G.orbs[oi].gy), orr = Math.max(14, oq.w * 0.5), odx = ox - oq.x, ody = oy - (oq.y - orr * 0.5); if (odx * odx + ody * ody < orr * orr * 1.7) { collectOrb(oi); return; } } }
     }
     if (selItemIdx >= 0) { var te = targetAt(e), ue = te && unitAt(te); if (ue) { equipItem(ue); return; } }
     if (fight && !fight.specNames) { var fu = fightUnitAt(e); if (fu) { fight.sel = fu; selUnit = null; if (window.Sfx26) Sfx26.play('equip'); renderFightInfo(); return; } }
     var t = targetAt(e);
-    if (!t || !unitAt(t)) {   // 빈 땅·허공을 누르면 열려 있던 유닛 설명/선택을 닫음
+    if (!t || !unitAt(t)) {   // 빈 땅·허공을 누르면 열려 있던 유닛 설명/선택을 닫음, 아무것도 안 열려 있으면 레전드가 그곳으로 이동
       if (selItemIdx >= 0) { selItemIdx = -1; renderAll(); return; }
       if (fight && fight.sel) { fight.sel = null; updSelClass(); renderFightInfo(); }
       else if (selUnit) { selUnit = null; G._prev = null; var us = document.getElementById('unitSideTip'); if (us) us.remove(); updSelClass(); renderAll(); }
+      else if (window.Arena3D && Arena3D.groundAt) { var gp = Arena3D.groundAt(e); if (gp) petGo(gp.wx, gp.wz); }
       return;
     }
     var u = unitAt(t);
@@ -2470,6 +2503,7 @@
 
   // 🧲 자석제거기: 장착한 아이템을 다시 빼서 가방으로
   function unequipItem(u, qi) {
+    if (G.peek) return;
     if (fight || G.finished || !u || !u.items || !u.items[qi]) return;
     if (!(G.magnets > 0)) { gToast('<b>🧲 자석 제거기가 없어요</b><br><small>몬스터 구슬·캐러셀·승리 보상으로 얻어요</small>', '', 3000); return; }
     G.magnets--;
@@ -2556,10 +2590,10 @@
     document.getElementById('btnLock').classList.toggle('on', G.locked);
 
     // 시너지
-    var syn = calcSynergies(G.board);
+    var syn = calcSynergies(G.peek ? (G.peek.board || []) : G.board);
     var synUp = {};
-    (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { synUp[sy.name] = sy.tier; gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
-    document.getElementById('synCount').textContent = syn.activeCount + ' 활성';
+    if (!G.peek) (function () { var prev = G._tiers, now = {}; syn.list.forEach(function (sy) { now[sy.name] = sy.tier; if (prev && sy.tier > (prev[sy.name] || 0) && sy.tier > 0) { synUp[sy.name] = sy.tier; gToast('<b>' + sy.ico + ' ' + sy.name + ' 시너지 ' + sy.tier + '단계!</b><br><small>' + esc(sy.desc || '') + '</small>', 'syn', 4500); if (window.Sfx26) Sfx26.play('merge2'); } }); G._tiers = now; })();
+    document.getElementById('synCount').textContent = (G.peek ? '👀 ' + G.peek.name + ' · ' : '') + syn.activeCount + ' 활성';
     var sl = document.getElementById('synList'); sl.innerHTML = '';
     if (!syn.list.length) {
       sl.innerHTML = '<div class="os-uinfo-empty">필드에 과목을 배치하면 교과 시너지가 켜져요.</div>';
@@ -3276,9 +3310,13 @@
     var oppN = r.opp && r.opp.n;
     var list = r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); });
     var rs = document.getElementById('rankStrip');
-    if (rs && !G.spec) { rs.hidden = false; rs.innerHTML = list.map(function (p, i) { return '<div class="rs-i' + (p.n === G.me ? ' me' : '') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + '" data-n="' + p.n + '"><i style="width:' + Math.max(0, p.hp) + '%"></i><b>' + (i + 1) + '</b><span>' + esc(p.name) + '</span><em>' + (p.alive ? p.hp : '✖') + '</em></div>'; }).join(''); placeStrip(); }
-    el.innerHTML = list.map(function (p) {
-      return '<div class="os-rk-i' + (p.n === G.me ? ' me' : ' visit') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + (G.peek && G.peek.n === p.n ? ' peeking' : '') + '" data-n="' + p.n + '"><i style="width:' + Math.max(0, p.hp) + '%"></i><span><img class="px-pet-s" alt="" src="' + petUrl(p.lg | 0) + '"> ' + (p.n === oppN ? '⚔️ ' : '') + esc(p.name) + (r.phase === 'prep' && p.ready ? ' ✅' : '') + (p.em >= 0 ? ' <u class="os-emo-show">' + EMO_ICONS[p.em] + '</u>' : '') + '</span><b>' + p.hp + '</b></div>';
+    if (rs && !G.spec) { rs.hidden = true; rs.innerHTML = list.map(function (p, i) { return '<div class="rs-i' + (p.n === G.me ? ' me' : '') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + '" data-n="' + p.n + '"><i style="width:' + Math.max(0, p.hp) + '%"></i><b>' + (i + 1) + '</b><span>' + esc(p.name) + '</span><em>' + (p.alive ? p.hp : '✖') + '</em></div>'; }).join(''); placeStrip(); }
+    el.innerHTML = list.map(function (p, i) {   // 롤체식 우측 로스터: 순위 · 레전드 · 이름 · HP바 · 상대 표시(⚔)
+      var hpv = Math.max(0, p.hp | 0), tone = hpv > 60 ? 'hi' : hpv > 30 ? 'mid' : 'lo';
+      return '<div class="os-rk-i' + (p.n === G.me ? ' me' : ' visit') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + (G.peek && G.peek.n === p.n ? ' peeking' : '') + '" data-n="' + p.n + '">' +
+        '<span class="rk-pos">' + (i + 1) + '</span><span class="rk-pt"><img class="px-pet-s" alt="" src="' + petUrl(p.lg | 0) + '">' + (p.n === oppN ? '<u class="rk-vs">⚔</u>' : '') + '</span>' +
+        '<span class="rk-mid"><b class="rk-nm">' + esc(p.name) + (r.phase === 'prep' && p.ready ? ' <small>✔</small>' : '') + '</b><span class="rk-bar ' + tone + '"><i style="width:' + Math.min(100, hpv) + '%"></i></span></span>' +
+        '<span class="rk-hp">' + (p.alive ? hpv : '✖') + '</span>' + (p.em >= 0 ? '<u class="os-emo-show rk-emo">' + EMO_ICONS[p.em] + '</u>' : '') + '</div>';
     }).join('');
   }
   function standHtml(r) {
@@ -3318,6 +3356,7 @@
   var peekTimer = null;
   function stopPeek() {
     if (peekTimer) { clearInterval(peekTimer); peekTimer = null; }
+    if (selUnit && selUnit.loc === 'peek') { selUnit = null; var us3 = document.getElementById('unitSideTip'); if (us3) us3.remove(); }
     if (G && G.peek) { G.peek = null; if (G.pvp && G.room) roomApi({ op: 'unpeek', code: G.room }); }
     if (!fight) document.getElementById('fightOverlay').hidden = true;
     document.getElementById('fightOverlay').classList.remove('peek'); selUnit = null;

@@ -83,7 +83,7 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 0.7));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(1.5, _dpr * 0.5);   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
     var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
     renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);
@@ -1585,6 +1585,10 @@
       if (!rec || rec.sig !== item.sig) {
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
+        if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
+          var tring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+          tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
+        }
         dynamicGroup.add(mesh);
         rec = { mesh: mesh, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
         unitPool.set(item.key, rec);
@@ -1848,6 +1852,17 @@
   }
   var _projGeo = SH(new THREE.SphereGeometry(0.14, 8, 8)), _projMats = {}, _ringUnit = SH(new THREE.RingGeometry(0.9 / 1.05, 1, 24)), _orbGeo = SH(new THREE.OctahedronGeometry(0.32, 0)), _orbMats = {};
   function projMat(c) { c = c || '#ffffff'; return _projMats[c] || (_projMats[c] = SH(new THREE.MeshBasicMaterial({ color: c }))); }
+  var orbHits = [], _orbGlowGeo = SH(new THREE.CircleGeometry(0.62, 20)), _orbBeamGeo = SH(new THREE.CylinderGeometry(0.2, 0.34, 2.0, 10, 1, true)), _orbCoreGeo = SH(new THREE.IcosahedronGeometry(0.26, 0)), _orbInnerGeo = SH(new THREE.OctahedronGeometry(0.14, 0)), _orbRingGeo = SH(new THREE.TorusGeometry(0.4, 0.028, 5, 24)), _orbSparkGeo = SH(new THREE.OctahedronGeometry(0.05, 0)), _orbHitGeo = SH(new THREE.SphereGeometry(0.62, 6, 5)), _orbHitMat = SH(new THREE.MeshBasicMaterial({ visible: false })), _orbSets = {};
+  function orbMats(col) {
+    return _orbSets[col] || (_orbSets[col] = {
+      glow: SH(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false })),
+      beam: SH(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })),
+      core: SH(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.2, flatShading: true, transparent: true, opacity: 0.92 })),
+      inner: SH(new THREE.MeshBasicMaterial({ color: 0xffffff })),
+      ring: SH(new THREE.MeshBasicMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.55) })),
+      spark: SH(new THREE.MeshBasicMaterial({ color: 0xffffff }))
+    });
+  }
   function orbMat(col) { return _orbMats[col] || (_orbMats[col] = SH(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.2, flatShading: true }))); }
 
   // Project 3D world position to 2D canvas
@@ -2135,11 +2150,11 @@
           var tr = u.team === trT, dd = tr && trN > 1 ? trK[ui] / (trN - 1) : 0, pgx = 3.5, pgy = fight.away ? 6.4 : 1.8, hgx = gx, hgy = gy, tt;
           if (fight.away) {
             if (tr) {
-              if (iz < 0.5) { tt = sm(seg(0.1 + dd * 0.16, 0.38 + dd * 0.12)); gx = hgx + (pgx - hgx) * tt; gy = hgy + (pgy - hgy) * tt; isc = tt > 0.7 ? Math.max(0.001, 1 - (tt - 0.7) / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0); }
-              else { tt = sm(seg(0.56 + dd * 0.14, 0.86 + dd * 0.1)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.3 ? Math.max(0.001, tt / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0); }
-            } else isc = iz < 0.5 ? 0.001 : sm(seg(0.5, 0.64));
+              if (iz < 0.5) { tt = sm(seg(0.08 + dd * 0.2, 0.2 + dd * 0.2 + 0.12)); gx = hgx + (pgx - hgx) * tt; gy = hgy + (pgy - hgy) * tt; isc = tt > 0.7 ? Math.max(0.001, 1 - (tt - 0.7) / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0); }
+              else { tt = sm(seg(0.6 + dd * 0.12, 0.74 + dd * 0.12 + 0.14)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.3 ? Math.max(0.001, tt / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0); }
+            } else isc = iz < 0.5 ? 0.001 : sm(seg(0.5, 0.56));
           } else if (tr) {
-            tt = sm(seg(0.12 + dd * 0.18, 0.5 + dd * 0.2)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.25 ? Math.max(0.001, tt / 0.25) : 1; ihop = Math.abs(Math.sin(tt * 9)) * 0.22 * (tt > 0 && tt < 1 ? 1 : 0);
+            tt = sm(seg(0.12 + dd * 0.4, 0.3 + dd * 0.4 + 0.12)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.25 ? Math.max(0.001, tt / 0.25) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0);
           }
         }
         var off = 0, odx = 0, ody = 0;
@@ -2240,7 +2255,7 @@
         unitsToSync.push({
           key: 'pk_' + idx, sig: u.name + ':' + u.star,
           name: u.name, star: u.star, foe: false, group: s.group || '교양',
-          wx: wp.x, wy: 0.08, wz: wp.z, rotY: Math.PI
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: Math.PI, target: { loc: 'peek', idx: idx }
         });
         hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: false });
       });
@@ -2292,16 +2307,23 @@
       });
     }
 
-    // Loot Orbs
+    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥
+    orbHits = [];
     (G.orbs || []).forEach(function (o, oi) {
-      var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0);
-      var col = o.kind === 'gold' ? 0xfbbf24 : o.kind === 'item' ? 0xc084fc : 0x38bdf8;
-      var om = new THREE.Mesh(_orbGeo, orbMat(col));
-      om.position.set(wp.x, 0.42 + Math.sin(clockTime * 4 + oi) * 0.12, wp.z);
-      om.rotation.y = clockTime * 2.2;
-      om.userData.orbIdx = oi;
-      dynamicGroup.add(om);
-      orbPool.push(om);
+      var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0), big = !!o.big;
+      var col = o.k === 'gold' ? 0xffc83a : o.k === 'item' ? 0xb86bff : o.k === 'mag' ? 0xff5a6e : 0x38d8ff;
+      var sc = big ? 1.45 : 1, bob = 0.62 * sc + Math.sin(clockTime * 3 + oi * 1.7) * 0.1;
+      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); g.scale.set(sc, sc, sc);
+      var m = orbMats(col);
+      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08); g.add(glow);
+      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
+      var core = new THREE.Mesh(_orbCoreGeo, m.core); core.position.y = bob; core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0); g.add(core);
+      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); inner.position.y = bob; inner.rotation.y = -clockTime * 3; g.add(inner);
+      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); r1.position.y = bob; r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4); g.add(r1);
+      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.position.y = bob; r2.scale.setScalar(0.8); r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3); g.add(r2);
+      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571, sp = new THREE.Mesh(_orbSparkGeo, m.spark); sp.position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); sp.rotation.set(sa, sa, 0); g.add(sp); }
+      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); hit.position.y = bob; hit.userData.orbIdx = oi; g.add(hit); orbHits.push(hit);
+      dynamicGroup.add(g); orbPool.push(g);
     });
     (function () {   // 상대 대기석 유닛
       var eb = (G.peek && G.peek.bench) || (state.oppExtra && state.oppExtra.bench) || [], S2 = state.SUB_MAP || {};
@@ -2542,8 +2564,8 @@
   function orbAt(e, orbs) {
     if (!orbs || !orbs.length) return -1;
     setPointer(e);
-    if (orbPool.length) {
-      var oHits = raycaster.intersectObjects(orbPool, false);
+    if (orbHits.length) {
+      var oHits = raycaster.intersectObjects(orbHits, false);
       if (oHits.length && oHits[0].object.userData.orbIdx != null) return oHits[0].object.userData.orbIdx;
     }
     if (!raycaster.ray.intersectPlane(boardPlane, hitPt)) return -1;
@@ -2557,7 +2579,13 @@
     return -1;
   }
 
+  function groundAt(e) {   // 화면 좌표 → 격자 좌표(바닥 평면)
+    setPointer(e);
+    if (!raycaster.ray.intersectPlane(boardPlane, hitPt)) return null;
+    return { gx: hitPt.x / 1.18 + 3.75, gy: hitPt.z / 1.12 + 4.0, wx: hitPt.x, wz: hitPt.z };
+  }
   window.Arena3D = {
+    groundAt: groundAt,
     render: renderFrame,
     targetAt: targetAt,
     fightUnitAt: fightUnitAt,

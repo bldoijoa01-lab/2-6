@@ -63,3 +63,52 @@
 .os-uinfo, .os-fight-ov, #unitSideTip, #sideTip, .os-syn-d, .os-feed, #miniMap, .os-mcard { box-shadow: inset 3px 3px 0 rgba(255,255,255,.1), inset -3px -4px 0 rgba(0,0,0,.35), inset 0 0 0 2px rgba(247,201,44,.28), 0 0 0 3px var(--ink), 0 8px 0 3px var(--ink), 0 16px 14px rgba(0,0,0,.4) !important; }
 .hud-round, .os-pill, .os-stat > div, .sh-gold { box-shadow: inset 0 0 0 2px var(--mus-lo), inset 0 5px 0 rgba(0,0,0,.5), inset 0 -3px 0 rgba(255,255,255,.08), 0 0 0 3px var(--ink), 0 7px 0 3px var(--ink), 0 12px 10px rgba(0,0,0,.35) !important; }
 .os-panel-h, .hm-title, .hm-rh { box-shadow: inset 0 3px 0 #fffbe8, inset 0 -4px 0 var(--cream2), 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink), 0 11px 9px rgba(0,0,0,.35) !important; }
+
+/* 우측 로스터(롤체식): 위에 순위 목록 → 아래 미니맵·전적 */
+.os-right{display:flex !important;flex-direction:column}
+.os-right #rankPanel{order:-1}
+.os-right #rankPanel .os-panel-h{margin-top:0 !important}
+#rankPanel .os-hint{display:none}
+.os-rk{gap:3px !important}
+.os-rk-i{display:grid !important;grid-template-columns:14px 30px 1fr auto;align-items:center;gap:6px;padding:4px 8px 4px 4px !important;margin:0 !important;min-height:38px;background:var(--dots),#141b38 !important;border:0 !important;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),0 0 0 2px var(--ink),0 3px 0 2px var(--ink) !important;position:relative;text-decoration:none !important;transition:transform .15s}
+.os-rk-i i,.os-rk-i>i{display:none}
+.os-rk-i.me{background:var(--dots),#3a2f10 !important;box-shadow:inset 3px 0 0 var(--mus),inset 0 0 0 2px rgba(247,201,44,.45),0 0 0 2px var(--ink),0 3px 0 2px var(--ink) !important;transform:translateX(-6px)}
+.os-rk-i.foe{box-shadow:inset 3px 0 0 #ff4d6d,inset 0 0 0 2px rgba(255,77,109,.45),0 0 0 2px var(--ink),0 3px 0 2px var(--ink) !important}
+.os-rk-i.dead{opacity:.5;filter:grayscale(1)}
+.os-rk-i.peeking{box-shadow:inset 3px 0 0 #4da3ff,inset 0 0 0 2px rgba(77,163,255,.45),0 0 0 2px var(--ink),0 3px 0 2px var(--ink) !important}
+.rk-pos{font-size:10px;color:#8e9bc4;text-align:center}
+.rk-pt{position:relative;width:30px;height:30px;display:grid;place-items:center;background:#0d1124;box-shadow:0 0 0 2px var(--ink)}
+.rk-pt .px-pet-s{width:26px;height:26px;image-rendering:pixelated}
+.rk-vs{position:absolute;right:-6px;bottom:-6px;font-style:normal;font-size:12px;background:#ff4d6d;color:#fff;padding:0 2px;box-shadow:0 0 0 2px var(--ink);text-decoration:none}
+.rk-mid{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rk-nm{font-size:12px;color:#fff;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-nm small{color:#4ade80}
+.rk-bar{display:block;height:7px;background:#0d1124;box-shadow:0 0 0 2px var(--ink)}
+.rk-bar i{display:block !important;height:100%;background:#4ade80;position:static !important}
+.rk-bar.mid i{background:#ffd23a}.rk-bar.lo i{background:#ff4d6d}
+.rk-hp{font-size:15px;color:var(--mus);min-width:28px;text-align:right;text-shadow:0 0 6px rgba(247,201,44,.4)}
+.rk-emo{position:absolute;right:-4px;top:-10px;font-size:16px;text-decoration:none;background:none}
+
+/* 전투 통계: 한 줄 한 유닛 (아이콘 · 이름 · 막대 · 수치) + 기준 탭 + 팀 비율바. 많아져도 스크롤 */
+.os-stats{display:flex;flex-direction:column;gap:4px;max-height:100%}
+.os-st-h{color:var(--mus) !important;font-size:12px}
+.st-tabs{display:flex;gap:3px}
+.st-tabs button{flex:1;font:inherit;font-size:10px;padding:3px 2px;background:#0d1124;color:#8e9bc4;border:0;box-shadow:0 0 0 2px var(--ink);cursor:pointer}
+.st-tabs button.on{background:var(--mus);color:var(--ink)}
+.st-vs{display:flex;height:6px;background:#0d1124;box-shadow:0 0 0 2px var(--ink)}
+.st-vs i.me{background:#4da3ff}.st-vs i.foe{background:#ff4d6d}
+.st-list{overflow-y:auto;max-height:calc(100vh - 230px);padding-right:2px}
+.os-st-g{display:flex;justify-content:space-between;align-items:center;margin:6px 0 2px !important;padding:2px 6px;font-size:11px;background:#0d1124;box-shadow:inset 3px 0 0 #4da3ff,0 0 0 2px var(--ink)}
+.os-st-g.foe{box-shadow:inset 3px 0 0 #ff4d6d,0 0 0 2px var(--ink)}
+.os-st-g small{color:var(--mus) !important;font-size:11px}
+.os-st-r{display:grid !important;grid-template-columns:20px minmax(48px,30%) 1fr auto;gap:5px;align-items:center;margin:2px 0 !important;min-height:20px}
+.os-st-r.dead{opacity:.5;filter:grayscale(.7)}
+.st-ic{width:20px;height:20px;image-rendering:pixelated}
+.st-n{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.st-n u{text-decoration:none;color:var(--mus);margin-left:2px}
+.st-b{display:block;height:8px;background:#0d1124;box-shadow:0 0 0 2px var(--ink)}
+.st-b i{display:block;height:100%;background:#4da3ff}.os-st-r.foe .st-b i{background:#ff4d6d}
+.st-v{font-size:11px;color:var(--mus);min-width:30px;text-align:right}
+
+/* 미니맵·이모트(하트) 삭제 — 우측은 롤체식 로스터와 전적만 */
+.os-right .ph-mini, #miniMap, #emoRow { display: none !important; }
+.os-right .ph-stat, #statBox { display: none !important; }
