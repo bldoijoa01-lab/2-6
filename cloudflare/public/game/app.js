@@ -1685,6 +1685,7 @@
       pick.forEach(function (ag, ci) {
         var d = wait + ci * 0.28 + (ag.t - 1) * 0.12; cards[ci].style.animationDelay = d + 's';
         cards[ci].style.pointerEvents = 'none'; setTimeout(function () { cards[ci].style.pointerEvents = ''; }, (d + 0.6) * 1000);
+        setTimeout(function () { cards[ci].classList.add('aug-shown'); }, (d + 0.8) * 1000);   // 등장 연출이 끝나면 카드를 '표시 고정' (fill-mode: backwards 라 끝난 뒤 opacity:0 으로 돌아가 사라지던 문제 방지)
         if (window.Sfx26) setTimeout(function () { try { Sfx26.play(ag.t === 3 ? 'merge3' : ag.t === 2 ? 'merge2' : 'buy'); } catch (e) {} }, (d + 0.25) * 1000);
       });
       // 골드·프리즘은 공개되는 순간 '그 카드'에서 빛이 터짐 (링·불꽃·빛기둥 + 카드 펄스)
