@@ -323,7 +323,11 @@
       else { petW.x += dx / d * st; petW.z += dz / d * st; var tr = Math.atan2(dx, dz), df = tr - petW.rot; df = Math.atan2(Math.sin(df), Math.cos(df)); petW.rot += df * Math.min(1, dt * 14); petW.hop = Math.abs(Math.sin(petW.t * 13)) * 0.13; }
     }
     if (G && G.orbs && G.orbs.length && !fight) {   // 닿은 구슬은 자동으로 줍는다
-      for (var oi = G.orbs.length - 1; oi >= 0; oi--) { var ow = orbWorld(G.orbs[oi]); if (Math.hypot(ow.x - petW.x, ow.z - petW.z) < 0.55) collectOrb(oi, true); }
+      for (var oi = G.orbs.length - 1; oi >= 0; oi--) {
+        var ob = G.orbs[oi], ow = orbWorld(ob), od = Math.hypot(ow.x - petW.x, ow.z - petW.z);
+        if (od < 0.55) { collectOrb(oi, true); continue; }
+        if (od < 1.5) { var pull = Math.min(1, 3.2 * dt / od); ob.gx += (petW.x - ow.x) / 1.18 * pull; ob.gy += (petW.z - ow.z) / 1.12 * pull; }   // 가까이 가면 구슬이 슬쩍 끌려온다
+      }
     }
   }
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산

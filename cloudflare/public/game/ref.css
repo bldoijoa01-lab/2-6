@@ -121,3 +121,4 @@
 @media (max-height:480px){.os-card-rem{display:none!important}}
 .os-rk{max-height:calc(100vh - 130px);overflow-y:auto;scrollbar-width:none}.os-rk::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (max-height:480px){.os-modal.aug-open .os-augc{max-height:calc(100vh - 130px);min-height:0}.os-augc .os-augc-d,.os-augc p{font-size:11px}}
