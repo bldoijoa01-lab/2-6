@@ -81,8 +81,9 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var rw = Math.max(64, Math.floor(w / PX)), rh = Math.max(64, Math.floor(h / PX));
-    renderer.setPixelRatio(1 / PX);
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2, Math.round(_dpr * 1.5));   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
+    renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);
     var dt = new THREE.DepthTexture(rw, rh);
     if (pixRT) pixRT.dispose();
