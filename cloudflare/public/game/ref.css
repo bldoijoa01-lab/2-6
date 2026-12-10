@@ -119,3 +119,5 @@
 .hm-rh b{flex:1 1 auto!important;min-width:0;white-space:nowrap;text-align:left}
 .hm-rh .hm-b{flex:0 0 44px!important;width:44px;min-height:34px;padding:0!important}
 @media (max-height:480px){.os-card-rem{display:none!important}}
+.os-rk{max-height:calc(100vh - 130px);overflow-y:auto;scrollbar-width:none}.os-rk::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
