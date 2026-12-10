@@ -3311,13 +3311,14 @@
     var list = r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); });
     var rs = document.getElementById('rankStrip');
     if (rs && !G.spec) { rs.hidden = true; rs.innerHTML = list.map(function (p, i) { return '<div class="rs-i' + (p.n === G.me ? ' me' : '') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + '" data-n="' + p.n + '"><i style="width:' + Math.max(0, p.hp) + '%"></i><b>' + (i + 1) + '</b><span>' + esc(p.name) + '</span><em>' + (p.alive ? p.hp : '✖') + '</em></div>'; }).join(''); placeStrip(); }
-    el.innerHTML = list.map(function (p, i) {   // 롤체식 우측 로스터: 순위 · 레전드 · 이름 · HP바 · 상대 표시(⚔)
+    var rkHtml = list.map(function (p, i) {   // 롤체식 우측 로스터: 순위 · 레전드 · 이름 · HP바 · 상대 표시(⚔)
       var hpv = Math.max(0, p.hp | 0), tone = hpv > 60 ? 'hi' : hpv > 30 ? 'mid' : 'lo';
       return '<div class="os-rk-i' + (p.n === G.me ? ' me' : ' visit') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + (G.peek && G.peek.n === p.n ? ' peeking' : '') + '" data-n="' + p.n + '">' +
         '<span class="rk-pos">' + (i + 1) + '</span><span class="rk-pt"><img class="px-pet-s" alt="" src="' + petUrl(p.lg | 0) + '">' + (p.n === oppN ? '<u class="rk-vs">⚔</u>' : '') + '</span>' +
         '<span class="rk-mid"><b class="rk-nm">' + esc(p.name) + (r.phase === 'prep' && p.ready ? ' <small>✔</small>' : '') + '</b><span class="rk-bar ' + tone + '"><i style="width:' + Math.min(100, hpv) + '%"></i></span></span>' +
         '<span class="rk-hp">' + (p.alive ? hpv : '✖') + '</span>' + (p.em >= 0 ? '<u class="os-emo-show rk-emo">' + EMO_ICONS[p.em] + '</u>' : '') + '</div>';
     }).join('');
+    if (el._rk !== rkHtml) { el._rk = rkHtml; el.innerHTML = rkHtml; }   // 같으면 다시 안 그림(클릭 도중 요소 교체 방지)
   }
   function standHtml(r) {
     var st = r.standings || r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp); }).map(function (p, i) { return { rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive }; });
