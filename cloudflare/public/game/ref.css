@@ -115,3 +115,6 @@
 
 /* 솔로: 오른쪽 패널에 보일 게 없으면 통째로 숨김 */
 .os-right:not(:has(#rankPanel:not([hidden]))){display:none!important}
+.hm-rh{display:flex!important;align-items:center;gap:8px}
+.hm-rh b{flex:1 1 auto!important;min-width:0;white-space:nowrap;text-align:left}
+.hm-rh .hm-b{flex:0 0 44px!important;width:44px;min-height:34px;padding:0!important}
