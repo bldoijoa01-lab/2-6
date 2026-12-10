@@ -118,3 +118,4 @@
 .hm-rh{display:flex!important;align-items:center;gap:8px}
 .hm-rh b{flex:1 1 auto!important;min-width:0;white-space:nowrap;text-align:left}
 .hm-rh .hm-b{flex:0 0 44px!important;width:44px;min-height:34px;padding:0!important}
+@media (max-height:480px){.os-card-rem{display:none!important}}
