@@ -9,7 +9,8 @@
   // ── 도트 3D: 장면을 작은 해상도로 그린 뒤(최근접 확대) 색 단계 줄이기·디더·외곽선 후처리 ──
   var PX = 3;   // 도트 한 칸 = 화면 PX픽셀. 해상도에 맞춰 자동(?px=N 으로 고정 가능)
   function pickPx() {
-    return 1;   // 도트 x1 고정   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
+    var pm = /[?&]px=(\d)/.exec(location.search); if (pm) return Math.max(1, Math.min(4, +pm[1]));
+    return 2;   // 기본 도트 x2 (?px=1 이면 일반 풀해상도)   // 기본은 풀해상도(+복셀 소품). ?px=2~4 는 저해상도 도트 필터
   }
   /* ── 화질 단계(성능): 기본 auto — 처음엔 지금과 똑같이(DPR 상한 2) 그리다가, 프레임이 계속 느리면 DPR 상한을 1.5 → 1.25 → 1 로 낮추고
         마지막 단계에선 준비 단계 렌더를 30fps 로 제한. 올라가는 방향(복구)은 없음(깜빡임 방지).
@@ -59,10 +60,15 @@
     '  vec2 o[4]; o[0] = vec2(px.x, 0.0); o[1] = vec2(-px.x, 0.0); o[2] = vec2(0.0, px.y); o[3] = vec2(0.0, -px.y);',
     '  for (int i = 0; i < 4; i++) { float dn = lin(texture2D(tD, vUv + o[i]).r); float t = 0.045 * d0 + 0.05; if (dn - d0 > t) e = 1.0; }',
     '  vec3 col = aces(c);',
-    '  float g = dot(col, vec3(0.299, 0.587, 0.114)); col = mix(vec3(g), col, 1.12);',
+    '  float L = dot(col, vec3(0.299, 0.587, 0.114));',
+    '  col = mix(vec3(L), col, 1.38);',                                   /* 채도 ↑ */
+    '  col = (col - 0.5) * 1.16 + 0.5;',                                   /* 대비 ↑ */
+    '  col = mix(col, col * vec3(0.5, 0.58, 1.0) + vec3(0.0, 0.01, 0.05), smoothstep(0.6, 0.05, L) * 0.55);',   /* 그림자는 짙은 남색 쪽으로 */
+    '  col = mix(col, col * vec3(1.06, 0.98, 0.9), smoothstep(0.55, 0.95, L) * 0.5);',                         /* 밝은 곳은 따뜻하게 */
     '  float b = bayer(gl_FragCoord.xy) - 0.5;',
-    '  col = floor(col * lv + 0.5 + b * 0.18) / lv;',
-    '  col = mix(col, col * vec3(0.28, 0.26, 0.34), e * 0.85);',
+    '  if (L < 0.42 && b > 0.0) col *= 1.0 - (0.42 - L) * 0.9;',           /* 그림자 영역 하프톤 점무늬 */
+    '  col = floor(col * lv + 0.5 + b * 0.34) / lv;',
+    '  col = mix(col, vec3(0.05, 0.06, 0.16), e * 0.92);',                 /* 짙은 남색 외곽선 */
     '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
     '}'
   ].join('\n');
@@ -85,7 +91,7 @@
       pixCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       pixScene = new THREE.Scene();
       pixMat = new THREE.ShaderMaterial({
-        uniforms: { tC: { value: null }, tD: { value: null }, res: { value: new THREE.Vector2(rw, rh) }, near: { value: 0.1 }, far: { value: 180 }, lv: { value: 20 }, expo: { value: 1.12 } },
+        uniforms: { tC: { value: null }, tD: { value: null }, res: { value: new THREE.Vector2(rw, rh) }, near: { value: 0.1 }, far: { value: 180 }, lv: { value: 14 }, expo: { value: 1.12 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: PIX_FS, depthTest: false, depthWrite: false
       });
