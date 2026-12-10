@@ -1643,14 +1643,14 @@
     function paintCheer() {
       var box = el('div', 'ks-ch2'), head = el('div', 'ks-ch2h'), wall = el('div', 'ks-ch2w'), list = [], show = false, si = 0, showT = 0;
       head.appendChild(el('h2', null, '💌 기말고사 응원')); head.appendChild(el('div', 'ks-ch2s', '시험 준비하는 우리 반에게 한마디! 쓰면 바로 벽에 붙어요'));
-      var form = el('div', 'ks-ch2f'), fi = el('input', 'ks-in'), ti = el('input', 'ks-in ks-ch2t'), sb = el('button', 'ks-btn big', '💌 붙이기'), mb = el('button', 'ks-btn', '🎞 하나씩 크게'), msg = el('span', 'ks-ch2m');
-      fi.type = 'text'; fi.maxLength = 12; fi.placeholder = '이름 (선생님 성함 등)'; ti.type = 'text'; ti.maxLength = 140; ti.placeholder = '응원 한마디를 써 주세요'; sb.type = mb.type = 'button';
+      var form = el('div', 'ks-ch2f'), fi = el('input', 'ks-in'), ti = el('textarea', 'ks-in ks-ch2t'), sb = el('button', 'ks-btn big', '💌 붙이기'), mb = el('button', 'ks-btn', '🎞 하나씩 크게'), msg = el('span', 'ks-ch2m');
+      fi.type = 'text'; fi.maxLength = 30; fi.placeholder = '이름 (선생님 성함 등)'; ti.rows = 2; ti.placeholder = '응원 한마디를 써 주세요'; sb.type = mb.type = 'button';
       try { fi.value = load('ks_cheer_from') || ''; } catch (e) {}
       form.appendChild(fi); form.appendChild(ti); form.appendChild(sb); form.appendChild(mb); form.appendChild(msg);
       box.appendChild(head); box.appendChild(form); box.appendChild(wall); main.appendChild(box);
       function note(x, big) {
         var n = el('div', 'ks-ch2n' + (x.teacher ? ' t' : '') + (big ? ' big' : '')); n.style.setProperty('--h', String(x.hue)); n.style.setProperty('--r', ((x.hue % 7) - 3) * 0.7 + 'deg');
-        n.appendChild(el('div', 'ks-ch2x', x.text)); n.appendChild(el('b', 'ks-ch2b', (x.teacher ? '👩‍🏫 ' : '') + x.from));
+        var tx0 = el('div', 'ks-ch2x', x.text); if (big) { var L0 = x.text.length; tx0.style.fontSize = (L0 > 700 ? 1.05 : L0 > 350 ? 1.5 : L0 > 160 ? 2 : 2.6) + 'em'; } n.appendChild(tx0); n.appendChild(el('b', 'ks-ch2b', (x.teacher ? '👩‍🏫 ' : '') + x.from));
         if (!big) { var d = el('button', 'ks-ch2d', '✕'); d.type = 'button'; d.addEventListener('click', function (e) { e.stopPropagation(); if (window.confirm('이 응원을 지울까요?')) cheerApi({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { list = j.list; paint(); } }); }); n.appendChild(d); n.addEventListener('click', function () { openFullText('💌 ' + x.from, x.text, ''); }); }
         return n;
       }
@@ -1665,7 +1665,7 @@
         var t = ti.value.trim(), f = fi.value.trim(); if (!t) { msg.textContent = '응원 내용을 써 주세요'; return; } sb.disabled = true; msg.textContent = '';
         cheerApi({ text: t, from: f }).then(function (j) { sb.disabled = false; if (j && j.list) { list = j.list; ti.value = ''; try { store('ks_cheer_from', f); } catch (e) {} msg.textContent = '✅ 붙였어요!'; paint(); setTimeout(function () { msg.textContent = ''; }, 2500); } else msg.textContent = j && j._st === 429 ? '잠깐만요, 너무 빨라요 (10분에 5개까지)' : '붙이지 못했어요'; }).catch(function () { sb.disabled = false; msg.textContent = '연결이 불안정해요'; });
       });
-      ti.addEventListener('keydown', function (e) { if (e.key === 'Enter') sb.click(); });
+      ti.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sb.click(); });   // 줄바꿈은 Enter, 붙이기는 Ctrl+Enter 또는 버튼
       mb.addEventListener('click', function () { show = !show; mb.textContent = show ? '🧱 벽으로 보기' : '🎞 하나씩 크게'; form.classList.toggle('hide', show); clearInterval(showT); if (show) { si = list.length - 1; showT = setInterval(function () { si = (si + list.length - 1) % Math.max(1, list.length); paint(); }, 7000); } paint(); });
       load2(); var iv = setInterval(load2, 12000); cleanups.push(function () { clearInterval(iv); clearInterval(showT); });
     }

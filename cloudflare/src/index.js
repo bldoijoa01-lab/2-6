@@ -1331,7 +1331,7 @@ export default {
       let list = JSON.parse(await env.CLASS_KV.get('cheer') || '[]');
       if (request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
-        const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+        const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30);
         if (!text || !from) return json({ error: 'bad' }, 400);
         const ipb = new TextEncoder().encode((request.headers.get('cf-connecting-ip') || 'x') + 'cheer'), ip = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', ipb))).slice(0, 6).map((x) => x.toString(16).padStart(2, '0')).join('');
         if (list.filter((x) => x.ip === ip && Date.now() - x.at < 600000).length >= 5) return json({ error: 'slow' }, 429);
@@ -1352,7 +1352,7 @@ export default {
         const b = await request.json().catch(() => ({})), mgr = !!(me0.role === 'teacher' || me0.role === 'board' || me0.admin);
         if (b.op === 'del') { const t = list.find((x) => x.id === String(b.id)); if (t && (mgr || t.n === me0.n)) list = list.filter((x) => x.id !== t.id); else if (t) return json({ error: 'forbidden' }, 403); }
         else {
-          const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12) || me0.name;
+          const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30) || me0.name;
           if (!text) return json({ error: 'bad' }, 400);
           const mine = list.filter((x) => x.n === me0.n && Date.now() - x.at < 600000).length;
           if (mine >= 5 && !mgr) return json({ error: 'slow' }, 429);   // 10분에 5개까지(도배 방지)
