@@ -139,7 +139,7 @@
   var tabBox = document.querySelector('.tabs');
   var nsSegBox = document.getElementById('ns-seg');
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var TAB_ORDER = ['teacher', 'home', 'today', 'exam', 'prep', 'naesin', 'me', 'admin', 'more'];
+  var TAB_ORDER = ['teacher', 'home', 'today', 'exam', 'cheer', 'prep', 'naesin', 'me', 'admin', 'more'];
   var curTab = 'home', BOOTED = false;
   var nsSub = 'main';
   function applyNsSub(dir) {
@@ -545,7 +545,7 @@
     var pn0 = pushNudge(); if (pn0) p.appendChild(pn0);   // 알림 켜기 안내
     p.appendChild(dailyCard());   // 오늘의 알림장
     var jhc = jongryeHomeCard(); if (jhc) p.appendChild(jhc);   // 오늘의 종례 안내사항
-    var chc = cheerCard(); if (chc) p.appendChild(chc);   // 💌 기말고사 응원 (기말 기간에만)
+    var chc = cheerCard(false); if (chc) p.appendChild(chc);   // 💌 기말고사 응원 (기말 기간에만)
     if (!PREVIEW) {   // 쪽지 보내기 (눌러서 펼침 — 펼칠 때 받는 사람 목록을 불러옴)
       var mdet = h('details', { class: 'card el-card msg-det' }, [h('summary', { class: 'el-sum' }, [h('div', null, [h('div', { class: 'eyebrow', text: 'MESSAGE' }), h('h2', { text: '💌 쪽지 보내기' })]), h('span', { class: 'el-count', text: '친구에게' })])]), mfilled = false;
       function fillMsg() { if (mfilled || !mdet.open) return; mfilled = true; var c = msgComposer(); c.className = 'msg-inner'; var hd = c.querySelector('.card-h'); if (hd) hd.parentNode.removeChild(hd); mdet.appendChild(c); }
@@ -1412,6 +1412,7 @@
   }
   function renderMore() {
     var p = document.getElementById('panel-more'); if (!p || !DATA) return; clear(p);
+    try { renderCheerTab(); } catch (e) {}
     if (!PREVIEW && DATA.me.role !== 'teacher') p.appendChild(pushCard());
     p.appendChild(jongryeMoreCard());
     if (!PREVIEW && window.Game26) { var gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub(); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
@@ -2669,20 +2670,39 @@
     return h('div', null, kids);
   }
   // ---------- 💌 기말고사 응원 한마디 (기말고사 2주 전 ~ 시험 마지막 날에만 보임, 전자칠판 '응원' 탭과 같은 벽) ----------
-  function cheerCard() {
-    var a = '', z = ''; (DATA.events || []).forEach(function (e) { if (e.date && /기말고사/.test(e.title)) { if (!a || e.date < a) a = e.date; var en = e.end || e.date; if (!z || en > z) z = en; } });
-    if (!a) return null; var iso = isoToday(); if (diffDays(a, toUTC(iso)) > 14 || iso > z) return null;
+  function cheerInPeriod() {   // 기말고사 2주 전 ~ 시험 마지막 날
+    var s0 = '', z = ''; (DATA.events || []).forEach(function (e) { if (e.date && /기말고사/.test(e.title)) { if (!s0 || e.date < s0) s0 = e.date; var en = e.end || e.date; if (!z || en > z) z = en; } });
+    if (!s0) return false; var iso = isoToday(); return !(diffDays(s0, toUTC(iso)) > 14 || iso > z);
+  }
+  function cheerCard(full) {   // full=true: 응원 탭의 전체 벽 / false: 홈의 요약 카드
+    if (!cheerInPeriod()) return null;
+    var canDel = !!(DATA.me && (DATA.me.admin || DATA.me.role === 'teacher'));
     var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
     function api(b) { return fetch('/api/cheer', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
-    var from = h('input', { type: 'text', class: 'rc-in', maxlength: '30', placeholder: '이름 (비우면 내 이름)' }), tx = h('textarea', { class: 'rc-in wide', rows: '2', placeholder: '응원 한마디를 남겨요 (칠판 응원 벽에 붙어요)' });
-    var st = h('div', { class: 'note-sm', text: '' }), list = h('div', { class: 'cheer-list' }), all = false, data = [];
+    var from = h('input', { type: 'text', class: 'rc-in', maxlength: '30', placeholder: '이름 (비우면 내 이름)' }), tx = h('textarea', { class: 'rc-in wide', rows: full ? '3' : '2', placeholder: '응원을 남겨요 (길게 써도 돼요 · 칠판 응원 벽에 붙어요)' });
+    var st = h('div', { class: 'note-sm', text: '' }), list = h('div', { class: 'cheer-list' + (full ? ' full' : '') }), all = false, data = [];
     var send = h('button', { class: 'btn', type: 'button', text: '💌 붙이기' }), more = h('button', { class: 'linkbtn', type: 'button', text: '전체 보기' });
-    function paint() { clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' })); (all ? arr : arr.slice(0, 4)).forEach(function (x) { list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })])); }); more.style.display = arr.length > 4 ? '' : 'none'; more.textContent = all ? '접기' : '전체 보기 (' + arr.length + ')'; }
+    function paint() {
+      clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' }));
+      (full || all ? arr : arr.slice(0, 4)).forEach(function (x) {
+        var kids = [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })];
+        if (canDel || x.mine) { var d = h('button', { class: 'cheer-del', type: 'button', text: '삭제', 'aria-label': '이 응원 삭제' }); d.addEventListener('click', function () { if (!confirm('이 응원을 지울까요?')) return; api({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { data = j.list; paint(); } else st.textContent = '⚠ 지우지 못했어요'; }); }); kids.push(d); }
+        list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, kids));
+      });
+      more.style.display = !full && arr.length > 4 ? '' : 'none'; more.textContent = all ? '접기' : '전체 보기 (' + arr.length + ')';
+    }
     function load() { api().then(function (j) { if (j && j.list) { data = j.list; paint(); } }).catch(function () {}); }
     send.addEventListener('click', function () { var t = tx.value.trim(); if (!t) { st.textContent = '응원 내용을 써 주세요'; return; } send.disabled = true; api({ text: t, from: from.value.trim() }).then(function (j) { send.disabled = false; if (j && j.list) { data = j.list; tx.value = ''; st.textContent = '✅ 칠판 응원 벽에 붙였어요!'; paint(); } else st.textContent = j && j._st === 429 ? '너무 빨라요. 잠시 후 다시 (10분에 5개까지)' : '붙이지 못했어요'; }).catch(function () { send.disabled = false; st.textContent = '연결이 불안정해요'; }); });
     more.addEventListener('click', function () { all = !all; paint(); });
-    var c = h('div', { class: 'card cheer-card' }, [head('CHEER', '💌 기말고사 응원'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '시험 보는 우리 반에게 응원 한마디! 전자칠판 \'응원\' 벽에 바로 붙어요.' }), from, tx, h('div', { class: 'rc-row' }, [send, more]), st, list])]);
-    load(); return c;
+    var c = h('div', { class: 'card cheer-card' }, [head('CHEER', '💌 기말고사 응원'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '시험 보는 우리 반에게 응원을! 전자칠판 \'응원\' 벽에 바로 붙어요.' }), from, tx, h('div', { class: 'rc-row' }, [send, more]), st, list])]);
+    load(); if (full) { var iv = setInterval(function () { if (!document.body.contains(c)) { clearInterval(iv); return; } if (!document.hidden) load(); }, 12000); }
+    return c;
+  }
+  function renderCheerTab() {   // 학생·교사 모두 보는 '응원' 탭(응원 기간에만 표시)
+    var tb = document.getElementById('tab-cheer'), p = document.getElementById('panel-cheer'); if (!tb || !p || !DATA) return;
+    var on = cheerInPeriod(); tb.style.display = on ? '' : 'none'; clear(p);
+    if (!on) { if (curTab === 'cheer') selectTab('home'); return; }
+    var c = cheerCard(true); if (c) p.appendChild(c);
   }
   function jongryeHomeCard() {
     var jr = DATA && DATA.jongrye;
