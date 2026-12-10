@@ -997,7 +997,7 @@
     var hostH = hashSeed(G.seed, gidx(G.sem, G.round), Math.min(myN, oppN) + 7, Math.max(myN, oppN) + 11) % 2, iLow = myN < oppN;
     fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
-    fight.intro = fight.introMax = 2.3;
+    fight.intro = fight.introMax = 2.3; petW.tx = petW.tz = null; petW.orb = null;
     if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); Sfx26.play('portal'); }
     try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
@@ -1650,6 +1650,7 @@
   function gToast(html, cls, ms) {
     var box = document.getElementById('feedBox');
     if (!box) { box = document.createElement('div'); box.id = 'feedBox'; document.body.appendChild(box); }
+    Array.prototype.slice.call(box.children).forEach(function (c) { if (c.innerHTML === html) c.remove(); });   // 같은 알림은 하나만
     var el = document.createElement('div'); el.className = 'os-feed ' + (cls || ''); el.innerHTML = html; box.appendChild(el);
     while (box.children.length > 5) box.removeChild(box.firstChild);
     setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 500); }, ms || 5000);
@@ -2117,7 +2118,7 @@
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       var pfx = portalState(dt); petStep(dt);
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
@@ -3498,7 +3499,7 @@
   });
   document.getElementById('btnGuide').addEventListener('click', function () {
     showModal('📖 수강신청 체스 가이드', '오송고 110개 과목으로 즐기는 오토배틀러',
-      '1) 아래 상점에서 과목을 구매해 대기석·필드에 배치하세요.<br>2) 같은 과목 3개가 모이면 자동으로 ★2성/★3성으로 진화해요.<br>3) 교과(국·수·영·사·과 등)와 🤖AI특화 시너지를 맞춰보세요.<br>4) 중간/기말고사를 이기면 시험 아이템을 얻어요.<br>5) 같은 시드 URL(?seed=번호)로 친구와 점수를 겨뤄보세요!',
+      '1) 아래 상점에서 과목을 구매해 대기석·필드에 배치하세요.<br>2) 같은 과목 3개가 모이면 자동으로 ★2성/★3성으로 진화해요.<br>3) 교과(국·수·영·사·과 등)와 🤖AI특화 시너지를 맞춰보세요.<br>4) 중간/기말고사를 이기면 시험 아이템을 얻어요.<br>5) 같은 시드 URL(?seed=번호)로 친구와 점수를 겨뤄보세요!<br>6) 🐾 내 레전드는 바닥을 우클릭(폰은 빈 땅 탭)하면 걸어가요. ✨ 구슬 위를 지나가거나 눌러서 주워요.<br>7) 👀 오른쪽 순위에서 친구 이름을 누르면 친구 판에 놀러가서 시너지·챔피언 정보를 볼 수 있어요.<br>8) ⚔ 전투 중에도 챔피언을 누르면 정보가 나와요. 🖼 버튼으로 화질(길게 누르면 선명도)을 바꿔요.',
       [{ label: '확인', pri: true }]);
   });
 

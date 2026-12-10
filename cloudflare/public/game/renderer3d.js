@@ -1594,7 +1594,7 @@
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
         if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
-          var tring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+          var tring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
@@ -2309,6 +2309,12 @@
           wx: wp.x, wy: 0.08, wz: wp.z, rotY: 0, scale: 0.92
         });
       });
+      (function () {   // 이동 목표 마커(바닥 링): 클릭한 곳에 펄스, 도착하면 사라짐
+        var pt = state.petTarget;
+        if (!window._petMark) { var g = new THREE.RingGeometry(0.22, 0.34, 20); g.rotateX(-Math.PI / 2); window._petMark = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, depthWrite: false })); window._petMark.renderOrder = 5; window._petMark.visible = false; scene.add(window._petMark); }
+        var pm = window._petMark;
+        if (pt) { var k = 1 + 0.18 * Math.sin(performance.now() / 110); pm.visible = true; pm.position.set(pt.wx, 0.06, pt.wz); pm.scale.set(k, 1, k); pm.material.color.setHex(pt.orb ? 0x7cf0ff : 0xffe066); } else pm.visible = false;
+      })();
       var mpf = state.myPetFx; petsToSync.push({ key: 'me', lg: state.myLegend, wx: mpf ? mpf.wx : -4.8, wz: mpf ? mpf.wz : 4.5, rotY: mpf ? mpf.rotY : 0.7, scale: mpf ? mpf.scale : 1, hop: mpf ? mpf.hop : 0 });
       ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) {
         petsToSync.push({ key: 'vis_' + vi, lg: vv.lg | 0, wx: 4.9, wz: 3.4 - vi * 1.1, rotY: -0.7 });
