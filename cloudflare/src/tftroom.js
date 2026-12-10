@@ -259,7 +259,7 @@ export function tftRoomOp(rooms, me, b, now) {
     return ok(room);
   }
   if (b.op === 'legend') { p.legend = Math.max(0, Math.min(5, Number(b.l) | 0)); return ok(room); }
-  if (b.op === 'emote') { p.emote = { k: Math.max(0, Math.min(5, Number(b.k) | 0)), t: now }; return ok(room); }
+  if (b.op === 'emote') { if (p.emote && now - p.emote.t < 600) return ok(room); p.emote = { k: Math.max(0, Math.min(5, Number(b.k) | 0)), t: now }; return ok(room); }
   if (b.op === 'peek') {
     const t = room.players.find((x) => x.n === Number(b.n));
     if (!t) return { status: 404, body: { error: 'no_player' } };
