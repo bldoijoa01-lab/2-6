@@ -23,6 +23,14 @@
     if (m === 'low') { Q.lvl = 3; Q.prep30 = true; }
     if (/[?&]fps30=1\b/.test(location.search)) Q.prep30 = true;
   })();
+  function _dotUser() { try { var v = parseFloat(localStorage.getItem('osong_dot')); return v >= 0.6 && v <= 2.5 ? v : 1; } catch (e) { return 1; } }   // 선명도 설정(작을수록 선명)
+  window.__setQualityMode = function (m) {   // 'auto' | 'hi' | 'low' — 즉시 적용 + 저장
+    try { localStorage.setItem('osong_q', m); } catch (e) {}
+    Q.mode = m; Q._manual = false;
+    if (m === 'hi') { Q.lvl = 0; Q.prep30 = false; } else if (m === 'low') { Q.lvl = 3; Q.prep30 = true; } else { Q.lvl = 0; Q.prep30 = false; }
+    setQuality(Q.lvl, 'mode ' + m);
+  };
+  window.__setDotScale = function (v) { try { localStorage.setItem('osong_dot', String(v)); } catch (e) {} try { resize(); } catch (e) {} };
   function dprNow() { return Math.min(Q.caps[Q.lvl], window.devicePixelRatio || 1); }
   var _qT = 0, _qDts = [], _qBad = 0;
   function qualityTick(realDt) {   // 렌더된 프레임 간 실제 간격(초)을 모아 중앙값이 계속 크면 한 단계 낮춤
@@ -83,7 +91,7 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(1.5, _dpr * 0.5);   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(1.5, _dpr * 0.5 * _dotUser()) * ([1, 1.15, 1.35, 1.7][Q.lvl] || 1);   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
     var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
     renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);

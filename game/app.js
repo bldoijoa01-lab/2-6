@@ -123,6 +123,17 @@
   };
   var BASE_ORDER = ['pencil', 'pen', 'tape', 'eraser', 'ruler', 'sharp', 'marker', 'tumbler'], BASE_LTR = 'petrshmu'.split('');
   var COMBOS = {}; (function () { for (var i = 0; i < 8; i++) for (var j = i; j < 8; j++) COMBOS[[BASE_ORDER[i], BASE_ORDER[j]].sort().join('+')] = 'c_' + BASE_LTR[i] + BASE_LTR[j]; })();
+  (function () {   // 화질 버튼: 자동 → 높음 → 낮음 순환, 선명도는 우클릭/길게
+    var b = document.getElementById('btnQual'); if (!b) return;
+    var modes = ['auto', 'hi', 'low'], names = { auto: '자동', hi: '높음', low: '낮음' };
+    function cur() { try { return localStorage.getItem('osong_q') || 'auto'; } catch (e) { return 'auto'; } }
+    function lab() { b.title = '화질: ' + names[cur()] + ' (눌러서 변경)'; }
+    var longDone = false;
+    b.addEventListener('click', function () { if (longDone) { longDone = false; return; } var n = modes[(modes.indexOf(cur()) + 1) % 3]; if (window.__setQualityMode) window.__setQualityMode(n); lab(); gToast('🖼 화질: <b>' + names[n] + '</b>', 'syn', 1800); });
+    var pt = null; b.addEventListener('pointerdown', function () { pt = setTimeout(function () { pt = null; longDone = true; var v; try { v = parseFloat(localStorage.getItem('osong_dot')) || 1; } catch (e) { v = 1; } var n = v <= 0.8 ? 1 : v <= 1 ? 1.5 : 0.75; if (window.__setDotScale) window.__setDotScale(n); gToast('🔍 선명도: <b>' + (n < 1 ? '아주 선명' : n === 1 ? '보통' : '부드러움') + '</b>', 'syn', 1800); }, 650); });
+    ['pointerup', 'pointerleave'].forEach(function (ev) { b.addEventListener(ev, function () { if (pt) { clearTimeout(pt); pt = null; } }); });
+    lab();
+  })();
   window.__tftFight = function () { return fight; };
   window.__tftG = function () { return G; };   // 점검용
   window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
