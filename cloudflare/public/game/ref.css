@@ -112,3 +112,6 @@
 /* 미니맵·이모트(하트) 삭제 — 우측은 롤체식 로스터와 전적만 */
 .os-right .ph-mini, #miniMap, #emoRow { display: none !important; }
 .os-right .ph-stat, #statBox { display: none !important; }
+
+/* 솔로: 오른쪽 패널에 보일 게 없으면 통째로 숨김 */
+.os-right:not(:has(#rankPanel:not([hidden]))){display:none!important}
