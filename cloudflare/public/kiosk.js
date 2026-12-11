@@ -1649,7 +1649,7 @@
       form.appendChild(fi); form.appendChild(ti); form.appendChild(sb); form.appendChild(mb); form.appendChild(msg);
       box.appendChild(head); box.appendChild(form); box.appendChild(wall); main.appendChild(box);
       function note(x, big) {
-        var n = el('div', 'ks-ch2n' + (x.teacher ? ' t' : '') + (big ? ' big' : '')); n.style.setProperty('--h', String(x.hue)); n.style.setProperty('--r', ((x.hue % 7) - 3) * 0.7 + 'deg');
+        var n = el('div', 'ks-ch2n' + (x.teacher ? ' t' : '') + (big ? ' big' : '') + (!big && x.text.length > 180 ? ' long' : '')); n.style.setProperty('--h', String(x.hue)); n.style.setProperty('--r', ((x.hue % 7) - 3) * 0.7 + 'deg');
         var tx0 = el('div', 'ks-ch2x', x.text); if (big) { var L0 = x.text.length; tx0.style.fontSize = (L0 > 700 ? 1.05 : L0 > 350 ? 1.5 : L0 > 160 ? 2 : 2.6) + 'em'; } n.appendChild(tx0); n.appendChild(el('b', 'ks-ch2b', (x.teacher ? '👩‍🏫 ' : '') + x.from));
         if (!big) { var d = el('button', 'ks-ch2d', '✕'); d.type = 'button'; d.addEventListener('click', function (e) { e.stopPropagation(); if (window.confirm('이 응원을 지울까요?')) cheerApi({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { list = j.list; paint(); } }); }); n.appendChild(d); n.addEventListener('click', function () { openFullText('💌 ' + x.from, x.text, ''); }); }
         return n;
@@ -1840,7 +1840,7 @@
     }
     function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); stopSpeakWeb(); if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
     function openFullText(title, text, meta, imgId) {   // 흐르는 띠·기록을 눌렀을 때 전체 내용을 큰 글씨로
-      var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); card.appendChild(el('div', 'ks-fullt', text)); if (imgId) card.appendChild(annPhoto(imgId, 'ks-full-img')); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
+      var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); var ft = el('div', 'ks-fullt', text); { var L1 = String(text).length; if (L1 > 900) ft.style.fontSize = '1.25em'; else if (L1 > 450) ft.style.fontSize = '1.6em'; else if (L1 > 220) ft.style.fontSize = '1.95em'; } card.appendChild(ft); if (imgId) card.appendChild(annPhoto(imgId, 'ks-full-img')); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
       var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
     }
     function ntcShow(n) {
