@@ -1339,6 +1339,8 @@ export default {
         if (list.length > 150) list = list.slice(-150);
         await env.CLASS_KV.put('cheer', JSON.stringify(list));
       }
+      const qid = url.searchParams.get('id') || '', qfrom = (url.searchParams.get('from') || '').trim().toLowerCase();   // 편지 링크용: 글 하나(id) 또는 보낸 사람 이름(일부)으로 골라 보기
+      if (qid) list = list.filter((x) => x.id === qid); else if (qfrom) list = list.filter((x) => String(x.from || '').toLowerCase().includes(qfrom));
       return json({ ok: true, list: list.map((x) => ({ id: x.id, text: x.text, from: x.from, at: x.at, hue: x.hue, teacher: !!x.teacher })) });
     }
     if (url.pathname === '/api/cheer' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 기말고사 응원 한마디: 로그인한 누구나 쓰기·보기, 본인 글 또는 교사·관리자·칠판은 삭제

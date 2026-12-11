@@ -2686,6 +2686,7 @@
       clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' }));
       (full || all ? arr : arr.slice(0, 4)).forEach(function (x) {
         var kids = [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })];
+        var lk = h('button', { class: 'cheer-lk', type: 'button', text: '🔗 링크' }); lk.addEventListener('click', function () { var u = location.origin + '/cheer?id=' + encodeURIComponent(x.id); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { st.textContent = '🔗 이 응원만 보는 링크를 복사했어요'; }).catch(function () { prompt('이 링크를 복사하세요', u); }); }); kids.push(lk);
         if (canDel || x.mine) { var d = h('button', { class: 'cheer-del', type: 'button', text: '삭제', 'aria-label': '이 응원 삭제' }); d.addEventListener('click', function () { if (!confirm('이 응원을 지울까요?')) return; api({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { data = j.list; paint(); } else st.textContent = '⚠ 지우지 못했어요'; }); }); kids.push(d); }
         list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, kids));
       });
