@@ -3,6 +3,7 @@
 // Secret: SESSION_SECRET
 import ASSETS, { BUILD } from './assets.js';
 import MEALS_MANUAL from './meals_manual.js';
+import OG_CHEER from './og_cheer.js';
 import FONT from './pretendard.woff2';
 import OG from './og.jpg';
 import ICON from './icon.png';
@@ -1769,6 +1770,17 @@ export default {
     if (url.pathname === '/api/version') return new Response(JSON.stringify({ v: BUILD }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });   // 새 버전 배포 확인용
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
     if (url.pathname === '/game') return Response.redirect(url.origin + '/game/' + url.search, 302);
+    if (url.pathname === '/cheer-og.jpg') {   // 카톡·메신저 링크 미리보기 이미지
+      const bin = Uint8Array.from(atob(OG_CHEER), (c) => c.charCodeAt(0));
+      return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+    }
+    if (url.pathname === '/cheer' && ASSETS['/cheer.html']) {   // 링크 미리보기(OG)는 글자만 읽는 크롤러도 보도록 서버에서 head에 넣어 줌
+      const letter = url.searchParams.has('from') || url.searchParams.has('id');
+      const ttl = letter ? '💌 선생님이 편지를 보내셨어요' : '💌 2학년 6반 기말고사 응원', desc = letter ? '2학년 6반 친구들에게 · 눌러서 편지를 읽어 보세요' : '시험 보는 우리 반에게 응원 한마디를 남겨요', img = url.origin + '/cheer-og.jpg';
+      const meta = `<meta property="og:type" content="website"><meta property="og:site_name" content="2-6 알림장"><meta property="og:title" content="${ttl}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${ttl}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${img}"><meta name="description" content="${desc}">`;
+      const body = ASSETS['/cheer.html'].body.replace('<title>2-6 기말고사 응원</title>', `<title>${ttl}</title>`).replace('<head>', '<head>' + meta);
+      return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
     const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/game/' ? '/game/index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
