@@ -114,7 +114,7 @@ func _start_stage(stage_num: int, biome: int) -> void:
 	_tracks.team_id = 0
 
 	if _camera != null:
-		_camera.position = Vector3(0, 12.5, 10.5)
+		_camera.position = Vector3(0, 15.5, 13.5)
 
 	var bolt_pos: Vector2i = _grid.generate_stage(stage_num, biome)
 	_tracks.reset_initial_tracks(_grid, 6)
@@ -150,7 +150,7 @@ func _start_versus_stage(biome: int) -> void:
 	_train_red.set_process(true)
 
 	if _camera != null:
-		_camera.position = Vector3(0, 14.5, 12.2)
+		_camera.position = Vector3(0, 17.5, 15.2)
 
 	_grid.generate_versus_stage(biome)
 	_tracks.reset_initial_tracks(_grid, 3)

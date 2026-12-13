@@ -31,7 +31,11 @@ var _grid: GridManager
 var _tracks: TrackSystem
 var _wagon_nodes: Array[Node3D] = []
 var _wagon_by_type: Dictionary = {}
+var _all_wheels: Array[Node3D] = []
+var _cargo_roots: Dictionary = {}
 var _flame_node: MeshInstance3D
+var _smoke_timer: float = 0.0
+var _last_cargo_sig: String = ""
 
 func setup(grid: GridManager, tracks: TrackSystem, stage: int, biome: int = BiomeData.Biome.GRASSLAND, p_team_id: int = 0) -> void:
 	_grid = grid
@@ -52,10 +56,12 @@ func setup(grid: GridManager, tracks: TrackSystem, stage: int, biome: int = Biom
 	tank_water = 100.0 if (team_id == 0 and GameState.find_wagon_index("tank") != -1) else 0.0
 	dynamite_ready = (team_id == 0 and GameState.find_wagon_index("dynamite") != -1)
 	dynamite_timer = 0.0
+	_last_cargo_sig = ""
 
 	_configure_wagon_stats()
 	_build_wagons()
 	_update_transforms()
+	_refresh_cargo_visuals()
 	_emit_hud()
 
 func _get_active_wagons() -> Array[Dictionary]:
@@ -89,63 +95,27 @@ func _build_wagons() -> void:
 		c.queue_free()
 	_wagon_nodes.clear()
 	_wagon_by_type.clear()
+	_all_wheels.clear()
+	_cargo_roots.clear()
 	_flame_node = null
+
+	var eng_col := Color(0.86, 0.24, 0.20)
+	if team_id == 1:
+		eng_col = Color(0.20, 0.50, 0.92)
 
 	for w in _get_active_wagons():
 		var t: String = String(w["type"])
-		var node: Node3D = null
-		match t:
-			"engine":
-				var eng_col := Color(0.86, 0.24, 0.20)
-				if team_id == 1:
-					eng_col = Color(0.20, 0.50, 0.92)
-				node = _make_wagon_box(eng_col, Vector3(0.85, 0.72, 0.72))
-				var chimney := MeshInstance3D.new()
-				var c_box := BoxMesh.new()
-				c_box.size = Vector3(0.24, 0.42, 0.24)
-				chimney.mesh = c_box
-				chimney.material_override = _make_mat(Color(0.18, 0.18, 0.20))
-				chimney.position = Vector3(0.2, 0.52, 0)
-				node.add_child(chimney)
-
-				_flame_node = MeshInstance3D.new()
-				var f_box := BoxMesh.new()
-				f_box.size = Vector3(0.45, 0.6, 0.45)
-				_flame_node.mesh = f_box
-				_flame_node.material_override = _make_mat(Color(1.0, 0.55, 0.08))
-				_flame_node.position = Vector3(0, 0.75, 0)
-				_flame_node.visible = false
-				node.add_child(_flame_node)
-			"storage":
-				node = _make_wagon_box(Color(0.55, 0.36, 0.20), Vector3(0.82, 0.46, 0.70))
-			"crafter":
-				node = _make_wagon_box(Color(0.28, 0.52, 0.78), Vector3(0.82, 0.56, 0.70))
-			"tank":
-				node = _make_wagon_box(Color(0.22, 0.68, 0.90), Vector3(0.82, 0.60, 0.70))
-			"dynamite":
-				node = _make_wagon_box(Color(0.88, 0.42, 0.16), Vector3(0.82, 0.52, 0.70))
-			_:
-				node = _make_wagon_box(Color(0.5, 0.5, 0.5), Vector3(0.8, 0.5, 0.7))
-
+		var built: Dictionary = VoxelArt.build_wagon(t, eng_col)
+		var node: Node3D = built["root"]
 		add_child(node)
 		_wagon_nodes.append(node)
 		_wagon_by_type[t] = node
-
-func _make_wagon_box(col: Color, sz: Vector3) -> Node3D:
-	var root := Node3D.new()
-	var body := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = sz
-	body.mesh = box
-	body.material_override = _make_mat(col)
-	body.position = Vector3(0, sz.y * 0.5 + 0.12, 0)
-	root.add_child(body)
-	return root
-
-func _make_mat(col: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	return mat
+		_cargo_roots[t] = built["cargo_root"]
+		var w_list: Array = built["wheels"]
+		for wh in w_list:
+			_all_wheels.append(wh as Node3D)
+		if t == "engine":
+			_flame_node = built["flame"]
 
 func _process(delta: float) -> void:
 	if _grid == null or _tracks == null:
@@ -156,6 +126,21 @@ func _process(delta: float) -> void:
 	head_dist += base_speed * delta
 	base_speed += 0.002 * delta
 	_update_transforms()
+
+	# Spin wagon wheels
+	for wh in _all_wheels:
+		if is_instance_valid(wh):
+			wh.rotation.x = -head_dist * 4.5
+
+	# Engine chimney smoke puffs
+	_smoke_timer -= delta
+	if _smoke_timer <= 0.0:
+		_smoke_timer = 0.24 if not on_fire else 0.12
+		var fx := get_tree().get_first_node_in_group("fx_manager") as FxManager
+		var eng := _wagon_by_type.get("engine") as Node3D
+		if fx != null and eng != null:
+			var smoke_col := Color(0.95, 0.42, 0.12) if on_fire else (Color(0.35, 0.35, 0.38) if heat > 65.0 else Color(0.90, 0.92, 0.96))
+			fx.spawn_burst(eng.position + Vector3(0, 1.05, 0), smoke_col, 2, 1.6)
 
 	if head_dist > float(_tracks.track_path.size() - 1) + 0.45:
 		if team_id == 0:
@@ -210,7 +195,48 @@ func _process(delta: float) -> void:
 			dynamite_timer = 0.0
 			dynamite_ready = true
 
+	_refresh_cargo_visuals()
 	_emit_hud()
+
+func _refresh_cargo_visuals() -> void:
+	var sig := "%d_%d_%d_%d_%s" % [wood_count, iron_count, track_count, int(tank_water * 0.1), str(dynamite_ready)]
+	if sig == _last_cargo_sig:
+		return
+	_last_cargo_sig = sig
+
+	if _cargo_roots.has("storage"):
+		var sr: Node3D = _cargo_roots["storage"]
+		for c in sr.get_children():
+			c.queue_free()
+		for i in range(mini(wood_count, 4)):
+			VoxelArt.add_box(sr, Vector3(0.24, 0.10, 0.56), Vector3(-0.16, 0.06 + float(i) * 0.11, 0), VoxelArt.mat(Color(0.58, 0.36, 0.18)))
+		for i in range(mini(iron_count, 4)):
+			VoxelArt.add_box(sr, Vector3(0.24, 0.10, 0.52), Vector3(0.16, 0.06 + float(i) * 0.11, 0), VoxelArt.mat(Color(0.78, 0.84, 0.92), 0.35, 0.65))
+
+	if _cargo_roots.has("crafter"):
+		var cr: Node3D = _cargo_roots["crafter"]
+		for c in cr.get_children():
+			c.queue_free()
+		for i in range(mini(track_count, 4)):
+			var tr := VoxelArt.build_item_model(ItemData.Type.TRACK, 1)
+			tr.position = Vector3(0, 0.14 + float(i) * 0.12, -0.14)
+			cr.add_child(tr)
+
+	if _cargo_roots.has("tank"):
+		var tr_root: Node3D = _cargo_roots["tank"]
+		for c in tr_root.get_children():
+			c.queue_free()
+		var h_frac: float = clampf(tank_water / 100.0, 0.05, 1.0)
+		VoxelArt.add_box(tr_root, Vector3(0.54, 0.38 * h_frac, 0.60), Vector3(0, 0.04 + 0.19 * h_frac, 0), VoxelArt.mat(Color(0.15, 0.68, 1.0), 0.2, 0.0, Color(0.08, 0.38, 0.82)))
+
+	if _cargo_roots.has("dynamite"):
+		var dr: Node3D = _cargo_roots["dynamite"]
+		for c in dr.get_children():
+			c.queue_free()
+		if dynamite_ready:
+			var dyn := VoxelArt.build_item_model(ItemData.Type.DYNAMITE, 1)
+			dyn.position = Vector3(0, 0.25, 0)
+			dr.add_child(dyn)
 
 func _update_transforms() -> void:
 	for i in range(_wagon_nodes.size()):
@@ -219,6 +245,8 @@ func _update_transforms() -> void:
 			continue
 		var pose: Dictionary = _tracks.sample_pose(head_dist - float(i) * WAGON_SPACING, _grid)
 		n.position = pose["pos"]
+		if i == 0:
+			n.position.y += 0.025 * absf(sin(head_dist * 6.0))
 		var dir: Vector3 = pose["dir"]
 		if dir.length_squared() > 0.01:
 			n.look_at(n.position + dir, Vector3.UP)
@@ -234,10 +262,12 @@ func _emit_hud() -> void:
 func deposit_resource(item_type: int) -> bool:
 	if item_type == ItemData.Type.WOOD and wood_count < max_storage:
 		wood_count += 1
+		_refresh_cargo_visuals()
 		_emit_hud()
 		return true
 	if item_type == ItemData.Type.IRON and iron_count < max_storage:
 		iron_count += 1
+		_refresh_cargo_visuals()
 		_emit_hud()
 		return true
 	return false
@@ -245,6 +275,7 @@ func deposit_resource(item_type: int) -> bool:
 func take_track() -> bool:
 	if track_count > 0:
 		track_count -= 1
+		_refresh_cargo_visuals()
 		_emit_hud()
 		return true
 	return false
@@ -253,6 +284,7 @@ func refill_tank() -> bool:
 	if not has_wagon("tank"):
 		return false
 	tank_water = 100.0
+	_refresh_cargo_visuals()
 	return true
 
 func take_dynamite() -> bool:
@@ -260,6 +292,7 @@ func take_dynamite() -> bool:
 		return false
 	dynamite_ready = false
 	dynamite_timer = 0.0
+	_refresh_cargo_visuals()
 	return true
 
 func cool_down() -> void:

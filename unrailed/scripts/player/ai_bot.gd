@@ -31,7 +31,9 @@ var _target_pos: Vector3 = Vector3.ZERO
 var _has_target: bool = false
 var _think_timer: float = 0.0
 var _harvest_timer: float = 0.0
-var _held_visual: MeshInstance3D
+var _walk_phase: float = 0.0
+var _held_anchor: Node3D
+var _char_parts: Dictionary = {}
 
 func setup(grid: GridManager, tracks: TrackSystem, train: TrainManager, items_root: Node3D, p_team_id: int = 0, p_min_z: int = 1, p_max_z: int = 12) -> void:
 	_grid = grid
@@ -71,38 +73,17 @@ func get_mode_name() -> String:
 			return "자동"
 
 func _build_visual() -> void:
-	var body := MeshInstance3D.new()
-	var b_box := BoxMesh.new()
-	b_box.size = Vector3(0.52, 0.68, 0.52)
-	body.mesh = b_box
-	var b_mat := StandardMaterial3D.new()
+	var bot_col := Color(0.24, 0.84, 0.62)
 	if team_id == 1:
-		b_mat.albedo_color = Color(0.20, 0.68, 0.92)
+		bot_col = Color(0.20, 0.68, 0.92)
 	elif team_id == 2:
-		b_mat.albedo_color = Color(0.92, 0.36, 0.24)
-	else:
-		b_mat.albedo_color = Color(0.24, 0.84, 0.62)
-	body.material_override = b_mat
-	body.position = Vector3(0, 0.34, 0)
-	add_child(body)
+		bot_col = Color(0.92, 0.36, 0.24)
+	_char_parts = VoxelArt.build_character(bot_col, true)
+	add_child(_char_parts["root"])
 
-	var visor := MeshInstance3D.new()
-	var v_box := BoxMesh.new()
-	v_box.size = Vector3(0.36, 0.20, 0.44)
-	visor.mesh = v_box
-	var v_mat := StandardMaterial3D.new()
-	v_mat.albedo_color = Color(0.98, 0.85, 0.25)
-	visor.material_override = v_mat
-	visor.position = Vector3(0, 0.82, 0)
-	add_child(visor)
-
-	_held_visual = MeshInstance3D.new()
-	var hv_box := BoxMesh.new()
-	hv_box.size = Vector3(0.32, 0.24, 0.32)
-	_held_visual.mesh = hv_box
-	_held_visual.position = Vector3(0, 1.18, 0)
-	_held_visual.visible = false
-	add_child(_held_visual)
+	_held_anchor = Node3D.new()
+	_held_anchor.position = Vector3(0, 0.56, -0.32)
+	add_child(_held_anchor)
 
 func _physics_process(delta: float) -> void:
 	if not bot_active or _grid == null or _train == null:
@@ -115,14 +96,35 @@ func _physics_process(delta: float) -> void:
 		_think_timer = THINK_INTERVAL
 		_decide_and_act(delta)
 
+	var moving := false
 	if _has_target:
 		var diff := _target_pos - position
 		diff.y = 0.0
 		if diff.length() > 0.25:
+			moving = true
 			var dir := diff.normalized()
 			facing = dir
 			look_at(position + facing, Vector3.UP)
 			_move_step(dir * MOVE_SPEED * delta)
+
+	_animate_bot(delta, moving)
+
+func _animate_bot(delta: float, moving: bool) -> void:
+	if _char_parts.is_empty():
+		return
+	var l_leg: Node3D = _char_parts["left_leg"]
+	var r_leg: Node3D = _char_parts["right_leg"]
+	var body: Node3D = _char_parts["body"]
+	if moving:
+		_walk_phase += delta * 12.0
+		var sw: float = sin(_walk_phase) * 0.48
+		l_leg.rotation.x = sw
+		r_leg.rotation.x = -sw
+		body.position.y = 0.24 + absf(sin(_walk_phase)) * 0.05
+	else:
+		l_leg.rotation.x = lerpf(l_leg.rotation.x, 0.0, 12.0 * delta)
+		r_leg.rotation.x = lerpf(r_leg.rotation.x, 0.0, 12.0 * delta)
+		body.position.y = 0.24
 
 func _move_step(step: Vector3) -> void:
 	var try_x := position + Vector3(step.x, 0, 0)
@@ -219,7 +221,6 @@ func _act_resource(res_type: int, tool_type: int, tile_type: int, step_dt: float
 				_consume_held(1)
 		return
 
-	# Check if matching resource is lying on ground nearby
 	var dropped := _find_nearest_item(res_type)
 	if dropped != null and (held_type == ItemData.Type.NONE or position.distance_to(dropped.position) < 4.5):
 		if held_type != ItemData.Type.NONE and held_type != res_type:
@@ -243,6 +244,8 @@ func _act_resource(res_type: int, tool_type: int, tile_type: int, step_dt: float
 				_harvest_timer += step_dt
 				if _harvest_timer >= HARVEST_INTERVAL:
 					_harvest_timer = 0.0
+					if _char_parts.has("right_arm"):
+						(_char_parts["right_arm"] as Node3D).rotation.x = -1.0
 					var drop := _grid.damage_resource(res_cell, tool_type)
 					if drop != ItemData.Type.NONE:
 						_spawn_dropped_item(drop, 1, _grid.grid_to_world(res_cell) + Vector3(0, 0.15, 0))
@@ -352,12 +355,11 @@ func _set_target(pos: Vector3) -> void:
 	_has_target = true
 
 func _refresh_held_visual() -> void:
-	if _held_visual == null:
+	if _held_anchor == null:
 		return
+	for c in _held_anchor.get_children():
+		c.queue_free()
 	if held_type == ItemData.Type.NONE:
-		_held_visual.visible = false
 		return
-	_held_visual.visible = true
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = ItemData.get_color(held_type)
-	_held_visual.material_override = mat
+	var model := VoxelArt.build_item_model(held_type, held_count)
+	_held_anchor.add_child(model)

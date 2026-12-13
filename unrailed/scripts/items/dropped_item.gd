@@ -47,7 +47,6 @@ func _physics_process(delta: float) -> void:
 	vel.y -= 15.0 * delta
 	position += vel * delta
 
-	# Boss hit check with thrown Iron (1 dmg) or Dynamite (3 dmg)
 	if item_type == ItemData.Type.IRON or item_type == ItemData.Type.DYNAMITE:
 		var boss := get_tree().get_first_node_in_group("boss_manager") as BossManager
 		if boss != null and boss.active:
@@ -77,7 +76,7 @@ func _physics_process(delta: float) -> void:
 		vel = Vector3.ZERO
 		var cell := _grid.world_to_grid(position)
 		cell.x = clampi(cell.x, 1, GridManager.WIDTH - 2)
-		cell.y = clampi(cell.y, 1, GridManager.HEIGHT - 2)
+		cell.y = clampi(cell.y, 1, _grid.map_height - 2)
 		var snapped := _grid.grid_to_world(cell)
 		position = Vector3(snapped.x, 0.12, snapped.z)
 
@@ -105,25 +104,5 @@ func _explode_dynamite() -> void:
 func _rebuild_mesh() -> void:
 	if _visual_root != null:
 		_visual_root.queue_free()
-	_visual_root = Node3D.new()
+	_visual_root = VoxelArt.build_item_model(item_type, count)
 	add_child(_visual_root)
-
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = ItemData.get_color(item_type)
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	if item_type == ItemData.Type.TRACK:
-		box.size = Vector3(0.48, 0.14, 0.42)
-	elif item_type == ItemData.Type.BOLT:
-		box.size = Vector3(0.32, 0.32, 0.32)
-	elif item_type == ItemData.Type.DYNAMITE:
-		box.size = Vector3(0.24, 0.44, 0.24)
-	elif ItemData.is_tool_type(item_type):
-		box.size = Vector3(0.28, 0.42, 0.28)
-	else:
-		box.size = Vector3(0.42, 0.24 * count, 0.34)
-	mesh.mesh = box
-	mesh.material_override = mat
-	mesh.position = Vector3(0, box.size.y * 0.5, 0)
-	_visual_root.add_child(mesh)

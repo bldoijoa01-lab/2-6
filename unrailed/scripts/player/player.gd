@@ -16,6 +16,7 @@ var held_count: int = 0
 var _dash_timer: float = 0.0
 var _dash_cd: float = 0.0
 var _harvest_timer: float = 0.0
+var _walk_phase: float = 0.0
 
 var _grid: GridManager
 var _tracks: TrackSystem
@@ -23,7 +24,8 @@ var _train: TrainManager
 var _items_root: Node3D
 
 var _cursor_mesh: MeshInstance3D
-var _held_visual: MeshInstance3D
+var _held_anchor: Node3D
+var _char_parts: Dictionary = {}
 
 func setup(p_id: int, grid: GridManager, tracks: TrackSystem, train: TrainManager, items_root: Node3D, p_team_id: int = 0) -> void:
 	player_id = p_id
@@ -36,42 +38,18 @@ func setup(p_id: int, grid: GridManager, tracks: TrackSystem, train: TrainManage
 
 func _build_visual() -> void:
 	var body_col := Color(0.22, 0.62, 0.96) if (team_id == 1 or (team_id == 0 and player_id == 1)) else Color(0.95, 0.42, 0.25)
-	var body := MeshInstance3D.new()
-	var b_box := BoxMesh.new()
-	b_box.size = Vector3(0.56, 0.72, 0.56)
-	body.mesh = b_box
-	var b_mat := StandardMaterial3D.new()
-	b_mat.albedo_color = body_col
-	body.material_override = b_mat
-	body.position = Vector3(0, 0.36, 0)
-	add_child(body)
+	_char_parts = VoxelArt.build_character(body_col, false)
+	add_child(_char_parts["root"])
 
-	var head := MeshInstance3D.new()
-	var h_box := BoxMesh.new()
-	h_box.size = Vector3(0.42, 0.36, 0.42)
-	head.mesh = h_box
-	var h_mat := StandardMaterial3D.new()
-	h_mat.albedo_color = Color(0.96, 0.84, 0.70)
-	head.material_override = h_mat
-	head.position = Vector3(0, 0.90, 0)
-	add_child(head)
-
-	_held_visual = MeshInstance3D.new()
-	var hv_box := BoxMesh.new()
-	hv_box.size = Vector3(0.36, 0.28, 0.36)
-	_held_visual.mesh = hv_box
-	_held_visual.position = Vector3(0, 1.32, 0)
-	_held_visual.visible = false
-	add_child(_held_visual)
+	_held_anchor = Node3D.new()
+	_held_anchor.position = Vector3(0, 0.60, -0.34)
+	add_child(_held_anchor)
 
 	_cursor_mesh = MeshInstance3D.new()
 	var c_box := BoxMesh.new()
 	c_box.size = Vector3(0.92, 0.05, 0.92)
 	_cursor_mesh.mesh = c_box
-	var c_mat := StandardMaterial3D.new()
-	c_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.38)
-	c_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_cursor_mesh.material_override = c_mat
+	_cursor_mesh.material_override = VoxelArt.mat(Color(1.0, 1.0, 1.0), 0.5, 0.0, Color(0.4, 0.4, 0.4), 0.34)
 	add_child(_cursor_mesh)
 
 func _get_max_stack() -> int:
@@ -97,6 +75,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed(prefix + "dash") and _dash_cd <= 0.0:
 		_dash_timer = DASH_DURATION
 		_dash_cd = dash_cd_limit
+		var fx := get_tree().get_first_node_in_group("fx_manager") as FxManager
+		if fx != null:
+			fx.spawn_burst(position, Color(0.92, 0.94, 0.98), 4, 2.2)
 
 	var cfg: Dictionary = BiomeData.get_config(GameState.current_biome)
 	var biome_mult: float = float(cfg["move_mult"])
@@ -117,6 +98,7 @@ func _physics_process(delta: float) -> void:
 		move_dir = facing
 
 	_move_with_grid_collision(move_dir * spd * delta)
+	_animate_character(delta, move_dir.length_squared() > 0.01)
 	_collect_nearby_bolts()
 	_update_cursor()
 	_process_auto_harvest(delta)
@@ -125,6 +107,30 @@ func _physics_process(delta: float) -> void:
 		_perform_context_action()
 	if Input.is_action_just_pressed(prefix + "throw"):
 		_perform_throw()
+
+func _animate_character(delta: float, moving: bool) -> void:
+	if _char_parts.is_empty():
+		return
+	var l_leg: Node3D = _char_parts["left_leg"]
+	var r_leg: Node3D = _char_parts["right_leg"]
+	var l_arm: Node3D = _char_parts["left_arm"]
+	var r_arm: Node3D = _char_parts["right_arm"]
+	var body: Node3D = _char_parts["body"]
+
+	if moving:
+		_walk_phase += delta * 14.0
+		var sw: float = sin(_walk_phase) * 0.55
+		l_leg.rotation.x = sw
+		r_leg.rotation.x = -sw
+		l_arm.rotation.x = -sw * 0.8
+		r_arm.rotation.x = sw * 0.8
+		body.position.y = 0.24 + absf(sin(_walk_phase)) * 0.06
+	else:
+		l_leg.rotation.x = lerpf(l_leg.rotation.x, 0.0, 12.0 * delta)
+		r_leg.rotation.x = lerpf(r_leg.rotation.x, 0.0, 12.0 * delta)
+		l_arm.rotation.x = lerpf(l_arm.rotation.x, 0.0, 12.0 * delta)
+		r_arm.rotation.x = lerpf(r_arm.rotation.x, 0.0, 12.0 * delta)
+		body.position.y = 0.24
 
 func _collect_nearby_bolts() -> void:
 	if _items_root == null:
@@ -180,6 +186,8 @@ func _process_auto_harvest(delta: float) -> void:
 	_harvest_timer += delta
 	if _harvest_timer >= interval:
 		_harvest_timer = 0.0
+		if _char_parts.has("right_arm"):
+			(_char_parts["right_arm"] as Node3D).rotation.x = -1.1
 		var dropped := _grid.damage_resource(fc, held_type)
 		if dropped != ItemData.Type.NONE:
 			_spawn_dropped_item(dropped, 1, _grid.grid_to_world(fc) + Vector3(0, 0.15, 0))
@@ -187,27 +195,23 @@ func _process_auto_harvest(delta: float) -> void:
 func _perform_context_action() -> void:
 	var fc := _get_front_cell()
 
-	# 1. Place track
 	if held_type == ItemData.Type.TRACK and _tracks.can_append_track(fc, _grid):
 		if _tracks.append_track(fc, _grid):
 			NetManager.send_event("track_placed", {"x": fc.x, "y": fc.y})
 			_consume_held(1)
 			return
 
-	# 2. Build bridge over water
 	if held_type == ItemData.Type.WOOD and _grid.get_tile_type(fc) == GridManager.TileType.WATER:
 		if _grid.build_bridge(fc):
 			NetManager.send_event("bridge_built", {"x": fc.x, "y": fc.y})
 			_consume_held(1)
 			return
 
-	# 3. Deposit wood/iron into storage wagon
 	if (held_type == ItemData.Type.WOOD or held_type == ItemData.Type.IRON) and position.distance_to(_train.get_storage_pos()) < 1.85:
 		if _train.deposit_resource(held_type):
 			_consume_held(1)
 			return
 
-	# 4. Water bucket interactions (water tile / engine / tank)
 	if held_type == ItemData.Type.BUCKET_EMPTY and _grid.get_tile_type(fc) == GridManager.TileType.WATER:
 		held_type = ItemData.Type.BUCKET_WATER
 		_refresh_held_visual()
@@ -226,7 +230,6 @@ func _perform_context_action() -> void:
 				_refresh_held_visual()
 				return
 
-	# 5. Take track from Crafter or dynamite from Dynamite wagon
 	var max_stk: int = _get_max_stack()
 	if (held_type == ItemData.Type.NONE or (held_type == ItemData.Type.TRACK and held_count < max_stk)) and position.distance_to(_train.get_crafter_pos()) < 1.85:
 		if _train.take_track():
@@ -252,7 +255,6 @@ func _perform_context_action() -> void:
 	if _try_pickup_nearby():
 		return
 
-	# 6. Drop held item
 	if held_type != ItemData.Type.NONE:
 		var drop_cell := fc if _grid.is_walkable(fc) else _grid.world_to_grid(position)
 		_spawn_dropped_item(held_type, held_count, _grid.grid_to_world(drop_cell) + Vector3(0, 0.12, 0))
@@ -317,13 +319,11 @@ func _spawn_dropped_item(p_type: int, p_count: int, world_pos: Vector3) -> Dropp
 	return item
 
 func _refresh_held_visual() -> void:
-	if _held_visual == null:
+	if _held_anchor == null:
 		return
+	for c in _held_anchor.get_children():
+		c.queue_free()
 	if held_type == ItemData.Type.NONE:
-		_held_visual.visible = false
 		return
-	_held_visual.visible = true
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = ItemData.get_color(held_type)
-	_held_visual.material_override = mat
-	_held_visual.scale = Vector3(1.0, 0.7 + 0.35 * held_count, 1.0)
+	var model := VoxelArt.build_item_model(held_type, held_count)
+	_held_anchor.add_child(model)
