@@ -1,0 +1,18 @@
+extends Node
+
+signal tile_changed(pos: Vector2i)
+signal track_placed(pos: Vector2i)
+signal train_heat_changed(heat: float, on_fire: bool)
+signal train_progress_changed(dist: float, total: float)
+signal wagon_inventory_changed(wood: int, iron: int, tracks: int, craft_progress: float)
+signal station_reached()
+signal train_derailed(reason: String)
+signal bolts_changed(bolts: int)
+signal bot_mode_changed(active: bool, mode_name: String)
+signal shop_state_changed()
+signal camera_shake_requested(intensity: float)
+signal boss_state_changed(active: bool, hp: int, max_hp: int, boss_name: String)
+signal net_status_changed(connected: bool, room: String, peer_count: int)
+signal team_station_reached(team_id: int)
+signal team_derailed(team_id: int, reason: String)
+signal versus_status_changed(team_id: int, dist: float, heat: float, on_fire: bool, wood: int, iron: int, tracks: int)
