@@ -2,13 +2,19 @@
 (function () {
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx = null, masterGain = null, bgmGain = null, sfxGain = null, bgmFilter = null, noiseBuf = null;
-  var muted = false;
-  try { muted = localStorage.getItem('tft_mute') === '1'; } catch (e) {}
+  var audioMode = 0;   // 0: BGM+SFX, 1: SFX만, 2: 전체 음소거
+  try { var sm = localStorage.getItem('tft_mute'); audioMode = sm === '1' || sm === '2' ? 2 : sm === 'sfx' ? 1 : 0; } catch (e) {}
 
   var mode = 'off', bossMode = false, timer = 0, stepIdx = 0, nextNoteTime = 0;
   var lastPlay = {};
 
   function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function applyAudioMode() {
+    if (!ctx) return;
+    if (masterGain) masterGain.gain.setValueAtTime(audioMode === 2 ? 0 : 1, ctx.currentTime);
+    if (bgmGain) bgmGain.gain.setValueAtTime(audioMode === 0 ? 0.13 : 0, ctx.currentTime);
+  }
 
   function ensureCtx() {
     if (!AC) return null;
@@ -16,8 +22,15 @@
       try {
         ctx = new AC();
         masterGain = ctx.createGain();
-        masterGain.gain.value = muted ? 0 : 1;
-        masterGain.connect(ctx.destination);
+        masterGain.gain.value = audioMode === 2 ? 0 : 1;
+        if (ctx.createDynamicsCompressor) {
+          var comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+          masterGain.connect(comp);
+          comp.connect(ctx.destination);
+        } else {
+          masterGain.connect(ctx.destination);
+        }
 
         bgmFilter = ctx.createBiquadFilter();
         bgmFilter.type = 'lowpass';
@@ -25,7 +38,7 @@
         bgmFilter.connect(masterGain);
 
         bgmGain = ctx.createGain();
-        bgmGain.gain.value = 0.13;
+        bgmGain.gain.value = audioMode === 0 ? 0.13 : 0;
         bgmGain.connect(bgmFilter);
 
         sfxGain = ctx.createGain();
@@ -218,22 +231,24 @@
     if (document.hidden) {
       if (masterGain && ctx) masterGain.gain.setValueAtTime(0, ctx.currentTime);
     } else {
-      if (masterGain && ctx) masterGain.gain.setValueAtTime(muted ? 0 : 1, ctx.currentTime);
+      if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      applyAudioMode();
       if (ctx) nextNoteTime = ctx.currentTime + 0.04;
     }
   });
 
   window.Sfx26 = {
     unlock: function () { onGesture(); },
-    isMuted: function () { return muted; },
+    isMuted: function () { return audioMode === 2; },
+    mode: function () { return audioMode; },
     toggle: function () {
-      muted = !muted;
-      try { localStorage.setItem('tft_mute', muted ? '1' : '0'); } catch (e) {}
-      var c = ensureCtx();
-      if (masterGain && c) masterGain.gain.setValueAtTime(muted ? 0 : 1, c.currentTime);
-      if (muted) stopLoop();
+      audioMode = (audioMode + 1) % 3;
+      try { localStorage.setItem('tft_mute', audioMode === 2 ? '1' : audioMode === 1 ? 'sfx' : '0'); } catch (e) {}
+      ensureCtx();
+      applyAudioMode();
+      if (audioMode !== 0) stopLoop();
       else if (mode !== 'off') { stepIdx = 0; startLoop(); }
-      return muted;
+      return audioMode === 2;
     },
     setMode: function (nextMode, isBoss) {
       bossMode = !!isBoss;
@@ -242,7 +257,7 @@
       stepIdx = 0;
       if (ctx) nextNoteTime = ctx.currentTime + 0.05;
       if (mode === 'off') stopLoop();
-      else if (!muted && ctx) startLoop();
+      else if (audioMode === 0 && ctx) startLoop();
     },
     play: playSfx
   };

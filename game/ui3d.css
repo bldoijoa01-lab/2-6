@@ -139,7 +139,6 @@ body.has-sel #selX { display: inline-block; }
 .os-card-flag.ow { background: #7fd0ff; color: #021a2b; }
 .os-card.pair { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 0 0 2px #38bdf8, 0 0 10px rgba(56,189,248,.5); }
 .os-card.merge { box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 0 0 2px #fbbf24, 0 0 16px rgba(251,191,36,.8); animation: mgGlow .9s steps(2) infinite; }
-@keyframes mgGlow { 0% { filter: brightness(1); } 100% { filter: brightness(1.2) saturate(1.25); } }
 .os-card.bought { opacity: .18; pointer-events: none; }
 .os-card.soldout { opacity: .4; filter: grayscale(1); }
 .os-card.soldout::after { content: "품절"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #fff; background: rgba(0,0,0,.5); }

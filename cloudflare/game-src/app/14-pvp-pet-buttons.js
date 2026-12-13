@@ -189,12 +189,27 @@
     syncTod();
     btnTod.addEventListener('click', function () { try { localStorage.setItem('tftTod', todOn() ? 'off' : 'on'); } catch (e) {} syncTod(); });
   }
+  var btnSpeed = document.getElementById('btnSpeed');
+  if (btnSpeed) {
+    btnSpeed.addEventListener('click', function () {
+      if (G && G.pvp) return;
+      speedMul = speedMul === 1 ? 2 : 1;
+      this.textContent = '⚡ ' + speedMul + '×';
+      this.classList.toggle('on', speedMul > 1);
+      if (window.Sfx26) Sfx26.play('buy');
+    });
+  }
   var btnMute = document.getElementById('btnMute');
   if (btnMute && window.Sfx26) {
-    btnMute.textContent = Sfx26.isMuted() ? '🔇' : '🔊';
+    var syncMuteBtn = function () {
+      var md = Sfx26.mode ? Sfx26.mode() : (Sfx26.isMuted() ? 2 : 0);
+      btnMute.textContent = md === 2 ? '🔇' : md === 1 ? '🔈' : '🔊';
+      btnMute.title = md === 2 ? '전체 음소거 (누르면 켜기)' : md === 1 ? '효과음만 켜짐 (배경음 끔)' : '배경음+효과음 켜짐';
+    };
+    syncMuteBtn();
     btnMute.addEventListener('click', function () {
       var m = Sfx26.toggle();
-      this.textContent = m ? '🔇' : '🔊';
+      syncMuteBtn();
       if (!m) Sfx26.play('buy');
     });
   }

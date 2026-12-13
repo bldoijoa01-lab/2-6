@@ -4,13 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="./style.css?v=87">
+<link rel="stylesheet" href="./style.css?v=02d4725e">
 
-<link rel="stylesheet" href="./ui3d.css?v=10">
-<link rel="stylesheet" href="./pixelui.css?v=16">
-<link rel="stylesheet" href="./refine.css?v=4">
-<link rel="stylesheet" href="./ref.css?v=18">
+<link rel="stylesheet" href="./ui3d.css?v=47b66b34">
+<link rel="stylesheet" href="./pixelui.css?v=96668ef9">
+<link rel="stylesheet" href="./refine.css?v=5afea0d8">
+<link rel="stylesheet" href="./ref.css?v=c6563939">
 </head>
 <body>
 <div id="bootLoad" style="position:fixed;inset:0;z-index:99999;background:#12162e;color:#fff;display:flex;align-items:center;justify-content:center;font:700 18px Galmuri11,sans-serif;letter-spacing:1px;transition:opacity .3s">수강신청 체스 불러오는 중…</div>
@@ -54,7 +53,9 @@
   <div id="rankStrip" class="rs" hidden></div>
   <div id="fightOverlay" class="os-fight-ov" hidden>
     <span id="fightLabel">⚔️ 전투 중...</span>
+    <button id="btnSpeed" class="os-spdbtn" type="button" title="솔로 전투 배속" hidden>⚡ 1×</button>
   </div>
+  <div id="liveDps" class="os-ldps" hidden></div>
 
   <aside class="os-right">
     <div class="os-panel-h ph-mini">🗺 미니맵 <small id="miniHint">섬을 누르면 구경</small></div>
@@ -131,18 +132,18 @@
 </div>
 
 
-<script src="./sprites.js?v=6"></script>
-<script src="./pxicons.js?v=2"></script>
-<script src="./champmodels.js?v=5"></script>
-<script src="./icons.js?v=3"></script>
-<script src="./scenes.js?v=6"></script>
-<script src="./sfx.js?v=2"></script>
-<script src="./teachers.js?v=8"></script>
+<script src="./sprites.js?v=90332bea"></script>
+<script src="./pxicons.js?v=1e97f41b"></script>
+<script src="./champmodels.js?v=81c3a22b"></script>
+<script src="./icons.js?v=a5cc35aa"></script>
+<script src="./scenes.js?v=b08110a5"></script>
+<script src="./sfx.js?v=f51c4605"></script>
+<script src="./teachers.js?v=7ad20d42"></script>
 <script src="../three.min.js"></script>
-<script src="./renderer3d.js?v=95"></script>
-<script src="./lobby3d.js?v=7"></script>
-<script src="./carousel3d.js?v=8"></script>
-<script src="./app.js?v=157"></script>
+<script src="./renderer3d.js?v=ddee30d5"></script>
+<script src="./lobby3d.js?v=caaeba44"></script>
+<script src="./carousel3d.js?v=63991c27"></script>
+<script src="./app.js?v=9eaef613"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
 <script>addEventListener("load",function(){var b=document.getElementById("bootLoad");if(b){b.style.opacity=0;setTimeout(function(){b.remove()},350)}});setTimeout(function(){var b=document.getElementById("bootLoad");if(b)b.remove()},8000)</script>
 </body>

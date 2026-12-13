@@ -105,11 +105,36 @@
     });
   }
 
+  var _ringPool = [], _ringIdx = 0, _beamPool = [], _beamIdx = 0, _dashPool = [], _dashIdx = 0, _spPool = [], _spIdx = 0;
   function clearFx() {   // 프레임마다 새로 만드는 이펙트: 공유 자원(userData.shared)이 아닌 것만 dispose (매 프레임 GPU 버퍼가 쌓이던 누수 수정)
     while (fxMeshes.length) { var fm = fxMeshes.pop(); dynamicGroup.remove(fm); disposeObj(fm); }
     while (orbPool.length) dynamicGroup.remove(orbPool.pop());   // 구슬은 공유 지오메트리·재질이라 dispose 불필요
+    for (var i = 0; i < _ringIdx; i++) _ringPool[i].visible = false; _ringIdx = 0;
+    for (var i = 0; i < _beamIdx; i++) _beamPool[i].visible = false; _beamIdx = 0;
+    for (var i = 0; i < _dashIdx; i++) _dashPool[i].visible = false; _dashIdx = 0;
+    for (var i = 0; i < _spIdx; i++) _spPool[i].visible = false; _spIdx = 0;
   }
   var _projGeo = SH(new THREE.SphereGeometry(0.14, 8, 8)), _projMats = {}, _ringUnit = SH(new THREE.RingGeometry(0.9 / 1.05, 1, 24)), _orbGeo = SH(new THREE.OctahedronGeometry(0.32, 0)), _orbMats = {};
+  function takeRing(col, op) {
+    var m = _ringPool[_ringIdx];
+    if (!m) { if (_ringIdx >= 48) return null; m = new THREE.Mesh(_ringUnit, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 1 })); m.rotation.x = -Math.PI / 2; dynamicGroup.add(m); _ringPool[_ringIdx] = m; }
+    _ringIdx++; m.visible = true; m.material.color.set(col || '#fbbf24'); m.material.opacity = op; return m;
+  }
+  function takeBeam(col, op) {
+    var m = _beamPool[_beamIdx];
+    if (!m) { if (_beamIdx >= 32) return null; var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 })); dynamicGroup.add(m); _beamPool[_beamIdx] = m; }
+    _beamIdx++; m.visible = true; m.material.color.set(col || '#ffffff'); m.material.opacity = op; return m;
+  }
+  function takeDash(col, op) {
+    var m = _dashPool[_dashIdx];
+    if (!m) { if (_dashIdx >= 48) return null; m = new THREE.Mesh(_dashGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })); dynamicGroup.add(m); _dashPool[_dashIdx] = m; }
+    _dashIdx++; m.visible = true; m.material.color.set(col || '#fb923c'); m.material.opacity = op; return m;
+  }
+  function takeSp(col, op) {
+    var m = _spPool[_spIdx];
+    if (!m) { if (_spIdx >= 160) return null; m = new THREE.Mesh(_spGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 })); dynamicGroup.add(m); _spPool[_spIdx] = m; }
+    _spIdx++; m.visible = true; m.material.color.set(col || '#ffffff'); m.material.opacity = op; return m;
+  }
   function projMat(c) { c = c || '#ffffff'; return _projMats[c] || (_projMats[c] = SH(new THREE.MeshBasicMaterial({ color: c }))); }
   var orbHits = [], _orbGlowGeo = SH(new THREE.CircleGeometry(0.62, 20)), _orbBeamGeo = SH(new THREE.CylinderGeometry(0.2, 0.34, 2.0, 10, 1, true)), _orbCoreGeo = SH(new THREE.IcosahedronGeometry(0.26, 0)), _orbInnerGeo = SH(new THREE.OctahedronGeometry(0.14, 0)), _orbRingGeo = SH(new THREE.TorusGeometry(0.4, 0.028, 5, 24)), _orbSparkGeo = SH(new THREE.OctahedronGeometry(0.05, 0)), _orbHitGeo = SH(new THREE.SphereGeometry(0.62, 6, 5)), _orbHitMat = SH(new THREE.MeshBasicMaterial({ visible: false })), _orbSets = {};
   function orbMats(col) {
@@ -473,36 +498,25 @@
         var wp = gridToWorld(gx, gy);
         var a = Math.max(0, e.l / e.m);
         if (e.k === 'ring') {
-          var rm = new THREE.Mesh(
-            e.r * 0.9 >= 0.05 ? _ringUnit : new THREE.RingGeometry(Math.max(0.05, e.r * 0.9), e.r * 1.05, 24),   // 반지름이 충분하면 단위 링을 키워서 공유(모양 동일)
-            new THREE.MeshBasicMaterial({ color: e.col || '#fbbf24', side: THREE.DoubleSide, transparent: true, opacity: a * 0.8 })
-          );
-          if (e.r * 0.9 >= 0.05) rm.scale.setScalar(e.r * 1.05);
-          rm.rotation.x = -Math.PI / 2;
-          rm.position.set(wp.x, 0.14, wp.z);
-          dynamicGroup.add(rm);
-          fxMeshes.push(rm);
+          var rm = takeRing(e.col || '#fbbf24', a * 0.8);
+          if (rm) { rm.scale.setScalar(Math.max(0.06, e.r * 1.05)); rm.position.set(wp.x, 0.14, wp.z); }
         } else if (e.k === 'beam') {
           var gx2 = fight.flip ? 7.5 - e.x2 : e.x2;
           var gy2 = fight.flip ? 8 - e.y2 : e.y2;
           var wp2 = gridToWorld(gx2, gy2);
-          var pts = [new THREE.Vector3(wp.x, 0.65, wp.z), new THREE.Vector3(wp2.x, 0.65, wp2.z)];
-          var bGeo = new THREE.BufferGeometry().setFromPoints(pts);
-          var bLine = new THREE.Line(bGeo, new THREE.LineBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
-          dynamicGroup.add(bLine);
-          fxMeshes.push(bLine);
+          var bm = takeBeam(e.col || '#ffffff', a);
+          if (bm) {
+            var pa = bm.geometry.attributes.position;
+            pa.array[0] = wp.x; pa.array[1] = 0.65; pa.array[2] = wp.z;
+            pa.array[3] = wp2.x; pa.array[4] = 0.65; pa.array[5] = wp2.z;
+            pa.needsUpdate = true;
+          }
         } else if (e.k === 'dash') {
-          var dm = new THREE.Mesh(_dashGeo, new THREE.MeshBasicMaterial({ color: e.col || '#fb923c', transparent: true, opacity: a * 0.55, depthWrite: false }));
-          dm.position.set(wp.x, 0.42, wp.z);
-          dm.scale.set(0.7 + 0.3 * a, 0.85 + 0.15 * a, 0.7 + 0.3 * a);
-          dynamicGroup.add(dm);
-          fxMeshes.push(dm);
+          var dm = takeDash(e.col || '#fb923c', a * 0.55);
+          if (dm) { dm.position.set(wp.x, 0.42, wp.z); dm.scale.set(0.7 + 0.3 * a, 0.85 + 0.15 * a, 0.7 + 0.3 * a); }
         } else if (e.k === 'sp') {
-          var sm = new THREE.Mesh(_spGeo, new THREE.MeshBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
-          sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z);
-          sm.scale.setScalar(Math.max(0.2, a));
-          dynamicGroup.add(sm);
-          fxMeshes.push(sm);
+          var sm = takeSp(e.col || '#ffffff', a);
+          if (sm) { sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z); sm.scale.setScalar(Math.max(0.2, a)); }
         }
       });
       if (!G.spec && !fight.specNames) {
