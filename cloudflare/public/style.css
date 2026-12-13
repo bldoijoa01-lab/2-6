@@ -1804,3 +1804,16 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 @media (max-width:600px){ .gm-hubrow{gap:10px} .gm-hubb{width:min(420px,92vw); padding:14px 16px; display:grid; grid-template-columns:52px 1fr; column-gap:12px; text-align:left; align-items:center} .gm-hubb .gm-hube{grid-row:1 / span 2; font-size:38px; text-align:center} .gm-hubb b{font-size:18px} .gm-hubb small{font-size:12.5px} }
 .gm-bc-sec{width:100%; text-align:center; font-weight:800; font-size:18px; color:#9BA8BC; margin:14px 0 4px}
 .gm-tft-list{flex-direction:column; align-items:center}
+
+/* 📊 칠판 등급컷 */
+.ks-gc{display:flex; flex-direction:column; height:100%; padding:.4em .6em; gap:.6em; min-height:0}
+.ks-gch h2{margin:0; font-size:1.7em} .ks-gcs{color:var(--k-sub); font-size:.95em; margin-top:.2em}
+.ks-gcbar{display:flex; flex-wrap:wrap; gap:.5em; align-items:center} .ks-gcas{margin-left:auto; color:var(--k-sub); font-size:.9em}
+.ks-gcg{flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(21em,1fr)); gap:.9em; align-content:start; padding:.2em .2em 1em}
+.ks-gcard{background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1.1em; padding:.9em 1.1em; display:flex; flex-direction:column; gap:.6em}
+.ks-gcn{font-size:1.45em; font-weight:800; display:flex; gap:.4em; align-items:center; flex-wrap:wrap} .ks-gcm{color:var(--k-sub); font-size:.95em; margin-top:.1em}
+.ks-gcchip{font-size:.55em; font-weight:700; padding:.1em .6em; border-radius:999px; background:var(--k-row); color:var(--k-sub); border:1px solid var(--k-line-strong)}
+.ks-gcr{display:grid; grid-template-columns:repeat(4,1fr); gap:.5em}
+.ks-gcc{background:var(--k-row); border-radius:.8em; padding:.45em .2em; text-align:center; display:flex; flex-direction:column; gap:.1em}
+.ks-gcc small{color:var(--k-sub); font-weight:700; font-size:.85em} .ks-gcc b{font-size:1.9em; line-height:1.1; font-variant-numeric:tabular-nums}
+.ks-gcc.est b{opacity:.65} .ks-gcc.none b{opacity:.35} .ks-gcno{color:var(--k-sub); padding:.5em 0}
