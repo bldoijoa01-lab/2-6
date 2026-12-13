@@ -90,19 +90,15 @@ func _process(delta: float) -> void:
 		wh.rotation.x = -_train_x * 4.5
 
 func _build_ui() -> void:
+	theme = PixelTheme.build()
+
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(540, 470)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.09, 0.16, 0.84)
-	style.border_color = Color(0.95, 0.72, 0.22, 0.75)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(16)
-	style.set_content_margin_all(24)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.custom_minimum_size = Vector2(560, 480)
+	panel.add_theme_stylebox_override("panel", PixelTheme.make_box(Color(0.06, 0.09, 0.16, 0.90), Color(0.98, 0.76, 0.22), 4, 7, 24, 20, 8))
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -153,18 +149,21 @@ func _build_ui() -> void:
 	var coop_btn := Button.new()
 	coop_btn.custom_minimum_size = Vector2(0, 52)
 	coop_btn.text = "🚂 협동 모드 시작 (바이옴 · 상점 · 보스전 · AI 봇)"
+	PixelTheme.style_accent_button(coop_btn, Color(0.76, 0.44, 0.10), Color(1.0, 0.82, 0.30))
 	coop_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.COOP))
 	vbox.add_child(coop_btn)
 
 	var v1_btn := Button.new()
 	v1_btn.custom_minimum_size = Vector2(0, 46)
 	v1_btn.text = "⚔️ 1v1 대전 (블루 1P vs 레드 AI / 2P)"
+	PixelTheme.style_accent_button(v1_btn, Color(0.68, 0.18, 0.20), Color(0.98, 0.45, 0.45))
 	v1_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.VERSUS_1V1))
 	vbox.add_child(v1_btn)
 
 	var v2_btn := Button.new()
 	v2_btn.custom_minimum_size = Vector2(0, 46)
 	v2_btn.text = "👥 2v2 대전 (블루 1P+봇 vs 레드 2P+봇)"
+	PixelTheme.style_accent_button(v2_btn, Color(0.16, 0.38, 0.74), Color(0.42, 0.72, 1.0))
 	v2_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.VERSUS_2V2))
 	vbox.add_child(v2_btn)
 

@@ -3281,8 +3281,8 @@
     var wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;inset:0;z-index:8000;background:#0b1120';
     var splash = document.createElement('div');
-    splash.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f8fafc;background:#0b1120;z-index:1;transition:opacity .3s';
-    splash.innerHTML = '<div style="font-size:44px;margin-bottom:10px">🚂</div><div style="font-size:20px;font-weight:800">언레일드 2 불러오는 중...</div><div style="font-size:13px;color:#94a3b8;margin-top:6px">로딩 화면과 메인 메뉴를 준비하고 있어요</div>';
+    splash.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f8fafc;background:#0b1120;z-index:1;transition:opacity .3s;font-family:monospace';
+    splash.innerHTML = '<div style="background:#141b2d;border:4px solid #fbbf24;box-shadow:6px 6px 0 #000;padding:22px 28px;text-align:center"><div style="font-size:40px;margin-bottom:8px">🚂</div><div style="font-size:20px;font-weight:800;color:#fde047">언레일드 2 불러오는 중...</div><div style="font-size:13px;color:#cbd5e1;margin-top:6px">도트 UI와 복셀 월드를 준비하고 있어요</div></div>';
     var f = document.createElement('iframe');
     f.src = gameUrl;
     f.allow = 'autoplay; fullscreen; gamepad';
@@ -3296,10 +3296,10 @@
     var nw = document.createElement('a');
     nw.href = gameUrl; nw.target = '_blank'; nw.rel = 'noopener';
     nw.textContent = '↗ 새 창';
-    nw.style.cssText = 'padding:6px 10px;border-radius:8px;background:rgba(15,23,42,.85);color:#fff;font-size:12px;text-decoration:none;border:1px solid rgba(255,255,255,.22)';
+    nw.style.cssText = 'padding:6px 10px;background:#1e293b;color:#fff;font-size:12px;text-decoration:none;border:3px solid #64748b;box-shadow:3px 3px 0 #000;font-family:monospace';
     var ex = document.createElement('button');
     ex.type = 'button'; ex.textContent = '✕ 나가기';
-    ex.style.cssText = 'padding:6px 10px;border-radius:8px;background:rgba(220,38,38,.9);color:#fff;font-size:12px;border:0;cursor:pointer';
+    ex.style.cssText = 'padding:6px 10px;background:#dc2626;color:#fff;font-size:12px;border:3px solid #fca5a5;box-shadow:3px 3px 0 #000;cursor:pointer;font-family:monospace';
     ex.addEventListener('click', function () { closeUnrailed(opts); });
     bar.appendChild(nw); bar.appendChild(ex); wrap.appendChild(bar);
     document.body.appendChild(wrap); unrailedWrap = wrap;
@@ -3307,15 +3307,15 @@
   function openUnrailedSpec(code, opts) {
     if (unrailedSpec) return; closeAll();
     var root = document.createElement('div');
-    root.style.cssText = 'position:fixed;inset:0;z-index:8000;background:radial-gradient(circle at 50% 25%,#1e293b,#090d16);color:#f8fafc;display:flex;flex-direction:column;padding:24px;font-family:system-ui,sans-serif';
+    root.style.cssText = 'position:fixed;inset:0;z-index:8000;background:repeating-linear-gradient(0deg,#0b1120 0px,#0b1120 4px,#0f172a 4px,#0f172a 8px);color:#f8fafc;display:flex;flex-direction:column;padding:24px;font-family:monospace';
     var top = document.createElement('div');
     top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:20px';
     var title = document.createElement('div');
-    title.style.cssText = 'font-size:26px;font-weight:900';
+    title.style.cssText = 'font-size:24px;font-weight:900;text-shadow:3px 3px 0 #000';
     title.textContent = '📺 언레일드 2 실시간 중계 · 방 ' + code;
     var exitBtn = document.createElement('button');
     exitBtn.type = 'button'; exitBtn.textContent = '✕ 중계 닫기';
-    exitBtn.style.cssText = 'padding:10px 18px;border-radius:10px;background:#dc2626;color:#fff;font-size:15px;font-weight:700;border:0;cursor:pointer';
+    exitBtn.style.cssText = 'padding:10px 18px;background:#dc2626;color:#fff;font-size:15px;font-weight:700;border:3px solid #fca5a5;box-shadow:4px 4px 0 #000;cursor:pointer;font-family:monospace';
     exitBtn.addEventListener('click', function () { closeUnrailedSpec(opts); });
     top.appendChild(title); top.appendChild(exitBtn); root.appendChild(top);
     var body = document.createElement('div');
@@ -3327,15 +3327,15 @@
       var pct = Math.max(0, Math.min(100, (d && d.pct) || 0));
       var heat = (d && d.heat) || 0;
       var fire = d && d.fire;
-      return '<div style="background:rgba(15,23,42,.85);border:2px solid ' + color + ';border-radius:16px;padding:18px 22px">' +
+      return '<div style="background:#141b2d;border:4px solid ' + color + ';box-shadow:6px 6px 0 #000;padding:18px 22px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
-          '<b style="font-size:22px">' + label + '</b>' +
-          '<span style="font-size:18px;color:' + (fire ? '#f87171' : '#fbbf24') + ';font-weight:800">' + (fire ? '🔥 엔진 화재!' : '🌡 온도 ' + heat + '%') + ' · 🪵' + ((d && d.wood) || 0) + ' · 🪨' + ((d && d.iron) || 0) + ' · 🛤' + ((d && d.tracks) || 0) + '</span>' +
+          '<b style="font-size:20px;text-shadow:2px 2px 0 #000">' + label + '</b>' +
+          '<span style="font-size:17px;color:' + (fire ? '#f87171' : '#fbbf24') + ';font-weight:800;text-shadow:2px 2px 0 #000">' + (fire ? '🔥 엔진 화재!' : '🌡 온도 ' + heat + '%') + ' · 🪵' + ((d && d.wood) || 0) + ' · 🪨' + ((d && d.iron) || 0) + ' · 🛤' + ((d && d.tracks) || 0) + '</span>' +
         '</div>' +
-        '<div style="position:relative;height:38px;background:#0f172a;border-radius:10px;border:1px solid #334155;overflow:hidden">' +
-          '<div style="height:100%;width:' + pct + '%;background:' + color + ';opacity:.35;transition:width .4s"></div>' +
+        '<div style="position:relative;height:38px;background:#050811;border:3px solid #64748b;overflow:hidden">' +
+          '<div style="height:100%;width:' + pct + '%;background:repeating-linear-gradient(90deg,' + color + ' 0px,' + color + ' 12px,#0f172a 12px,#0f172a 16px);opacity:.65;transition:width .4s"></div>' +
           '<div style="position:absolute;top:4px;left:calc(' + Math.min(93, pct) + '%);font-size:24px;transition:left .4s">🚂</div>' +
-          '<div style="position:absolute;right:12px;top:6px;font-size:18px;font-weight:800">' + pct + '% 🏁</div>' +
+          '<div style="position:absolute;right:12px;top:6px;font-size:18px;font-weight:800;text-shadow:2px 2px 0 #000">' + pct + '% 🏁</div>' +
         '</div>' +
       '</div>';
     }

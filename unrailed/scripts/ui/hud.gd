@@ -50,12 +50,18 @@ func _ready() -> void:
 	EventBus.versus_status_changed.connect(_on_versus_status_changed)
 
 func _build_ui() -> void:
+	var ui_root := Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.theme = PixelTheme.build()
+	add_child(ui_root)
+
 	var top_bar := PanelContainer.new()
 	top_bar.anchor_left = 0.02
 	top_bar.anchor_right = 0.98
 	top_bar.anchor_top = 0.02
 	top_bar.anchor_bottom = 0.11
-	add_child(top_bar)
+	ui_root.add_child(top_bar)
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 10)
@@ -130,7 +136,7 @@ func _build_ui() -> void:
 	_versus_panel.anchor_top = 0.12
 	_versus_panel.anchor_bottom = 0.19
 	_versus_panel.visible = false
-	add_child(_versus_panel)
+	ui_root.add_child(_versus_panel)
 
 	var v_hbox := HBoxContainer.new()
 	v_hbox.add_theme_constant_override("separation", 20)
@@ -158,7 +164,7 @@ func _build_ui() -> void:
 	_boss_panel.anchor_top = 0.13
 	_boss_panel.anchor_bottom = 0.21
 	_boss_panel.visible = false
-	add_child(_boss_panel)
+	ui_root.add_child(_boss_panel)
 
 	var b_hbox := HBoxContainer.new()
 	b_hbox.add_theme_constant_override("separation", 12)
@@ -181,7 +187,7 @@ func _build_ui() -> void:
 	hint.anchor_right = 0.98
 	hint.anchor_bottom = 0.98
 	hint.text = "1P(블루): WASD·Space·Shift·E | 2P(레드): 방향키·Enter·/·K | 봇: B·0~4 | R 재시작 · M 멀티 · F9 보스"
-	add_child(hint)
+	ui_root.add_child(hint)
 
 	# Derail / Versus winner overlay
 	_derail_overlay = PanelContainer.new()
@@ -190,7 +196,7 @@ func _build_ui() -> void:
 	_derail_overlay.anchor_top = 0.35
 	_derail_overlay.anchor_bottom = 0.65
 	_derail_overlay.visible = false
-	add_child(_derail_overlay)
+	ui_root.add_child(_derail_overlay)
 
 	var d_vbox := VBoxContainer.new()
 	d_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -203,6 +209,7 @@ func _build_ui() -> void:
 
 	var d_btn := Button.new()
 	d_btn.text = "다시 시작 (R)"
+	PixelTheme.style_accent_button(d_btn, Color(0.76, 0.22, 0.20), Color(1.0, 0.50, 0.45))
 	d_btn.pressed.connect(func() -> void: restart_requested.emit())
 	d_vbox.add_child(d_btn)
 
@@ -213,7 +220,7 @@ func _build_ui() -> void:
 	_shop_overlay.anchor_top = 0.14
 	_shop_overlay.anchor_bottom = 0.88
 	_shop_overlay.visible = false
-	add_child(_shop_overlay)
+	ui_root.add_child(_shop_overlay)
 
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 12)
@@ -233,6 +240,7 @@ func _build_ui() -> void:
 
 	var reset_btn := Button.new()
 	reset_btn.text = "↩ 상점 되돌리기 (Reset)"
+	PixelTheme.style_accent_button(reset_btn, Color(0.72, 0.20, 0.20), Color(1.0, 0.48, 0.42))
 	reset_btn.pressed.connect(func() -> void: GameState.reset_shop_snapshot())
 	header_h.add_child(reset_btn)
 
@@ -263,7 +271,7 @@ func _build_ui() -> void:
 	_net_modal.anchor_top = 0.28
 	_net_modal.anchor_bottom = 0.72
 	_net_modal.visible = false
-	add_child(_net_modal)
+	ui_root.add_child(_net_modal)
 
 	var n_vbox := VBoxContainer.new()
 	n_vbox.add_theme_constant_override("separation", 10)
