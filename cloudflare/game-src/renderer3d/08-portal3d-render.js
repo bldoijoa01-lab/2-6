@@ -598,6 +598,11 @@
     })();
 
     var isPrepNow = !fight && !G.peek;
+    (function () {   // 구슬을 줍는 순간: 색 링이 퍼지며 사라진다
+      var pool = window._pickPool || (window._pickPool = []), L = state.pickFx || [];
+      while (pool.length < L.length) { var g = new THREE.RingGeometry(0.5, 0.62, 24); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false })); m.renderOrder = 6; scene.add(m); pool.push(m); }
+      pool.forEach(function (m, i) { var f = L[i]; if (!f) { m.visible = false; return; } var k = f.t / 0.6; m.visible = true; m.position.set(f.x, 0.1, f.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 1 - k; m.material.color.setHex(f.k === 'gold' ? 0xffc83a : f.k === 'item' ? 0xb86bff : f.k === 'mag' ? 0xff5a6e : 0x38d8ff); });
+    })();
     (function () {   // 시너지 활성 챔피언 발밑 오라(교과 색 링, 천천히 맥동)
       var pool = window._auraPool || (window._auraPool = []), tt = performance.now() / 700;
       while (pool.length < auraList.length) { var g = new THREE.RingGeometry(0.46, 0.62, 28); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 4; var g2 = new THREE.RingGeometry(0.62, 0.7, 28); g2.rotateX(-Math.PI / 2); var o2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x0c1030, transparent: true, opacity: 0.8, depthWrite: false })); m.add(o2); scene.add(m); pool.push(m); }

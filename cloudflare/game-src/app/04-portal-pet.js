@@ -9,11 +9,12 @@
   function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
   // ---- 내 레전드(펫) 이동: 바닥을 누르면(우클릭/탭) 그곳으로 걸어가고, 지나가다 구슬에 닿으면 줍는다 (롤체 방식) ----
   window.__tftPet = function () { return petW; };
+  var pickFx = [];
   var petW = { x: -4.8, z: 4.5, rot: 0.7, tx: null, tz: null, orb: null, hop: 0, t: 0 };
   function orbWorld(o) { return { x: ((o.gx != null ? o.gx : 3.5) - 3.75) * 1.18, z: ((o.gy != null ? o.gy : 5.0) - 4) * 1.12 }; }
   function petGo(wx, wz, orb) { petW.tx = Math.max(-5.4, Math.min(5.4, wx)); petW.tz = Math.max(-4.6, Math.min(6.4, wz)); petW.orb = orb || null; }
   function petStep(dt) {
-    dt = Math.min(0.05, dt || 0.016); petW.t += dt; petW.hop = 0;
+    dt = Math.min(0.05, dt || 0.016); for (var pi = pickFx.length - 1; pi >= 0; pi--) { pickFx[pi].t += dt; if (pickFx[pi].t > 0.6) pickFx.splice(pi, 1); } petW.t += dt; petW.hop = 0;
     if (petW.tx != null) {
       var dx = petW.tx - petW.x, dz = petW.tz - petW.z, d = Math.hypot(dx, dz), st = 4.6 * dt;
       if (d <= st) { petW.x = petW.tx; petW.z = petW.tz; petW.tx = petW.tz = null; petW.orb = null; }

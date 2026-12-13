@@ -16,6 +16,7 @@
   }
   function collectOrb(i, silent) {
     var o = (G.orbs || [])[i]; if (!o) return; G.orbs.splice(i, 1);
+    (function () { var w = orbWorld(o); pickFx.push({ x: w.x, z: w.z, t: 0, k: o.k }); })();   // 줍는 순간 퍼지는 링 이펙트
     if (!silent && window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact('orb', { gx: o.gx, gy: o.gy });
     var msg;
     if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
