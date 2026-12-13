@@ -588,6 +588,7 @@
       var inner = new THREE.Mesh(_orbInnerGeo, m.inner); inner.position.y = bob; inner.rotation.y = -clockTime * 3; g.add(inner);
       var r1 = new THREE.Mesh(_orbRingGeo, m.ring); r1.position.y = bob; r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4); g.add(r1);
       var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.position.y = bob; r2.scale.setScalar(0.8); r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3); g.add(r2);
+      if (big) { var r3 = new THREE.Mesh(_orbRingGeo, m.ring); r3.position.y = bob; r3.scale.setScalar(1.45); r3.rotation.set(clockTime * 1.3, 0, Math.PI / 3 + clockTime); g.add(r3); beam.scale.set(1.5, 1.6, 1.5); }   // 유물 구슬: 바깥 링 하나 더 + 굵고 높은 빛기둥
       for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571, sp = new THREE.Mesh(_orbSparkGeo, m.spark); sp.position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); sp.rotation.set(sa, sa, 0); g.add(sp); }
       var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); hit.position.y = bob; hit.userData.orbIdx = oi; g.add(hit); orbHits.push(hit);
       dynamicGroup.add(g); orbPool.push(g);
