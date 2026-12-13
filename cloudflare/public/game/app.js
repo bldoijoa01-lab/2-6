@@ -2503,6 +2503,14 @@
     var idx = -1; G.bench.forEach(function (u, k) { if (u && !before[u.id]) idx = k; });
     if (idx >= 0) { moveUnit({ loc: 'bench', idx: idx }, t); saveState(); renderAll(); }
   }
+  var _orbTipT = 0;
+  window.addEventListener('pointermove', function (e) {   // 구슬 위에 마우스를 올리면 내용을 알려줌
+    if (e.target !== cv || !G || fight || !G.orbs || !G.orbs.length || !window.Arena3D || !Arena3D.orbAt) { if (cv.title) cv.title = ''; return; }
+    var nw = performance.now(); if (nw - _orbTipT < 80) return; _orbTipT = nw;
+    var oi = Arena3D.orbAt(e, G.orbs), o = oi >= 0 ? G.orbs[oi] : null;
+    cv.title = o ? (o.k === 'gold' ? '💰 학점 +' + o.v : o.k === 'xp' ? '📈 경험치 +' + o.v : o.k === 'mag' ? '🧲 자석 제거기' : (o.big ? '🏺 유물 구슬' : '🎁 아이템 구슬')) : '';
+    cv.style.cursor = o ? 'pointer' : '';
+  });
   window.addEventListener('pointermove', function (e) {
     if (!DRAG) return;
     DRAG.x = e.clientX; DRAG.y = e.clientY;
@@ -3332,7 +3340,7 @@
       return '<div class="os-rk-i' + (p.n === G.me ? ' me' : ' visit') + (p.n === oppN ? ' foe' : '') + (p.alive ? '' : ' dead') + (G.peek && G.peek.n === p.n ? ' peeking' : '') + '" data-n="' + p.n + '">' +
         '<span class="rk-pos">' + (i + 1) + '</span><span class="rk-pt"><img class="px-pet-s" alt="" src="' + petUrl(p.lg | 0) + '">' + (p.n === oppN ? '<u class="rk-vs">⚔</u>' : '') + '</span>' +
         '<span class="rk-mid"><b class="rk-nm">' + esc(p.name) + (r.phase === 'prep' && p.ready ? ' <small>✔</small>' : '') + '</b><span class="rk-bar ' + tone + '"><i style="width:' + Math.min(100, hpv) + '%"></i></span></span>' +
-        '<span class="rk-hp">' + (p.alive ? hpv : '✖') + '</span>' + (p.em >= 0 ? '<u class="os-emo-show rk-emo">' + EMO_ICONS[p.em] + '</u>' : '') + '</div>';
+        (p.alive && (p.st | 0) >= 2 ? '<u class="rk-st w" title="연승">🔥' + p.st + '</u>' : p.alive && (p.st | 0) <= -2 ? '<u class="rk-st l" title="연패">❄' + (-p.st) + '</u>' : '') + '<span class="rk-hp">' + (p.alive ? hpv : '✖') + '</span>' + (p.em >= 0 ? '<u class="os-emo-show rk-emo">' + EMO_ICONS[p.em] + '</u>' : '') + '</div>';
     }).join('');
     if (el._rk !== rkHtml) { el._rk = rkHtml; el.innerHTML = rkHtml; }   // 같으면 다시 안 그림(클릭 도중 요소 교체 방지)
   }
