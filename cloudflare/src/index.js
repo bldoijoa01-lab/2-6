@@ -1431,6 +1431,49 @@ export default {
       const out = { exportedAt: new Date().toISOString(), data: await g('data'), cheer: await g('cheer'), dday: await g('dday'), seats: await g('seats'), rank: { circle: await g('rank:circle'), seq: await g('rank:seq'), brick: await g('rank:brick'), swipe: await g('rank:swipe') }, cleanlog: logs };
       return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="class26-backup-' + today + '.json"', 'cache-control': 'no-store' } });
     }
+    // ---- 🗂 학급 정보(한마디·생일·1인 1역) · 🖼 학급 앨범 · 📊 우리 반 기록 ----
+    if (url.pathname === '/api/classinfo' || url.pathname === '/api/album' || url.pathname === '/api/summary') {
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const mgr = !!(me0.role === 'teacher' || me0.admin), g = async (k) => JSON.parse((await env.CLASS_KV.get(k)) || 'null');
+      const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+      if (url.pathname === '/api/classinfo') {
+        if (request.method === 'POST') {
+          if (!mgr) return json({ error: 'forbidden' }, 403);
+          const b = await request.json().catch(() => ({})), cur = (await g('classinfo')) || {};
+          if (b.quote !== undefined) cur.quote = clean(b.quote, 120);
+          if (Array.isArray(b.birthdays)) cur.birthdays = b.birthdays.slice(0, 40).map((x) => ({ name: clean(x && x.name, 12), md: /^\d{1,2}-\d{1,2}$/.test(String(x && x.md)) ? String(x.md).split('-').map((n) => n.padStart(2, '0')).join('-') : '' })).filter((x) => x.name && x.md);
+          if (Array.isArray(b.roles)) cur.roles = b.roles.slice(0, 30).map((x) => ({ role: clean(x && x.role, 16), who: (Array.isArray(x && x.who) ? x.who : []).slice(0, 6).map((n) => clean(n, 8)).filter(Boolean) })).filter((x) => x.role);
+          cur.at = Date.now(); await env.CLASS_KV.put('classinfo', JSON.stringify(cur)); return json({ ok: true, ...cur });
+        }
+        return json({ ok: true, ...((await g('classinfo')) || {}) });
+      }
+      if (url.pathname === '/api/album') {
+        const list = (await g('albumlist')) || [];
+        if (request.method === 'GET') {
+          const img = url.searchParams.get('img');
+          if (img) { if (!/^[a-z0-9]{6,24}$/.test(img)) return json({ error: 'bad' }, 400); const v = await env.CLASS_KV.get('album:' + img); if (!v) return json({ error: 'not_found' }, 404); return new Response(Uint8Array.from(atob(v), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } }); }
+          return json({ ok: true, list });
+        }
+        if (!mgr) return json({ error: 'forbidden' }, 403);
+        const b = await request.json().catch(() => ({}));
+        if (b.op === 'del') { const id = String(b.id || ''); if (list.some((x) => x.id === id)) { await env.CLASS_KV.delete('album:' + id); const nl = list.filter((x) => x.id !== id); await env.CLASS_KV.put('albumlist', JSON.stringify(nl)); return json({ ok: true, list: nl }); } return json({ ok: true, list }); }
+        const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(b.data || ''));
+        if (!m || m[1].length > 900000) return json({ error: 'bad' }, 400);
+        if (list.length >= 60) return json({ error: 'full' }, 400);
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        await env.CLASS_KV.put('album:' + id, m[1]); list.unshift({ id, cap: clean(b.cap, 40), at: Date.now(), by: me0.name }); await env.CLASS_KV.put('albumlist', JSON.stringify(list));
+        return json({ ok: true, id, list });
+      }
+      // 📊 우리 반 기록: 지금까지 서버에 남아 있는 것만 모아서 보여 줌
+      const today = env.TODAY_OVERRIDE || kstISO(), cl = { days: 0, check: 0 };
+      for (let i = 0; i < 90; i++) { const l = await g('cleanlog:' + addDaysISO(today, -i)); if (l) { const names = Object.keys(l).filter((n) => !n.startsWith('chk:')); if (names.length) { cl.days++; cl.check += names.length; } } }
+      const rk = async (k) => ((await g('rank:' + k)) || [])[0] || null, cheer = (await g('cheer')) || [], album = (await g('albumlist')) || [], ci = (await g('classinfo')) || {};
+      return json({ ok: true, today, cheer: { count: cheer.length, teacher: cheer.filter((x) => x.teacher).length }, clean: cl, rank: { circle: await rk('circle'), seq: await rk('seq'), brick: await rk('brick'), swipe: await rk('swipe') }, album: album.length, birthdays: (ci.birthdays || []).length, students: roster.filter((x) => isStu(x)).length });
+    }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       const tok = await verifyToken(env, auth, 'full');
@@ -1827,7 +1870,7 @@ export default {
       const body = ASSETS['/cheer.html'].body.replace('<title>2-6 기말고사 응원</title>', `<title>${ttl}</title>`).replace(/(<meta charset="?utf-8"?>)/i, '$1' + meta);   // charset 다음에 넣어야 앞쪽 1KB 안에서 인코딩을 먼저 읽는 크롤러도 안전
       return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     }
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/game/' ? '/game/index.html' : url.pathname];
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname === '/game/' ? '/game/index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
     if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });

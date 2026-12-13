@@ -1,3 +1,4 @@
+window.__KIOSK = 1;
 // 전자칠판 전용 화면 (role 'board' 계정으로 로그인했을 때): 교실에 띄워 두는 대시보드 + 수업 도구
 // 오늘(알림장·일과·급식·일정·청소) / 의견 보드 / 발표자 뽑기 / 모둠 나누기
 (function () {
@@ -268,7 +269,21 @@
         C.zones.forEach(function (z) { (z.rows || []).forEach(function (r) { var row = el('div', 'ks-cl'); row.appendChild(el('span', 'ks-clp', (z.zone + ' ' + (r.task || '')).replace(/\(\d+\)/g, '').trim())); row.appendChild(el('span', 'ks-clw', r.who.join(', '))); c5.appendChild(row); }); });
         todayEl.appendChild(c5);
       }
+      var xc = extraCards(iso); if (xc) todayEl.appendChild(xc);
       if (!keep) { main.scrollTop = 0; }
+    }
+    // ---- 학급 정보(오늘의 한마디·생일·1인 1역): 앱에서 교사·관리자가 입력, 칠판 오늘 화면 맨 아래에 표시 ----
+    var CI = null, QUOTES = ['오늘 하루도 천천히, 그러나 꾸준히!', '작은 노력이 쌓이면 큰 변화가 돼요', '실수는 배움의 다른 이름이에요', '할 수 있다고 믿는 순간 이미 반은 온 거예요', '어제보다 한 걸음만 더!', '서로 도와주면 어려운 일도 가벼워져요', '지금의 땀방울이 내일의 나를 만들어요', '포기하지 않으면 끝이 아니에요', '친절한 한마디가 누군가의 하루를 바꿔요', '오늘 배운 것 하나만 기억해도 성공!', '쉬는 시간도 공부만큼 소중해요', '질문하는 사람이 가장 많이 배워요', '시작이 반이에요. 일단 펴 보자!', '비교는 어제의 나와 해요', '고마워요, 미안해요, 괜찮아요 — 세 마디면 충분해요', '집중 15분, 그 뒤엔 스트레칭!', '완벽하지 않아도 괜찮아요, 계속하는 게 중요해요', '웃는 얼굴이 우리 반의 분위기를 만들어요', '정리정돈은 마음정리의 시작', '오늘의 노력은 반드시 어딘가에서 빛나요'];
+    function loadCI() { fetch('/api/classinfo', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { CI = j; if (mode === 'today') paintToday(true); } }).catch(function () {}); }
+    setTimeout(loadCI, 2500); setInterval(loadCI, 10 * 60 * 1000);
+    function extraCards(iso) {
+      var parts = [], md = iso.slice(5), dayN = Math.floor((toUTC(iso) - toUTC(iso.slice(0, 4) + '-01-01')) / 86400000);
+      var q = (CI && CI.quote) || QUOTES[dayN % QUOTES.length], xq = el('div', 'ks-xc ks-xq'); xq.appendChild(el('small', null, '💬 오늘의 한마디')); xq.appendChild(el('b', null, q)); parts.push(xq);
+      var bd = (CI && CI.birthdays) || [], today = bd.filter(function (b) { return b.md === md; }).map(function (b) { return b.name; });
+      var soon = bd.map(function (b) { var d = Math.round((toUTC(iso.slice(0, 4) + '-' + b.md) - toUTC(iso)) / 86400000); return { n: b.name, d: d, md: b.md }; }).filter(function (b) { return b.d > 0 && b.d <= 7; }).sort(function (a, b2) { return a.d - b2.d; });
+      if (today.length || soon.length) { var xb = el('div', 'ks-xc ks-xb' + (today.length ? ' hot' : '')); xb.appendChild(el('small', null, '🎂 생일')); xb.appendChild(el('b', null, today.length ? today.join(', ') + ' 생일 축하해요! 🎉' : soon[0].n + ' · ' + soon[0].md.replace('-', '/') + ' (D-' + soon[0].d + ')')); parts.push(xb); }
+      var roles = (CI && CI.roles) || []; if (roles.length) { var xr = el('div', 'ks-xc ks-xr'); xr.appendChild(el('small', null, '📌 1인 1역')); var rl = el('div', 'ks-xrl'); roles.slice(0, 14).forEach(function (r) { var s = el('span'); s.appendChild(el('i', null, r.role)); s.appendChild(document.createTextNode(' ' + r.who.join(', '))); rl.appendChild(s); }); xr.appendChild(rl); parts.push(xr); }
+      var w = el('div', 'ks-extra'); parts.forEach(function (p) { w.appendChild(p); }); return w;
     }
 
     // ---------- 청소 시간 ----------
@@ -1715,7 +1730,7 @@
         y.addEventListener('click', function () { ov2.remove(); g.commit(); setMode(m, true); }); n2.addEventListener('click', function () { ov2.remove(); g.revert(); setMode(m, true); }); c.addEventListener('click', function () { ov2.remove(); });
         bx.appendChild(y); bx.appendChild(n2); bx.appendChild(c); ov2.appendChild(bx); root.appendChild(ov2); return;
       }
-      if (m === 'game') { if (window.Game26) window.Game26.hub({ onExit: function () { paintDock(); } }); return; }
+      if (m === 'game') { if (window.Game26) window.__KIOSK = 1; window.Game26.hub({ kiosk: true, onExit: function () { paintDock(); } }); return; }
       if (m === 'board') { if (window.Board26) window.Board26.show({ power: true, onExit: function () { paintDock(); } }); return; }
       if (m !== 'board' && m !== 'game') store('ks_mode', JSON.stringify({ m: m, v: jView, at: Date.now() })); try { history.replaceState(null, '', '#k-' + m); } catch (e) {}   // 새로고침·자동 업데이트 후에도 보던 화면 유지 (저장소 + 주소 뒤 #k-화면)
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
