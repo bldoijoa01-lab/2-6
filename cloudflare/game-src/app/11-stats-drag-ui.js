@@ -219,7 +219,17 @@
     document.body.appendChild(d);
     sideTipTimer = setTimeout(hideSideTip, 8000);
   }
+  function renderAugRow() {   // 고른 증강을 상단 HUD 아래에 작은 아이콘 줄로 보여준다 (눌러 보면 설명)
+    var row = document.getElementById('augRow');
+    if (!row) { row = document.createElement('div'); row.id = 'augRow'; document.body.appendChild(row); }
+    var list = (G && G.augList) || [];
+    var key = list.join(',');
+    if (row._k === key) return; row._k = key;
+    row.hidden = !list.length;
+    row.innerHTML = list.map(function (k) { var a = AUGS.filter(function (x) { return x.k === k; })[0]; return a ? '<span class="ar t' + a.t + '" title="' + esc(a.name + ' — ' + a.desc) + '">' + a.ico + '</span>' : ''; }).join('');
+  }
   function renderAll() {
+    renderAugRow();
     syncSel();
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
     document.getElementById('hudHp').textContent = G.hp;
