@@ -732,10 +732,10 @@
           uctx.translate(p.x, p.y);
           uctx.scale(scPop, scPop);
           uctx.globalAlpha = Math.max(0, Math.min(1, pop.life * 1.4));
-          uctx.font = (pop.big ? '900 18px' : '800 13px') + ' system-ui, sans-serif';
-          uctx.textAlign = 'center';
-          uctx.lineWidth = 4;
-          uctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          uctx.font = (pop.big ? '900 21px' : '800 16px') + ' "Galmuri11", system-ui, sans-serif';
+          uctx.textAlign = 'center'; uctx.lineJoin = 'round';
+          uctx.lineWidth = 5;
+          uctx.strokeStyle = 'rgba(8,10,30,0.92)';
           uctx.strokeText(pop.txt, 0, 0);
           uctx.fillStyle = pop.col || '#ffffff';
           uctx.fillText(pop.txt, 0, 0);
