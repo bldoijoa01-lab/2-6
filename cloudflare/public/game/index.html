@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="./ref.css?v=18">
 </head>
 <body>
+<div id="bootLoad" style="position:fixed;inset:0;z-index:99999;background:#12162e;color:#fff;display:flex;align-items:center;justify-content:center;font:700 18px Galmuri11,sans-serif;letter-spacing:1px;transition:opacity .3s">수강신청 체스 불러오는 중…</div>
 <div id="rotateGuard"><i></i><b>가로 화면으로 돌려주세요</b><span>수강신청 체스는 가로 모드에서만 플레이할 수 있어요.<br>폰을 옆으로 돌리면 바로 이어져요.</span></div>
 <canvas id="gl"></canvas>
 <canvas id="ui2d"></canvas>
@@ -141,7 +142,8 @@
 <script src="./renderer3d.js?v=95"></script>
 <script src="./lobby3d.js?v=7"></script>
 <script src="./carousel3d.js?v=8"></script>
-<script src="./app.js?v=156"></script>
+<script src="./app.js?v=157"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
+<script>addEventListener("load",function(){var b=document.getElementById("bootLoad");if(b){b.style.opacity=0;setTimeout(function(){b.remove()},350)}});setTimeout(function(){var b=document.getElementById("bootLoad");if(b)b.remove()},8000)</script>
 </body>
 </html>
