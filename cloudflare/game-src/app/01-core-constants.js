@@ -136,6 +136,7 @@
   })();
   window.__tftFight = function () { return fight; };
   window.__tftG = function () { return G; };   // 점검용
+  window.__tftEnd = function (g) { showEndModal(!!g); };   // 점검용
   window.__tftEquip = function (ii, bi) { selItemIdx = ii; equipItem(G.board[bi]); return fight ? fight.units.filter(function (c) { return c.uid === G.board[bi].id; }).map(function (c) { return [c.atk, c.maxHp, (c.items || []).length]; })[0] : null; };
   window.__tftSel = function (loc, idx) { var u = loc === 'board' ? G.board[idx] : G.bench[idx]; selUnit = { loc: loc, idx: idx, id: u && u.id }; if (u && loc === 'board') { selUnit.r = u.r; selUnit.c = u.c; } renderAll(); };
   var COMBO_ITEMS = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].combo; });
