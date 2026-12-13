@@ -367,7 +367,7 @@ func _on_team_station_reached(team_id: int) -> void:
 		return
 	GameState.is_stage_clear = true
 	SfxManager.play("clear")
-	var winner: String = "🔵 블루 팀 승리! (역 먼저 도착)" if team_id == 1 else "🔴 레드 팀 승리! (역 먼저 도착)"
+	var winner: String = "[블루 팀 승리!] 역 먼저 도착" if team_id == 1 else "[레드 팀 승리!] 역 먼저 도착"
 	_hud.show_versus_result(winner)
 	_push_broadcast(true, winner)
 
@@ -377,7 +377,7 @@ func _on_team_derailed(team_id: int, reason: String) -> void:
 	GameState.is_game_over = true
 	SfxManager.play("derail")
 	_on_camera_shake(0.55)
-	var winner: String = ("🔴 레드 팀 승리! (블루 팀 %s)" % reason) if team_id == 1 else ("🔵 블루 팀 승리! (레드 팀 %s)" % reason)
+	var winner: String = ("[레드 팀 승리!] 블루 팀 %s" % reason) if team_id == 1 else ("[블루 팀 승리!] 레드 팀 %s" % reason)
 	_hud.show_versus_result(winner)
 	_push_broadcast(true, winner)
 

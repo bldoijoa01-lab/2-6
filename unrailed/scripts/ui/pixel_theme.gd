@@ -1,6 +1,8 @@
 class_name PixelTheme
 extends RefCounted
 
+const PIXEL_FONT: Font = preload("res://assets/fonts/DungGeunMo.ttf")
+
 static func make_box(bg: Color, border: Color, border_w: int = 3, bottom_w: int = 5, pad_h: int = 10, pad_v: int = 7, shadow_off: int = 4) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -26,6 +28,8 @@ static func make_box(bg: Color, border: Color, border_w: int = 3, bottom_w: int 
 
 static func build() -> Theme:
 	var t := Theme.new()
+	t.default_font = PIXEL_FONT
+	t.default_font_size = 16
 
 	# PanelContainer
 	t.set_stylebox("panel", "PanelContainer", make_box(Color(0.08, 0.11, 0.19, 0.94), Color(0.32, 0.42, 0.58), 3, 5, 12, 10, 5))

@@ -72,21 +72,21 @@ func _build_ui() -> void:
 	hbox.add_child(_stage_label)
 
 	var menu_btn := Button.new()
-	menu_btn.text = "🏠 메인"
+	menu_btn.text = "[메인]"
 	menu_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
 	hbox.add_child(menu_btn)
 
 	var live_lbl := Label.new()
-	live_lbl.text = "🔴 " + BroadcastManager.room_code
+	live_lbl.text = "[LIVE] " + BroadcastManager.room_code
 	live_lbl.modulate = Color(1.0, 0.55, 0.50)
 	hbox.add_child(live_lbl)
 
 	_bolts_label = Label.new()
-	_bolts_label.text = "⚙ 0"
+	_bolts_label.text = "볼트 0"
 	hbox.add_child(_bolts_label)
 
 	_bot_label = Label.new()
-	_bot_label.text = "🤖 자동"
+	_bot_label.text = "[봇] 자동"
 	hbox.add_child(_bot_label)
 
 	for m_def in [
@@ -101,7 +101,7 @@ func _build_ui() -> void:
 		hbox.add_child(m_btn)
 
 	_net_btn = Button.new()
-	_net_btn.text = "🌐 멀티"
+	_net_btn.text = "[멀티]"
 	_net_btn.pressed.connect(toggle_multiplayer_modal)
 	hbox.add_child(_net_btn)
 
@@ -143,7 +143,7 @@ func _build_ui() -> void:
 	_versus_panel.add_child(v_hbox)
 
 	_blue_lbl = Label.new()
-	_blue_lbl.text = "🔵 블루: 0% · 온도 0% · 선로 1"
+	_blue_lbl.text = "[블루] 0% · 온도 0% · 선로 1"
 	_blue_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v_hbox.add_child(_blue_lbl)
 
@@ -152,7 +152,7 @@ func _build_ui() -> void:
 	v_hbox.add_child(vs_lbl)
 
 	_red_lbl = Label.new()
-	_red_lbl.text = "🔴 레드: 0% · 온도 0% · 선로 1"
+	_red_lbl.text = "[레드] 0% · 온도 0% · 선로 1"
 	_red_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_red_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v_hbox.add_child(_red_lbl)
@@ -171,7 +171,7 @@ func _build_ui() -> void:
 	_boss_panel.add_child(b_hbox)
 
 	_boss_label = Label.new()
-	_boss_label.text = "👹 볼더 골렘 (철·다이너마이트 투척!)"
+	_boss_label.text = "[보스] 볼더 골렘 (철·다이너마이트 투척!)"
 	b_hbox.add_child(_boss_label)
 
 	_boss_bar = ProgressBar.new()
@@ -235,11 +235,11 @@ func _build_ui() -> void:
 	header_h.add_child(title_lbl)
 
 	_shop_bolts_lbl = Label.new()
-	_shop_bolts_lbl.text = "보유 볼트: ⚙ 0"
+	_shop_bolts_lbl.text = "보유 볼트: 0"
 	header_h.add_child(_shop_bolts_lbl)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "↩ 상점 되돌리기 (Reset)"
+	reset_btn.text = "[되돌리기] 상점 초기화"
 	PixelTheme.style_accent_button(reset_btn, Color(0.72, 0.20, 0.20), Color(1.0, 0.48, 0.42))
 	reset_btn.pressed.connect(func() -> void: GameState.reset_shop_snapshot())
 	header_h.add_child(reset_btn)
@@ -321,25 +321,25 @@ func _on_net_connect_pressed() -> void:
 
 func _on_net_status_changed(connected: bool, room: String, peer_count: int) -> void:
 	if connected:
-		_net_btn.text = "🌐 %s (%d)" % [room, peer_count]
+		_net_btn.text = "[%s] %d명" % [room, peer_count]
 		_net_status_lbl.text = "상태: 연결됨 (%s · %d명)" % [room, peer_count]
 		_net_connect_btn.text = "연결 끊기"
 	else:
-		_net_btn.text = "🌐 멀티"
+		_net_btn.text = "[멀티]"
 		_net_status_lbl.text = "상태: 연결 안 됨"
 		_net_connect_btn.text = "연결하기"
 
 func _on_boss_state_changed(active: bool, hp: int, max_hp: int, boss_name: String) -> void:
 	_boss_panel.visible = active
 	if active:
-		_boss_label.text = "👹 %s (%d/%d) — 철·다이너마이트 투척!" % [boss_name, hp, max_hp]
+		_boss_label.text = "[보스] %s (%d/%d) - 철·다이너마이트 투척!" % [boss_name, hp, max_hp]
 		_boss_bar.max_value = float(max_hp)
 		_boss_bar.value = float(hp)
 
 func _on_versus_status_changed(team_id: int, dist: float, heat: float, on_fire: bool, _wood: int, _iron: int, tracks: int) -> void:
 	var pct: int = clampi(int((dist / 40.0) * 100.0), 0, 100)
-	var fire_txt: String = "🔥화재!" if on_fire else ("%d%%" % int(heat))
-	var txt: String = "%s: %d%% · 온도 %s · 선로 %d" % [("🔵 블루" if team_id == 1 else "🔴 레드"), pct, fire_txt, tracks]
+	var fire_txt: String = "[화재!]" if on_fire else ("%d%%" % int(heat))
+	var txt: String = "%s %d%% · 온도 %s · 선로 %d" % [("[블루]" if team_id == 1 else "[레드]"), pct, fire_txt, tracks]
 	if team_id == 1:
 		_blue_lbl.text = txt
 	elif team_id == 2:
@@ -358,18 +358,18 @@ func refresh_stage(stage_num: int, biome: int) -> void:
 		mode_txt = "대전 2v2 · %s" % String(cfg["name"])
 
 	_stage_label.text = mode_txt
-	_bolts_label.text = "⚙ %d" % GameState.bolts
+	_bolts_label.text = "볼트 %d" % GameState.bolts
 	_versus_panel.visible = GameState.is_versus()
 	_derail_overlay.visible = false
 	_shop_overlay.visible = false
 
 func _on_bolts_changed(b: int) -> void:
-	_bolts_label.text = "⚙ %d" % b
+	_bolts_label.text = "볼트 %d" % b
 	if _shop_bolts_lbl != null:
-		_shop_bolts_lbl.text = "보유 볼트: ⚙ %d" % b
+		_shop_bolts_lbl.text = "보유 볼트: %d" % b
 
 func _on_bot_mode_changed(active: bool, mode_name: String) -> void:
-	_bot_label.text = ("🤖 %s" % mode_name) if active else "🤖 꺼짐"
+	_bot_label.text = ("[봇] %s" % mode_name) if active else "[봇] 꺼짐"
 
 func _on_heat_changed(heat: float, on_fire: bool) -> void:
 	_heat_bar.value = heat
@@ -390,7 +390,7 @@ func _on_train_derailed(reason: String) -> void:
 	_derail_overlay.visible = true
 
 func _refresh_shop_ui() -> void:
-	_shop_bolts_lbl.text = "보유 볼트: ⚙ %d" % GameState.bolts
+	_shop_bolts_lbl.text = "보유 볼트: %d" % GameState.bolts
 
 	for c in _wagon_list_box.get_children():
 		c.queue_free()
@@ -410,20 +410,20 @@ func _refresh_shop_ui() -> void:
 
 		if i > 1:
 			var up_btn := Button.new()
-			up_btn.text = "▲"
+			up_btn.text = "^"
 			var idx_cap := i
 			up_btn.pressed.connect(func() -> void: GameState.move_wagon(idx_cap, -1))
 			row.add_child(up_btn)
 		if i > 0 and i < GameState.wagons.size() - 1:
 			var dn_btn := Button.new()
-			dn_btn.text = "▼"
+			dn_btn.text = "v"
 			var idx_cap := i
 			dn_btn.pressed.connect(func() -> void: GameState.move_wagon(idx_cap, 1))
 			row.add_child(dn_btn)
 
 		if w_type != "engine" and lvl < 3:
 			var u_btn := Button.new()
-			u_btn.text = "강화 (2⚙)"
+			u_btn.text = "강화 (2볼트)"
 			u_btn.disabled = GameState.bolts < 2
 			u_btn.pressed.connect(func() -> void: GameState.buy_or_upgrade_wagon(w_type, 2))
 			row.add_child(u_btn)
@@ -432,14 +432,14 @@ func _refresh_shop_ui() -> void:
 
 	if GameState.find_wagon_index("tank") == -1:
 		var buy_tank := Button.new()
-		buy_tank.text = "+ 물탱크 화차 구매 (2⚙)"
+		buy_tank.text = "+ 물탱크 화차 구매 (2볼트)"
 		buy_tank.disabled = GameState.bolts < 2
 		buy_tank.pressed.connect(func() -> void: GameState.buy_or_upgrade_wagon("tank", 2))
 		_wagon_list_box.add_child(buy_tank)
 
 	if GameState.find_wagon_index("dynamite") == -1:
 		var buy_dyn := Button.new()
-		buy_dyn.text = "+ 다이너마이트 화차 구매 (3⚙)"
+		buy_dyn.text = "+ 다이너마이트 화차 구매 (3볼트)"
 		buy_dyn.disabled = GameState.bolts < 3
 		buy_dyn.pressed.connect(func() -> void: GameState.buy_or_upgrade_wagon("dynamite", 3))
 		_wagon_list_box.add_child(buy_dyn)
@@ -451,16 +451,16 @@ func _refresh_shop_ui() -> void:
 	_cartridge_list_box.add_child(c_title)
 
 	var cart_defs := [
-		{"id": "fast_harvest", "label": "⚡ 빠른 채집 (2⚙)"},
-		{"id": "turbo_dash", "label": "💨 터보 대시 (2⚙)"},
-		{"id": "power_throw", "label": "💪 파워 투척·5스택 (2⚙)"},
-		{"id": "snow_boots", "label": "❄️ 설원 부츠 (2⚙)"},
+		{"id": "fast_harvest", "label": "빠른 채집 (2볼트)"},
+		{"id": "turbo_dash", "label": "터보 대시 (2볼트)"},
+		{"id": "power_throw", "label": "파워 투척·5스택 (2볼트)"},
+		{"id": "snow_boots", "label": "설원 부츠 (2볼트)"},
 	]
 	for cd in cart_defs:
 		var cid: String = String(cd["id"])
 		var owned: bool = bool(GameState.cartridges.get(cid, false))
 		var btn := Button.new()
-		btn.text = ("✓ " + String(cd["label"]) + " [장착됨]") if owned else String(cd["label"])
+		btn.text = (String(cd["label"]) + " [장착됨]") if owned else String(cd["label"])
 		btn.disabled = owned or GameState.bolts < 2
 		btn.pressed.connect(func() -> void: GameState.buy_cartridge(cid, 2))
 		_cartridge_list_box.add_child(btn)
@@ -476,7 +476,7 @@ func _refresh_shop_ui() -> void:
 		var b_cfg: Dictionary = BiomeData.get_config(b_opt)
 		var b_btn := Button.new()
 		b_btn.custom_minimum_size = Vector2(0, 74)
-		b_btn.text = "▶ %s행 출발!\n(%s)" % [String(b_cfg["name"]), String(b_cfg["desc"])]
+		b_btn.text = "> %s행 출발!\n(%s)" % [String(b_cfg["name"]), String(b_cfg["desc"])]
 		var biome_cap: int = b_opt
 		b_btn.pressed.connect(func() -> void: next_biome_selected.emit(biome_cap))
 		_branch_list_box.add_child(b_btn)

@@ -112,7 +112,7 @@ func _build_ui() -> void:
 	vbox.add_child(badge)
 
 	var title := Label.new()
-	title.text = "🚂 UNRAILED 2 : BACK ON TRACK"
+	title.text = "UNRAILED 2 : BACK ON TRACK"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	vbox.add_child(title)
@@ -142,27 +142,27 @@ func _build_ui() -> void:
 	info_row.add_child(_name_edit)
 
 	var room_lbl := Label.new()
-	room_lbl.text = "🔴 중계 코드: %s" % BroadcastManager.room_code
+	room_lbl.text = "[LIVE] 코드: %s" % BroadcastManager.room_code
 	room_lbl.modulate = Color(1.0, 0.55, 0.50)
 	info_row.add_child(room_lbl)
 
 	var coop_btn := Button.new()
 	coop_btn.custom_minimum_size = Vector2(0, 52)
-	coop_btn.text = "🚂 협동 모드 시작 (바이옴 · 상점 · 보스전 · AI 봇)"
+	coop_btn.text = "[협동] 협동 모드 시작 (바이옴 · 상점 · 보스전 · AI 봇)"
 	PixelTheme.style_accent_button(coop_btn, Color(0.76, 0.44, 0.10), Color(1.0, 0.82, 0.30))
 	coop_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.COOP))
 	vbox.add_child(coop_btn)
 
 	var v1_btn := Button.new()
 	v1_btn.custom_minimum_size = Vector2(0, 46)
-	v1_btn.text = "⚔️ 1v1 대전 (블루 1P vs 레드 AI / 2P)"
+	v1_btn.text = "[1v1] 1v1 대전 (블루 1P vs 레드 AI / 2P)"
 	PixelTheme.style_accent_button(v1_btn, Color(0.68, 0.18, 0.20), Color(0.98, 0.45, 0.45))
 	v1_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.VERSUS_1V1))
 	vbox.add_child(v1_btn)
 
 	var v2_btn := Button.new()
 	v2_btn.custom_minimum_size = Vector2(0, 46)
-	v2_btn.text = "👥 2v2 대전 (블루 1P+봇 vs 레드 2P+봇)"
+	v2_btn.text = "[2v2] 2v2 대전 (블루 1P+봇 vs 레드 2P+봇)"
 	PixelTheme.style_accent_button(v2_btn, Color(0.16, 0.38, 0.74), Color(0.42, 0.72, 1.0))
 	v2_btn.pressed.connect(func() -> void: _launch_mode(GameState.GameMode.VERSUS_2V2))
 	vbox.add_child(v2_btn)
@@ -187,7 +187,7 @@ func _build_ui() -> void:
 	vbox.add_child(guide)
 
 func _refresh_sound_btn() -> void:
-	_sound_btn.text = "🔇 소리 꺼짐" if SfxManager.muted else "🔊 소리 켜짐"
+	_sound_btn.text = "[소리 OFF]" if SfxManager.muted else "[소리 ON]"
 
 func _launch_mode(mode: int) -> void:
 	var n := _name_edit.text.strip_edges()
