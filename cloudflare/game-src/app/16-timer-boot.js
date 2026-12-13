@@ -22,6 +22,7 @@
         if (show) { pill.hidden = false; ph.textContent = '🛒'; ht.textContent = Math.ceil(left); pill.classList.toggle('calm', left > 10); }
       }
     }
+    if (G) G.prepLeftNow = (show && kind === 'prep') ? left : null;
     bar.hidden = !show;
     if (!show) { tmLast = -1; if (G && !G.pvp && !G.spec) document.getElementById('pillTimer').hidden = true; return; }
     var i = bar.firstElementChild; i.style.width = (frac * 100).toFixed(1) + '%';

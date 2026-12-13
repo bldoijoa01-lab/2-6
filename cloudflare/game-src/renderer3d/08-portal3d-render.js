@@ -580,7 +580,7 @@
       var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0), big = !!o.big;
       var col = o.k === 'gold' ? 0xffc83a : o.k === 'item' ? 0xb86bff : o.k === 'mag' ? 0xff5a6e : 0x38d8ff;
       var sc = big ? 1.45 : 1, bob = 0.62 * sc + Math.sin(clockTime * 3 + oi * 1.7) * 0.1;
-      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); g.scale.set(sc, sc, sc);
+      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1; g.scale.set(sc * urg, sc * urg, sc * urg);   // 준비 시간이 5초 남으면 구슬이 깜빡여 곧 모인다는 신호
       var m = orbMats(col);
       var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08); g.add(glow);
       var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
