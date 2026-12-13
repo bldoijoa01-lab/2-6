@@ -125,3 +125,4 @@
 .rk-st{font:700 10px/1 "Galmuri11",system-ui,sans-serif;text-decoration:none;margin-right:4px;padding:1px 3px;background:#0c1030;border-radius:2px}.rk-st.w{color:#ffb347}.rk-st.l{color:#7fd4ff}
 .os-card.poor{filter:saturate(.55) brightness(.82)}.os-card.poor .os-coin,.os-card.poor .os-card-cost{color:#ff7b7b!important}
 .os-mx{top:-10px!important;right:-10px!important;width:34px!important;height:34px!important;padding:0!important;font:900 24px/30px "Galmuri11",system-ui,sans-serif!important;text-align:center}
+#petBox .os-augc b{color:#e8eeff!important;text-shadow:1px 1px 0 #000;font-size:14px}
