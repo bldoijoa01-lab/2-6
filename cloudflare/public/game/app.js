@@ -581,6 +581,7 @@
     if (G && G.spec) return;
     try {
       var copy = Object.assign({}, G);
+      copy._v = 2;
       delete copy._rngFn;
       localStorage.setItem('osong_tft_v1', JSON.stringify(copy));
     } catch (e) {}
@@ -590,7 +591,14 @@
       var raw = localStorage.getItem('osong_tft_v1');
       if (!raw) return null;
       var obj = JSON.parse(raw);
-      if (obj && Array.isArray(obj.bench) && Array.isArray(obj.board) && !obj.finished) { if (obj.magnets == null) obj.magnets = 1; return obj; }
+      if (!obj || obj.finished) return null;
+      if (!Number.isFinite(obj.hp) || obj.hp <= 0 || !Number.isFinite(obj.gold)) return null;
+      if (!Array.isArray(obj.bench) || !Array.isArray(obj.board) || !Array.isArray(obj.shop) || !Array.isArray(obj.items)) return null;
+      if (obj.magnets == null) obj.magnets = 1;
+      if (!Array.isArray(obj.augList)) obj.augList = [];
+      if (!Array.isArray(obj.augDone)) obj.augDone = [];
+      if (!Array.isArray(obj.orbs)) obj.orbs = [];
+      return obj;
     } catch (e) {}
     return null;
   }
@@ -1006,7 +1014,14 @@
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
     fight.intro = fight.introMax = 2.3; petW.tx = petW.tz = null; petW.orb = null;
     if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); Sfx26.play('portal'); }
-    try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
+    if (!oppN && isPveRd(G.sem, G.round) && G.sem >= 1) {
+      var bossU = oppBoard.filter(function (u) { var s0 = SUB_MAP[u.name]; return s0 && s0.mob && s0.mob.boss; })[0] || oppBoard[0];
+      fight.shake = Math.max(fight.shake, 0.35);
+      if (window.Sfx26) Sfx26.play('ko');
+      try { gToast('⚠️ <b>보스 출현!</b> ' + esc(bossU ? bossU.name : '학기말 보스') + '<br><small>처치 시 유물 구슬이 떨어져요!</small>', 'ev', 3200); } catch (e) {}
+    } else {
+      try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
+    }
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     renderAll();
@@ -1632,6 +1647,10 @@
     if (won) {
       G.wins++;
       G.streak = G.streak >= 0 ? G.streak + 1 : 1;
+      if (G.streak === 3 || G.streak === 5 || G.streak === 7) {
+        gToast('<b>🔥 ' + G.streak + '연승 돌파!</b><br><small>연승 보너스 +' + streakGold() + '학점</small>', 'syn', 3200);
+        if (window.Sfx26) Sfx26.play(G.streak >= 5 ? 'merge3' : 'merge2');
+      }
       if (isPveRd(G.sem, G.round)) { spawnOrbs(G._deadPos || []); } else if (Math.random() < 0.3) dropItem();
       G._deadPos = null;
       if (false) G.items.push(ARTIFACTS[randInt(ARTIFACTS.length)]);   // 스테이지 몬스터(보스) 처치 보상: 유물   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
@@ -1722,10 +1741,21 @@
     openAugModal(AUG_ROUNDS.indexOf(idx), true);
   }
   function openAugModal(n, real) {
-    var m = document.getElementById('modal');
+    var m = document.getElementById('modal'), rerolled = false;
     function build(pick) {
-      showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>',
-        [{ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } }]);
+      var btns = [];
+      if (!rerolled) {
+        btns.push({ label: '🎲 다시 뽑기 (1회)', fn: function () {
+          rerolled = true;
+          var seen = (G.augList || []).concat(pick.map(function (a) { return a.k; }));
+          var np = augPick(n, seen);
+          if (!np || !np.length) np = augPick(n, G.augList || []);
+          if (window.Sfx26) Sfx26.play('reroll');
+          build(np);
+        } });
+      }
+      btns.push({ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } });
+      showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>', btns);
       var box = document.getElementById('augBox');
       pick.forEach(function (ag) {
         var tr = AUG_TIER[ag.t];
@@ -2720,7 +2750,8 @@
     document.getElementById('hudInt').textContent = '+' + interestOf();
     var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' class="on"' : '') + '></i>'; ip.innerHTML = hh; }
     var stb = document.getElementById('statBox'); if (stb) { var svv = G.streak || 0; stb.innerHTML = '<div><span>전적</span><b>' + (G.wins || 0) + '승 ' + (G.losses || 0) + '패</b></div><div><span>연속</span><b class="' + (svv > 0 ? 'w' : svv < 0 ? 'l' : '') + '">' + (svv > 0 ? '🔥 ' + svv + '연승' : svv < 0 ? '💧 ' + (-svv) + '연패' : '-') + '</b></div><div><span>체력</span><b>❤ ' + G.hp + '</b></div><div><span>이자</span><b>💰 +' + interestOf() + ' / ' + Math.min(8, G.interestCap || 5) + '</b></div>'; }
-    var gp = document.querySelector('.sh-gold'); if (gp) gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + interestOf() + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold();
+    var curInt = interestOf(), maxInt = Math.min(8, G.interestCap || 5), nextNeed = curInt < maxInt ? (curInt + 1) * 10 - G.gold : 0;
+    var gp = document.querySelector('.sh-gold'); if (gp) { gp.classList.toggle('near-int', nextNeed > 0 && nextNeed <= 3); gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + curInt + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold() + (nextNeed > 0 && nextNeed <= 3 ? ' · ' + nextNeed + '학점 더 모으면 이자 +' + (curInt + 1) + '!' : ''); }
     var sk = document.getElementById('hudStreak'); if (sk) { var sv = G.streak || 0; sk.hidden = Math.abs(sv) < 2; sk.className = 'sh-streak ' + (sv > 0 ? 'win' : 'lose'); sk.textContent = sv > 0 ? '🔥 ' + sv + '연승 +' + streakGold() : '💧 ' + (-sv) + '연패 +' + streakGold(); sk.title = '연승/연패 보너스: 2~3 +1 · 4 +2 · 5이상 +3 골드'; }
     document.getElementById('hudPop').textContent = 'Lv' + lvOf() + ' · ' + G.board.length + '/' + popCap();
     if (!G.pvp) { var bf = document.getElementById('btnFight'); bf.textContent = '⚔️ 전투 시작'; bf.disabled = !!fight || G.finished; }

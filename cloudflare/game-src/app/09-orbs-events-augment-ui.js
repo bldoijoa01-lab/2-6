@@ -67,6 +67,10 @@
     if (won) {
       G.wins++;
       G.streak = G.streak >= 0 ? G.streak + 1 : 1;
+      if (G.streak === 3 || G.streak === 5 || G.streak === 7) {
+        gToast('<b>🔥 ' + G.streak + '연승 돌파!</b><br><small>연승 보너스 +' + streakGold() + '학점</small>', 'syn', 3200);
+        if (window.Sfx26) Sfx26.play(G.streak >= 5 ? 'merge3' : 'merge2');
+      }
       if (isPveRd(G.sem, G.round)) { spawnOrbs(G._deadPos || []); } else if (Math.random() < 0.3) dropItem();
       G._deadPos = null;
       if (false) G.items.push(ARTIFACTS[randInt(ARTIFACTS.length)]);   // 스테이지 몬스터(보스) 처치 보상: 유물   // 몬스터 라운드는 확정 드랍, PvP 승리는 30%
@@ -157,10 +161,21 @@
     openAugModal(AUG_ROUNDS.indexOf(idx), true);
   }
   function openAugModal(n, real) {
-    var m = document.getElementById('modal');
+    var m = document.getElementById('modal'), rerolled = false;
     function build(pick) {
-      showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>',
-        [{ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } }]);
+      var btns = [];
+      if (!rerolled) {
+        btns.push({ label: '🎲 다시 뽑기 (1회)', fn: function () {
+          rerolled = true;
+          var seen = (G.augList || []).concat(pick.map(function (a) { return a.k; }));
+          var np = augPick(n, seen);
+          if (!np || !np.length) np = augPick(n, G.augList || []);
+          if (window.Sfx26) Sfx26.play('reroll');
+          build(np);
+        } });
+      }
+      btns.push({ label: '🚪 포기하고 💰+6', fn: function () { G.gold += 6; m.dataset.aug = ''; saveState(); renderAll(); } });
+      showModal('✨ 증강 선택 (' + (n + 1) + '/' + AUG_ROUNDS.length + ')', real ? '이번 학기 한 번만! 하나를 골라 영구 강화해요' : '테스트: 원하는 증강을 골라 바로 적용해 보세요', '<div class="os-aug" id="augBox"></div>', btns);
       var box = document.getElementById('augBox');
       pick.forEach(function (ag) {
         var tr = AUG_TIER[ag.t];
