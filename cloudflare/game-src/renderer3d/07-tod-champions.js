@@ -510,7 +510,7 @@
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
         if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
-          var tring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+          var tring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.56, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
