@@ -20,6 +20,13 @@ function minify(file, code) {
   try { return esb.transformSync(code, { loader: ext === '.css' ? 'css' : 'js', minify: true, target: 'es2018', legalComments: 'none' }).code; }
   catch (e) { console.warn('[build-assets] 압축 실패, 원본 사용:', file, String(e.message).split('\n')[0]); return code; }
 }
+// 큰 스크립트는 game-src/<이름>/NN-*.js 조각으로 나눠 관리하고, 빌드 때 순서대로 이어 붙여 public/game/<이름>.js 로 만든다 (수정은 조각에서, public/game/*.js 는 생성물)
+for (const name of ['app', 'renderer3d']) {
+  const dir = path.join(__dirname, 'game-src', name);
+  if (!fs.existsSync(dir)) continue;
+  const parts = fs.readdirSync(dir).filter((f) => /^\d+-.*\.js$/.test(f)).sort();
+  fs.writeFileSync(path.join(__dirname, 'public/game', name + '.js'), parts.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join(''));
+}
 const pubDir = path.join(__dirname, 'public');
 const out = {}, rawSize = {};
 function walk(dir, prefix) {

@@ -1,0 +1,870 @@
+  // ---- 맵 위에 생기는 3D 포탈 (게임 시작 도착 · 원정 · 귀환). state.portal3d = { gx, gy, p(0~1 열림), away } ----
+  var portalGrp = new THREE.Group(), portalDisc, portalGlow, portalBits = [], portalRing = [];
+  (function () {
+    portalGrp.visible = false; scene.add(portalGrp);
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d');
+    var rg = g.createRadialGradient(64, 64, 4, 64, 64, 62); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+    for (var arm = 0; arm < 4; arm++) { g.beginPath(); for (var i = 0; i <= 40; i++) { var t = i / 40, a = arm * Math.PI / 2 + t * 5.2, r = 6 + t * 54; var x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 7; g.stroke(); }
+    var tex = new THREE.CanvasTexture(cv);
+    portalDisc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), new THREE.MeshBasicMaterial({ map: tex, color: 0xc77dff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    portalDisc.position.y = 1.7; portalDisc.position.z = 0.04; portalGrp.add(portalDisc);
+    var core = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), new THREE.MeshBasicMaterial({ color: 0x0b0418, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+    core.position.y = 1.7; portalGrp.add(core);
+    var gl = new THREE.Mesh(new THREE.CircleGeometry(2.3, 32), new THREE.MeshBasicMaterial({ color: 0x6b21c8, transparent: true, opacity: 0.3, depthWrite: false }));
+    gl.rotation.x = -Math.PI / 2; gl.position.y = 0.06; portalGlow = gl; portalGrp.add(gl);
+    var N = 22, bm = new THREE.MeshBasicMaterial({ color: 0x3b0f6b }), bm2 = new THREE.MeshBasicMaterial({ color: 0x6d28d9 });
+    for (var k = 0; k < N; k++) {
+      var a2 = k / N * Math.PI * 2, b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), k % 2 ? bm : bm2);
+      b.position.set(Math.cos(a2) * 1.62, 1.7 + Math.sin(a2) * 1.62, 0); b.rotation.z = a2; portalGrp.add(b); portalRing.push(b);
+    }
+    var sm = new THREE.MeshBasicMaterial({ color: 0xc9a6ff, transparent: true, opacity: 0.95, depthWrite: false });
+    for (var q = 0; q < 14; q++) { var sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), sm); sp.userData = { ph: Math.random() * 6.28, sp: 0.7 + Math.random() * 1.2, r: 0.3 + Math.random() * 1.1 }; portalGrp.add(sp); portalBits.push(sp); }
+  })();
+  function updPortal(pt, t) {
+    if (!pt || !(pt.p > 0.01)) { portalGrp.visible = false; return; }
+    var w = gridToWorld(pt.gx, pt.gy), e = Math.min(1, pt.p), sc = e < 1 ? 1 - Math.pow(1 - e, 3) * (1 + 0.25 * Math.cos(e * 9)) : 1;
+    portalGrp.visible = true; portalGrp.position.set(w.x, 0.05, w.z); var ps = 0.78 * Math.max(0.01, sc); portalGrp.scale.set(ps, ps, ps);
+    var col = pt.away ? 0x5b3df0 : 0x9b30e8; portalDisc.material.color.setHex(col); portalGlow.material.color.setHex(col);
+    portalDisc.rotation.z = -t * 2.4; portalGlow.material.opacity = 0.22 + 0.08 * Math.sin(t * 6);
+    portalRing.forEach(function (b, i) { b.rotation.z += 0.02; b.position.z = Math.sin(t * 3 + i) * 0.04; });
+    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph; b.position.set(Math.cos(a) * d.r * 1.3, 1.7 + Math.sin(a * 1.3) * d.r * 1.3, 0.1 + Math.sin(a * 2) * 0.15); });
+  }
+
+  var petAnim = { kind: null, t: 0, dur: 0, tx: 0, tz: 0 };
+  function triggerPetReact(kind, opts) {
+    opts = opts || {};
+    if (kind === 'win') {
+      petAnim = { kind: 'win', t: 0, dur: opts.dur || 3.4, tx: 0, tz: 0 };
+    } else if (kind === 'lose') {
+      petAnim = { kind: 'lose', t: 0, dur: opts.dur || 3.0, tx: 0, tz: 0 };
+    } else if (kind === 'orb') {
+      var wp = gridToWorld(opts.gx != null ? opts.gx : 3.5, opts.gy != null ? opts.gy : 5.0);
+      petAnim = { kind: 'orb', t: 0, dur: opts.dur || 0.85, tx: wp.x, tz: wp.z };
+    }
+  }
+
+  function syncPets(pets, dt) {
+    if (petAnim.kind) {
+      petAnim.t += dt || 0.016;
+      if (petAnim.t >= petAnim.dur) petAnim.kind = null;
+    }
+    var seen = new Set();
+    pets.forEach(function (p) {
+      seen.add(p.key);
+      var rec = petPool.get(p.key);
+      if (!rec || rec.lg !== p.lg) {
+        if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); }
+        var mesh = buildPetMesh(p.lg, p.foe);
+        dynamicGroup.add(mesh);
+        rec = { mesh: mesh, lg: p.lg };
+        petPool.set(p.key, rec);
+      }
+      var wx = p.wx, wy = 0.1 + Math.sin(clockTime * 3.8) * 0.08 + (p.hop || 0), wz = p.wz;
+      var rotX = 0, rotY = p.rotY || 0, rotZ = 0, sx = 1, sy = 1, sz = 1;
+      if (p.key === 'me' && petAnim.kind) {
+        var pt = petAnim.t, pd = petAnim.dur;
+        if (petAnim.kind === 'win') {
+          var bounce = Math.abs(Math.sin(pt * Math.PI * 3.5));
+          wy = 0.1 + bounce * 0.65;
+          rotY += pt * Math.PI * 3.0;
+          rotZ = Math.sin(pt * 14) * 0.15;
+          sy = 0.88 + bounce * 0.28;
+          sx = sz = 1.08 - bounce * 0.12;
+        } else if (petAnim.kind === 'lose') {
+          var slump = Math.min(1, pt / 0.15, Math.max(0, (pd - pt) / 0.18));
+          wy = 0.1 - slump * 0.07;
+          sy = 1 - slump * 0.36;
+          sx = sz = 1 + slump * 0.22;
+          wx += Math.sin(pt * 40) * 0.06 * slump;
+          rotZ = Math.sin(pt * 36) * 0.12 * slump;
+          rotX = 0.32 * slump;
+        } else if (petAnim.kind === 'orb') {
+          var prog = Math.min(1, pt / pd);
+          var moveP = prog < 0.45 ? (prog / 0.45) : prog < 0.58 ? 1 : 1 - (prog - 0.58) / 0.42;
+          var smooth = moveP * moveP * (3 - 2 * moveP);
+          var dx = petAnim.tx - p.wx, dz = petAnim.tz - p.wz;
+          wx = p.wx + dx * smooth;
+          wz = p.wz + dz * smooth;
+          wy = 0.1 + Math.abs(Math.sin(pt * 22)) * 0.22;
+          if (prog < 0.45) rotY = Math.atan2(dx, dz);
+          else if (prog >= 0.58) rotY = Math.atan2(-dx, -dz);
+          rotX = 0.18;
+        }
+      }
+      rec.mesh.position.set(wx, wy, wz);
+      rec.mesh.rotation.set(rotX, rotY, rotZ);
+      var psc = p.scale == null ? 1 : Math.max(0.01, p.scale);
+      rec.mesh.scale.set(sx * psc, sy * psc, sz * psc);
+    });
+    petPool.forEach(function (rec, k) {
+      if (!seen.has(k)) {
+        dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh);
+        petPool.delete(k);
+      }
+    });
+  }
+
+  function clearFx() {   // 프레임마다 새로 만드는 이펙트: 공유 자원(userData.shared)이 아닌 것만 dispose (매 프레임 GPU 버퍼가 쌓이던 누수 수정)
+    while (fxMeshes.length) { var fm = fxMeshes.pop(); dynamicGroup.remove(fm); disposeObj(fm); }
+    while (orbPool.length) dynamicGroup.remove(orbPool.pop());   // 구슬은 공유 지오메트리·재질이라 dispose 불필요
+  }
+  var _projGeo = SH(new THREE.SphereGeometry(0.14, 8, 8)), _projMats = {}, _ringUnit = SH(new THREE.RingGeometry(0.9 / 1.05, 1, 24)), _orbGeo = SH(new THREE.OctahedronGeometry(0.32, 0)), _orbMats = {};
+  function projMat(c) { c = c || '#ffffff'; return _projMats[c] || (_projMats[c] = SH(new THREE.MeshBasicMaterial({ color: c }))); }
+  var orbHits = [], _orbGlowGeo = SH(new THREE.CircleGeometry(0.62, 20)), _orbBeamGeo = SH(new THREE.CylinderGeometry(0.2, 0.34, 2.0, 10, 1, true)), _orbCoreGeo = SH(new THREE.IcosahedronGeometry(0.26, 0)), _orbInnerGeo = SH(new THREE.OctahedronGeometry(0.14, 0)), _orbRingGeo = SH(new THREE.TorusGeometry(0.4, 0.028, 5, 24)), _orbSparkGeo = SH(new THREE.OctahedronGeometry(0.05, 0)), _orbHitGeo = SH(new THREE.SphereGeometry(0.62, 6, 5)), _orbHitMat = SH(new THREE.MeshBasicMaterial({ visible: false })), _orbSets = {};
+  function orbMats(col) {
+    return _orbSets[col] || (_orbSets[col] = {
+      glow: SH(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false })),
+      beam: SH(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })),
+      core: SH(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.2, flatShading: true, transparent: true, opacity: 0.92 })),
+      inner: SH(new THREE.MeshBasicMaterial({ color: 0xffffff })),
+      ring: SH(new THREE.MeshBasicMaterial({ color: new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.55) })),
+      spark: SH(new THREE.MeshBasicMaterial({ color: 0xffffff }))
+    });
+  }
+  function orbMat(col) { return _orbMats[col] || (_orbMats[col] = SH(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.2, flatShading: true }))); }
+
+  // Project 3D world position to 2D canvas
+  var tmpV = new THREE.Vector3();
+  function project2D(wx, wy, wz) {
+    tmpV.set(wx, wy, wz).project(camera);
+    if (tmpV.z > 1) return null;
+    return {
+      x: (tmpV.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight
+    };
+  }
+
+  function drawRoundedBar(ctx, x, y, w, h, r, fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
+    ctx.fill();
+  }
+
+  bakeStatic(islandGroup, false);   // userData.st 로 표시한 정적 소품들을 재질별로 병합
+
+  // Raycaster for pointer picking
+  var raycaster = new THREE.Raycaster();
+  var ptrNdc = new THREE.Vector2();
+  var boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.08);
+  var hitPt = new THREE.Vector3();
+
+  function setPointer(e) {
+    ptrNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+    ptrNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(ptrNdc, camera);
+  }
+
+  function targetAt(e) {
+    setPointer(e);
+    if (unitHitMeshes.length) {
+      var uHits = raycaster.intersectObjects(unitHitMeshes, false);
+      if (uHits.length && uHits[0].object.userData.target) return uHits[0].object.userData.target;
+    }
+    var benchHits = raycaster.intersectObjects(benchMeshes, false);
+    if (benchHits.length) return { loc: 'bench', idx: benchHits[0].object.userData.idx };
+
+    if (raycaster.ray.intersectPlane(boardPlane, hitPt)) {
+      // Bench fallback by plane proximity
+      for (var bi = 0; bi < 9; bi++) {
+        var bp = benchToWorld(bi);
+        if (Math.hypot(hitPt.x - bp.x, hitPt.z - bp.z) < 0.58) return { loc: 'bench', idx: bi };
+      }
+      var gx = hitPt.x / 1.18 + 3.75;
+      var gy = hitPt.z / 1.12 + 4.0;
+      var best = null, bd = 9;
+      for (var r = Math.max(4, Math.floor(gy) - 1); r <= Math.min(7, Math.floor(gy) + 1); r++) {
+        var off = (r % 2) ? 0.5 : 0;
+        var c = Math.round(gx - 0.5 - off);
+        if (c < 0 || c > 6) continue;
+        var dx = gx - (c + 0.5 + off), dy = (gy - (r + 0.5)) * 0.78;
+        var d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { loc: 'board', r: r - 4, c: c }; }
+      }
+      if (bd < 0.48) return best;
+    }
+    return null;
+  }
+
+  function fightUnitAt(e, fight) {
+    if (!fight) return null;
+    setPointer(e);
+    if (!raycaster.ray.intersectPlane(boardPlane, hitPt)) return null;
+    var gx = hitPt.x / 1.18 + 3.75;
+    var gy = hitPt.z / 1.12 + 4.0;
+    if (fight.flip) { gx = 7.5 - gx; gy = 8 - gy; }
+    var best = null, bd = 0.72;
+    fight.units.forEach(function (u) {
+      if (!u.alive) return;
+      var d = Math.hypot(u.x - gx, u.y - gy);
+      if (d < bd) { bd = d; best = u; }
+    });
+    return best;
+  }
+
+  window.addEventListener('pointermove', function (e) {
+    if (_isDragging) return;
+    var arenaEl = document.getElementById('arena');
+    if (e.target !== canvas && e.target !== ui2d && e.target !== arenaEl) { hoverRing.visible = false; return; }
+    var t = targetAt(e);
+    if (!t) { hoverRing.visible = false; return; }
+    if (t.loc === 'board') {
+      var wp = cellToWorld(4 + t.r, t.c);
+      hoverRing.position.set(wp.x, 0.12, wp.z);
+      hoverRing.visible = true;
+    } else {
+      var bp = benchToWorld(t.idx);
+      hoverRing.position.set(bp.x, 0.13, bp.z);
+      hoverRing.visible = true;
+    }
+  });
+
+  // UI가 가리지 않도록: 위·아래·양옆 UI를 뺀 빈 영역 한가운데로 섬을 맞춤
+  var _fp = [[-5.1, 0, -5.7], [5.1, 0, -5.7], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -5.95], [5.25, 1.5, -5.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+  var _camFit = { w: 1, h: 1, bx: 0, by: 0, top: 46, fh: 200, baseK: 1, mul: 1 };
+  var _redMot = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function applyCamZoom(mul) {
+    var k = _camFit.baseK * mul;
+    camera.zoom = k;
+    var mx = _camFit.w / 2 + (_camFit.bx - _camFit.w / 2) * k;
+    var my = _camFit.h / 2 + (_camFit.by - _camFit.h / 2) * k;
+    var sx = _camFit.w / 2 - mx;
+    var sy = (_camFit.top + _camFit.fh / 2) - my;
+    camera.setViewOffset(_camFit.w, _camFit.h, -sx, -sy, _camFit.w, _camFit.h);
+    camera.updateProjectionMatrix();
+  }
+  function fitView() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var bot = document.querySelector('.os-bottom'), bh = bot ? bot.getBoundingClientRect().height + 14 : 0;
+    document.documentElement.style.setProperty('--bh', Math.round(bh) + 'px');
+    var top = 46, side = w > 960 ? 84 : 4;
+    var fw = Math.max(200, w - side * 2), fh = Math.max(200, h - top - bh);
+    camera.zoom = 1; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    _fp.forEach(function (p) { var v = p.clone().project(camera); var px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
+    var bw = x1 - x0, bhh = y1 - y0, bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
+    var k = Math.min(1.7, fw / bw, fh / bhh) * 0.98;
+    _camFit.w = w; _camFit.h = h; _camFit.bx = bx; _camFit.by = by; _camFit.top = top; _camFit.fh = fh; _camFit.baseK = k;
+    applyCamZoom(_camFit.mul);
+  }
+  window.__fit3d = fitView;
+  if (window.ResizeObserver) { var _bo = document.querySelector('.os-bottom'); if (_bo) new ResizeObserver(function () { fitView(); }).observe(_bo); }
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    setupPix(w, h);
+    camera.aspect = w / h;
+    camera.fov = w < 720 ? 56 : 50;
+    fitView();
+    if (ui2d) {
+      var dpr = dprNow();
+      ui2d.width = Math.round(w * dpr);
+      ui2d.height = Math.round(h * dpr);
+      ui2d.style.width = w + 'px';
+      ui2d.style.height = h + 'px';
+      if (uctx) uctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var clockTime = 0;
+
+  var _covT = 0, _skipDt = 0;
+  function isCovered() {
+    if (document.hidden) return true;
+    var h = document.getElementById('home'); if (h && !h.hidden) return true;
+    var c = document.getElementsByClassName('os-car-ov');
+    for (var i = 0; i < c.length; i++) if (c[i].className.indexOf(' out') < 0) return true;
+    return false;
+  }
+  function renderFrame(dt, state) {
+    var G = state.G;
+    if (!G) { clockTime += dt || 0.016; return; }
+    if (isCovered()) { _covT = 0; return; }   // 홈·캐러셀 같은 불투명 화면이 덮고 있거나 탭이 가려졌으면 3D 렌더 생략 (성능)
+    var _now = performance.now();
+    if (_covT) qualityTick((_now - _covT) / 1000); _covT = _now;
+    var _hasActiveTween = false;
+    unitPool.forEach(function (r) { if (r.tw || r.landT > 0) _hasActiveTween = true; });
+    if (Q.prep30 && !state.fight && !state.drag && !mergeEffects.length && !petAnim.kind && !_hasActiveTween && Math.abs(_camFit.mul - 1.0) <= 0.0002) {   // 준비 단계 30fps 제한: 건너뛴 프레임의 dt 는 모아서 다음 프레임에 반영
+      _skipDt += dt || 0.016;
+      if (_skipDt < 0.030) { _covT = _now; return; }
+      dt = _skipDt; _skipDt = 0;
+    } else _skipDt = 0;
+    clockTime += dt || 0.016;
+
+    var zDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    var zTarget = (!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0;
+    if (Math.abs(_camFit.mul - zTarget) > 0.0002) {
+      var zAlpha = 1 - Math.exp(-zDt * 4.5);
+      _camFit.mul += (zTarget - _camFit.mul) * zAlpha;
+      if (Math.abs(_camFit.mul - zTarget) <= 0.0002) _camFit.mul = zTarget;
+      applyCamZoom(_camFit.mul);
+    }
+
+    applyTheme(state.mapIdx != null ? state.mapIdx : G.sem);
+    applyTod(dt, state.todOn, state.tod);
+    MAPDRESS.update(dt, clockTime);
+
+    // Animate vista
+    if (texSea && texSea.offset) { texSea.offset.x = (clockTime * 0.015) % 1; texSea.offset.y = (clockTime * 0.008) % 1; }
+    distIslands.forEach(function (g) {
+      g.position.y = g.userData.baseY + Math.sin(clockTime * 0.7 + g.userData.phase) * 0.28;
+    });
+    (window.__birds || []).forEach(function (b) {
+      var u = b.userData, a = clockTime * u.sp + u.ph;
+      b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
+      b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
+    });
+    if (window.__petals) { var pa = window.__petals.geometry.attributes.position; for (var qi = 0; qi < pa.count; qi++) { var py = pa.getY(qi) - (dt || 0.016) * 0.35; if (py < -1) py = 8; pa.setY(qi, py); pa.setX(qi, pa.getX(qi) + Math.sin(clockTime + qi) * 0.004); } pa.needsUpdate = true; }
+    clouds.forEach(function (cg) {
+      cg.position.x += cg.userData.speed * (dt || 0.016);
+      if (cg.position.x > 34) cg.position.x = -34;
+    });
+
+    // 디테일 애니메이션: 바다 물결, 불꽃 일렁임, 불씨, 깃발, 떠다니는 바위
+    seaMat.map.offset.set(clockTime * 0.004, clockTime * 0.0025);
+    flames.forEach(function (f) {
+      var k = 1 + Math.sin(clockTime * 11 + f.ph) * 0.12 + Math.sin(clockTime * 23 + f.ph * 2) * 0.07;
+      f.a.scale.set(1 / k, 1.6 * k, 1 / k); f.b.scale.set(1 / k, 1.7 * k, 1 / k);
+      f.ban.rotation.z = Math.sin(clockTime * 2.2 + f.ph) * 0.08; f.ban.rotation.x = Math.sin(clockTime * 1.7 + f.ph) * 0.05;
+    });
+    embers.forEach(function (em) {
+      var a = em.g.attributes.position.array;
+      em.d.forEach(function (p, i) {
+        p.t += (dt || 0.016) * 0.7; if (p.t > 2) p.t -= 2;
+        a[i * 3] = em.x + p.x + Math.sin(p.t * 3 + i) * 0.08; a[i * 3 + 1] = 1.5 + p.t * 0.7; a[i * 3 + 2] = em.z + p.z;
+      });
+      em.g.attributes.position.needsUpdate = true;
+    });
+    floaters.forEach(function (fl) { fl.position.y = fl.userData.baseY + Math.sin(clockTime * 0.8 + fl.userData.phase) * 0.18; fl.rotation.y += fl.userData.spin * (dt || 0.016); });
+    pillarCrystals.forEach(function (c) { c.position.y = c.userData.baseY + Math.sin(clockTime * 2.4 + c.userData.ph) * 0.14; c.rotation.y = clockTime * 1.6 + c.userData.ph; });
+
+    // Interest bowls
+    var intr = (state.interest || 0);
+    var cap = Math.min(8, G.interestCap || 5);
+    updBowls(interestBowls, intr, cap, clockTime);
+    var foeG = (G.peek ? G.peek.gold : state.oppExtra ? state.oppExtra.gold : 0) | 0; updBowls(foeBowls, Math.min(cap, Math.floor(foeG / 10)), cap, clockTime);
+
+    clearFx();
+    updPortal(state.portal3d, clockTime);
+    var unitsToSync = [], auraList = [];
+    var hudUnits = [];
+    var petsToSync = [];
+    var fight = state.fight;
+    var selUnit = state.selUnit;
+    var drag = state.drag || null;
+    _isDragging = !!(drag && !fight);
+    var SUB_MAP = state.SUB_MAP || {}; _SUBMAP = SUB_MAP;
+    var ITEMS = state.ITEMS || {};
+
+    if (_isDragging) {
+      if (drag.hover && !drag.overSell) {
+        if (drag.hover.loc === 'board') {
+          var hwp = cellToWorld(4 + drag.hover.r, drag.hover.c);
+          hoverRing.position.set(hwp.x, 0.13, hwp.z);
+        } else {
+          var hbp = benchToWorld(drag.hover.idx);
+          hoverRing.position.set(hbp.x, 0.14, hbp.z);
+        }
+        var ps = 1.12 + Math.sin(clockTime * 10) * 0.09;
+        hoverRing.scale.set(ps, ps, 1);
+        hoverRing.material.color.setHex(0x4ade80);
+        hoverRing.material.opacity = 1.0;
+        hoverRing.visible = true;
+      } else {
+        hoverRing.visible = false;
+      }
+    } else {
+      hoverRing.scale.set(1, 1, 1);
+      hoverRing.material.color.setHex(0xfbbf24);
+      hoverRing.material.opacity = 0.85;
+    }
+
+    // Selection ring
+    selRing.visible = false;
+    if (!fight && selUnit) {
+      if (selUnit.loc === 'board' && G.board[selUnit.idx]) {
+        var su = G.board[selUnit.idx];
+        var swp = cellToWorld(4 + su.r, su.c);
+        selRing.position.set(swp.x, 0.13, swp.z);
+        selRing.visible = true;
+      } else if (selUnit.loc === 'bench') {
+        var sbp = benchToWorld(selUnit.idx);
+        selRing.position.set(sbp.x, 0.13, sbp.z);
+        selRing.visible = true;
+      }
+    }
+
+    if (fight) {
+      // Combat units
+      var iz = fight.intro > 0 ? 1 - fight.intro / fight.introMax : 1, trT = fight.away ? fight.myTeam : 1 - fight.myTeam, trN = 0, trK = {}, seg = function (a, b) { return Math.max(0, Math.min(1, (iz - a) / (b - a))); }, sm = function (x) { return x * x * (3 - 2 * x); };
+      if (iz < 1) fight.units.forEach(function (u2, i2) { if (u2.team === trT) trK[i2] = trN++; });
+      fight.units.forEach(function (u, ui) {
+        if (!u.alive && !(u.dieT > 0)) return;
+        var gx = fight.flip ? 7.5 - u.x : u.x;
+        var gy = fight.flip ? 8 - u.y : u.y;
+        var isc = 1, ihop = 0;
+        if (iz < 1) {   // 롤체식 포탈 이동: 포탈이 열리고 → 차례로 걸어 들어가 → 도착한 섬 포탈에서 걸어 나온다
+          var tr = u.team === trT, dd = tr && trN > 1 ? trK[ui] / (trN - 1) : 0, pgx = 3.5, pgy = fight.away ? 6.4 : 1.8, hgx = gx, hgy = gy, tt;
+          if (fight.away) {
+            if (tr) {
+              if (iz < 0.5) { tt = sm(seg(0.08 + dd * 0.2, 0.2 + dd * 0.2 + 0.12)); gx = hgx + (pgx - hgx) * tt; gy = hgy + (pgy - hgy) * tt; isc = tt > 0.7 ? Math.max(0.001, 1 - (tt - 0.7) / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0); }
+              else { tt = sm(seg(0.6 + dd * 0.12, 0.74 + dd * 0.12 + 0.14)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.3 ? Math.max(0.001, tt / 0.3) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0); }
+            } else isc = iz < 0.5 ? 0.001 : sm(seg(0.5, 0.56));
+          } else if (tr) {
+            tt = sm(seg(0.12 + dd * 0.4, 0.3 + dd * 0.4 + 0.12)); gx = pgx + (hgx - pgx) * tt; gy = pgy + (hgy - pgy) * tt; isc = tt < 0.25 ? Math.max(0.001, tt / 0.25) : 1; ihop = Math.abs(Math.sin(tt * 6)) * 0.12 * (tt > 0 && tt < 1 ? 1 : 0);
+          }
+        }
+        var off = 0, odx = 0, ody = 0;
+        if (u.atkT > 0) {
+          off = atkOffset(1 - u.atkT / 0.2, u.range >= 2);
+          odx = (u.adx || 0) * (fight.flip ? -1 : 1);
+          ody = (u.ady || 0) * (fight.flip ? -1 : 1);
+        }
+        var wp = gridToWorld(gx + odx * off, gy + ody * off);
+        var rotY = u.foe ? 0 : Math.PI;
+        if (u.adx || u.ady) rotY = Math.atan2(odx, ody);
+        var s = SUB_MAP[u.name] || {};
+        unitsToSync.push({
+          key: 'f_' + ui,
+          sig: u.name + ':' + u.star + ':' + (u.foe ? 1 : 0),
+          name: u.name, star: u.star, foe: !!u.foe,
+          group: u.group || s.group || '교양',
+          isBoss: !!(s.mob && s.mob.boss),
+          wx: wp.x, wy: 0.08 + ihop, wz: wp.z, rotY: rotY, scale: isc,
+          alive: !!u.alive, dieT: u.dieT || 0,
+          range: u.range || 1, dash: u.dash || 0,
+          spawnT: u.spawnT || 0, stun: u.stun || 0, burnT: u.burnT || 0, silence: u.silence || 0,
+          atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0,
+          atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
+        });
+        if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
+      });
+
+      // Projectiles
+      fight.projs.forEach(function (p) {
+        if (p.delay > 0) return;
+        var gx = fight.flip ? 7.5 - p.x : p.x;
+        var gy = fight.flip ? 8 - p.y : p.y;
+        var wp = gridToWorld(gx, gy);
+        var totalD = Math.max(0.4, Math.hypot((p.tgt ? p.tgt.x : p.x) - (p.sx != null ? p.sx : p.x), (p.tgt ? p.tgt.y : p.y) - (p.sy != null ? p.sy : p.y)));
+        var remD = p.tgt ? Math.hypot(p.tgt.x - p.x, p.tgt.y - p.y) : 0;
+        var prog = Math.max(0, Math.min(1, 1 - remD / totalD));
+        var arcH = Math.sin(prog * Math.PI) * Math.min(0.95, 0.28 + totalD * 0.11);
+        var py = 0.62 + arcH;
+        var pm = new THREE.Mesh(_projGeo, projMat(p.col));
+        pm.position.set(wp.x, py, wp.z);
+        if (p.isSkill) pm.scale.setScalar(1.65);
+        dynamicGroup.add(pm);
+        fxMeshes.push(pm);
+        var pg = new THREE.Mesh(_projGlowGeo, projGlowMat(p.col));
+        pg.position.set(wp.x, py, wp.z);
+        pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
+        dynamicGroup.add(pg);
+        fxMeshes.push(pg);
+      });
+
+      // Rings & Beams & Dash/Sparks
+      fight.fx.forEach(function (e) {
+        var gx = fight.flip ? 7.5 - e.x : e.x;
+        var gy = fight.flip ? 8 - e.y : e.y;
+        var wp = gridToWorld(gx, gy);
+        var a = Math.max(0, e.l / e.m);
+        if (e.k === 'ring') {
+          var rm = new THREE.Mesh(
+            e.r * 0.9 >= 0.05 ? _ringUnit : new THREE.RingGeometry(Math.max(0.05, e.r * 0.9), e.r * 1.05, 24),   // 반지름이 충분하면 단위 링을 키워서 공유(모양 동일)
+            new THREE.MeshBasicMaterial({ color: e.col || '#fbbf24', side: THREE.DoubleSide, transparent: true, opacity: a * 0.8 })
+          );
+          if (e.r * 0.9 >= 0.05) rm.scale.setScalar(e.r * 1.05);
+          rm.rotation.x = -Math.PI / 2;
+          rm.position.set(wp.x, 0.14, wp.z);
+          dynamicGroup.add(rm);
+          fxMeshes.push(rm);
+        } else if (e.k === 'beam') {
+          var gx2 = fight.flip ? 7.5 - e.x2 : e.x2;
+          var gy2 = fight.flip ? 8 - e.y2 : e.y2;
+          var wp2 = gridToWorld(gx2, gy2);
+          var pts = [new THREE.Vector3(wp.x, 0.65, wp.z), new THREE.Vector3(wp2.x, 0.65, wp2.z)];
+          var bGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          var bLine = new THREE.Line(bGeo, new THREE.LineBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
+          dynamicGroup.add(bLine);
+          fxMeshes.push(bLine);
+        } else if (e.k === 'dash') {
+          var dm = new THREE.Mesh(_dashGeo, new THREE.MeshBasicMaterial({ color: e.col || '#fb923c', transparent: true, opacity: a * 0.55, depthWrite: false }));
+          dm.position.set(wp.x, 0.42, wp.z);
+          dm.scale.set(0.7 + 0.3 * a, 0.85 + 0.15 * a, 0.7 + 0.3 * a);
+          dynamicGroup.add(dm);
+          fxMeshes.push(dm);
+        } else if (e.k === 'sp') {
+          var sm = new THREE.Mesh(_spGeo, new THREE.MeshBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
+          sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z);
+          sm.scale.setScalar(Math.max(0.2, a));
+          dynamicGroup.add(sm);
+          fxMeshes.push(sm);
+        }
+      });
+      if (!G.spec && !fight.specNames) {
+        petsToSync.push({ key: 'me', lg: state.myLegend, wx: -4.8, wz: 4.5, rotY: 0.7 });
+      }
+    } else if (G.peek) {
+      (G.peek.board || []).forEach(function (u, idx) {
+        var wp = cellToWorld(4 + u.r, u.c);
+        var s = SUB_MAP[u.name] || {};
+        unitsToSync.push({
+          key: 'pk_' + idx, sig: u.name + ':' + u.star,
+          name: u.name, star: u.star, foe: false, group: s.group || '교양',
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: Math.PI, target: { loc: 'peek', idx: idx }
+        });
+        hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: false });
+      });
+      petsToSync.push({ key: 'pk_host', lg: G.peek.lg | 0, wx: 5.0, wz: 4.5, rotY: -0.6 });
+      petsToSync.push({ key: 'pk_me', lg: state.myLegend, wx: -4.8, wz: 1.5, rotY: 0.8 });
+    } else {
+      // Player Board
+      G.board.forEach(function (u, idx) {
+        var wp = cellToWorld(4 + u.r, u.c);
+        var s = SUB_MAP[u.name] || {};
+        unitsToSync.push({
+          key: u.id != null ? 'u_' + u.id : 'b_' + idx, sig: u.name + ':' + u.star,
+          name: u.name, star: u.star, foe: false, group: s.group || '교양',
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: Math.PI,
+          prep: true,
+          dragging: !!(drag && drag.kind === 'unit' && drag.unitId != null && u.id === drag.unitId),
+          target: { loc: 'board', r: u.r, c: u.c }
+        });
+        hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: false });
+        if (state.synAura && state.synAura[u.name]) auraList.push({ x: wp.x, z: wp.z, col: state.synAura[u.name] });
+      });
+      // Bench Units in 3D!
+      G.bench.forEach(function (u, idx) {
+        if (!u) return;
+        var bp = benchToWorld(idx);
+        var s = SUB_MAP[u.name] || {};
+        unitsToSync.push({
+          key: u.id != null ? 'u_' + u.id : 'bn_' + idx, sig: u.name + ':' + u.star,
+          name: u.name, star: u.star, foe: false, group: s.group || '교양',
+          wx: bp.x, wy: 0.1, wz: bp.z, rotY: Math.PI,
+          prep: true,
+          dragging: !!(drag && drag.kind === 'unit' && drag.unitId != null && u.id === drag.unitId),
+          target: { loc: 'bench', idx: idx }
+        });
+      });
+      // Enemy preview (PvE / AI)
+      (state.previewFoes || []).forEach(function (e, idx) {
+        var wp = cellToWorld(e.r, e.c);
+        var s = SUB_MAP[e.name] || {};
+        unitsToSync.push({
+          key: 'pv_' + idx, sig: e.name + ':' + e.star + ':1',
+          name: e.name, star: e.star, foe: true, group: s.group || '잡몹',
+          isBoss: !!(s.mob && s.mob.boss),
+          wx: wp.x, wy: 0.08, wz: wp.z, rotY: 0, scale: 0.92
+        });
+      });
+      (function () {   // 이동 목표 마커(바닥 링): 클릭한 곳에 펄스, 도착하면 사라짐
+        var pt = state.petTarget;
+        if (!window._petMark) { var g = new THREE.RingGeometry(0.22, 0.34, 20); g.rotateX(-Math.PI / 2); window._petMark = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9, depthWrite: false })); window._petMark.renderOrder = 5; window._petMark.visible = false; scene.add(window._petMark); }
+        var pm = window._petMark;
+        if (pt) { var k = 1 + 0.18 * Math.sin(performance.now() / 110); pm.visible = true; pm.position.set(pt.wx, 0.06, pt.wz); pm.scale.set(k, 1, k); pm.material.color.setHex(pt.orb ? 0x7cf0ff : 0xffe066); } else pm.visible = false;
+      })();
+      var mpf = state.myPetFx; petsToSync.push({ key: 'me', lg: state.myLegend, wx: mpf ? mpf.wx : -4.8, wz: mpf ? mpf.wz : 4.5, rotY: mpf ? mpf.rotY : 0.7, scale: mpf ? mpf.scale : 1, hop: mpf ? mpf.hop : 0 });
+      ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) {
+        petsToSync.push({ key: 'vis_' + vi, lg: vv.lg | 0, wx: 4.9, wz: 3.4 - vi * 1.1, rotY: -0.7 });
+      });
+    }
+
+    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥
+    orbHits = [];
+    (G.orbs || []).forEach(function (o, oi) {
+      var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0), big = !!o.big;
+      var col = o.k === 'gold' ? 0xffc83a : o.k === 'item' ? 0xb86bff : o.k === 'mag' ? 0xff5a6e : 0x38d8ff;
+      var sc = big ? 1.45 : 1, bob = 0.62 * sc + Math.sin(clockTime * 3 + oi * 1.7) * 0.1;
+      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); g.scale.set(sc, sc, sc);
+      var m = orbMats(col);
+      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08); g.add(glow);
+      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
+      var core = new THREE.Mesh(_orbCoreGeo, m.core); core.position.y = bob; core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0); g.add(core);
+      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); inner.position.y = bob; inner.rotation.y = -clockTime * 3; g.add(inner);
+      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); r1.position.y = bob; r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4); g.add(r1);
+      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.position.y = bob; r2.scale.setScalar(0.8); r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3); g.add(r2);
+      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571, sp = new THREE.Mesh(_orbSparkGeo, m.spark); sp.position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); sp.rotation.set(sa, sa, 0); g.add(sp); }
+      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); hit.position.y = bob; hit.userData.orbIdx = oi; g.add(hit); orbHits.push(hit);
+      dynamicGroup.add(g); orbPool.push(g);
+    });
+    (function () {   // 상대 대기석 유닛
+      var eb = (G.peek && G.peek.bench) || (state.oppExtra && state.oppExtra.bench) || [], S2 = state.SUB_MAP || {};
+      eb.forEach(function (u, i) { var bp = benchToWorld(i), sb = S2[u.name] || {}; unitsToSync.push({ key: 'eb_' + i, sig: u.name + ':' + u.star, name: u.name, star: u.star, foe: true, group: sb.group || '교양', wx: bp.x, wy: 0.16, wz: -5.05, rotY: 0 }); });
+    })();
+
+    var isPrepNow = !fight && !G.peek;
+    (function () {   // 시너지 활성 챔피언 발밑 오라(교과 색 링, 천천히 맥동)
+      var pool = window._auraPool || (window._auraPool = []), tt = performance.now() / 700;
+      while (pool.length < auraList.length) { var g = new THREE.RingGeometry(0.46, 0.62, 28); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 4; var g2 = new THREE.RingGeometry(0.62, 0.7, 28); g2.rotateX(-Math.PI / 2); var o2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x0c1030, transparent: true, opacity: 0.8, depthWrite: false })); m.add(o2); scene.add(m); pool.push(m); }
+      pool.forEach(function (m, i) { var a = auraList[i]; if (!a) { m.visible = false; return; } m.visible = true; m.position.set(a.x, 0.07, a.z); m.material.color.set(a.col); var k = 1 + 0.08 * Math.sin(tt + i); m.scale.set(k, 1, k); });
+    })();
+    syncUnits(unitsToSync, _wasPrep && isPrepNow);
+    _wasPrep = isPrepNow;
+    syncPets(petsToSync, dt || 0.016);
+
+    // 3D Merge VFX step
+    for (var mi = mergeEffects.length - 1; mi >= 0; mi--) {
+      var me = mergeEffects[mi];
+      if (me.phase === 'converge') {
+        me.ct += (dt || 0.016);
+        var cp = Math.min(1, me.ct / me.cDur);
+        var ce = cp * cp;
+        var arc = Math.sin(cp * Math.PI);
+        me.clumps.forEach(function (cl) {
+          var px = cl.sx + (me.wx - cl.sx) * ce + cl.ox * (1 - ce) * arc;
+          var py = cl.sy + (0.55 - cl.sy) * ce + arc * 0.55 + cl.oy * (1 - ce);
+          var pz = cl.sz + (me.wz - cl.sz) * ce + cl.oz * (1 - ce) * arc;
+          cl.m.position.set(px, py, pz);
+          cl.m.rotation.x += (dt || 0.016) * 14;
+          cl.m.rotation.y += (dt || 0.016) * 16;
+          cl.m.scale.setScalar(Math.max(0.25, 1 - cp * 0.45));
+        });
+        if (cp >= 1) {
+          me.clumps.forEach(function (cl) {
+            dynamicGroup.remove(cl.m);
+            if (cl.m.geometry) cl.m.geometry.dispose();
+            if (cl.m.material) cl.m.material.dispose();
+          });
+          me.clumps = [];
+          me.phase = 'burst';
+          me.pillar.visible = true;
+          me.ring.visible = true;
+          me.sparks.forEach(function (sp) { sp.m.visible = true; });
+        }
+        continue;
+      }
+      me.life -= (dt || 0.016);
+      if (me.life <= 0) {
+        dynamicGroup.remove(me.pillar); disposeObj(me.pillar);
+        dynamicGroup.remove(me.ring); disposeObj(me.ring);
+        me.sparks.forEach(function (sp) { dynamicGroup.remove(sp.m); disposeObj(sp.m); });
+        mergeEffects.splice(mi, 1);
+        continue;
+      }
+      var p = 1 - me.life / me.max;
+      me.pillar.material.opacity = Math.max(0, (1 - p) * 0.72);
+      me.pillar.scale.set(1 - p * 0.5, 1 + p * 0.6, 1 - p * 0.5);
+      me.ring.scale.setScalar(1 + p * 2.6);
+      me.ring.material.opacity = Math.max(0, 1 - p);
+      me.sparks.forEach(function (sp) {
+        sp.m.position.x += sp.vx * (dt || 0.016);
+        sp.m.position.y += sp.vy * (dt || 0.016);
+        sp.m.position.z += sp.vz * (dt || 0.016);
+        sp.vy -= 5.5 * (dt || 0.016);
+        sp.m.rotation.x += 0.15; sp.m.rotation.y += 0.15;
+        sp.m.scale.setScalar(Math.max(0.05, 1 - p));
+      });
+    }
+
+    if (pixRT) { renderer.setRenderTarget(pixRT); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pixScene, pixCam); }
+    else renderer.render(scene, camera);
+
+    // 2D Projected Floating Unit HUD
+    if (uctx) {
+      uctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      hudUnits.forEach(function (entry) {
+        var u = entry.u;
+        var p = project2D(entry.wx, 1.38, entry.wz);
+        if (!p) return;
+        var bw = 54, bx = p.x - bw / 2, by = p.y;
+        if (entry.combat) {
+          var hf = Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp)));
+          var hdt = dt || 0.016;
+          if (u._hpTrail == null) { u._hpTrail = hf; u._hpHold = 0; u._hpPrev = hf; }
+          if (hf < u._hpPrev - 0.002) { u._hpHold = 0.12; }
+          else if (hf > u._hpPrev) { u._hpTrail = hf; u._hpHold = 0; }
+          u._hpPrev = hf;
+          if (u._hpHold > 0) u._hpHold = Math.max(0, u._hpHold - hdt);
+          else if (u._hpTrail > hf) u._hpTrail = Math.max(hf, u._hpTrail - Math.max(0.35, (u._hpTrail - hf) * 3.2) * hdt);
+          drawRoundedBar(uctx, bx - 1, by - 1, bw + 2, 12, 3, 'rgba(6,10,20,0.88)');
+          if (u._hpTrail > hf + 0.005) {
+            drawRoundedBar(uctx, bx, by, bw * u._hpTrail, 6, 2, u._hpHold > 0 ? '#ffffff' : '#fb923c');
+          }
+          drawRoundedBar(uctx, bx, by, bw * hf, 6, 2, u.foe ? '#f43f5e' : (hf > 0.5 ? '#22c55e' : hf > 0.25 ? '#eab308' : '#ef4444'));
+          if (u.shield > 0) {
+            drawRoundedBar(uctx, bx, by + 4, bw * Math.min(1, u.shield / Math.max(1, u.maxHp)), 2, 1, '#e2e8f0');
+          }
+          var mf = Math.max(0, Math.min(1, (u.mana || 0) / 100));
+          drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? '#ffffff' : '#38bdf8');
+          var stIc = (u.stun > 0 ? '💫' : '') + (u.silence > 0 ? '🤐' : '') + (u.burnT > 0 ? '🔥' : '');
+          if ((u.star || 1) >= 2 || stIc) {
+            uctx.font = 'bold 10px system-ui, sans-serif';
+            uctx.fillStyle = u.star >= 3 ? '#fbbf24' : '#93c5fd';
+            uctx.textAlign = 'center';
+            var topTxt = ((u.star || 1) >= 2 ? '★'.repeat(u.star) : '') + (stIc ? ((u.star || 1) >= 2 ? ' ' : '') + stIc : '');
+            uctx.fillText(topTxt, p.x, by - 4);
+          }
+        } else {
+          uctx.font = '700 11px system-ui, sans-serif';
+          uctx.textAlign = 'center';
+          var label = ((u.star || 1) > 1 ? '★'.repeat(u.star) + ' ' : '') + u.name;
+          var tw = Math.min(110, uctx.measureText(label).width + 12);
+          drawRoundedBar(uctx, p.x - tw / 2, by - 4, tw, 17, 4, 'rgba(10,14,26,0.78)');
+          uctx.fillStyle = (u.star || 1) >= 3 ? '#fbbf24' : (u.star || 1) === 2 ? '#93c5fd' : '#e2e8f0';
+          uctx.fillText(label, p.x, by + 8);
+          if (u.items && u.items.length) {
+            var icons = u.items.map(function (k) { return ITEMS[k] ? ITEMS[k].ico : ''; }).join('');
+            uctx.font = '11px system-ui, sans-serif';
+            uctx.fillText(icons, p.x, by + 22);
+          }
+        }
+      });
+
+      // Floating combat pops
+      if (fight && fight.pops) {
+        fight.pops.forEach(function (pop) {
+          var gx = fight.flip ? 7.5 - pop.x : pop.x;
+          var gy = fight.flip ? 8 - pop.y : pop.y;
+          var wp = gridToWorld(gx, gy);
+          var p = project2D(wp.x, 1.65, wp.z);
+          if (!p) return;
+          var maxL = pop.maxLife || (pop.big ? 0.9 : 0.65);
+          var age = Math.max(0, maxL - pop.life);
+          var tPop = Math.min(1, age / 0.20);
+          var c1 = pop.big ? 2.6 : 1.9, c3 = c1 + 1;
+          var scPop = 0.35 + 0.65 * (1 + c3 * Math.pow(tPop - 1, 3) + c1 * Math.pow(tPop - 1, 2));
+          uctx.save();
+          uctx.translate(p.x, p.y);
+          uctx.scale(scPop, scPop);
+          uctx.globalAlpha = Math.max(0, Math.min(1, pop.life * 1.4));
+          uctx.font = (pop.big ? '900 18px' : '800 13px') + ' system-ui, sans-serif';
+          uctx.textAlign = 'center';
+          uctx.lineWidth = 4;
+          uctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          uctx.strokeText(pop.txt, 0, 0);
+          uctx.fillStyle = pop.col || '#ffffff';
+          uctx.fillText(pop.txt, 0, 0);
+          uctx.restore();
+        });
+      }
+      // 3D Merge Banner
+      mergeEffects.forEach(function (me) {
+        if (me.phase === 'converge') return;
+        var mp = project2D(me.wx, 2.2 + (1 - me.life / me.max) * 0.7, me.wz);
+        if (!mp) return;
+        uctx.save();
+        uctx.globalAlpha = Math.min(1, me.life * 2);
+        uctx.font = '900 ' + (me.star >= 3 ? '20px' : '16px') + ' system-ui, sans-serif';
+        uctx.textAlign = 'center';
+        uctx.lineWidth = 5;
+        uctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        uctx.strokeText(me.txt, mp.x, mp.y);
+        uctx.fillStyle = me.star >= 3 ? '#fbbf24' : '#7dd3fc';
+        uctx.fillText(me.txt, mp.x, mp.y);
+        uctx.restore();
+      });
+    }
+  }
+
+  var mergeEffects = [];
+  function triggerMergeFx(loc, r, c, idx, star, name, sources) {
+    var wp = loc === 'board' ? cellToWorld(4 + (r || 0), c || 0) : benchToWorld(idx || 0);
+    var col = star >= 3 ? 0xfbbf24 : 0x38bdf8;
+    var hasSrc = !!(sources && sources.length);
+    var clumps = [];
+    if (hasSrc) {
+      sources.forEach(function (s) {
+        var sp0 = s.loc === 'board'
+          ? cellToWorld(4 + (s.r || 0), s.c || 0)
+          : s.loc === 'shop'
+            ? { x: ((s.slot != null ? s.slot : 2) - 2) * 1.4, z: 6.4 }
+            : benchToWorld(s.idx || 0);
+        var core = new THREE.Mesh(
+          new THREE.BoxGeometry(0.34, 0.42, 0.34),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 })
+        );
+        core.position.set(sp0.x, 0.45, sp0.z);
+        dynamicGroup.add(core);
+        clumps.push({ m: core, sx: sp0.x, sy: 0.45, sz: sp0.z, ox: 0, oy: 0, oz: 0 });
+        for (var j = 0; j < 5; j++) {
+          var a0 = (j / 5) * Math.PI * 2;
+          var shard = new THREE.Mesh(
+            new THREE.BoxGeometry(0.13, 0.13, 0.13),
+            new THREE.MeshBasicMaterial({ color: j % 2 ? 0xffffff : col, transparent: true, opacity: 0.9 })
+          );
+          shard.position.set(sp0.x, 0.45, sp0.z);
+          dynamicGroup.add(shard);
+          clumps.push({
+            m: shard, sx: sp0.x, sy: 0.45, sz: sp0.z,
+            ox: Math.cos(a0) * 0.55, oy: (j % 3) * 0.18, oz: Math.sin(a0) * 0.55
+          });
+        }
+      });
+    }
+    var pillar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 4.2, 0.75),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false })
+    );
+    pillar.position.set(wp.x, 2.1, wp.z);
+    pillar.visible = !hasSrc;
+    dynamicGroup.add(pillar);
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.65, 8),
+      new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(wp.x, 0.16, wp.z);
+    ring.visible = !hasSrc;
+    dynamicGroup.add(ring);
+    var sparks = [];
+    for (var i = 0; i < 24; i++) {
+      var a = (i / 24) * Math.PI * 2 + Math.random() * 0.3;
+      var spd = 1.8 + Math.random() * 2.5;
+      var sm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.12),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? col : 0xffffff })
+      );
+      sm.position.set(wp.x, 0.6, wp.z);
+      sm.visible = !hasSrc;
+      dynamicGroup.add(sm);
+      sparks.push({ m: sm, vx: Math.cos(a) * spd, vy: 2.2 + Math.random() * 3.0, vz: Math.sin(a) * spd });
+    }
+    mergeEffects.push({
+      wx: wp.x, wz: wp.z, star: star,
+      txt: (star >= 3 ? '★★★ 3성 완성! ' : '★★ 합성! ') + (name || ''),
+      phase: hasSrc ? 'converge' : 'burst',
+      ct: 0, cDur: 0.2, clumps: clumps,
+      life: 1.5, max: 1.5, pillar: pillar, ring: ring, sparks: sparks
+    });
+  }
+
+  function orbAt(e, orbs) {
+    if (!orbs || !orbs.length) return -1;
+    setPointer(e);
+    if (orbHits.length) {
+      var oHits = raycaster.intersectObjects(orbHits, false);
+      if (oHits.length && oHits[0].object.userData.orbIdx != null) return oHits[0].object.userData.orbIdx;
+    }
+    if (!raycaster.ray.intersectPlane(boardPlane, hitPt)) return -1;
+    var gx = hitPt.x / 1.18 + 3.75;
+    var gy = hitPt.z / 1.12 + 4.0;
+    for (var i = 0; i < orbs.length; i++) {
+      var ox = orbs[i].gx != null ? orbs[i].gx : 3.5;
+      var oy = orbs[i].gy != null ? orbs[i].gy : 5.0;
+      if (Math.hypot(gx - ox, gy - oy) < 0.9) return i;
+    }
+    return -1;
+  }
+
+  function groundAt(e) {   // 화면 좌표 → 격자 좌표(바닥 평면)
+    setPointer(e);
+    if (!raycaster.ray.intersectPlane(boardPlane, hitPt)) return null;
+    return { gx: hitPt.x / 1.18 + 3.75, gy: hitPt.z / 1.12 + 4.0, wx: hitPt.x, wz: hitPt.z };
+  }
+  window.Arena3D = {
+    groundAt: groundAt,
+    render: renderFrame,
+    targetAt: targetAt,
+    fightUnitAt: fightUnitAt,
+    orbAt: orbAt,
+    canvas: canvas,
+    buildChamp: buildChampMesh,
+    mergeFx: triggerMergeFx,
+    petReact: triggerPetReact
+  };
+})();
