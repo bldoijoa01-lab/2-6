@@ -542,7 +542,7 @@
       if (window.Game26) {
         var gb0 = h('button', { class: 'btn', type: 'button', text: '🎮 미니게임 시작' });
         gb0.addEventListener('click', function () { window.Game26.hub({ lite: true }); });
-        p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '♟️ 수강신청 체스(오송고 롤토체스) · 🏓 맞드라이브 탁구(1:1 실시간 대결)' }), gb0])]));
+        p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '♟️ 수강신청 체스(오송고 롤토체스) · 🏓 맞드라이브 탁구 · 🚂 언레일드 2' }), gb0])]));
       }
       var ml = DATA.today && DATA.today.meals;
       if (ml && (ml.lunch || ml.dinner)) {
@@ -1437,7 +1437,7 @@
     var isOther = DATA.me && DATA.me.role === 'other';
     if (!PREVIEW && DATA.me.role !== 'teacher' && !isOther) p.appendChild(pushCard());
     if (!isOther) p.appendChild(jongryeMoreCard());
-    if (!PREVIEW && window.Game26) { var lite = !(DATA.me.role === 'teacher' || DATA.me.admin), gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub({ lite: lite }); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: lite ? '🏓 맞드라이브 탁구(각자 패드에서 1:1 실시간 대결) · ♟️ 수강신청 체스(방을 만들어 친구들과 같은 판으로 롤토체스)' : '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
+    if (!PREVIEW && window.Game26) { var lite = !(DATA.me.role === 'teacher' || DATA.me.admin), gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub({ lite: lite }); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: lite ? '🏓 맞드라이브 탁구 · ♟️ 수강신청 체스 · 🚂 언레일드 2 (협동/대전 기차 선로 게임)' : '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
     var clc = isOther ? null : cleanCard(); if (clc) p.appendChild(clc);
     var about = DATA.about || {}, ups = (DATA.updates || []).slice().sort(function (x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
     p.appendChild(h('div', { class: 'card' }, [head('UPDATES', '업데이트 내역'), h('div', { class: 'card-b' },
@@ -3684,7 +3684,7 @@
     btn.addEventListener('click', go);
     p2.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     back.addEventListener('click', function () { showLogin(); });
-    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '다른 반 친구 가입' })]), h('div', { class: 'login-sub', text: '가입하면 미니게임(수강신청 체스·맞드라이브 탁구), 급식, 학사일정을 함께 이용할 수 있어요.' }), clsIn, nameIn, p1, p2, btn, err, back]);
+    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '다른 반 친구 가입' })]), h('div', { class: 'login-sub', text: '가입하면 미니게임(수강신청 체스·맞드라이브 탁구·언레일드 2), 급식, 학사일정을 함께 이용할 수 있어요.' }), clsIn, nameIn, p1, p2, btn, err, back]);
   }
 
   function showSetup(setupToken, num) {

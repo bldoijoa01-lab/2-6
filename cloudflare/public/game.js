@@ -3264,6 +3264,34 @@
     f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#0b0b1a'; document.body.appendChild(f); tftFrame = f;
     window.addEventListener('message', onTftMsg);
   }
+  var unrailedWrap = null;
+  function closeUnrailed(opts) {
+    if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
+    if (opts && opts.onExit) { try { opts.onExit(); } catch (e) {} }
+  }
+  function openUnrailed(opts) {
+    if (unrailedWrap) return; closeAll();
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:8000;background:#0b0b1a';
+    var f = document.createElement('iframe');
+    f.src = 'https://bldoijoa01-lab.github.io/2-6/';
+    f.allow = 'autoplay; fullscreen; gamepad';
+    f.title = '언레일드 2';
+    f.style.cssText = 'width:100%;height:100%;border:0;display:block';
+    wrap.appendChild(f);
+    var bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;top:10px;right:10px;z-index:8002;display:flex;gap:6px';
+    var nw = document.createElement('a');
+    nw.href = 'https://bldoijoa01-lab.github.io/2-6/'; nw.target = '_blank'; nw.rel = 'noopener';
+    nw.textContent = '↗ 새 창';
+    nw.style.cssText = 'padding:6px 10px;border-radius:8px;background:rgba(15,23,42,.85);color:#fff;font-size:12px;text-decoration:none;border:1px solid rgba(255,255,255,.22)';
+    var ex = document.createElement('button');
+    ex.type = 'button'; ex.textContent = '✕ 나가기';
+    ex.style.cssText = 'padding:6px 10px;border-radius:8px;background:rgba(220,38,38,.9);color:#fff;font-size:12px;border:0;cursor:pointer';
+    ex.addEventListener('click', function () { closeUnrailed(opts); });
+    bar.appendChild(nw); bar.appendChild(ex); wrap.appendChild(bar);
+    document.body.appendChild(wrap); unrailedWrap = wrap;
+  }
   var hubOpen = null, hubLite = false;   // 학생(교사·관리자 제외)에게는 맞드라이브·수강신청 체스 두 가지만 보여줌
   function hub(opts) {
     if (hubOpen) return; opts = opts || {}; if (opts.lite !== undefined) hubLite = !!opts.lite;
@@ -3278,12 +3306,13 @@
     var row = el('div', 'gm-hubrow');
     [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
+     ['🚂', '언레일드 2', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 4; }).forEach(function (g) {
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 5; }).forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
 
@@ -3358,6 +3387,8 @@
   }
   function closeAll() {
     [cur, curC, curF, curS, curB, curW, curP].forEach(function (g) { if (g && g.close) { try { g.close(); } catch (e) {} } });
+    if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
+    if (tftFrame) { try { tftFrame.remove(); } catch (e) {} tftFrame = null; }
     if (hubOpen) { try { hubOpen.remove(); } catch (e) {} hubOpen = null; }
   }
   function active() {
@@ -3368,6 +3399,7 @@
     if (curB) return '클래식 벽돌깨기';
     if (curW) return '스와이프 벽돌깨기';
     if (curP) return (curP.isSpec && curP.isSpec()) ? '맞드라이브 탁구 (중계)' : '맞드라이브 탁구';
+    if (unrailedWrap) return '언레일드 2';
     if (tftFrame) return '수강신청 체스';
     if (hubOpen) return '미니게임 메뉴';
     return '';
