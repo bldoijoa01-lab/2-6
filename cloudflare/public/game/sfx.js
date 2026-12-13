@@ -103,7 +103,7 @@
   var CMB_LEAD  = [62, 0, 65, 69, 67, 0, 65, 64, 62, 0, 69, 0, 72, 70, 69, 67];
 
   function scheduleStep(s, t) {
-    if (!ctx || muted || mode === 'off' || document.hidden) return;
+    if (!ctx || audioMode !== 0 || mode === 'off' || document.hidden) return;
     var tr = bossMode && mode === 'combat' ? 2 : 0;
     if (mode === 'prep') {
       var b = PREP_BASS[s], a = PREP_ARP[s], l = PREP_LEAD[s];
@@ -120,7 +120,7 @@
   }
 
   function tickScheduler() {
-    if (!ctx || mode === 'off' || muted || document.hidden) return;
+    if (!ctx || mode === 'off' || audioMode !== 0 || document.hidden) return;
     if (ctx.state === 'suspended') return;
     var stepDur = 60 / (mode === 'combat' ? 144 : 112) / 2; // 8th-note steps
     if (nextNoteTime < ctx.currentTime) nextNoteTime = ctx.currentTime + 0.02;
@@ -149,7 +149,7 @@
   }
 
   function playSfx(name) {
-    if (muted) return;
+    if (audioMode === 2) return;
     var c = ensureCtx();
     if (!c || c.state === 'suspended') return;
     var t = c.currentTime;
@@ -223,7 +223,7 @@
 
   function onGesture() {
     ensureCtx();
-    if (mode !== 'off' && !muted) startLoop();
+    if (mode !== 'off' && audioMode === 0) startLoop();
   }
   window.addEventListener('pointerdown', onGesture, { passive: true });
   window.addEventListener('keydown', onGesture, { passive: true });
