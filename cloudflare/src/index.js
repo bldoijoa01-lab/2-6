@@ -4,6 +4,7 @@
 import ASSETS, { BUILD } from './assets.js';
 import MEALS_MANUAL from './meals_manual.js';
 import OG_CHEER from './og_cheer.js';
+import { applyOfficial } from './official.js';
 import FONT from './pretendard.woff2';
 import OG from './og.jpg';
 import ICON from './icon.png';
@@ -107,15 +108,18 @@ function extMapPosts(v, now) {
 }
 // 오송고 급식(NEIS 오픈API). 하루치를 KV에 캐시해서 외부 호출을 최소화
 async function getMeals(env, iso) {
-  if (MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));   // 학교 식단표를 직접 옮겨 둔 날은 그걸 우선
+  // 학교 급식 서버(NEIS)에 그날 급식이 올라와 있으면 그걸 쓰고, 아직 없을 때만 직접 옮겨 둔 식단표(meals_manual.js)를 씀
   const ymd = iso.replace(/-/g, ''), key = 'meal:' + ymd, c = await env.CLASS_KV.get(key);
-  if (c) return JSON.parse(c);
   let meals = [];
-  try {
-    const r = await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=M10&SD_SCHUL_CODE=8000283&MLSV_YMD=${ymd}`);
-    if (r.ok) meals = parseMeals(await r.json());
-  } catch { /* 급식 서버 장애면 빈 값 (1시간 뒤 재시도) */ }
-  await env.CLASS_KV.put(key, JSON.stringify(meals), { expirationTtl: meals.length ? 172800 : 3600 });
+  if (c) meals = JSON.parse(c);
+  else {
+    try {
+      const r = await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=M10&SD_SCHUL_CODE=8000283&MLSV_YMD=${ymd}`);
+      if (r.ok) meals = parseMeals(await r.json());
+    } catch { /* 급식 서버 장애면 빈 값 (1시간 뒤 재시도) */ }
+    await env.CLASS_KV.put(key, JSON.stringify(meals), { expirationTtl: meals.length ? 172800 : 3600 });
+  }
+  if (!meals.length && MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));
   return meals;
 }
 // 오늘의 알림장 묶음: 직접 쓴 알림장이 있으면 그것, 없으면 자동 작성. 조식은 기숙사생에게만
@@ -152,7 +156,7 @@ async function pushOne(env, ctx, n, me, rec, kind, iso) {
 // force=true: 관리자 수동 발송(시각·중복 무시) / false: 30분마다 도는 Cron — 각자 정한 시각이 된 사람에게만, 하루 한 번
 async function dailyPush(env, kind, force) {
   const nowMs = Date.now(), iso = env.TODAY_OVERRIDE || kstISO(nowMs), kst = new Date(nowMs + 9 * 3600e3), nowMin = kst.getUTCHours() * 60 + kst.getUTCMinutes();
-  const ctx = { data: JSON.parse(await env.CLASS_KV.get('data') || '{}'), dorm: JSON.parse(await env.CLASS_KV.get('dorm') || '{}') };
+  const ctx = { data: applyOfficial(JSON.parse(await env.CLASS_KV.get('data') || '{}')), dorm: JSON.parse(await env.CLASS_KV.get('dorm') || '{}') };
   const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), out = { sent: 0, gone: 0, failed: 0, skipped: 0, subs: 0 };
   for (const k of (await env.CLASS_KV.list({ prefix: 'push:' })).keys) {
     const n = parseInt(k.name.slice(5), 10), me = roster.find((x) => x.n === n && isStu(x)); if (!me) continue;
@@ -214,7 +218,7 @@ async function saveDaily(env, b, who) {
 }
 
 async function personalized(env, me) {
-  const d = JSON.parse(await env.CLASS_KV.get('data') || '{}');
+  const d = applyOfficial(JSON.parse(await env.CLASS_KV.get('data') || '{}'));
   const iso0 = env.TODAY_OVERRIDE || kstISO();
   d.me = { n: me.n, name: me.name, role: me.role === 'teacher' ? 'teacher' : me.role === 'board' ? 'board' : 'student', admin: !!me.admin };
   d.jongrye = JSON.parse(await env.CLASS_KV.get('jongrye:' + iso0) || 'null');
@@ -1334,6 +1338,8 @@ export default {
         const b = await request.json().catch(() => ({}));
         const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30);
         if (!text || !from) return json({ error: 'bad' }, 400);
+        if (/https?:\/\/|www\.|\.(com|net|kr|io)\b/i.test(text)) return json({ error: 'link' }, 400);   // 로그인 없이 쓰는 곳이라 링크는 막음
+        if (list.some((x) => x.text === text && Date.now() - x.at < 600000)) return json({ error: 'dup' }, 409);
         const ipb = new TextEncoder().encode((request.headers.get('cf-connecting-ip') || 'x') + 'cheer'), ip = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', ipb))).slice(0, 6).map((x) => x.toString(16).padStart(2, '0')).join('');
         if (list.filter((x) => x.ip === ip && Date.now() - x.at < 600000).length >= 5) return json({ error: 'slow' }, 429);
         list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: -1, ip, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: false });
@@ -1357,6 +1363,7 @@ export default {
         else {
           const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30) || me0.name;
           if (!text) return json({ error: 'bad' }, 400);
+          if (list.some((x) => x.n === me0.n && x.text === text && Date.now() - x.at < 600000)) return json({ error: 'dup' }, 409);   // 같은 글을 10분 안에 또 올리는 것 막기
           const mine = list.filter((x) => x.n === me0.n && Date.now() - x.at < 600000).length;
           if (mine >= 5 && !mgr) return json({ error: 'slow' }, 429);   // 10분에 5개까지(도배 방지)
           list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: me0.n, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: !!(me0.role === 'teacher') });
@@ -1384,6 +1391,31 @@ export default {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       await env.CLASS_KV.put('annimg:' + id, m[1], { expirationTtl: 15 * 86400 });   // 게시 공지는 최대 14일 게시되므로 그보다 길게 보관
       return json({ ok: true, id });
+    }
+    if (url.pathname === '/api/seats' && (request.method === 'GET' || request.method === 'POST')) {   // 🪑 칠판 자리 배치를 서버에도 저장(칠판 기기를 초기화해도 복구)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0 || !(me0.role === 'board' || me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({})), sx = b.seats;
+        if (!Array.isArray(sx) || sx.length !== 3 || !sx.every((c) => Array.isArray(c) && c.length <= 8 && c.every((r) => Array.isArray(r) && r.length === 2 && r.every((n) => n === null || (typeof n === 'string' && n.length <= 12))))) return json({ error: 'bad' }, 400);
+        const rec = { seats: sx, at: Date.now(), by: me0.name }; await env.CLASS_KV.put('seats', JSON.stringify(rec)); return json({ ok: true, ...rec });
+      }
+      return json({ ok: true, ...(JSON.parse(await env.CLASS_KV.get('seats') || 'null') || {}) });
+    }
+    if (url.pathname === '/api/export' && request.method === 'GET') {   // 💾 관리자 백업: 응원·랭킹·디데이·자리·청소 기록·시험 데이터를 한 번에 JSON 으로 (명단·비밀번호는 제외)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0 || !me0.admin) return json({ error: 'forbidden' }, 403);
+      const g = async (k) => JSON.parse((await env.CLASS_KV.get(k)) || 'null');
+      const today = env.TODAY_OVERRIDE || kstISO(), logs = {};
+      for (let i = 0; i < 30; i++) { const iso = addDaysISO(today, -i), l = await g('cleanlog:' + iso); if (l && Object.keys(l).length) logs[iso] = l; }
+      const out = { exportedAt: new Date().toISOString(), data: await g('data'), cheer: await g('cheer'), dday: await g('dday'), seats: await g('seats'), rank: { circle: await g('rank:circle'), seq: await g('rank:seq'), brick: await g('rank:brick'), swipe: await g('rank:swipe') }, cleanlog: logs };
+      return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="class26-backup-' + today + '.json"', 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');

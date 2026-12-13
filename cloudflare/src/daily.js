@@ -85,7 +85,7 @@ export function buildAutoDaily({ data, me, iso, official, pins }) {
     const mv = data.move;
     if ((today || tomorrow) && mv && me.n) {
       const when = today ? '오늘' : '내일';
-      items.push({ k: 'time', t: me.n <= mv.frontCount ? `${when} 원반 이동: ${mv.moveTime}에 ${mv.otherRoom}로 (앞번호 ${mv.frontCount}명)` : `${when} 시험은 우리 교실(${mv.ownRoom})에서 봐요` });
+      items.push({ k: 'time', t: me.n <= mv.frontCount ? `${when} 원반 이동: ${mv.moveTime}에 ${mv.otherRoom}로 (앞번호 ${mv.frontCount}명)` : `${when} 시험은 ${mv.moveTime ? mv.moveTime + '에 ' : ''}${mv.ownRoom}로 이동해서 봐요` });
     }
     for (const sp of data.special || []) {
       if (!(sp.members || []).includes(me.name) || !sp.date) continue;

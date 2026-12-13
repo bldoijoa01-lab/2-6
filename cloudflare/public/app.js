@@ -567,7 +567,7 @@
     });
     var ns = nsStat();
     if (ns) grid.push(stat('내신 평균', nsFmt(ns.avg), '9등급제 ' + c9txt(ns.avg), function () { goTab('naesin'); }));
-    var moveTxt = me.n <= mv.frontCount ? mv.otherRoom + '로 이동' : '우리 교실 그대로';
+    var moveTxt = me.n <= mv.frontCount ? mv.otherRoom + '로 이동' : mv.ownRoom + '로 이동';
     var spTxt = DATA.special.length ? ' · 특별실 ' + DATA.special.length + '과목(' + DATA.special[0].label.split(' ')[0] + ' 시작)' : '';
     grid.push(stat('기말고사 공지 확인', moveTxt, me.n + '번 · ' + (me.n <= mv.frontCount ? '앞번호 ' + mv.frontCount + '명 이동' : mv.ownRoom + ' 응시') + spTxt + ' →', function () { goTab('exam'); setTimeout(function () { jumpTo('sec-move'); }, 60); }, DATA.special.length || me.n <= mv.frontCount ? 'hot' : ''));
     grid.push(stat('예정 일정', upcoming.length + '개', others[0] ? '다음: ' + others[0].title : '예정 없음', function () { goTab('today'); }));
@@ -2273,7 +2273,7 @@
     })));
     var cellRefs = [];
     var rows = ex.periods.map(function (per, pi) {
-      var tr = h('tr', null, [h('th', null, [per.name, h('small', { text: per.time })])]);
+      var tr = h('tr', null, [h('th', null, [per.name, h('small', { text: (per.prep ? per.prep + ' · ' : '') + per.time })])]);
       var rowRefs = [];
       ex.days.forEach(function (d) {
         var c = ttCells(d, pi, mineView);
@@ -2815,6 +2815,23 @@
     var ntcMsg = h('input', { type: 'text', class: 'rc-in wide', maxlength: '300', placeholder: '위쪽 노란 띠로 흘려 보낼 알림 (예: 5교시 전에 체육복으로 갈아입으세요)' }), ntcSecs = h('select', { class: 'rc-in' }, [h('option', { value: '60', text: '1분' }), h('option', { value: '120', selected: 'selected', text: '2분' }), h('option', { value: '180', text: '3분' })]), ntcTts = h('input', { type: 'checkbox', checked: 'checked' }), ntcSt = h('div', { class: 'note-sm', text: '' });
     body.appendChild(sec('🔔 알림 방송 (노란 띠 + 한 번 읽어 주기)', [ntcMsg, ntcSecs, h('label', { class: 'rc-chk' }, [ntcTts, h('span', { text: ' 읽어 주기' })]), btn('🔔 알림 보내기', function () { var t = ntcMsg.value.trim() || (photoId ? '📷 사진 공지' : ''); if (!t) { toast.textContent = '알림 내용을 써 주세요'; return; } send('notice', { text: t, secs: parseInt(ntcSecs.value, 10) || 120, tts: ntcTts.checked, img: photoId }, '알림 방송을 보냈어요').then(function () { ntcMsg.value = ''; clearPhoto(); }); }, 'rc-on'), btn('✕ 알림 내리기', function () { send('ntcclear', {}, '알림을 내렸어요'); })]));
     body.appendChild(ntcSt);
+    // ---- 자주 쓰는 방송 문구 템플릿(이 기기에 저장): 눌러서 긴급·알림 입력칸에 채움 ----
+    var TPL_KEY = 'bc_tpl26', TPL_DEF = ['5교시 전에 체육복으로 갈아입으세요', '복도에서는 조용히 이동해 주세요', '청소 시간입니다. 맡은 구역을 정리해요', '종례합니다. 자리에 앉아 주세요'], tplLast = ntcMsg, tplBox = h('div', { class: 'tpl-box' });
+    function tplLoad() { try { var v = JSON.parse(localStorage.getItem(TPL_KEY) || 'null'); if (Array.isArray(v)) return v.filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20); } catch (e) {} return TPL_DEF.slice(); }
+    function tplSave(v) { try { localStorage.setItem(TPL_KEY, JSON.stringify(v.slice(0, 20))); } catch (e) {} }
+    [annMsg, ntcMsg].forEach(function (f) { f.addEventListener('focus', function () { tplLast = f; }); });
+    function tplPaint() {
+      clear(tplBox); tplLoad().forEach(function (t, i) {
+        var chip = h('span', { class: 'tpl-chip' }, [h('button', { type: 'button', class: 'tpl-use', text: t.length > 22 ? t.slice(0, 22) + '…' : t, title: t }), h('button', { type: 'button', class: 'tpl-x', text: '✕', 'aria-label': '템플릿 삭제' })]);
+        chip.firstChild.addEventListener('click', function () { tplLast.value = t; try { tplLast.focus(); } catch (e) {} });
+        chip.lastChild.addEventListener('click', function () { var v = tplLoad(); v.splice(i, 1); tplSave(v); tplPaint(); });
+        tplBox.appendChild(chip);
+      });
+      var add = h('button', { type: 'button', class: 'linkbtn', text: '💾 지금 쓴 문구를 템플릿으로 저장' });
+      add.addEventListener('click', function () { var t = (tplLast.value || '').trim(); if (!t) { toast.textContent = '저장할 문구를 먼저 써 주세요'; return; } var v = tplLoad(); if (v.indexOf(t) < 0) v.unshift(t); tplSave(v); tplPaint(); toast.textContent = '✅ 템플릿으로 저장했어요'; });
+      tplBox.appendChild(add);
+    }
+    tplPaint(); body.appendChild(h('div', { class: 'note-sm', text: '📝 자주 쓰는 문구 (눌러서 위 입력칸에 채워요)' })); body.appendChild(tplBox);
     var ddName = h('input', { type: 'text', class: 'rc-in wide', maxlength: '20', placeholder: '디데이 이름 (예: 수학여행)' }), ddDate = h('input', { type: 'date', class: 'rc-in' }), ddList = h('div', { class: 'rc-out' });
     function ddFetch(b) { return fetch('/api/dday', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); }); }
     function ddPaint(list) { clear(ddList); if (!list.length) { ddList.appendChild(h('div', { class: 'note-sm', text: '직접 추가한 디데이가 없어요' })); return; } list.forEach(function (c) { var d = h('button', { class: 'linkbtn del-b', type: 'button', text: '삭제' }); d.addEventListener('click', function () { ddFetch({ op: 'del', id: c.id }).then(function (j) { if (j.list) ddPaint(j.list); }); }); ddList.appendChild(h('div', { class: 'rc-orow' }, [h('span', { text: (c.emoji ? c.emoji + ' ' : '') + c.label + ' · ' + c.date }), d])); }); }
@@ -3482,12 +3499,12 @@
     if (n <= mv.frontCount) {
       numOut.classList.add('go');
       numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → ' + mv.otherRoom + ' 교실로 이동!' }));
-      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동 (1교시 시작 10분 전까지 도착). 책상 번호순 착석.'));
+      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동 (예비령 08:40 전까지 도착). 책상 번호순 착석.'));
       numOut.appendChild(h('div', { class: 'note-sm', style: 'margin-top:6px', text: '※ 빈 번호(자퇴·전출 등)가 있으면 앞번호 컷이 밀려요. 애매하면 담임쌤께 확인!' }));
     } else {
-      numOut.classList.add('stay');
-      numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → 우리 교실(' + mv.ownRoom + ') 그대로!' }));
-      numOut.appendChild(document.createTextNode('1학년 6반 앞번호 ' + mv.frontCount + '명이 우리 교실로 와요.'));
+      numOut.classList.add('go');
+      numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → ' + mv.ownRoom + '로 이동!' }));
+      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동해요. 1학년 6반 앞번호 ' + mv.frontCount + '명과 함께 시험을 봐요.'));
     }
     p.appendChild(h('div', { class: 'card' }, [head('MOVING ROOM', '① 내 원반 이동'), h('div', { class: 'card-b' }, [
       numOut, seatBlock(),
