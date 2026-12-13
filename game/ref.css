@@ -123,3 +123,4 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media (max-height:480px){.os-modal.aug-open .os-augc{max-height:calc(100vh - 130px);min-height:0}.os-augc .os-augc-d,.os-augc p{font-size:11px}}
 .rk-st{font:700 10px/1 "Galmuri11",system-ui,sans-serif;text-decoration:none;margin-right:4px;padding:1px 3px;background:#0c1030;border-radius:2px}.rk-st.w{color:#ffb347}.rk-st.l{color:#7fd4ff}
+.os-card.poor{filter:saturate(.55) brightness(.82)}.os-card.poor .os-coin,.os-card.poor .os-card-cost{color:#ff7b7b!important}
