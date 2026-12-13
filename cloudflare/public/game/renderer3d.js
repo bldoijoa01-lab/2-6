@@ -15,7 +15,7 @@
   /* ── 화질 단계(성능): 기본 auto — 처음엔 지금과 똑같이(DPR 상한 2) 그리다가, 프레임이 계속 느리면 DPR 상한을 1.5 → 1.25 → 1 로 낮추고
         마지막 단계에선 준비 단계 렌더를 30fps 로 제한. 올라가는 방향(복구)은 없음(깜빡임 방지).
         수동: ?q=hi(고정·최고) / ?q=low(저사양 시작) , 또는 localStorage.osong_q = 'hi'|'low'|'auto'. ?fps30=1 이면 준비 단계 30fps 만 따로 켬. ── */
-  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [3, 1.5, 1.25, 1], log: [] };
+  var Q = { lvl: 0, mode: 'auto', prep30: false, caps: [1.5, 1.25, 1, 0.85], log: [] };
   (function () {
     var m = 'auto';
     try { var qm = /[?&]q=(hi|low|auto)\b/.exec(location.search); m = qm ? qm[1] : (localStorage.getItem('osong_q') || 'auto'); if (!/^(hi|low|auto)$/.test(m)) m = 'auto'; } catch (e) {}
@@ -37,21 +37,21 @@
     if (Q.mode !== 'auto' || Q.lvl >= 3) return;
     if (realDt > 1) { _qDts.length = 0; return; }   // 탭 전환·로딩 끊김은 제외
     _qDts.push(realDt);
-    if (_qDts.length < 90) return;
+    if (_qDts.length < 45) return;
     _qDts.sort(function (a, b) { return a - b; });
     var med = _qDts[_qDts.length >> 1]; _qDts.length = 0;
-    if (med > 0.027) { if (++_qBad >= 2) { _qBad = 0; setQuality(Q.lvl + 1, 'median ' + Math.round(med * 1000) + 'ms'); } } else _qBad = 0;
+    if (med > 0.028) { _qBad = 0; setQuality(Q.lvl + 1, 'median ' + Math.round(med * 1000) + 'ms'); } else _qBad = 0;
   }
   function setQuality(l, why) {
     Q.lvl = Math.max(0, Math.min(3, l)); if (Q.lvl >= 3) Q.prep30 = true;
     Q.log.push([Q.lvl, why, Math.round(performance.now())]);
-    try { var sz = Q.lvl >= 2 ? 1024 : 2048; if (keyLight.shadow.mapSize.x !== sz) { keyLight.shadow.mapSize.set(sz, sz); if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; } } } catch (e) {}
+    try { var sz = Q.lvl >= 2 ? 512 : 1024; if (keyLight.shadow.mapSize.x !== sz) { keyLight.shadow.mapSize.set(sz, sz); if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; } } } catch (e) {}
     try { resize(); } catch (e) {}
   }
   window.__q3d = Q; window.__setQuality = function (l) { Q.mode = 'manual'; setQuality(l, 'manual'); };
-  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   var pixRT = null, pixScene = null, pixCam = null, pixMat = null;
   var PIX_FS = [
     'uniform sampler2D tC; uniform sampler2D tD; uniform vec2 res; uniform float near; uniform float far; uniform float lv; uniform float expo;',
@@ -67,9 +67,7 @@
     '  float e = 0.0;',
     '  vec2 o[4]; o[0] = vec2(px.x, 0.0); o[1] = vec2(-px.x, 0.0); o[2] = vec2(0.0, px.y); o[3] = vec2(0.0, -px.y);',
     '  for (int i = 0; i < 4; i++) { float dn = lin(texture2D(tD, vUv + o[i]).r); float t = 0.045 * d0 + 0.05; if (dn - d0 > t) e = 1.0; }',
-    '  float ao = 0.0; vec2 ao_[8]; ao_[0] = vec2(3.,0.); ao_[1] = vec2(-3.,0.); ao_[2] = vec2(0.,3.); ao_[3] = vec2(0.,-3.); ao_[4] = vec2(2.,2.); ao_[5] = vec2(-2.,2.); ao_[6] = vec2(2.,-2.); ao_[7] = vec2(-2.,-2.);',
-    '  for (int j = 0; j < 8; j++) { float dn2 = lin(texture2D(tD, vUv + ao_[j] * px).r); ao += clamp((d0 - dn2) / d0 * 9.0, 0.0, 1.0); }',
-    '  vec3 col = aces(c); col *= 1.0 - ao * 0.055;',   /* 화면공간 AO: 가까운 물체 옆 먼 쪽이 어두워져 입체감 */
+    '  vec3 col = aces(c);',
     '  float L = dot(col, vec3(0.299, 0.587, 0.114));',
     '  col = mix(vec3(L), col, 1.38);',                                   /* 채도 ↑ */
     '  col = (col - 0.5) * 1.16 + 0.5;',                                   /* 대비 ↑ */
@@ -91,7 +89,7 @@
       return;
     }
     renderer.toneMapping = THREE.NoToneMapping;
-    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(1.5, _dpr * 0.5 * _dotUser()) * ([1, 1.15, 1.35, 1.7][Q.lvl] || 1);   // 기본: 기기 픽셀 기준으로 도트 크기를 정해 폰에서도 선명(DPR2→3px, DPR3→5px)
+    var _dpr = dprNow(), _dot = /[?&]px=\d/.test(location.search) ? PX * _dpr : Math.max(2.0, _dpr * 1.1 * _dotUser()) * ([1, 1.2, 1.45, 1.8][Q.lvl] || 1);   // 기본: 도트 x2~x3 해상도로 선명도와 GPU 부하 균형
     var rw = Math.max(64, Math.floor(w * _dpr / _dot)), rh = Math.max(64, Math.floor(h * _dpr / _dot));
     renderer.setPixelRatio(rw / w);
     renderer.setSize(w, h);
@@ -134,7 +132,7 @@
   var keyLight = new THREE.DirectionalLight(0xfffaf0, 0.92);
   keyLight.position.set(9, 17, 9);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048); keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.mapSize.set(1024, 1024); keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 44;
   keyLight.shadow.camera.left = -12;
@@ -1482,12 +1480,13 @@
       if (!rec || rec.sig !== item.sig) {
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
+        var hm = []; mesh.traverse(function (ch) { if (ch.isMesh) hm.push(ch); });
         if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
           var tring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.56, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -1621,10 +1620,11 @@
           rig.body.rotation.x = -0.28 * (item.hitT / 0.18);
         }
       }
-      if (item.target) {
-        rec.mesh.traverse(function (ch) {
-          if (ch.isMesh) { ch.userData.target = item.target; unitHitMeshes.push(ch); }
-        });
+      if (item.target && rec.hitMeshes) {
+        for (var hi = 0; hi < rec.hitMeshes.length; hi++) {
+          rec.hitMeshes[hi].userData.target = item.target;
+          unitHitMeshes.push(rec.hitMeshes[hi]);
+        }
       }
     });
     unitPool.forEach(function (rec, k) {
@@ -1743,7 +1743,7 @@
     });
   }
 
-  var _ringPool = [], _ringIdx = 0, _beamPool = [], _beamIdx = 0, _dashPool = [], _dashIdx = 0, _spPool = [], _spIdx = 0;
+  var _ringPool = [], _ringIdx = 0, _beamPool = [], _beamIdx = 0, _dashPool = [], _dashIdx = 0, _spPool = [], _spIdx = 0, _projPool = [], _projIdx = 0, _orbGroupPool = [], _orbGroupIdx = 0;
   function clearFx() {   // 프레임마다 새로 만드는 이펙트: 공유 자원(userData.shared)이 아닌 것만 dispose (매 프레임 GPU 버퍼가 쌓이던 누수 수정)
     while (fxMeshes.length) { var fm = fxMeshes.pop(); dynamicGroup.remove(fm); disposeObj(fm); }
     while (orbPool.length) dynamicGroup.remove(orbPool.pop());   // 구슬은 공유 지오메트리·재질이라 dispose 불필요
@@ -1751,8 +1751,53 @@
     for (var i = 0; i < _beamIdx; i++) _beamPool[i].visible = false; _beamIdx = 0;
     for (var i = 0; i < _dashIdx; i++) _dashPool[i].visible = false; _dashIdx = 0;
     for (var i = 0; i < _spIdx; i++) _spPool[i].visible = false; _spIdx = 0;
+    for (var i = 0; i < _projIdx; i++) { _projPool[i].pm.visible = false; _projPool[i].pg.visible = false; } _projIdx = 0;
+    for (var i = 0; i < _orbGroupIdx; i++) _orbGroupPool[i].g.visible = false; _orbGroupIdx = 0;
   }
   var _projGeo = SH(new THREE.SphereGeometry(0.14, 8, 8)), _projMats = {}, _ringUnit = SH(new THREE.RingGeometry(0.9 / 1.05, 1, 24)), _orbGeo = SH(new THREE.OctahedronGeometry(0.32, 0)), _orbMats = {};
+  function takeProj(col) {
+    var e = _projPool[_projIdx];
+    if (!e) {
+      if (_projIdx >= 64) return null;
+      var pm = new THREE.Mesh(_projGeo, projMat(col));
+      var pg = new THREE.Mesh(_projGlowGeo, projGlowMat(col));
+      dynamicGroup.add(pm); dynamicGroup.add(pg);
+      e = _projPool[_projIdx] = { pm: pm, pg: pg };
+    }
+    _projIdx++;
+    e.pm.material = projMat(col); e.pg.material = projGlowMat(col);
+    e.pm.visible = true; e.pg.visible = true;
+    return e;
+  }
+  function takeOrbGroup(col) {
+    var o = _orbGroupPool[_orbGroupIdx];
+    if (!o) {
+      if (_orbGroupIdx >= 12) return null;
+      var m = orbMats(col), g = new THREE.Group();
+      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
+      var core = new THREE.Mesh(_orbCoreGeo, m.core); g.add(core);
+      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); g.add(inner);
+      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); g.add(r1);
+      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.scale.setScalar(0.8); g.add(r2);
+      var r3 = new THREE.Mesh(_orbRingGeo, m.ring); r3.scale.setScalar(1.45); g.add(r3);
+      var sparks = [];
+      for (var si = 0; si < 4; si++) { var sp = new THREE.Mesh(_orbSparkGeo, m.spark); g.add(sp); sparks.push(sp); }
+      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); g.add(hit);
+      dynamicGroup.add(g);
+      o = _orbGroupPool[_orbGroupIdx] = { g: g, glow: glow, beam: beam, core: core, inner: inner, r1: r1, r2: r2, r3: r3, sparks: sparks, hit: hit, col: col };
+    }
+    _orbGroupIdx++;
+    if (o.col !== col) {
+      var m2 = orbMats(col);
+      o.glow.material = m2.glow; o.beam.material = m2.beam; o.core.material = m2.core;
+      o.inner.material = m2.inner; o.r1.material = m2.ring; o.r2.material = m2.ring; o.r3.material = m2.ring;
+      for (var si2 = 0; si2 < 4; si2++) o.sparks[si2].material = m2.spark;
+      o.col = col;
+    }
+    o.g.visible = true;
+    return o;
+  }
   function takeRing(col, op) {
     var m = _ringPool[_ringIdx];
     if (!m) { if (_ringIdx >= 48) return null; m = new THREE.Mesh(_ringUnit, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 1 })); m.rotation.x = -Math.PI / 2; dynamicGroup.add(m); _ringPool[_ringIdx] = m; }
@@ -2133,16 +2178,13 @@
         var prog = Math.max(0, Math.min(1, 1 - remD / totalD));
         var arcH = Math.sin(prog * Math.PI) * Math.min(0.95, 0.28 + totalD * 0.11);
         var py = 0.62 + arcH;
-        var pm = new THREE.Mesh(_projGeo, projMat(p.col));
-        pm.position.set(wp.x, py, wp.z);
-        if (p.isSkill) pm.scale.setScalar(1.65);
-        dynamicGroup.add(pm);
-        fxMeshes.push(pm);
-        var pg = new THREE.Mesh(_projGlowGeo, projGlowMat(p.col));
-        pg.position.set(wp.x, py, wp.z);
-        pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
-        dynamicGroup.add(pg);
-        fxMeshes.push(pg);
+        var pe = takeProj(p.col);
+        if (pe) {
+          pe.pm.position.set(wp.x, py, wp.z);
+          pe.pm.scale.setScalar(p.isSkill ? 1.65 : 1);
+          pe.pg.position.set(wp.x, py, wp.z);
+          pe.pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
+        }
       });
 
       // Rings & Beams & Dash/Sparks
@@ -2242,24 +2284,25 @@
       });
     }
 
-    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥
+    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥 (풀링)
     orbHits = [];
     (G.orbs || []).forEach(function (o, oi) {
       var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0), big = !!o.big;
       var col = o.k === 'gold' ? 0xffc83a : o.k === 'item' ? 0xb86bff : o.k === 'mag' ? 0xff5a6e : 0x38d8ff;
       var sc = big ? 1.45 : 1, bob = 0.62 * sc + Math.sin(clockTime * 3 + oi * 1.7) * 0.1;
-      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1; g.scale.set(sc * urg, sc * urg, sc * urg);   // 준비 시간이 5초 남으면 구슬이 깜빡여 곧 모인다는 신호
-      var m = orbMats(col);
-      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08); g.add(glow);
-      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
-      var core = new THREE.Mesh(_orbCoreGeo, m.core); core.position.y = bob; core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0); g.add(core);
-      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); inner.position.y = bob; inner.rotation.y = -clockTime * 3; g.add(inner);
-      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); r1.position.y = bob; r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4); g.add(r1);
-      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.position.y = bob; r2.scale.setScalar(0.8); r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3); g.add(r2);
-      if (big) { var r3 = new THREE.Mesh(_orbRingGeo, m.ring); r3.position.y = bob; r3.scale.setScalar(1.45); r3.rotation.set(clockTime * 1.3, 0, Math.PI / 3 + clockTime); g.add(r3); beam.scale.set(1.5, 1.6, 1.5); }   // 유물 구슬: 바깥 링 하나 더 + 굵고 높은 빛기둥
-      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571, sp = new THREE.Mesh(_orbSparkGeo, m.spark); sp.position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); sp.rotation.set(sa, sa, 0); g.add(sp); }
-      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); hit.position.y = bob; hit.userData.orbIdx = oi; g.add(hit); orbHits.push(hit);
-      dynamicGroup.add(g); orbPool.push(g);
+      var og = takeOrbGroup(col); if (!og) return;
+      var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1;
+      og.g.position.set(wp.x, 0, wp.z); og.g.scale.set(sc * urg, sc * urg, sc * urg);
+      og.glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08);
+      og.beam.scale.set(big ? 1.5 : 1, big ? 1.6 : 1, big ? 1.5 : 1);
+      og.core.position.y = bob; og.core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0);
+      og.inner.position.y = bob; og.inner.rotation.y = -clockTime * 3;
+      og.r1.position.y = bob; og.r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4);
+      og.r2.position.y = bob; og.r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3);
+      og.r3.visible = big;
+      if (big) { og.r3.position.y = bob; og.r3.rotation.set(clockTime * 1.3, 0, Math.PI / 3 + clockTime); }
+      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571; og.sparks[si].position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); og.sparks[si].rotation.set(sa, sa, 0); }
+      og.hit.position.y = bob; og.hit.userData.orbIdx = oi; orbHits.push(og.hit);
     });
     (function () {   // 상대 대기석 유닛
       var eb = (G.peek && G.peek.bench) || (state.oppExtra && state.oppExtra.bench) || [], S2 = state.SUB_MAP || {};

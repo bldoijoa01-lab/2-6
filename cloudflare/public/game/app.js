@@ -396,7 +396,8 @@
     var names = ['나', '1반', '3반', '4반', '5반', '7반', '8반', '9반'], out = []; names.forEach(function (nm, i) { out.push({ n: i === 0 ? 0 : i, name: i === 0 ? '내 섬' : '2-' + nm.replace('반', '') + '반'.replace('', ''), alive: true, hp: 100, me: i === 0, ai: true }); }); return out;
   }
   function drawMini(now) {
-    if (!miniCv || !G || miniCv.offsetParent === null) return;   // 숨겨진 미니맵은 그리지 않음 if (now - miniT < 66) return; miniT = now;
+    if (!miniCv || !G || miniCv.offsetParent === null) return;
+    if (now - miniT < 125) return; miniT = now;
     var dpr = window.devicePixelRatio || 1, cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
     if (miniCv.width !== Math.round(176 * k)) { miniCv.width = Math.round(176 * k); miniCv.height = Math.round(124 * k); }
     var c = miniCv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
@@ -2115,10 +2116,11 @@
 
   // 화면의 실제 픽셀 해상도로 그린다: 논리 좌표(1000x690) -> AK배, 도트 한 칸 = 정수 픽셀(PD)
   var AK = 1, PD = 3, LW = 1000, LH = 690;
+  var _stripPlaced = false, _pvKey = '', _pvCache = [], _saKey = '', _saCache = null;
   function fitArena() {
     if (window.Arena3D) {
-      if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
-      AK = 1; placeStrip(); return;
+      if (cv.width !== innerWidth || cv.height !== innerHeight || !_stripPlaced) { cv.width = innerWidth; cv.height = innerHeight; placeStrip(); _stripPlaced = true; }
+      AK = 1; return;
     }
     var dpr = window.devicePixelRatio || 1, mobile = innerWidth <= 760;
     var sidePad = mobile ? 0 : (innerWidth <= 1100 ? 276 : 404);
@@ -2142,10 +2144,27 @@
   function drawArena(dt) {
     if (window.Arena3D) {
       fitArena();
-      var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
+      var previewFoes = [];
+      if (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) {
+        var pk = G.sem + ':' + G.round + ':' + (G.pvp ? G.pvpRound : 0) + ':' + G.seed;
+        if (pk !== _pvKey) { _pvKey = pk; _pvCache = buildEnemyTeam(); }
+        previewFoes = _pvCache;
+      }
       var pfx = portalState(dt); petStep(dt);
+      var synAuraObj = null;
+      if (!fight && !G.peek) {
+        var sk = (synHoverNames ? 'H:' + Object.keys(synHoverNames).join(',') : G.board.map(function (u) { return u.name + u.star; }).join(',')) + '|' + (G.augList ? G.augList.join(',') : '');
+        if (sk !== _saKey) {
+          _saKey = sk;
+          var m = {};
+          if (synHoverNames) { Object.keys(synHoverNames).forEach(function (nm) { m[nm] = '#fde047'; }); }
+          else { try { calcSynergies(G.board).list.forEach(function (sy) { if (sy.tier > 0 && GROUP_META[sy.key]) sy.mem.forEach(function (nm) { if (!m[nm]) m[nm] = GROUP_META[sy.key].col; }); }); } catch (e) {} }
+          _saCache = m;
+        }
+        synAuraObj = _saCache;
+      }
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: (function () { if (fight || G.peek) return null; var m = {}; if (synHoverNames) { Object.keys(synHoverNames).forEach(function (nm) { m[nm] = '#fde047'; }); return m; } try { calcSynergies(G.board).list.forEach(function (sy) { if (sy.tier > 0 && GROUP_META[sy.key]) sy.mem.forEach(function (nm) { if (!m[nm]) m[nm] = GROUP_META[sy.key].col; }); }); } catch (e) {} return m; })(), petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: synAuraObj, petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,

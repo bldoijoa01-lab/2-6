@@ -398,12 +398,13 @@
       if (!rec || rec.sig !== item.sig) {
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
+        var hm = []; mesh.traverse(function (ch) { if (ch.isMesh) hm.push(ch); });
         if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
           var tring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.56, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -537,10 +538,11 @@
           rig.body.rotation.x = -0.28 * (item.hitT / 0.18);
         }
       }
-      if (item.target) {
-        rec.mesh.traverse(function (ch) {
-          if (ch.isMesh) { ch.userData.target = item.target; unitHitMeshes.push(ch); }
-        });
+      if (item.target && rec.hitMeshes) {
+        for (var hi = 0; hi < rec.hitMeshes.length; hi++) {
+          rec.hitMeshes[hi].userData.target = item.target;
+          unitHitMeshes.push(rec.hitMeshes[hi]);
+        }
       }
     });
     unitPool.forEach(function (rec, k) {
