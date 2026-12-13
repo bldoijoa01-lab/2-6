@@ -148,7 +148,7 @@
       '<h4>합성 36종 (재료 두 개를 포개면 완성!)</h4>' + Object.keys(COMBOS).map(function (k) { var p = k.split('+'), it = ITEMS[COMBOS[k]]; return row(ITEMS[p[0]].ico + '+' + ITEMS[p[1]].ico, it.ico + ' ' + it.name, it.desc); }).join('') +
       '<h4>특수 · 유물 (몬스터 보스가 떨어뜨려요)</h4>' + ['sharpener', 'watch'].concat(ARTIFACTS).map(function (k) { var it = ITEMS[k]; return row(it.ico, it.name, it.desc); }).join('') + '</div>';
     showModal('📖 아이템 도감', '몬스터를 잡으면 아이템이 나와요 · 유닛 하나에 최대 3개', h, [{ label: '닫기', pri: true }]);
-    var mc = document.querySelector('#modal .os-mcard'); if (mc && !mc.querySelector('.os-mx')) { var xb = document.createElement('button'); xb.type = 'button'; xb.className = 'os-mx'; xb.textContent = '✕'; xb.addEventListener('click', function () { document.getElementById('modal').hidden = true; }); mc.insertBefore(xb, mc.firstChild); }
+    var mc = document.querySelector('#modal .os-mcard'); if (mc && !mc.querySelector('.os-mx')) { var xb = document.createElement('button'); xb.type = 'button'; xb.className = 'os-mx'; xb.textContent = '×'; xb.addEventListener('click', function () { document.getElementById('modal').hidden = true; }); mc.insertBefore(xb, mc.firstChild); }
   }
 
 
