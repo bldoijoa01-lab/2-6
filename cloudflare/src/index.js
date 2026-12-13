@@ -90,6 +90,17 @@ async function savePrep(env, b, who) {
 
 // 선생님 교실 알림 서버 확인 간격: 낮(07~22시 KST)엔 2.5초(공지가 거의 바로 뜨게), 밤엔 8초
 const extGap = (t) => { const h = new Date(t + 9 * 3600e3).getUTCHours(); return h >= 7 && h < 22 ? 2500 : 8000; };
+// ---- 선생님 교실 알림 서버 '자동 재로그인': 연결할 때 체크한 경우에만, 아이디·비밀번호를 SESSION_SECRET 으로 암호화(AES-GCM)해서 보관하고 세션이 끊기면 스스로 다시 로그인 ----
+const b64e = (u8) => btoa(String.fromCharCode(...u8)), b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function credKey(env) { return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.SESSION_SECRET || '') + ':ca-cred')), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+async function credSeal(env, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await credKey(env), new TextEncoder().encode(JSON.stringify(obj)))); return b64e(iv) + '.' + b64e(ct); }
+async function credOpen(env, sealed) { try { const [iv, ct] = String(sealed).split('.'); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(iv) }, await credKey(env), b64d(ct)))); } catch { return null; } }
+async function extLogin(base, username, password) { const lr = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) }); if (!lr.ok) return null; return (lr.headers.get('set-cookie') || '').split(';')[0].trim() || null; }
+async function extRelogin(env, ext) {   // 성공하면 새 쿠키를 ext 에 넣고 true. 1분에 한 번만 시도(비밀번호가 바뀐 계정을 계속 두드리지 않게)
+  if (!ext || !ext.cred) return false; const now = Date.now(); if (ext.reloginAt && now - ext.reloginAt < 60000) return false; ext.reloginAt = now;
+  try { const c = await credOpen(env, ext.cred); if (!c) { ext.error = '자동 재로그인 정보를 읽지 못했어요 (다시 연결해 주세요)'; return false; } const ck = await extLogin(ext.base, c.u, c.p); if (ck) { ext.cookie = ck; ext.error = ''; ext.reloginOk = Date.now(); return true; } ext.error = '자동 재로그인 실패 (선생님 비밀번호가 바뀌었는지 확인해 주세요)'; } catch { ext.error = '자동 재로그인 중 연결 오류'; }
+  return false;
+}
 // 선생님 서버 게시 공지 → 우리 형식. 시간 값이 초/밀리초/날짜 글자 어느 쪽이어도 읽고, 못 띄운 공지는 이유와 함께 diag 로 남김(알림 탭에 표시)
 const tsNorm = (x) => { if (x == null || x === '') return 0; const n = typeof x === 'number' ? x : (String(x).trim() !== '' && !isNaN(Number(x)) ? Number(x) : NaN); if (!isNaN(n)) return n < 1e11 ? n * 1000 : n; const d = Date.parse(x); return isNaN(d) ? 0 : d; };
 function extMapPosts(v, now) {
@@ -384,7 +395,8 @@ export class Board {
         if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= extGap(now0)) {
           this.extLastFetch = now0;
           try {
-            const er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            let er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            if ((er.status === 401 || er.status === 403) && ca0.ext.cred && await extRelogin(this.env, ca0.ext)) { await this.state.storage.put('ca', ca0); er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } }); }   // 세션이 끊기면 저장된 계정으로 자동 재로그인
             { const nc = (er.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca0.ext.cookie.split('=')[0] && nc !== ca0.ext.cookie) { ca0.ext.cookie = nc; await this.state.storage.put('ca', ca0); } }   // 선생님 서버가 세션을 갱신해 주면 그대로 이어받아 만료를 늦춤
             if (er.ok) {
               const ev = await er.json();
@@ -394,7 +406,7 @@ export class Board {
                 body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
               }));
               { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = mp.diag; }
-            } else ca0.ext.error = er.status === 401 || er.status === 403 ? '로그인이 만료됐어요 (다시 연결해 주세요)' : '선생님 서버 응답 오류 (' + er.status + ')';
+            } else ca0.ext.error = er.status === 401 || er.status === 403 ? (ca0.ext.cred ? (/자동/.test(ca0.ext.error || '') ? ca0.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '로그인이 만료됐어요 (다시 연결해 주세요)') : '선생님 서버 응답 오류 (' + er.status + ')';
           } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
         const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
@@ -504,9 +516,10 @@ export class Board {
         if (!force && now - (this.extLastFetch || 0) < extGap(now)) return;
         this.extLastFetch = now;
         try {
-          const r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          let r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          if ((r.status === 401 || r.status === 403) && ca.ext.cred && await extRelogin(this.env, ca.ext)) { await this.state.storage.put('ca', ca); r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } }); }
           { const nc = (r.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca.ext.cookie.split('=')[0] && nc !== ca.ext.cookie) { ca.ext.cookie = nc; await this.state.storage.put('ca', ca); } }
-          if (r.status === 401) { ca.ext.error = '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
+          if (r.status === 401) { ca.ext.error = ca.ext.cred ? (/자동/.test(ca.ext.error || '') ? ca.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
           if (!r.ok) { ca.ext.error = '연결 오류 (' + r.status + ')'; return; }
           const v = await r.json();
           ca.ext.error = ''; ca.ext.lastSync = now;
@@ -523,7 +536,7 @@ export class Board {
         ext: ca.ext ? {
           connected: true, username: ca.ext.username, userName: ca.ext.userName,
           classId: ca.ext.classId, className: ca.ext.className, classes: ca.ext.classes || [],
-          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || '', diag: ca.ext.diag || null
+          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || '', diag: ca.ext.diag || null, autoLogin: !!ca.ext.cred, reloginOk: ca.ext.reloginOk || 0
         } : { connected: false }
       });
       prune();
@@ -586,7 +599,8 @@ export class Board {
       }
       if (b.op === 'ca_ext') {
         if (!isTeacher) return out({ error: 'forbidden' }, 403);
-        const base = 'https://classroom-alert-school-7b83d2.classroom-alert-cloud.workers.dev';
+        const base = this.env.CA_EXT_BASE || 'https://classroom-alert-school-7b83d2.classroom-alert-cloud.workers.dev';   // CA_EXT_BASE 는 시험용(로컬 가짜 서버)
+        if (b.action === 'forget') { if (ca.ext) { delete ca.ext.cred; await this.state.storage.put('ca', ca); } return out(caView()); }   // 저장된 비밀번호만 지움(연동은 유지)
         if (b.action === 'disconnect') {
           ca.ext = null; this.extCalls = []; this.extPosts = [];
           await this.state.storage.put('ca', ca); return out(caView());
@@ -612,7 +626,7 @@ export class Board {
             const mj = await mr.json().catch(() => null);
             if (!mr.ok || !mj || !mj.classes) return out({ error: '학급 목록을 불러오지 못했어요' }, 502);
             const defCls = mj.classes.find((c) => c.id === mj.user.homeroom) || mj.classes.find((c) => /2학년\s*6반/.test(c.name)) || mj.classes[0];
-            ca.ext = { base, cookie, username, userName: mj.user.name || username, classId: defCls ? defCls.id : 0, className: defCls ? defCls.name : '', classes: mj.classes, lastSync: 0, error: '' };
+            ca.ext = { base, cookie, username, userName: mj.user.name || username, classId: defCls ? defCls.id : 0, className: defCls ? defCls.name : '', classes: mj.classes, lastSync: 0, error: '', ...(b.remember ? { cred: await credSeal(this.env, { u: username, p: password }) } : {}) };
             this.extCalls = []; this.extPosts = [];
             await extSync(true); await this.state.storage.put('ca', ca);
             return out(caView());

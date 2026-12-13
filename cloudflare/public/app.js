@@ -3120,6 +3120,8 @@
           capi('ext', { action: 'disconnect' }).then(function (j) { if (j._ok) { state = j; paintExt(); paintList(); syncBoard(); } });
         });
         row.appendChild(sel); row.appendChild(dis); extBox.appendChild(row);
+        if (ex.autoLogin) { var al = h('div', { class: 'ca-ext-row' }, [h('span', { class: 'note-sm', text: '🔄 자동 재로그인 켜짐 — 세션이 끊겨도 스스로 다시 로그인해요 (비밀번호는 암호화해서 보관)' }), h('button', { class: 'btn out rc-b', type: 'button', text: '저장된 비밀번호 지우기' })]); al.lastChild.addEventListener('click', function () { if (!confirm('저장된 비밀번호를 지울까요? 이후 세션이 끊기면 다시 연결해야 해요.')) return; capi('ext', { action: 'forget' }).then(function (j) { if (j._ok) { state = j; paintExt(); toast.textContent = '🔓 저장된 비밀번호를 지웠어요'; } }); }); extBox.appendChild(al); }
+        else extBox.appendChild(h('div', { class: 'note-sm', text: '자동 재로그인 꺼짐 — 세션이 끊기면 \'연결 해제\' 후 다시 연결해 주세요.' }));
       } else {
         var hdr = h('div', { class: 'ca-ext-row' }, [
           h('span', { class: 'note-sm', text: '외부 classroom-alert-cloud 서버와 연동하면 다른 선생님이 보낸 호출·공지도 2-6 전자칠판에 바로 뜹니다.' }),
@@ -3130,16 +3132,17 @@
         if (extOpen) {
           var uIn = h('input', { type: 'text', class: 'rc-in', placeholder: '아이디 (예: 김민수)' });
           var pwIn = h('input', { type: 'password', class: 'rc-in', placeholder: '비밀번호' });
+          var remChk = h('input', { type: 'checkbox' }); remChk.checked = true; var remLbl = h('label', { class: 'rc-chk', style: 'display:block; margin:6px 0' }, [remChk, h('span', { text: ' 자동으로 다시 로그인 (세션이 끊겨도 계속 연동 · 비밀번호는 암호화해서 서버에 보관, 언제든 지울 수 있어요)' })]);
           var go = h('button', { class: 'btn pri rc-b', type: 'button', text: '연결하기' });
           go.addEventListener('click', function () {
             go.disabled = true;
-            capi('ext', { action: 'connect', username: uIn.value.trim(), password: pwIn.value }).then(function (j) {
+            capi('ext', { action: 'connect', username: uIn.value.trim(), password: pwIn.value, remember: remChk.checked }).then(function (j) {
               go.disabled = false;
               if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '연결 실패'); return; }
               state = j; extOpen = false; paintExt(); paintList(); syncBoard(); toast.textContent = '✅ 외부 classroom-alert 서버와 연결됐어요';
             }).catch(function () { go.disabled = false; toast.textContent = '⚠ 연결 오류'; });
           });
-          extBox.appendChild(h('div', { class: 'rc-row ca-ext-form' }, [uIn, pwIn, go]));
+          extBox.appendChild(h('div', { class: 'rc-row ca-ext-form' }, [uIn, pwIn, go])); extBox.appendChild(remLbl);
         }
       }
     }
