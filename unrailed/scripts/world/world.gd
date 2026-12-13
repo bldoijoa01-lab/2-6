@@ -74,7 +74,10 @@ func _ready() -> void:
 	_hud.mode_selected.connect(set_game_mode)
 
 	_boss.setup(_grid, _tracks, _train)
-	_start_stage(GameState.stage, GameState.current_biome)
+	if GameState.is_versus():
+		_start_versus_stage(GameState.current_biome)
+	else:
+		_start_stage(GameState.stage, GameState.current_biome)
 
 func set_game_mode(new_mode: int) -> void:
 	GameState.game_mode = new_mode
@@ -257,6 +260,54 @@ func _process(delta: float) -> void:
 		_camera_rig.position.z = base_z
 		_camera_rig.position.y = 0.0
 
+	_push_broadcast(false)
+
+func _push_broadcast(force: bool, winner_txt: String = "") -> void:
+	var cfg: Dictionary = BiomeData.get_config(GameState.current_biome)
+	var mode_str := "coop"
+	if GameState.game_mode == GameState.GameMode.VERSUS_1V1:
+		mode_str = "1v1"
+	elif GameState.game_mode == GameState.GameMode.VERSUS_2V2:
+		mode_str = "2v2"
+	var status_str := "playing"
+	if not winner_txt.is_empty():
+		status_str = "ended"
+	elif GameState.is_stage_clear:
+		status_str = "shop"
+	elif GameState.is_game_over:
+		status_str = "derailed"
+
+	var payload: Dictionary = {
+		"mode": mode_str,
+		"biome": String(cfg["name"]),
+		"stage": GameState.stage,
+		"status": status_str,
+		"winner": winner_txt,
+		"blue": {
+			"pct": clampi(int((_train.head_dist / 40.0) * 100.0), 0, 100),
+			"heat": int(_train.heat),
+			"fire": _train.on_fire,
+			"wood": _train.wood_count,
+			"iron": _train.iron_count,
+			"tracks": _train.track_count,
+		},
+		"boss": {
+			"active": _boss != null and _boss.active,
+			"hp": _boss.hp if _boss != null else 0,
+			"max_hp": _boss.max_hp if _boss != null else 0,
+		},
+	}
+	if GameState.is_versus():
+		payload["red"] = {
+			"pct": clampi(int((_train_red.head_dist / 40.0) * 100.0), 0, 100),
+			"heat": int(_train_red.heat),
+			"fire": _train_red.on_fire,
+			"wood": _train_red.wood_count,
+			"iron": _train_red.iron_count,
+			"tracks": _train_red.track_count,
+		}
+	BroadcastManager.send_snapshot(payload, force)
+
 func _sync_remote_avatars(delta: float) -> void:
 	for pid in _remote_avatars.keys():
 		if not NetManager.remote_peers.has(pid):
@@ -303,11 +354,13 @@ func _on_station_reached() -> void:
 	var cfg: Dictionary = BiomeData.get_config(GameState.current_biome)
 	GameState.add_bolts(int(cfg["bolt_reward"]))
 	GameState.begin_shop_snapshot()
+	_push_broadcast(true)
 
 func _on_train_derailed(_reason: String) -> void:
 	GameState.is_game_over = true
 	SfxManager.play("derail")
 	_on_camera_shake(0.55)
+	_push_broadcast(true)
 
 func _on_team_station_reached(team_id: int) -> void:
 	if GameState.is_game_over or GameState.is_stage_clear:
@@ -316,6 +369,7 @@ func _on_team_station_reached(team_id: int) -> void:
 	SfxManager.play("clear")
 	var winner: String = "🔵 블루 팀 승리! (역 먼저 도착)" if team_id == 1 else "🔴 레드 팀 승리! (역 먼저 도착)"
 	_hud.show_versus_result(winner)
+	_push_broadcast(true, winner)
 
 func _on_team_derailed(team_id: int, reason: String) -> void:
 	if GameState.is_game_over or GameState.is_stage_clear:
@@ -325,6 +379,7 @@ func _on_team_derailed(team_id: int, reason: String) -> void:
 	_on_camera_shake(0.55)
 	var winner: String = ("🔴 레드 팀 승리! (블루 팀 %s)" % reason) if team_id == 1 else ("🔵 블루 팀 승리! (레드 팀 %s)" % reason)
 	_hud.show_versus_result(winner)
+	_push_broadcast(true, winner)
 
 func _restart_current_mode() -> void:
 	if GameState.is_versus():

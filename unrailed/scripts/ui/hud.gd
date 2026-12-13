@@ -65,6 +65,16 @@ func _build_ui() -> void:
 	_stage_label.text = "STAGE 1 · 초원"
 	hbox.add_child(_stage_label)
 
+	var menu_btn := Button.new()
+	menu_btn.text = "🏠 메인"
+	menu_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	hbox.add_child(menu_btn)
+
+	var live_lbl := Label.new()
+	live_lbl.text = "🔴 " + BroadcastManager.room_code
+	live_lbl.modulate = Color(1.0, 0.55, 0.50)
+	hbox.add_child(live_lbl)
+
 	_bolts_label = Label.new()
 	_bolts_label.text = "⚙ 0"
 	hbox.add_child(_bolts_label)

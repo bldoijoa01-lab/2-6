@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>언레일드 2: 백 온 트랙</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; }
+    #canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #loader {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0b1120 100%);
+      transition: opacity 0.35s ease;
+    }
+    #loader.done { opacity: 0; pointer-events: none; }
+    .badge {
+      padding: 4px 12px; border-radius: 999px; background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45); color: #fbbf24; font-size: 12px; font-weight: 700;
+      letter-spacing: 1px; margin-bottom: 12px;
+    }
+    .title { font-size: 32px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 22px; text-align: center; }
+    .track-wrap {
+      width: min(380px, 82vw); height: 34px; position: relative; margin-bottom: 10px;
+      border-bottom: 4px dashed #475569; display: flex; align-items: flex-end;
+    }
+    .train-icon { font-size: 26px; position: absolute; left: 0%; bottom: 4px; transition: left 0.12s linear; transform: scaleX(-1); }
+    .bar-bg { width: min(380px, 82vw); height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 1px solid #334155; }
+    .bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #ef4444); transition: width 0.12s linear; }
+    .pct { margin-top: 10px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
+    .tip { margin-top: 20px; font-size: 13px; color: #94a3b8; text-align: center; padding: 0 18px; }
+    .err { margin-top: 14px; color: #f87171; font-size: 13px; display: none; max-width: 420px; text-align: center; }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="loader">
+    <div class="badge">GODOT 4 WEB EDITION</div>
+    <div class="title">🚂 언레일드 2 : 백 온 트랙</div>
+    <div class="track-wrap"><div class="train-icon" id="train">🚂</div></div>
+    <div class="bar-bg"><div class="bar-fill" id="bar"></div></div>
+    <div class="pct" id="pct">엔진 예열 중... 0%</div>
+    <div class="tip" id="tip">팁: E 키로 나무·철을 화차에 던져 넣을 수 있습니다!</div>
+    <div class="err" id="err"></div>
+  </div>
+  <script src="$GODOT_URL"></script>
+  <script>
+    (function () {
+      var tips = [
+        "팁: E 키로 나무·철을 보관 화차에 던져 넣을 수 있습니다!",
+        "팁: 엔진에 불이 붙으면 물 양동이(Space/E)로 빠르게 식히세요!",
+        "팁: 보스에게 철이나 다이너마이트를 던져 +2 볼트를 얻으세요!",
+        "팁: 역 상점에서 '되돌리기' 버튼으로 구매를 언제든 취소할 수 있어요.",
+        "팁: 1v1 / 2v2 대전 모드에서 친구와 실시간 선로 레이스를 펼쳐보세요!"
+      ];
+      var ti = 0, tipEl = document.getElementById('tip');
+      var tipTimer = setInterval(function () { ti = (ti + 1) % tips.length; tipEl.textContent = tips[ti]; }, 2600);
+
+      var bar = document.getElementById('bar'), train = document.getElementById('train'), pct = document.getElementById('pct');
+      var loader = document.getElementById('loader'), errEl = document.getElementById('err');
+
+      var engine = new Engine($GODOT_CONFIG);
+      engine.startGame({
+        onProgress: function (current, total) {
+          var p = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 50;
+          bar.style.width = p + '%';
+          train.style.left = Math.max(0, p - 8) + '%';
+          pct.textContent = '선로 조립 중... ' + p + '%';
+        }
+      }).then(function () {
+        clearInterval(tipTimer);
+        loader.classList.add('done');
+        setTimeout(function () { loader.remove(); }, 400);
+      }, function (err) {
+        clearInterval(tipTimer);
+        errEl.style.display = 'block';
+        errEl.textContent = 'WebGL 2 실행 오류: ' + (err && err.message ? err.message : String(err));
+      });
+    })();
+  </script>
+</body>
+</html>

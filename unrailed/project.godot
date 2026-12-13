@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Unrailed 2 Clone"
-run/main_scene="res://scenes/world.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [autoload]
@@ -20,6 +20,7 @@ EventBus="*res://scripts/autoload/event_bus.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 SfxManager="*res://scripts/autoload/sfx_manager.gd"
 NetManager="*res://scripts/autoload/net_manager.gd"
+BroadcastManager="*res://scripts/autoload/broadcast_manager.gd"
 
 [display]
 
