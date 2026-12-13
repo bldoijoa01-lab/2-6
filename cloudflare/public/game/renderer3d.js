@@ -1041,8 +1041,8 @@
     var NP = 28, pp = new Float32Array(NP * 3);
     for (var pi2 = 0; pi2 < NP; pi2++) { pp[pi2 * 3] = (rnd() - 0.5) * 26; pp[pi2 * 3 + 1] = rnd() * 8; pp[pi2 * 3 + 2] = (rnd() - 0.5) * 22; }
     var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-    window.__petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc2d4, size: 0.06, sizeAttenuation: true, transparent: true, opacity: 0.9 }));
-    window.__petals.visible = false; scene.add(window.__petals);
+    window.__petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc2d4, size: 0.08, sizeAttenuation: true, transparent: true, opacity: 0.85 }));
+    window.__petals.visible = true; scene.add(window.__petals);
   })();
 
   (function declutter() {
@@ -1979,7 +1979,23 @@
       b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
       b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
     });
-    if (window.__petals) { var pa = window.__petals.geometry.attributes.position; for (var qi = 0; qi < pa.count; qi++) { var py = pa.getY(qi) - (dt || 0.016) * 0.35; if (py < -1) py = 8; pa.setY(qi, py); pa.setX(qi, pa.getX(qi) + Math.sin(clockTime + qi) * 0.004); } pa.needsUpdate = true; }
+    if (window.__petals) {
+      var pMat = window.__petals.material, pUd = window.__petals.userData;
+      var pCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];
+      if (pUd.sem !== curSem) { pUd.sem = curSem; pMat.color.setHex(pCols[curSem] || 0xffc2d4); }
+      var pa = window.__petals.geometry.attributes.position, pdt = dt || 0.016;
+      var pvy = curSem === 4 ? 0.55 : curSem === 1 ? -0.18 : curSem === 5 ? -0.12 : curSem === 2 ? -0.28 : curSem === 3 ? -0.22 : -0.35;
+      var pvx = curSem === 1 ? 0.55 : 0;
+      for (var qi = 0; qi < pa.count; qi++) {
+        var py = pa.getY(qi) + pvy * pdt;
+        if (pvy > 0 && py > 8) py = -0.5;
+        else if (pvy < 0 && py < -1) py = 8;
+        var px = pa.getX(qi) + pvx * pdt + Math.sin(clockTime * (curSem === 2 ? 1.6 : 1) + qi) * (curSem === 2 ? 0.008 : 0.004);
+        if (px > 14) px = -14; else if (px < -14) px = 14;
+        pa.setY(qi, py); pa.setX(qi, px);
+      }
+      pa.needsUpdate = true;
+    }
     clouds.forEach(function (cg) {
       cg.position.x += cg.userData.speed * (dt || 0.016);
       if (cg.position.x > 34) cg.position.x = -34;
@@ -2265,6 +2281,24 @@
     _wasPrep = isPrepNow;
     syncPets(petsToSync, dt || 0.016);
 
+    var bdt = dt || 0.016;
+    for (var dbi = duelBolts.length - 1; dbi >= 0; dbi--) {
+      var db = duelBolts[dbi];
+      if (db.delay > 0) { db.delay -= bdt; continue; }
+      db.m.visible = true;
+      db.t += bdt;
+      var dp = Math.min(1, db.t / db.dur);
+      var bx0 = db.sx + (db.tx - db.sx) * dp;
+      var bz0 = db.sz + (db.tz - db.sz) * dp;
+      var by0 = 0.7 + (0.55 - 0.7) * dp + Math.sin(dp * Math.PI) * 1.45;
+      db.m.position.set(bx0, by0, bz0);
+      db.m.scale.setScalar(1.0 - dp * 0.25);
+      if (dp >= 1) {
+        dynamicGroup.remove(db.m);
+        duelBolts.splice(dbi, 1);
+      }
+    }
+
     // 3D Merge VFX step
     for (var mi = mergeEffects.length - 1; mi >= 0; mi--) {
       var me = mergeEffects[mi];
@@ -2491,6 +2525,19 @@
     });
   }
 
+  var duelBolts = [];
+  function triggerDuelBolts(sources, tx, tz, col) {
+    if (!sources || !sources.length) return;
+    sources.slice(0, 9).forEach(function (src, i) {
+      var wp = gridToWorld(src.gx, src.gy);
+      var m = new THREE.Mesh(_projGeo, projMat(col || '#fbbf24'));
+      m.position.set(wp.x, 0.7, wp.z);
+      m.visible = false;
+      dynamicGroup.add(m);
+      duelBolts.push({ m: m, sx: wp.x, sz: wp.z, tx: tx, tz: tz, delay: i * 0.075, t: 0, dur: 0.46 });
+    });
+  }
+
   function orbAt(e, orbs) {
     if (!orbs || !orbs.length) return -1;
     setPointer(e);
@@ -2523,6 +2570,7 @@
     canvas: canvas,
     buildChamp: buildChampMesh,
     mergeFx: triggerMergeFx,
-    petReact: triggerPetReact
+    petReact: triggerPetReact,
+    duelBolts: triggerDuelBolts
   };
 })();

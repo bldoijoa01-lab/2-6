@@ -353,6 +353,21 @@
         }
       }
     });
+    var live = t0.concat(t1);
+    for (var si = 0; si < live.length; si++) {
+      var ua = live[si];
+      if (ua.dash > 0 || ua.spawnT > 0) continue;
+      for (var sj = si + 1; sj < live.length; sj++) {
+        var ub = live[sj];
+        if (ub.dash > 0 || ub.spawnT > 0) continue;
+        var sdx = ua.x - ub.x, sdy = ua.y - ub.y, sd = Math.sqrt(sdx * sdx + sdy * sdy);
+        if (sd > 0.0001 && sd < 0.58) {
+          var push = (0.58 - sd) * 2.2 * dt, px0 = (sdx / sd) * push, py0 = (sdy / sd) * push;
+          ua.x = Math.max(0.3, Math.min(7.2, ua.x + px0)); ua.y = Math.max(0.3, Math.min(7.7, ua.y + py0));
+          ub.x = Math.max(0.3, Math.min(7.2, ub.x - px0)); ub.y = Math.max(0.3, Math.min(7.7, ub.y - py0));
+        }
+      }
+    }
     for (var i = fight.projs.length - 1; i >= 0; i--) {
       var p = fight.projs[i];
       if (p.delay > 0) { p.delay -= dt; continue; }

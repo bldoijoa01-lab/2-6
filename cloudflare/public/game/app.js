@@ -1233,6 +1233,21 @@
         }
       }
     });
+    var live = t0.concat(t1);
+    for (var si = 0; si < live.length; si++) {
+      var ua = live[si];
+      if (ua.dash > 0 || ua.spawnT > 0) continue;
+      for (var sj = si + 1; sj < live.length; sj++) {
+        var ub = live[sj];
+        if (ub.dash > 0 || ub.spawnT > 0) continue;
+        var sdx = ua.x - ub.x, sdy = ua.y - ub.y, sd = Math.sqrt(sdx * sdx + sdy * sdy);
+        if (sd > 0.0001 && sd < 0.58) {
+          var push = (0.58 - sd) * 2.2 * dt, px0 = (sdx / sd) * push, py0 = (sdy / sd) * push;
+          ua.x = Math.max(0.3, Math.min(7.2, ua.x + px0)); ua.y = Math.max(0.3, Math.min(7.7, ua.y + py0));
+          ub.x = Math.max(0.3, Math.min(7.2, ub.x - px0)); ub.y = Math.max(0.3, Math.min(7.7, ub.y - py0));
+        }
+      }
+    }
     for (var i = fight.projs.length - 1; i >= 0; i--) {
       var p = fight.projs[i];
       if (p.delay > 0) { p.delay -= dt; continue; }
@@ -1512,6 +1527,10 @@
     if (fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
     if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
     if (window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact(won ? 'win' : 'lose', { dur: 3.6 });
+    if (window.Arena3D && window.Arena3D.duelBolts) {
+      var survUnits = (winner === 0 ? t0 : t1).slice(0, 9).map(function (u) { var q = fxy(u.x, u.y); return { gx: q.x, gy: q.y }; });
+      if (survUnits.length) window.Arena3D.duelBolts(survUnits, won ? 4.9 : -4.8, won ? -4.2 : 4.5, won ? '#38bdf8' : '#f43f5e');
+    }
     if (window.Fx2D) { if (won) { Fx2D.victoryFx(); setTimeout(function () { if (Fx2D.victoryFx) Fx2D.victoryFx(); }, 700); setTimeout(function () { Fx2D.victoryFx(); }, 1400); } else Fx2D.defeatFx(); }
     fight.shake = won ? 0.3 : 0.55;
   }
@@ -2126,7 +2145,7 @@
       var previewFoes = (!fight && !G.peek && (!G.pvp || G.pvpRound < 3)) ? buildEnemyTeam() : [];
       var pfx = portalState(dt); petStep(dt);
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: (function () { if (fight || G.peek) return null; var m = {}; try { calcSynergies(G.board).list.forEach(function (sy) { if (sy.tier > 0 && GROUP_META[sy.key]) sy.mem.forEach(function (nm) { if (!m[nm]) m[nm] = GROUP_META[sy.key].col; }); }); } catch (e) {} return m; })(), petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: (function () { if (fight || G.peek) return null; var m = {}; if (synHoverNames) { Object.keys(synHoverNames).forEach(function (nm) { m[nm] = '#fde047'; }); return m; } try { calcSynergies(G.board).list.forEach(function (sy) { if (sy.tier > 0 && GROUP_META[sy.key]) sy.mem.forEach(function (nm) { if (!m[nm]) m[nm] = GROUP_META[sy.key].col; }); }); } catch (e) {} return m; })(), petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
@@ -2373,6 +2392,30 @@
       var bss = ust.querySelector('#btnSellSide'); if (bss) bss.addEventListener('click', sellSelected);
       document.body.appendChild(ust);
     }
+  }
+  var synHoverNames = null, synHoverT = null;
+  function setSynHover(sy, autoClear) {
+    if (synHoverT) { clearTimeout(synHoverT); synHoverT = null; }
+    if (!sy) { synHoverNames = null; return; }
+    var m = {};
+    (sy.mem || []).forEach(function (nm) { m[nm] = true; });
+    if (sy.key && G && G.bench) G.bench.forEach(function (u) { if (u && attrsOf(u.name).indexOf(sy.key) >= 0) m[u.name] = true; });
+    synHoverNames = m;
+    if (autoClear) synHoverT = setTimeout(function () { synHoverNames = null; synHoverT = null; }, 3000);
+  }
+  function itemRecipesHtml(ik) {
+    var it = ITEMS[ik]; if (!it || !it.base) return '';
+    var bag = {};
+    (G.items || []).forEach(function (x, i) { if (i !== selItemIdx) bag[x] = (bag[x] || 0) + 1; });
+    var rows = [];
+    BASE_ITEMS.forEach(function (b) {
+      var ck = combineItems(ik, b), ci = ck && ITEMS[ck], bi = ITEMS[b];
+      if (!ci || !bi) return;
+      var has = bag[b] > 0;
+      rows.push({ has: has, html: '<span class="it-rec' + (has ? ' has' : '') + '" title="' + esc(ci.desc) + '">' + (has ? '✨ ' : '') + '+' + bi.ico + ' → ' + ci.ico + ' <b>' + esc(ci.name) + '</b></span>' });
+    });
+    rows.sort(function (a, b) { return (b.has ? 1 : 0) - (a.has ? 1 : 0); });
+    return rows.length ? '<div class="it-recs">' + rows.map(function (r) { return r.html; }).join('') + '</div>' : '';
   }
   // ---- 전투 통계 · 전투 중 유닛 정보 ----
   var statMode = 'd';   // 전투 통계 기준: d 딜량 · t 받은 피해 · h 회복
@@ -2690,7 +2733,10 @@
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
+        d.addEventListener('mouseenter', function () { setSynHover(sy, false); });
+        d.addEventListener('mouseleave', function () { setSynHover(null, false); });
         d.classList.add('tap'); d.addEventListener('click', function () {
+          setSynHover(sy, true);
           var metaTxt = (tl.length ? '필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 · 현재 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' (' + sy.tier + '단계)' : ' (미발동)') : '') +
             ((sy.mem || []).length ? '<br>필드: ' + esc((sy.mem || []).join(', ')) : '');
           showSideTip(sy.ico + ' ' + esc(sy.name), esc(sy.desc || '효과 설명 없음'), metaTxt);
@@ -2710,8 +2756,10 @@
     } else {
       G.items.forEach(function (ik, idx) {
         var it = ITEMS[ik];
+        var selKey = selItemIdx >= 0 ? G.items[selItemIdx] : null;
+        var canComb = selKey && idx !== selItemIdx && !!combineItems(selKey, ik);
         var b = document.createElement('button'); b.type = 'button';
-        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
+        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (canComb ? ' can-comb' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
         b.addEventListener('click', function () {
           if (dragSuppress) return;
@@ -2720,7 +2768,7 @@
           _itClick = { idx: idx, t: now };
           selItemIdx = selItemIdx === idx ? -1 : idx;   // 한 번 누르면 선택 → 유닛을 누르면 장착
           renderAll();
-          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요');
+          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요' + itemRecipesHtml(ik));
         });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)

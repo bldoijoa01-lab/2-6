@@ -1,3 +1,27 @@
+  var synHoverNames = null, synHoverT = null;
+  function setSynHover(sy, autoClear) {
+    if (synHoverT) { clearTimeout(synHoverT); synHoverT = null; }
+    if (!sy) { synHoverNames = null; return; }
+    var m = {};
+    (sy.mem || []).forEach(function (nm) { m[nm] = true; });
+    if (sy.key && G && G.bench) G.bench.forEach(function (u) { if (u && attrsOf(u.name).indexOf(sy.key) >= 0) m[u.name] = true; });
+    synHoverNames = m;
+    if (autoClear) synHoverT = setTimeout(function () { synHoverNames = null; synHoverT = null; }, 3000);
+  }
+  function itemRecipesHtml(ik) {
+    var it = ITEMS[ik]; if (!it || !it.base) return '';
+    var bag = {};
+    (G.items || []).forEach(function (x, i) { if (i !== selItemIdx) bag[x] = (bag[x] || 0) + 1; });
+    var rows = [];
+    BASE_ITEMS.forEach(function (b) {
+      var ck = combineItems(ik, b), ci = ck && ITEMS[ck], bi = ITEMS[b];
+      if (!ci || !bi) return;
+      var has = bag[b] > 0;
+      rows.push({ has: has, html: '<span class="it-rec' + (has ? ' has' : '') + '" title="' + esc(ci.desc) + '">' + (has ? '✨ ' : '') + '+' + bi.ico + ' → ' + ci.ico + ' <b>' + esc(ci.name) + '</b></span>' });
+    });
+    rows.sort(function (a, b) { return (b.has ? 1 : 0) - (a.has ? 1 : 0); });
+    return rows.length ? '<div class="it-recs">' + rows.map(function (r) { return r.html; }).join('') + '</div>' : '';
+  }
   // ---- 전투 통계 · 전투 중 유닛 정보 ----
   var statMode = 'd';   // 전투 통계 기준: d 딜량 · t 받은 피해 · h 회복
   function statsHtml(list, title) {
@@ -314,7 +338,10 @@
         det.innerHTML = '<div class="os-syn-e">' + (sy.desc || '효과 설명 없음') + '</div>' +
           (tl.length ? '<div class="os-syn-l">필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 (효과 숫자는 이 순서대로) · 지금 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' → <b>' + sy.tier + '단계</b> 적용 중' : ' → 아직 미발동') + '</div>' : '') +
           ((sy.mem || []).length ? '<div class="os-syn-l">필드: ' + (sy.mem || []).join(', ') + '</div>' : '');
+        d.addEventListener('mouseenter', function () { setSynHover(sy, false); });
+        d.addEventListener('mouseleave', function () { setSynHover(null, false); });
         d.classList.add('tap'); d.addEventListener('click', function () {
+          setSynHover(sy, true);
           var metaTxt = (tl.length ? '필요 인원 ' + tl.map(function (x, i) { return i + 1 === sy.tier ? '<b>' + x + '</b>' : x; }).join(' · ') + '명 · 현재 <b>' + sy.n + '</b>명' + (sy.tier > 0 ? ' (' + sy.tier + '단계)' : ' (미발동)') : '') +
             ((sy.mem || []).length ? '<br>필드: ' + esc((sy.mem || []).join(', ')) : '');
           showSideTip(sy.ico + ' ' + esc(sy.name), esc(sy.desc || '효과 설명 없음'), metaTxt);
@@ -334,8 +361,10 @@
     } else {
       G.items.forEach(function (ik, idx) {
         var it = ITEMS[ik];
+        var selKey = selItemIdx >= 0 ? G.items[selItemIdx] : null;
+        var canComb = selKey && idx !== selItemIdx && !!combineItems(selKey, ik);
         var b = document.createElement('button'); b.type = 'button';
-        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
+        b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (canComb ? ' can-comb' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤
         b.addEventListener('click', function () {
           if (dragSuppress) return;
@@ -344,7 +373,7 @@
           _itClick = { idx: idx, t: now };
           selItemIdx = selItemIdx === idx ? -1 : idx;   // 한 번 누르면 선택 → 유닛을 누르면 장착
           renderAll();
-          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요');
+          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요' + itemRecipesHtml(ik));
         });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
