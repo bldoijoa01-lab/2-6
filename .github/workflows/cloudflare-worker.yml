@@ -46,4 +46,15 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN secret is empty or not set."
             exit 1
           fi
-          npx wrangler deploy
+          set +e
+          npx wrangler deploy > deploy.log 2>&1
+          RC=$?
+          cat deploy.log
+          if [ $RC -ne 0 ]; then
+            MSG="$(grep -E 'ERROR|Authentication|permission|code:|Unable|Invalid' deploy.log | tail -n 5 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then
+              MSG="$(tail -n 5 deploy.log | tr '\n' ' ')"
+            fi
+            echo "::error::$MSG"
+            exit $RC
+          fi
