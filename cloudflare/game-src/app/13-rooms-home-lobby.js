@@ -87,6 +87,8 @@
     if (j && j._st === 401) return '로그인이 필요해요. 반 홈에서 로그인한 뒤 다시 열어 주세요.';
     if (j && j.error === 'no_room') return '그 방을 찾을 수 없어요. 코드를 확인해 주세요.';
     if (j && j.error === 'full') return '방이 가득 찼어요.';
+    if (j && j.error === 'slow') return '너무 빠르게 눌렀어요. 잠깐 뒤에 다시!';
+    if (j && j.error === 'too_many') return '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.';
     if (j && j.error === 'bad_pw') return '비밀번호가 맞지 않아요.';
     try { console.warn('room api error', JSON.stringify(j)); } catch (e) {}
     return '연결이 불안정해요. 잠시 뒤 다시 시도해 주세요. (오류: ' + (j && (j.error || j._st) || '무응답') + (j && j._st ? '/' + j._st : '') + ')';

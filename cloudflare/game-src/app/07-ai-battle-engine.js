@@ -362,6 +362,7 @@
       if (d < 0.25) { damageUnit(p.src, p.tgt, p.src.atk * (p.src.buffAtk > 0 ? 1.2 : 1) * (p.mul || 1), 'ranged'); fight.projs.splice(i, 1); }
       else { p.x += (dx / d) * 9 * dt; p.y += (dy / d) * 9 * dt; addFx({ k: 'tr', x: p.x, y: p.y, l: 0.2, m: 0.2, col: p.col }); }
     }
+    if (fight.pops.length > 70) fight.pops.splice(0, fight.pops.length - 70);   // 숫자 팝업 상한
     for (var j = fight.pops.length - 1; j >= 0; j--) {
       var pp = fight.pops[j];
       pp.life -= dt; pp.y -= 0.72 * dt;
