@@ -1541,7 +1541,7 @@
           tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0, curRotY: item.rotY || 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -1550,26 +1550,51 @@
       /* 이동 감지 → 통통 걷기 */
       var mvd = Math.hypot(bx - rec.lx, bz - rec.lz); rec.lx = bx; rec.lz = bz;
       rec.mv += ((dt > 0 && mvd / dt > 0.35 ? 1 : 0) - rec.mv) * Math.min(1, dt * 12);
-      var body = rec.mesh.userData.body, T = nowT + rec.ph, hop = 0, sx = 1, sy = 1, lean = 0, roll = 0, spin = 0;
+      var body = rec.mesh.userData.body, T = nowT + rec.ph, hop = 0, sx = 1, sy = 1, lean = 0, roll = 0, spin = 0, shScale = 1;
       var fl = item.hit ? 1 : 0, dead = item.alive === false && item.dieT > 0;
       if (!dead) rec.died = false;
-      if (rec.mv > 0.05 && !dead) { var wk = Math.sin(T * 15); hop = Math.abs(wk) * 0.07 * rec.mv; roll = wk * 0.1 * rec.mv; sy += (Math.abs(wk) - 0.5) * 0.06 * rec.mv; sx = 2 - sy; }
-      else if (!dead) { var br = Math.sin(T * 2.6); sy += br * 0.03; sx -= br * 0.02; }
+      if (rec.mv > 0.05 && !dead) {
+        var wf = item.buffAsp > 0 ? 21 : 15;
+        var wk = Math.sin(T * wf); hop = Math.abs(wk) * 0.07 * rec.mv; roll = wk * 0.1 * rec.mv; lean += 0.09 * rec.mv; sy += (Math.abs(wk) - 0.5) * 0.06 * rec.mv; sx = 2 - sy;
+      } else if (!dead) {
+        var brFreq = item.isBoss ? 1.7 : 2.6, brAmp = item.isBoss ? 0.045 : 0.03;
+        var br = Math.sin(T * brFreq); sy += br * brAmp; sx -= br * (brAmp * 0.65);
+        if (!item.isBoss) roll += Math.sin(T * 1.3) * 0.025;
+      }
+      if (item.dragging && !dead) {
+        wy += 0.55 + Math.sin(T * 8) * 0.08;
+        roll += Math.sin(T * 6) * 0.14;
+        sx *= 1.06; sy *= 1.06;
+        shScale = 0.55;
+      }
       if (item.atk > 0 && !dead) {
         var ac = atkCurve(item.atk), isRanged = (item.range || 1) >= 2;
         if (!isRanged) {
-          lean += 0.48 * ac;
+          lean += 0.48 * ac; spin += 0.28 * ac;
           if (ac < 0) { sy += 0.10 * ac; sx -= 0.08 * ac; }
           else { sy += 0.16 * ac; sx -= 0.08 * ac; hop += 0.07 * ac; }
         } else {
           var rc = Math.max(0, ac);
-          lean -= 0.30 * rc; sx += 0.10 * rc; sy -= 0.08 * rc; hop += 0.04 * rc;
+          lean -= 0.34 * rc; sx += 0.10 * rc; sy -= 0.08 * rc; hop += 0.06 * rc;
         }
       }
-      if (item.dash > 0 && !dead) { lean += 0.42; hop += 0.12; sx *= 0.88; sy *= 1.14; }
+      if (item.castT > 0 && !dead) {
+        var cp = Math.sin(Math.min(1, item.castT / 0.4) * Math.PI);
+        hop += cp * 0.34; sy *= 1 + cp * 0.14; sx *= 1 - cp * 0.08;
+      }
+      if (item.hitT > 0 && !dead) {
+        lean -= 0.26 * Math.min(1, item.hitT / 0.18);
+      }
+      if (item.dash > 0 && !dead) { lean += 0.52; hop += 0.14; sx *= 0.84; sy *= 1.18; }
       if (fl && !dead) { roll += Math.sin(T * 60) * 0.12; sx += 0.1; sy -= 0.1; }
+      if (item.buffAtk > 0 && !dead) { sx *= 1.07; sy *= 1.07; }
+      if (item.hpFrac != null && item.hpFrac > 0 && item.hpFrac < 0.25 && !dead) {
+        var hb = Math.max(0, Math.sin(nowT * 14 + rec.ph));
+        sx *= 1 + hb * 0.04; sy *= 1 - hb * 0.03;
+      }
       if (item.spawnT > 0 && !dead) {
         var sp = 1 - Math.max(0, Math.min(1, item.spawnT / 0.45));
+        shScale = 0.35 + 0.65 * Math.min(1, sp / 0.62);
         if (sp < 0.62) {
           var f = sp / 0.62;
           wy += (1 - f * f) * 2.4;
@@ -1606,10 +1631,12 @@
         }
         rec.stunGrp.visible = true;
         rec.stunGrp.rotation.y = nowT * 5.2;
+        for (var si3 = 0; si3 < rec.stunGrp.children.length; si3++) rec.stunGrp.children[si3].position.y = Math.sin(nowT * 6 + si3 * 2.1) * 0.07;
       } else if (rec.stunGrp) {
         rec.stunGrp.visible = false;
       }
       if (!dead && item.burnT > 0) {
+        bx += Math.sin(nowT * 38 + rec.ph) * 0.015;
         rec.burnEmit -= dt;
         if (rec.burnEmit <= 0) { rec.burnEmit = 0.09; spawnBurnEmber(bx, wy, bz); }
       }
@@ -1626,6 +1653,8 @@
         }
         rec.silGrp.visible = true;
         rec.silGrp.position.y = 1.26 + Math.sin(nowT * 4 + rec.ph) * 0.05;
+        rec.silGrp.scale.setScalar(1 + 0.12 * Math.sin(nowT * 7));
+        rec.silGrp.rotation.z = Math.sin(nowT * 5) * 0.15;
       } else if (rec.silGrp) {
         rec.silGrp.visible = false;
       }
@@ -1633,10 +1662,14 @@
       if (dead) {
         if (!rec.died) { rec.died = true; spawnDeathDebris(bx, wy + 0.35, bz, item.group, item.foe); }
         var dp = 1 - Math.max(0, Math.min(1, item.dieT / 0.55));
-        var fall = 1 - Math.pow(1 - Math.min(1, dp / 0.65), 3);
-        lean = -fall * Math.PI * 0.48;
-        roll = fall * 0.18 * (item.foe ? 1 : -1);
-        hop = -fall * 0.16;
+        if (dp < 0.14) {
+          lean = -0.25 * (dp / 0.14);
+        } else {
+          var fall = 1 - Math.pow(1 - Math.min(1, (dp - 0.14) / 0.52), 3);
+          lean = -fall * Math.PI * 0.48;
+          roll = fall * 0.18 * (item.foe ? 1 : -1);
+          hop = -fall * 0.16;
+        }
         if (dp < 0.22) dieGlow = 1 - dp / 0.22;
         if (dp > 0.75) {
           var fd = Math.max(0.05, 1 - (dp - 0.75) / 0.25);
@@ -1652,10 +1685,14 @@
         spin += Math.sin(ep2 * Math.PI) * Math.PI * 2 * (1 - ep2);
         hop += Math.sin(ep2 * Math.PI) * 0.35;
         glow(rec, (Math.sin(ep2 * 28) * 0.5 + 0.5) * (1 - ep2) * 0.9);
-      } else if (rec.born) { rec.born = 0; } else glow(rec, fl ? 0.85 : 0);
+      } else if (rec.born) { rec.born = 0; } else glow(rec, fl ? 0.85 : (item.castT > 0 && !dead ? 0.35 : 0));
+      if (rec.mesh.children[0]) rec.mesh.children[0].scale.setScalar(shScale);
       if (body) { body.position.y = hop; body.scale.set(sx * evs, sy * evs, sx * evs); body.rotation.x = lean; body.rotation.z = roll; }
       rec.mesh.position.set(bx, wy, bz);
-      rec.mesh.rotation.y = (rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0)) + spin;
+      var tgtY = rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0);
+      var dAng = ((tgtY - rec.curRotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      rec.curRotY += dAng * Math.min(1, dt * 14);
+      rec.mesh.rotation.y = rec.curRotY + spin;
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));
@@ -2235,6 +2272,7 @@
       hoverRing.material.color.setHex(0xfbbf24);
       hoverRing.material.opacity = 0.85;
     }
+    if (hoverRing.visible) hoverRing.rotation.z = clockTime * 2.2;
 
     // Selection ring
     selRing.visible = false;
@@ -2249,6 +2287,10 @@
         selRing.position.set(sbp.x, 0.13, sbp.z);
         selRing.visible = true;
       }
+    }
+    if (selRing.visible) {
+      selRing.rotation.z = -clockTime * 1.8;
+      selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5));
     }
 
     if (fight) {
@@ -2291,15 +2333,21 @@
           alive: !!u.alive, dieT: u.dieT || 0,
           range: u.range || 1, dash: u.dash || 0,
           spawnT: u.spawnT || 0, stun: u.stun || 0, burnT: u.burnT || 0, silence: u.silence || 0,
+          buffAsp: u.buffAsp || 0, buffAtk: u.buffAtk || 0, shield: u.shield || 0, hpFrac: u.maxHp ? (u.hp / u.maxHp) : 1,
           atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0,
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
-        if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (u.alive && isc > 0.95) {
+          hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+          if (u.shield > 0) { var srm = takeRing('#e2e8f0', 0.28 + 0.1 * Math.sin(clockTime * 5 + ui)); if (srm) { srm.scale.setScalar(0.56); srm.position.set(wp.x, 0.12, wp.z); } }
+          if (u.buffAsp > 0) { var hrm = takeRing('#38bdf8', 0.42); if (hrm) { hrm.scale.setScalar(0.52 + 0.05 * Math.sin(clockTime * 12)); hrm.position.set(wp.x, 0.13, wp.z); } }
+          if (u.buffAtk > 0) { var arm = takeRing('#fb7185', 0.42); if (arm) { arm.scale.setScalar(0.54 + 0.05 * Math.sin(clockTime * 10)); arm.position.set(wp.x, 0.13, wp.z); } }
+        }
         if (u.alive && u.spawnT > 0 && u.spawnT <= 0.16) {
           var dr = takeRing('#e2e8f0', (u.spawnT / 0.16) * 0.45);
           if (dr) { dr.scale.setScalar(0.45 + (1 - u.spawnT / 0.16) * 0.45); dr.position.set(wp.x, 0.10, wp.z); }
         }
-        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
+        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; selRing.rotation.z = -clockTime * 1.8; selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5)); }   // 전투 중 선택한 챔피언 표시
       });
 
       // Projectiles

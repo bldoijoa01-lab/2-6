@@ -533,6 +533,7 @@
       hoverRing.material.color.setHex(0xfbbf24);
       hoverRing.material.opacity = 0.85;
     }
+    if (hoverRing.visible) hoverRing.rotation.z = clockTime * 2.2;
 
     // Selection ring
     selRing.visible = false;
@@ -547,6 +548,10 @@
         selRing.position.set(sbp.x, 0.13, sbp.z);
         selRing.visible = true;
       }
+    }
+    if (selRing.visible) {
+      selRing.rotation.z = -clockTime * 1.8;
+      selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5));
     }
 
     if (fight) {
@@ -589,15 +594,21 @@
           alive: !!u.alive, dieT: u.dieT || 0,
           range: u.range || 1, dash: u.dash || 0,
           spawnT: u.spawnT || 0, stun: u.stun || 0, burnT: u.burnT || 0, silence: u.silence || 0,
+          buffAsp: u.buffAsp || 0, buffAtk: u.buffAtk || 0, shield: u.shield || 0, hpFrac: u.maxHp ? (u.hp / u.maxHp) : 1,
           atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0,
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
-        if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (u.alive && isc > 0.95) {
+          hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+          if (u.shield > 0) { var srm = takeRing('#e2e8f0', 0.28 + 0.1 * Math.sin(clockTime * 5 + ui)); if (srm) { srm.scale.setScalar(0.56); srm.position.set(wp.x, 0.12, wp.z); } }
+          if (u.buffAsp > 0) { var hrm = takeRing('#38bdf8', 0.42); if (hrm) { hrm.scale.setScalar(0.52 + 0.05 * Math.sin(clockTime * 12)); hrm.position.set(wp.x, 0.13, wp.z); } }
+          if (u.buffAtk > 0) { var arm = takeRing('#fb7185', 0.42); if (arm) { arm.scale.setScalar(0.54 + 0.05 * Math.sin(clockTime * 10)); arm.position.set(wp.x, 0.13, wp.z); } }
+        }
         if (u.alive && u.spawnT > 0 && u.spawnT <= 0.16) {
           var dr = takeRing('#e2e8f0', (u.spawnT / 0.16) * 0.45);
           if (dr) { dr.scale.setScalar(0.45 + (1 - u.spawnT / 0.16) * 0.45); dr.position.set(wp.x, 0.10, wp.z); }
         }
-        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
+        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; selRing.rotation.z = -clockTime * 1.8; selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5)); }   // 전투 중 선택한 챔피언 표시
       });
 
       // Projectiles
