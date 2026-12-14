@@ -174,7 +174,9 @@
     }
     var t = cands.filter(function (c) { var its = c.items || []; return its.length < 3 || its.some(function (x) { return combineItems(ik, x); }); })[0];
     if (!t) { selItemIdx = -1; gToast('<b>장착할 수 있는 유닛이 없어요</b><br><small>유닛 하나에 아이템은 최대 3개예요</small>', '', 2200); renderAll(); return; }
+    var before = G.items.length, nm = ITEMS[ik] ? ITEMS[ik].name : '아이템';
     selItemIdx = idx; equipItem(t);
+    if (G.items.length < before) { try { gToast('🎒 <b>' + esc(nm) + '</b> → ' + esc(t.name) + ' 장착!' + (G.bench.indexOf(t) >= 0 ? '<br><small>벤치에 있는 유닛이에요</small>' : ''), 'syn', 1800); } catch (e) {} }
   }
   function equipItem(u) {
     if (selItemIdx < 0 || !u) return;
@@ -290,7 +292,7 @@
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
       G.items.forEach(function (ik, idx) {
-        var it = ITEMS[ik];
+        var it = ITEMS[ik]; if (!it) return;
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤

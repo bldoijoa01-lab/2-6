@@ -346,7 +346,7 @@
         else out.pet = { wx: sx + (hx - sx) * e, wz: sz + (hz - sz) * e, scale: Math.min(1, 0.2 + u * 2.4), hop: u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * 0.4 * (1 - u) : 0, rotY: u < 1 ? Math.atan2(hx - sx, hz - sz) : 0.7 };
       }
     }
-    if (!out.portal && fight && fight.intro > 0) {
+    if (!out.portal && fight && fight.intro > 0 && !fight.noPortal) {
       var iz = Math.min(1, 1 - fight.intro / fight.introMax), pp;
       if (fight.away) pp = iz < 0.5 ? Math.min(iz / 0.1, 1, (0.5 - iz) / 0.06) : Math.min((iz - 0.5) / 0.08, 1, (1 - iz) / 0.1); else pp = Math.min(iz / 0.1, 1, (1 - iz) / 0.15);
       out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.max(0, pp), away: !!fight.away };
@@ -369,7 +369,7 @@
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x / 3) * 3 - 3, Math.round(y / 3) * 3 - 3, 6, 6);
   }
   function drawPortalFx(f) {
-    if (f.intro > 0) {
+    if (f.intro > 0 && !f.noPortal) {
       var p = 1 - f.intro / f.introMax, t = performance.now() / 1000, big = Math.sin(Math.PI * Math.min(1, p * 1.05)) ;
       var pos = f.away ? proj(3.5, 6.2) : proj(3.5, 1.8);   // 원정: 내 쪽 / 방문: 상대 쪽에서 포탈이 열린다
       portalSwirl(pos.x, pos.y, 120 * big + 6, t, f.away ? 0 : 1);
@@ -1002,10 +1002,11 @@
     // 포탈 시스템: 누가 누구 섬으로 가는지는 두 클라이언트가 같은 값으로 계산 (시드+라운드+번호)
     var hostH = hashSeed(G.seed, gidx(G.sem, G.round), Math.min(myN, oppN) + 7, Math.max(myN, oppN) + 11) % 2, iLow = myN < oppN;
     fight.away = oppN ? ((hostH === 0) !== iLow) : hostH === 0;   // true: 내가 상대 섬으로 원정
+    fight.noPortal = !oppN; if (fight.noPortal) fight.away = false;   // 몹전(몬스터 라운드)에는 포탈 없음
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
     fight.intro = fight.introMax = 2.3; petW.tx = petW.tz = null; petW.orb = null;
-    if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); Sfx26.play('portal'); }
-    try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
+    if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); if (!fight.noPortal) Sfx26.play('portal'); }
+    try { if (!fight.noPortal) gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     renderAll();
@@ -2218,7 +2219,7 @@
     }    drawRetFx(dt || 0.016);
     if (window.Fx2D) {
       var auras = [], fxProjs = [], fxPortal = null;
-      if (fight && fight.intro > 0) {
+      if (fight && fight.intro > 0 && !fight.noPortal) {
         var pp0 = fight.away ? proj(3.5, 6.2) : proj(3.5, 1.8);
         fxPortal = { x: pp0.x, y: pp0.y, p: 1 - fight.intro / fight.introMax, away: !!fight.away };
       } else if (retFx) {
@@ -2550,7 +2551,9 @@
     }
     var t = cands.filter(function (c) { var its = c.items || []; return its.length < 3 || its.some(function (x) { return combineItems(ik, x); }); })[0];
     if (!t) { selItemIdx = -1; gToast('<b>장착할 수 있는 유닛이 없어요</b><br><small>유닛 하나에 아이템은 최대 3개예요</small>', '', 2200); renderAll(); return; }
+    var before = G.items.length, nm = ITEMS[ik] ? ITEMS[ik].name : '아이템';
     selItemIdx = idx; equipItem(t);
+    if (G.items.length < before) { try { gToast('🎒 <b>' + esc(nm) + '</b> → ' + esc(t.name) + ' 장착!' + (G.bench.indexOf(t) >= 0 ? '<br><small>벤치에 있는 유닛이에요</small>' : ''), 'syn', 1800); } catch (e) {} }
   }
   function equipItem(u) {
     if (selItemIdx < 0 || !u) return;
@@ -2666,7 +2669,7 @@
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {
       G.items.forEach(function (ik, idx) {
-        var it = ITEMS[ik];
+        var it = ITEMS[ik]; if (!it) return;
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'os-it' + (selItemIdx === idx ? ' sel' : '') + (it.combo ? ' combo' : '') + (it.art ? ' art' : '');
         b.title = it.desc; b.dataset.idx = idx; b.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !(e.target.closest && e.target.closest('.os-it > span:first-child'))) return; dragBind('item', idx, e); });   // 터치: 아이콘을 끌어서 장착, 글자 쪽은 목록 스크롤

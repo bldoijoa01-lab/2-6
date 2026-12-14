@@ -470,7 +470,7 @@
     }    drawRetFx(dt || 0.016);
     if (window.Fx2D) {
       var auras = [], fxProjs = [], fxPortal = null;
-      if (fight && fight.intro > 0) {
+      if (fight && fight.intro > 0 && !fight.noPortal) {
         var pp0 = fight.away ? proj(3.5, 6.2) : proj(3.5, 1.8);
         fxPortal = { x: pp0.x, y: pp0.y, p: 1 - fight.intro / fight.introMax, away: !!fight.away };
       } else if (retFx) {

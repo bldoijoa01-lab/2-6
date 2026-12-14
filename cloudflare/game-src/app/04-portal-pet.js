@@ -42,7 +42,7 @@
         else out.pet = { wx: sx + (hx - sx) * e, wz: sz + (hz - sz) * e, scale: Math.min(1, 0.2 + u * 2.4), hop: u < 1 ? Math.abs(Math.sin(u * Math.PI * 3)) * 0.4 * (1 - u) : 0, rotY: u < 1 ? Math.atan2(hx - sx, hz - sz) : 0.7 };
       }
     }
-    if (!out.portal && fight && fight.intro > 0) {
+    if (!out.portal && fight && fight.intro > 0 && !fight.noPortal) {
       var iz = Math.min(1, 1 - fight.intro / fight.introMax), pp;
       if (fight.away) pp = iz < 0.5 ? Math.min(iz / 0.1, 1, (0.5 - iz) / 0.06) : Math.min((iz - 0.5) / 0.08, 1, (1 - iz) / 0.1); else pp = Math.min(iz / 0.1, 1, (1 - iz) / 0.15);
       out.portal = { gx: 3.5, gy: fight.away ? 6.4 : 1.8, p: Math.max(0, pp), away: !!fight.away };
@@ -65,7 +65,7 @@
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x / 3) * 3 - 3, Math.round(y / 3) * 3 - 3, 6, 6);
   }
   function drawPortalFx(f) {
-    if (f.intro > 0) {
+    if (f.intro > 0 && !f.noPortal) {
       var p = 1 - f.intro / f.introMax, t = performance.now() / 1000, big = Math.sin(Math.PI * Math.min(1, p * 1.05)) ;
       var pos = f.away ? proj(3.5, 6.2) : proj(3.5, 1.8);   // 원정: 내 쪽 / 방문: 상대 쪽에서 포탈이 열린다
       portalSwirl(pos.x, pos.y, 120 * big + 6, t, f.away ? 0 : 1);
