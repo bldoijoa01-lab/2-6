@@ -1717,7 +1717,7 @@ window.__KIOSK = 1;
       clear(dock);
       MODES.forEach(function (m) {
         if (m[0] === 'cheer' && !cheerOn()) return;   // 응원 탭은 기말고사 기간에만
-        var b = el('button', 'ks-dbtn' + (mode === m[0] ? ' on' : '')); b.type = 'button';
+        var b = el('button', 'ks-dbtn' + (mode === m[0] ? ' on' : '')); b.type = 'button'; if (mode === m[0]) b.setAttribute('aria-current', 'page'); b.setAttribute('aria-label', m[2]);
         var ic = el('span', 'ks-de'); ic.appendChild(svgIcon(m[1]));
         b.appendChild(ic); b.appendChild(el('span', 'ks-dl', m[2])); if (m[0] === 'alert' && alUnread > 0) b.appendChild(el('span', 'ks-dbadge', alUnread > 9 ? '9+' : String(alUnread)));
         b.addEventListener('click', function () { setMode(m[0]); }); dock.appendChild(b);

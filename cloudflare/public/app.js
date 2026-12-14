@@ -3920,7 +3920,8 @@
     function check(returning) {
       fetch('/api/version', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.v && j.v !== cur) onNew(returning === true); }).catch(function () {});
     }
-    setInterval(function () { if (pending && isKiosk() && (!busy() || idleLong())) { reload(); return; } if (isKiosk() || !document.hidden) check(); }, 60000);
+    var bootAt = Date.now();   // 24시간 넘게 켜 둔 칠판은 아무도 안 만지는 틈(3분 유휴·창 없음)에 한 번 새로고침: 메모리 누적·오래된 화면 방지
+    setInterval(function () { if (pending && isKiosk() && (!busy() || idleLong())) { reload(); return; } if (isKiosk() && Date.now() - bootAt > 86400000 && !busy() && idleLong()) { reload(); return; } if (isKiosk() || !document.hidden) check(); }, 60000);
     document.addEventListener('visibilitychange', function () { if (document.hidden) return; check(true); });   // 앱으로 돌아왔을 때 바로 확인
     window.addEventListener('focus', function () { check(true); });
   })();

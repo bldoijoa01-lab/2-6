@@ -1146,9 +1146,27 @@ export class Board {
   }
 }
 
+// 모든 응답에 붙이는 기본 보안 헤더 (웹소켓 업그레이드 응답은 건드리지 않음). 마이크는 같은 출처에서만(받아쓰기), 카메라·위치·결제는 끔.
+const SEC_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'SAMEORIGIN',
+  'permissions-policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+  'strict-transport-security': 'max-age=31536000'
+};
+function secure(res) {
+  try {
+    if (!res || res.status === 101 || res.webSocket) return res;
+    const hd = new Headers(res.headers);
+    for (const k in SEC_HEADERS) if (!hd.has(k)) hd.set(k, SEC_HEADERS[k]);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: hd });
+  } catch { return res; }
+}
+
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
-  async fetch(request, env) {
+  async fetch(request, env, ctx) { return secure(await this.handle(request, env, ctx)); },
+  async handle(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/signup' && request.method === 'POST') {   // 다른 반 친구 자유 회원가입 (반·이름·비밀번호)
       const ip = request.headers.get('cf-connecting-ip') || 'x';

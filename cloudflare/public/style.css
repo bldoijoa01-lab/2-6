@@ -1943,3 +1943,11 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .gs-tabs{flex-wrap:nowrap !important; overflow-x:auto !important; padding-bottom:10px} .gs-tabs .jump-b{white-space:nowrap}
 .gs-sl-r{justify-content:space-between} .gs-sl .gs-rng{width:100%; flex:none; height:34px} .gs-step{flex:1; padding:8px 0; text-align:center; font-size:13px}
 .gs-seg b{font-size:11px; padding:1px 5px}
+
+/* 공통 보강: 키보드 포커스 표시 · 터치 반응 · 칠판 오작동 방지 */
+html{-webkit-text-size-adjust:100%; text-size-adjust:100%}
+button,.tab,.jump-b,.seg-b,.ks-chip,.ks-btn,.ks-dbtn{touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--blue,#3B6CF5); outline-offset:2px; border-radius:6px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:1px}
+body.kiosk{overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important} }

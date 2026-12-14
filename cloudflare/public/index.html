@@ -28,10 +28,48 @@
 <meta name="twitter:title" content="2-6 알림장">
 <meta name="twitter:description" content="2학년 6반 전용 · 일정 · 기말고사 · 등급컷">
 <meta name="twitter:image" content="https://class-26.bldoijoa01.workers.dev/og.jpg">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0F22">
+<script>
+/* 공통 안정성 보강 (칠판·학생 앱 공용): ① 응답이 안 오는 요청은 끊기 ② 인터넷 끊김 안내 ③ 첫 화면 오프라인 폴백(서비스 워커) ④ 칠판 오류 폭주 시 자동 복구 */
+(function () {
+  var f = window.fetch;
+  if (f && window.AbortController) {
+    window.fetch = function (u, o) {   // 서버가 멈췄을 때 요청이 영원히 대기하지 않게 (일반 30초, 받아쓰기·요약·업로드는 2분)
+      o = o || {};
+      if (o.signal || typeof u !== 'string') return f.call(this, u, o);   // 직접 취소 신호를 달았거나 Request 객체면 그대로
+      var url = u, c = new AbortController(), ms = /\/api\/(stt|jongrye|album|annimg|share|submit|export)/.test(url) ? 120000 : 30000, t = setTimeout(function () { try { c.abort(); } catch (e) {} }, ms);
+      o.signal = c.signal;
+      var p = f.call(this, u, o); var done = function () { clearTimeout(t); }; p.then(done, done); return p;
+    };
+  }
+  var bar = null;
+  function net() {
+    var off = navigator.onLine === false;
+    if (off && !bar) {
+      bar = document.createElement('div'); bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite');
+      bar.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2147483000;background:#E24468;color:#fff;font:700 14px/1.3 sans-serif;padding:8px 16px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+      bar.textContent = '📡 인터넷 연결이 끊겼어요 · 연결되면 자동으로 이어져요'; (document.body || document.documentElement).appendChild(bar);
+    } else if (!off && bar) { bar.remove(); bar = null; }
+  }
+  window.addEventListener('offline', net); window.addEventListener('online', net); document.addEventListener('DOMContentLoaded', net);
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  var errs = [];   // 24시간 켜 두는 칠판이 스스로 복구하도록: 1분 안에 처리 못 한 오류가 8번 쌓이면 새로고침 (10분에 한 번만)
+  function boom() {
+    if (!document.body || !document.body.classList.contains('kiosk')) return;
+    var now = Date.now(); errs.push(now); errs = errs.filter(function (x) { return now - x < 60000; });
+    if (errs.length < 8) return;
+    try { var last = +(sessionStorage.getItem('err_reload') || 0); if (now - last < 600000) return; sessionStorage.setItem('err_reload', String(now)); } catch (e) {}
+    location.reload();
+  }
+  window.addEventListener('error', boom); window.addEventListener('unhandledrejection', boom);
+})();
+</script>
 <link rel="preload" href="/fonts/pretendard-1.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261214k">
+<link rel="stylesheet" href="style.css?v=20261214m">
 </head>
 <body class="locked">
+<noscript><div style="padding:24px;font:16px sans-serif">이 화면은 자바스크립트가 필요해요. 브라우저 설정에서 자바스크립트를 켜 주세요.</div></noscript>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C7DFF"/><stop offset=".55" stop-color="#7B5CF0"/><stop offset="1" stop-color="#E85AA0"/></linearGradient>
 <linearGradient id="lg-tx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B6CF5"/><stop offset="1" stop-color="#8A4FE0"/></linearGradient>
@@ -106,11 +144,11 @@
     fns.forEach(function (f) { stub[f] = function () { var a = arguments; if (!loading) loading = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { loading = null; no(); }; document.head.appendChild(s); }); loading.then(function () { var real = window[name]; if (real && real !== stub) real[f].apply(real, a); }); }; });
     window[name] = stub;
   }
-  lazy('Kiosk26', 'kiosk.js?v=20261214j', ['start']);
+  lazy('Kiosk26', 'kiosk.js?v=20261214m', ['start']);
   lazy('Game26', 'game.js?v=20261205c', ['hub', 'show', 'circle', 'fortress', 'pingpong']);
 })();
 </script>
 <script src="grade.js"></script>
-<script src="app.js?v=20261214k"></script>
+<script src="app.js?v=20261214m"></script>
 </body>
 </html>
