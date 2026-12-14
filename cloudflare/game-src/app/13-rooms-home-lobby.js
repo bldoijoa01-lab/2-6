@@ -187,6 +187,8 @@
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
     var hmt = document.getElementById('hmTest');
     if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
+    var hmst = document.getElementById('hmSpecTest');
+    if (hmst) hmst.addEventListener('click', function () { startSpecTest(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });

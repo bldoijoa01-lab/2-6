@@ -109,6 +109,7 @@
       G.secret = !G.secret; rollShopSlots(); renderAll();
       gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
     });
+    tbtn('📺 중계 테스트', function () { bar.remove(); startSpecTest(); });
     tbtn('✕ 닫기', function () { bar.remove(); });
     document.body.appendChild(bar);
     gToast('<b>🧪 테스트 샌드박스</b><br><small>골드·합성·아이템·자석·구슬·맵·도트필터·비밀모드를 자유롭게 테스트하세요!</small>', 'syn', 5000);
@@ -176,10 +177,11 @@
       SE.TEACHERS.forEach(function (t) { SUB_MAP[t.name] = t; });
     }
     Sprites.MOBS.forEach(function (m) { SUB_MAP[m.name] = { name: m.name, group: '잡몹', type: '잡몹', ai: false, mob: m }; });   // PvE 잡몹 (상점 풀에는 안 들어감)
+    var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
+    if (qs.get('spec') === 'test' || qs.get('spectest') === '1') { startSpecTest(); rafId = requestAnimationFrame(loop); return; }
     if (specCode.length === 4) { startSpectate(specCode); rafId = requestAnimationFrame(loop); return; }
     var saved = loadState();
     if (saved) { var fixN = function (u) { if (u && NAME_ALIAS[u.name]) u.name = NAME_ALIAS[u.name]; }; (saved.board || []).forEach(fixN); (saved.bench || []).forEach(fixN); (saved.shop || []).forEach(function (x) { if (x && NAME_ALIAS[x.name]) x.name = NAME_ALIAS[x.name]; }); }
-    var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
     if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
       G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();
       G.rs = null; G.fightRound = -1; pvpStart();

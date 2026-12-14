@@ -524,3 +524,6 @@ body.bc-big .bc-vs{transform-origin:top center}
 @keyframes bcEmUp{0%{opacity:0;transform:translateY(10px) scale(.8)}15%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-140px) scale(.95)}}
 .bc-qr-box{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:12px;color:#fde68a;font-weight:800}
 .bc-qr{width:76px;height:76px;border-radius:8px;background:#fff;padding:3px}
+.os-spec-tbar{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:96;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;background:rgba(15,23,42,.92);border:2px solid #38bdf8;border-radius:10px;padding:6px 8px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.os-spec-tbar button{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer}
+.os-spec-tbar button:hover{border-color:#fbbf24;color:#fde047}

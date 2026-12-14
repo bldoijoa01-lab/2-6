@@ -3532,6 +3532,8 @@
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
     var hmt = document.getElementById('hmTest');
     if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
+    var hmst = document.getElementById('hmSpecTest');
+    if (hmst) hmst.addEventListener('click', function () { startSpecTest(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });
@@ -3964,6 +3966,7 @@
   }
   function specPoll() {
     if (!SPEC || SPEC.busy) return;
+    if (SPEC.mock && SPEC.rs) { SPEC.okAt = Date.now(); SPEC.rs.now = Date.now(); return; }
     var rs0 = SPEC.rs, gap = document.hidden ? 5000 : !rs0 ? 1200 : rs0.status === 'lobby' ? 1000 : rs0.status === 'over' ? 6000 : 1200;   // 대기실·종료 후·숨김 탭은 천천히
     if (SPEC.fail > 0) gap = Math.min(8000, Math.round(1200 * Math.pow(1.5, Math.min(5, SPEC.fail))));
     if (Date.now() - (SPEC.reqAt || 0) < gap) return;
@@ -3990,7 +3993,7 @@
     setInterval(specNextRoom, 5000);
   }
   function specNextRoom() {   // 게임이 끝났거나 방이 사라졌으면, 열려 있는 다른 방(대기실 우선)으로 자동 이동 → 반 화면은 계속 켜 둬도 됨
-    if (!SPEC || SPEC.hop) return; var r = SPEC.rs, gone = SPEC.gone && Date.now() - SPEC.gone > 8000, fin = r && r.status === 'over' && SPEC.overAt && Date.now() - SPEC.overAt > 30000;
+    if (!SPEC || SPEC.hop || SPEC.mock) return; var r = SPEC.rs, gone = SPEC.gone && Date.now() - SPEC.gone > 8000, fin = r && r.status === 'over' && SPEC.overAt && Date.now() - SPEC.overAt > 30000;
     if (!gone && !fin) return; SPEC.hop = true;
     roomApi({ op: 'list' }).then(function (j) {
       var l = (j && j.rooms || []).filter(function (x) { return x.code !== SPEC.code && x.status !== 'over'; })[0];
@@ -4471,6 +4474,115 @@
   }
   var specCode = (new URLSearchParams(location.search).get('spec') || '').replace(/\D/g, '').slice(0, 4);
 
+  function startSpecTest() {
+    hideHome();
+    document.body.classList.add('spec');
+    initNewGame(2026); G.spec = true; G.me = 0; G.room = 'TEST'; G.finished = false;
+    var now = Date.now();
+    var augKeys = typeof AUG_MAP !== 'undefined' ? Object.keys(AUG_MAP) : [];
+    var subs = (ALL_SUBJECTS && ALL_SUBJECTS.length) ? ALL_SUBJECTS.map(function (x) { return x.name; }) : ['공통국어', '공통수학', '공통영어', '통합사회', '통합과학', '체육', '음악', '미술', '정보'];
+    function pickBoard(off, star2) {
+      return [
+        { name: subs[off % subs.length], star: star2 ? 2 : 1, r: 0, c: 2, items: ['pencil'] },
+        { name: subs[(off + 1) % subs.length], star: 2, r: 1, c: 4, items: [] },
+        { name: subs[(off + 2) % subs.length], star: 1, r: 2, c: 1, items: [] },
+        { name: subs[(off + 3) % subs.length], star: 1, r: 2, c: 5, items: [] }
+      ];
+    }
+    var names = ['민준', '서연', '도윤', '지우', '하준', '수아', '시우', '지민'];
+    var hps = [94, 82, 71, 64, 52, 41, 29, 18];
+    var streaks = [6, 3, -2, 2, -4, 1, 0, -1];
+    var players = names.map(function (nm, i) {
+      return {
+        n: i + 1, name: nm, hp: hps[i], alive: true, ready: i % 2 === 0,
+        streak: streaks[i], lg: i % 6, wins: Math.max(1, 6 - i), ms: i === 0 ? 6 : 3, out: 0,
+        gold: 12 + i * 5, lv: 5 + (i % 3),
+        augs: augKeys.length ? [augKeys[i % augKeys.length], augKeys[(i + 3) % augKeys.length]] : [],
+        bench: i === 0 ? [{ name: subs[0], star: 2 }, { name: subs[0], star: 2 }, { name: subs[0], star: 1 }] : [],
+        em: -1, emT: 0,
+        board: pickBoard(i * 3, i < 3)
+      };
+    });
+    var mr = {
+      code: 'TEST', title: '중계 테스트방', secret: false, seed: 2026,
+      status: 'playing', round: 6, phase: 'prep', phaseEnd: now + 35000, now: now,
+      pairs: {}, ghost: {}, h2h: { '1:2': 2, '2:1': 1 }, car: null,
+      max: 8, host: 1, hostName: names[0], feed: [], feedSeq: 0, done: [],
+      players: players, last: []
+    };
+    SPEC = { code: 'TEST', rs: mr, rsAt: now, focus: 1, shownRound: -1, busy: false, mock: true, okAt: now };
+    document.getElementById('seedBadge').textContent = '📺 중계 테스트';
+    document.getElementById('hudHp').parentNode.hidden = true;
+    document.getElementById('hudPop').parentNode.hidden = true;
+    document.getElementById('btnPet').hidden = true;
+    document.getElementById('rankPanel').hidden = false;
+    document.querySelector('#rankPanel .os-hint').textContent = '이름을 누르면 30초 고정 후 자동 복귀해요!';
+    document.getElementById('emoRow').hidden = true;
+    bcInit();
+    if (window.__setQuality && !/[?&]q=/.test(location.search)) try { window.__setQuality(2); } catch (e) {}
+    SPEC.ui = setInterval(specUi, 300);
+    specApply(mr);
+
+    var oldBar = document.getElementById('specTestBar'); if (oldBar) oldBar.remove();
+    var bar = document.createElement('div'); bar.id = 'specTestBar'; bar.className = 'os-spec-tbar';
+    function sb(lbl, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = lbl; b.addEventListener('click', fn); bar.appendChild(b); }
+    function syncMock() { mr.now = Date.now(); SPEC.rsAt = Date.now(); specApply(mr); }
+    sb('🟡 대기실(QR)', function () {
+      fight = null; hideResultOverlay(); mr.status = 'lobby'; mr.car = null; syncMock();
+    });
+    sb('🛒 준비', function () {
+      fight = null; hideResultOverlay(); mr.status = 'playing'; mr.phase = 'prep'; mr.round++;
+      mr.phaseEnd = Date.now() + 35000; mr.car = null;
+      mr.last = [{ n: 1, name: names[0], opp: 2, won: true, hp: mr.players[0].hp }, { n: 2, name: names[1], opp: 1, won: false, hp: Math.max(1, mr.players[1].hp - 8) }];
+      mr.players[1].hp = Math.max(1, mr.players[1].hp - 8);
+      syncMock();
+      if (BC && BC.prev) bcSummary(mr, mr.round - 1);
+    });
+    sb('🎠 캐러셀', function () {
+      mr.status = 'playing'; mr.phase = 'prep';
+      mr.car = mr.car ? null : { players: mr.players.filter(function (p) { return p.alive; }).map(function (p, idx) { return { name: p.name, got: idx % 2 === 0 ? idx : -1 }; }) };
+      syncMock();
+    });
+    sb('⚔️ 전투', function () {
+      fight = null; hideResultOverlay(); mr.status = 'playing'; mr.phase = 'fight'; mr.car = null;
+      mr.phaseEnd = Date.now() + 60000; mr.done = []; mr.pairs = {}; mr.ghost = {};
+      var al = mr.players.filter(function (p) { return p.alive; });
+      for (var i = 0; i + 1 < al.length; i += 2) { mr.pairs[al[i].n] = al[i + 1].n; mr.pairs[al[i + 1].n] = al[i].n; }
+      if (al.length % 2 === 1) { var last = al[al.length - 1]; mr.pairs[last.n] = al[0].n; mr.ghost[last.n] = true; }
+      SPEC.shownRound = -1; if (BC) BC.dirRound = -1;
+      syncMock();
+    });
+    sb('⭐ 3성 속보', function () {
+      var fid = ++mr.feedSeq;
+      mr.feed.push({ id: fid, n: 1, name: names[0], unit: subs[0], star: 3, cost: 4, t: Date.now() });
+      syncMock();
+    });
+    sb('💥 연승저지', function () {
+      mr.players[0].streak = 6; syncMock();
+      mr.players[0].streak = -1; syncMock();
+    });
+    sb('😀 이모트', function () {
+      var rp = mr.players[Math.floor(Math.random() * mr.players.length)];
+      rp.em = Math.floor(Math.random() * 6); rp.emT = Date.now();
+      syncMock();
+    });
+    sb('🏁 결승전', function () {
+      fight = null; hideResultOverlay(); mr.status = 'playing'; if (BC) BC.finalShown = false;
+      mr.players.forEach(function (p, i) { p.alive = i < 2; if (!p.alive) p.hp = 0; });
+      mr.pairs = { 1: 2, 2: 1 }; mr.phase = 'fight'; mr.phaseEnd = Date.now() + 60000;
+      SPEC.shownRound = -1; syncMock();
+    });
+    sb('🏆 시상식', function () {
+      fight = null; hideResultOverlay(); mr.status = 'over'; mr.phase = 'over';
+      mr.standings = mr.players.slice().sort(function (a, b) { return b.hp - a.hp; }).map(function (p, i) {
+        return { rank: i + 1, n: p.n, name: p.name, hp: p.hp, alive: p.alive, wins: p.wins, ms: p.ms };
+      });
+      syncMock();
+    });
+    sb('🏠 홈', function () { location.href = '/game/'; });
+    document.body.appendChild(bar);
+  }
+
   // ---- 시간 제한 (롤체처럼): 준비 30초(초반 3라운드)·40초, 시간이 끝나면 자동으로 전투 시작. 전투도 38초 제한(시간 끝나면 남은 체력으로 판정) ----
   var tmLast = -1;
   function prepTotalSec() { return (gidx(G.sem, G.round)) < 3 ? 30 : 40; }
@@ -4582,6 +4694,7 @@
       G.secret = !G.secret; rollShopSlots(); renderAll();
       gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
     });
+    tbtn('📺 중계 테스트', function () { bar.remove(); startSpecTest(); });
     tbtn('✕ 닫기', function () { bar.remove(); });
     document.body.appendChild(bar);
     gToast('<b>🧪 테스트 샌드박스</b><br><small>골드·합성·아이템·자석·구슬·맵·도트필터·비밀모드를 자유롭게 테스트하세요!</small>', 'syn', 5000);
@@ -4649,10 +4762,11 @@
       SE.TEACHERS.forEach(function (t) { SUB_MAP[t.name] = t; });
     }
     Sprites.MOBS.forEach(function (m) { SUB_MAP[m.name] = { name: m.name, group: '잡몹', type: '잡몹', ai: false, mob: m }; });   // PvE 잡몹 (상점 풀에는 안 들어감)
+    var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
+    if (qs.get('spec') === 'test' || qs.get('spectest') === '1') { startSpecTest(); rafId = requestAnimationFrame(loop); return; }
     if (specCode.length === 4) { startSpectate(specCode); rafId = requestAnimationFrame(loop); return; }
     var saved = loadState();
     if (saved) { var fixN = function (u) { if (u && NAME_ALIAS[u.name]) u.name = NAME_ALIAS[u.name]; }; (saved.board || []).forEach(fixN); (saved.bench || []).forEach(fixN); (saved.shop || []).forEach(function (x) { if (x && NAME_ALIAS[x.name]) x.name = NAME_ALIAS[x.name]; }); }
-    var qs = new URLSearchParams(location.search), urlRoom = (qs.get('room') || '').replace(/\D/g, '').slice(0, 4), urlSeed = qs.get('seed');
     if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
       G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();
       G.rs = null; G.fightRound = -1; pvpStart();
