@@ -1755,6 +1755,7 @@
         bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
         c.appendChild(ruler);
         c.appendChild(el('div', 'ks-gclegd', '빗금 = 경계 구간 (기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요'));
+        sl.classList.add('in'); c.appendChild(sl);   // 슬라이더는 눈금자 아래(안정 컷 카드 위)로
         var sf = el('div', 'ks-gcsf');   // 등급별 안정 컷 한눈에 (누르면 그 점수로 이동)
         cuts.forEach(function (k) {
           var bx = el('button', 'ks-gcsb'); bx.type = 'button'; bx.style.setProperty('--gc', GCOL[k.grade - 1]);
