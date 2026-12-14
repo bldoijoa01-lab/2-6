@@ -280,7 +280,7 @@ body.spec #rankStrip{display:none}
 @media (orientation:landscape) and (max-height:560px){#btnItemDex,.os-hint{display:none !important}
  }
 body.spec #rankPanel{display:none !important}
-.bc-score,.bc-vs,.bc-cap,.bc-lobby,.bc-auto{display:none}
+.bc-score,.bc-vs,.bc-cap,.bc-lobby,.bc-auto,.bc-live{display:none}
 body.spec .bc-score{display:block; position:fixed; right:4px; top:52px; bottom:12px; width:230px; overflow-y:auto; z-index:6; background:rgba(15,13,32,.92); border:2px solid #3b3566; border-radius:10px; padding:6px}
 body.spec .bc-score[hidden]{display:none}
 .bc-sc-h{font-weight:900; font-size:13px; color:#fbbf24; padding:2px 4px 6px; display:flex; justify-content:space-between}
@@ -317,6 +317,9 @@ body.spec .bc-cap[hidden]{display:none}
 @keyframes bcIn{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
 body.spec .bc-auto{display:block; position:fixed; left:8px; top:52px; z-index:7; padding:5px 10px; font-size:12px; font-weight:800; background:#2b2750; color:#fff; border:1px solid #6b64a8; border-radius:8px}
 body.spec .bc-auto[hidden]{display:none}
+body.spec .bc-live{display:block; position:fixed; left:8px; top:84px; z-index:7; padding:3px 9px; font-size:12px; font-weight:900; background:#7f1d1d; color:#fff; border:1px solid #f87171; border-radius:8px; animation:bcBl 1.4s infinite}
+body.spec .bc-live.off{background:#3f3f46; border-color:#a1a1aa}
+body.spec .bc-live.end{background:#14532d; border-color:#34d399; animation:none}
 .bc-auto.on{border-color:#f5c542; color:#fde68a}
 body.spec .bc-lobby{display:flex; position:fixed; inset:0; z-index:40; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:20px; background:radial-gradient(circle at 50% 30%,#2a2160,#0b0a1c 70%); text-align:center}
 body.spec .bc-lobby[hidden]{display:none}
