@@ -1027,10 +1027,12 @@
           }
           drawRoundedBar(uctx, bx, by, bw * hf, 6, 2, u.foe ? '#f43f5e' : (hf > 0.5 ? '#22c55e' : hf > 0.25 ? '#eab308' : '#ef4444'));
           if (u.shield > 0) {
-            drawRoundedBar(uctx, bx, by + 4, bw * Math.min(1, u.shield / Math.max(1, u.maxHp)), 2, 1, '#e2e8f0');
+            var shW = bw * Math.min(1, u.shield / Math.max(1, u.maxHp));
+            drawRoundedBar(uctx, bx, by + 4, shW, 2, 1, '#e2e8f0');
+            drawRoundedBar(uctx, bx, by + 4, shW, 1, 0, '#ffffff');
           }
           var mf = Math.max(0, Math.min(1, (u.mana || 0) / 100));
-          drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? '#ffffff' : '#38bdf8');
+          drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? (Math.sin(clockTime * 16) > 0 ? '#ffffff' : '#7dd3fc') : '#38bdf8');
           var stIc = (u.stun > 0 ? '💫' : '') + (u.silence > 0 ? '🤐' : '') + (u.burnT > 0 ? '🔥' : '');
           if ((u.star || 1) >= 2 || stIc) {
             setFont('bold 10px system-ui, sans-serif');
@@ -1068,17 +1070,20 @@
           var tPop = Math.min(1, age / 0.20);
           var c1 = pop.big ? 2.6 : 1.9, c3 = c1 + 1;
           var scPop = 0.35 + 0.65 * (1 + c3 * Math.pow(tPop - 1, 3) + c1 * Math.pow(tPop - 1, 2));
+          var wobX = (pop.big && age < 0.14) ? Math.sin(age * 95) * 3.5 : 0;
           uctx.save();
-          uctx.translate(p.x, p.y);
+          uctx.translate(p.x + wobX, p.y);
           uctx.scale(scPop, scPop);
-          uctx.globalAlpha = Math.max(0, Math.min(1, pop.life * 1.4));
+          uctx.globalAlpha = Math.pow(Math.max(0, Math.min(1, pop.life * 1.5)), 0.7);
           uctx.font = (pop.big ? '900 21px' : '800 16px') + ' "Galmuri11", system-ui, sans-serif';
           uctx.textAlign = 'center'; uctx.lineJoin = 'round';
+          if (pop.big) { uctx.shadowColor = pop.col || '#fbbf24'; uctx.shadowBlur = 10; }
           uctx.lineWidth = 5;
           uctx.strokeStyle = 'rgba(8,10,30,0.92)';
           uctx.strokeText(pop.txt, 0, 0);
           uctx.fillStyle = pop.col || '#ffffff';
           uctx.fillText(pop.txt, 0, 0);
+          uctx.shadowBlur = 0;
           uctx.restore();
         });
       }
@@ -1088,14 +1093,17 @@
         var mp = project2D(me.wx, 2.2 + (1 - me.life / me.max) * 0.7, me.wz);
         if (!mp) return;
         uctx.save();
+        var mAge = Math.min(1, (me.max - me.life) / 0.25);
+        var mSc = 0.8 + 0.35 * Math.sin(mAge * Math.PI * 0.75);
+        uctx.translate(mp.x, mp.y); uctx.scale(mSc, mSc);
         uctx.globalAlpha = Math.min(1, me.life * 2);
         uctx.font = '900 ' + (me.star >= 3 ? '20px' : '16px') + ' system-ui, sans-serif';
         uctx.textAlign = 'center';
         uctx.lineWidth = 5;
         uctx.strokeStyle = 'rgba(0,0,0,0.9)';
-        uctx.strokeText(me.txt, mp.x, mp.y);
+        uctx.strokeText(me.txt, 0, 0);
         uctx.fillStyle = me.star >= 3 ? '#fbbf24' : '#7dd3fc';
-        uctx.fillText(me.txt, mp.x, mp.y);
+        uctx.fillText(me.txt, 0, 0);
         uctx.restore();
       });
     }
