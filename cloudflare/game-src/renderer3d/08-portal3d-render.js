@@ -105,11 +105,81 @@
     });
   }
 
+  var _ringPool = [], _ringIdx = 0, _beamPool = [], _beamIdx = 0, _dashPool = [], _dashIdx = 0, _spPool = [], _spIdx = 0, _projPool = [], _projIdx = 0, _orbGroupPool = [], _orbGroupIdx = 0;
   function clearFx() {   // 프레임마다 새로 만드는 이펙트: 공유 자원(userData.shared)이 아닌 것만 dispose (매 프레임 GPU 버퍼가 쌓이던 누수 수정)
     while (fxMeshes.length) { var fm = fxMeshes.pop(); dynamicGroup.remove(fm); disposeObj(fm); }
     while (orbPool.length) dynamicGroup.remove(orbPool.pop());   // 구슬은 공유 지오메트리·재질이라 dispose 불필요
+    for (var i = 0; i < _ringIdx; i++) _ringPool[i].visible = false; _ringIdx = 0;
+    for (var i = 0; i < _beamIdx; i++) _beamPool[i].visible = false; _beamIdx = 0;
+    for (var i = 0; i < _dashIdx; i++) _dashPool[i].visible = false; _dashIdx = 0;
+    for (var i = 0; i < _spIdx; i++) _spPool[i].visible = false; _spIdx = 0;
+    for (var i = 0; i < _projIdx; i++) { _projPool[i].pm.visible = false; _projPool[i].pg.visible = false; } _projIdx = 0;
+    for (var i = 0; i < _orbGroupIdx; i++) _orbGroupPool[i].g.visible = false; _orbGroupIdx = 0;
   }
   var _projGeo = SH(new THREE.SphereGeometry(0.14, 8, 8)), _projMats = {}, _ringUnit = SH(new THREE.RingGeometry(0.9 / 1.05, 1, 24)), _orbGeo = SH(new THREE.OctahedronGeometry(0.32, 0)), _orbMats = {};
+  function takeProj(col) {
+    var e = _projPool[_projIdx];
+    if (!e) {
+      if (_projIdx >= 64) return null;
+      var pm = new THREE.Mesh(_projGeo, projMat(col));
+      var pg = new THREE.Mesh(_projGlowGeo, projGlowMat(col));
+      dynamicGroup.add(pm); dynamicGroup.add(pg);
+      e = _projPool[_projIdx] = { pm: pm, pg: pg };
+    }
+    _projIdx++;
+    e.pm.material = projMat(col); e.pg.material = projGlowMat(col);
+    e.pm.visible = true; e.pg.visible = true;
+    return e;
+  }
+  function takeOrbGroup(col) {
+    var o = _orbGroupPool[_orbGroupIdx];
+    if (!o) {
+      if (_orbGroupIdx >= 12) return null;
+      var m = orbMats(col), g = new THREE.Group();
+      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
+      var core = new THREE.Mesh(_orbCoreGeo, m.core); g.add(core);
+      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); g.add(inner);
+      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); g.add(r1);
+      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.scale.setScalar(0.8); g.add(r2);
+      var r3 = new THREE.Mesh(_orbRingGeo, m.ring); r3.scale.setScalar(1.45); g.add(r3);
+      var sparks = [];
+      for (var si = 0; si < 4; si++) { var sp = new THREE.Mesh(_orbSparkGeo, m.spark); g.add(sp); sparks.push(sp); }
+      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); g.add(hit);
+      dynamicGroup.add(g);
+      o = _orbGroupPool[_orbGroupIdx] = { g: g, glow: glow, beam: beam, core: core, inner: inner, r1: r1, r2: r2, r3: r3, sparks: sparks, hit: hit, col: col };
+    }
+    _orbGroupIdx++;
+    if (o.col !== col) {
+      var m2 = orbMats(col);
+      o.glow.material = m2.glow; o.beam.material = m2.beam; o.core.material = m2.core;
+      o.inner.material = m2.inner; o.r1.material = m2.ring; o.r2.material = m2.ring; o.r3.material = m2.ring;
+      for (var si2 = 0; si2 < 4; si2++) o.sparks[si2].material = m2.spark;
+      o.col = col;
+    }
+    o.g.visible = true;
+    return o;
+  }
+  function takeRing(col, op) {
+    var m = _ringPool[_ringIdx];
+    if (!m) { if (_ringIdx >= 48) return null; m = new THREE.Mesh(_ringUnit, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 1 })); m.rotation.x = -Math.PI / 2; dynamicGroup.add(m); _ringPool[_ringIdx] = m; }
+    _ringIdx++; m.visible = true; m.material.color.set(col || '#fbbf24'); m.material.opacity = op; return m;
+  }
+  function takeBeam(col, op) {
+    var m = _beamPool[_beamIdx];
+    if (!m) { if (_beamIdx >= 32) return null; var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); m = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 })); dynamicGroup.add(m); _beamPool[_beamIdx] = m; }
+    _beamIdx++; m.visible = true; m.material.color.set(col || '#ffffff'); m.material.opacity = op; return m;
+  }
+  function takeDash(col, op) {
+    var m = _dashPool[_dashIdx];
+    if (!m) { if (_dashIdx >= 48) return null; m = new THREE.Mesh(_dashGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })); dynamicGroup.add(m); _dashPool[_dashIdx] = m; }
+    _dashIdx++; m.visible = true; m.material.color.set(col || '#fb923c'); m.material.opacity = op; return m;
+  }
+  function takeSp(col, op) {
+    var m = _spPool[_spIdx];
+    if (!m) { if (_spIdx >= 160) return null; m = new THREE.Mesh(_spGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 })); dynamicGroup.add(m); _spPool[_spIdx] = m; }
+    _spIdx++; m.visible = true; m.material.color.set(col || '#ffffff'); m.material.opacity = op; return m;
+  }
   function projMat(c) { c = c || '#ffffff'; return _projMats[c] || (_projMats[c] = SH(new THREE.MeshBasicMaterial({ color: c }))); }
   var orbHits = [], _orbGlowGeo = SH(new THREE.CircleGeometry(0.62, 20)), _orbBeamGeo = SH(new THREE.CylinderGeometry(0.2, 0.34, 2.0, 10, 1, true)), _orbCoreGeo = SH(new THREE.IcosahedronGeometry(0.26, 0)), _orbInnerGeo = SH(new THREE.OctahedronGeometry(0.14, 0)), _orbRingGeo = SH(new THREE.TorusGeometry(0.4, 0.028, 5, 24)), _orbSparkGeo = SH(new THREE.OctahedronGeometry(0.05, 0)), _orbHitGeo = SH(new THREE.SphereGeometry(0.62, 6, 5)), _orbHitMat = SH(new THREE.MeshBasicMaterial({ visible: false })), _orbSets = {};
   function orbMats(col) {
@@ -316,7 +386,23 @@
       b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
       b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
     });
-    if (window.__petals) { var pa = window.__petals.geometry.attributes.position; for (var qi = 0; qi < pa.count; qi++) { var py = pa.getY(qi) - (dt || 0.016) * 0.35; if (py < -1) py = 8; pa.setY(qi, py); pa.setX(qi, pa.getX(qi) + Math.sin(clockTime + qi) * 0.004); } pa.needsUpdate = true; }
+    if (window.__petals) {
+      var pMat = window.__petals.material, pUd = window.__petals.userData;
+      var pCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];
+      if (pUd.sem !== curSem) { pUd.sem = curSem; pMat.color.setHex(pCols[curSem] || 0xffc2d4); }
+      var pa = window.__petals.geometry.attributes.position, pdt = dt || 0.016;
+      var pvy = curSem === 4 ? 0.55 : curSem === 1 ? -0.18 : curSem === 5 ? -0.12 : curSem === 2 ? -0.28 : curSem === 3 ? -0.22 : -0.35;
+      var pvx = curSem === 1 ? 0.55 : 0;
+      for (var qi = 0; qi < pa.count; qi++) {
+        var py = pa.getY(qi) + pvy * pdt;
+        if (pvy > 0 && py > 8) py = -0.5;
+        else if (pvy < 0 && py < -1) py = 8;
+        var px = pa.getX(qi) + pvx * pdt + Math.sin(clockTime * (curSem === 2 ? 1.6 : 1) + qi) * (curSem === 2 ? 0.008 : 0.004);
+        if (px > 14) px = -14; else if (px < -14) px = 14;
+        pa.setY(qi, py); pa.setX(qi, px);
+      }
+      pa.needsUpdate = true;
+    }
     clouds.forEach(function (cg) {
       cg.position.x += cg.userData.speed * (dt || 0.016);
       if (cg.position.x > 34) cg.position.x = -34;
@@ -454,16 +540,13 @@
         var prog = Math.max(0, Math.min(1, 1 - remD / totalD));
         var arcH = Math.sin(prog * Math.PI) * Math.min(0.95, 0.28 + totalD * 0.11);
         var py = 0.62 + arcH;
-        var pm = new THREE.Mesh(_projGeo, projMat(p.col));
-        pm.position.set(wp.x, py, wp.z);
-        if (p.isSkill) pm.scale.setScalar(1.65);
-        dynamicGroup.add(pm);
-        fxMeshes.push(pm);
-        var pg = new THREE.Mesh(_projGlowGeo, projGlowMat(p.col));
-        pg.position.set(wp.x, py, wp.z);
-        pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
-        dynamicGroup.add(pg);
-        fxMeshes.push(pg);
+        var pe = takeProj(p.col);
+        if (pe) {
+          pe.pm.position.set(wp.x, py, wp.z);
+          pe.pm.scale.setScalar(p.isSkill ? 1.65 : 1);
+          pe.pg.position.set(wp.x, py, wp.z);
+          pe.pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
+        }
       });
 
       // Rings & Beams & Dash/Sparks
@@ -473,36 +556,25 @@
         var wp = gridToWorld(gx, gy);
         var a = Math.max(0, e.l / e.m);
         if (e.k === 'ring') {
-          var rm = new THREE.Mesh(
-            e.r * 0.9 >= 0.05 ? _ringUnit : new THREE.RingGeometry(Math.max(0.05, e.r * 0.9), e.r * 1.05, 24),   // 반지름이 충분하면 단위 링을 키워서 공유(모양 동일)
-            new THREE.MeshBasicMaterial({ color: e.col || '#fbbf24', side: THREE.DoubleSide, transparent: true, opacity: a * 0.8 })
-          );
-          if (e.r * 0.9 >= 0.05) rm.scale.setScalar(e.r * 1.05);
-          rm.rotation.x = -Math.PI / 2;
-          rm.position.set(wp.x, 0.14, wp.z);
-          dynamicGroup.add(rm);
-          fxMeshes.push(rm);
+          var rm = takeRing(e.col || '#fbbf24', a * 0.8);
+          if (rm) { rm.scale.setScalar(Math.max(0.06, e.r * 1.05)); rm.position.set(wp.x, 0.14, wp.z); }
         } else if (e.k === 'beam') {
           var gx2 = fight.flip ? 7.5 - e.x2 : e.x2;
           var gy2 = fight.flip ? 8 - e.y2 : e.y2;
           var wp2 = gridToWorld(gx2, gy2);
-          var pts = [new THREE.Vector3(wp.x, 0.65, wp.z), new THREE.Vector3(wp2.x, 0.65, wp2.z)];
-          var bGeo = new THREE.BufferGeometry().setFromPoints(pts);
-          var bLine = new THREE.Line(bGeo, new THREE.LineBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
-          dynamicGroup.add(bLine);
-          fxMeshes.push(bLine);
+          var bm = takeBeam(e.col || '#ffffff', a);
+          if (bm) {
+            var pa = bm.geometry.attributes.position;
+            pa.array[0] = wp.x; pa.array[1] = 0.65; pa.array[2] = wp.z;
+            pa.array[3] = wp2.x; pa.array[4] = 0.65; pa.array[5] = wp2.z;
+            pa.needsUpdate = true;
+          }
         } else if (e.k === 'dash') {
-          var dm = new THREE.Mesh(_dashGeo, new THREE.MeshBasicMaterial({ color: e.col || '#fb923c', transparent: true, opacity: a * 0.55, depthWrite: false }));
-          dm.position.set(wp.x, 0.42, wp.z);
-          dm.scale.set(0.7 + 0.3 * a, 0.85 + 0.15 * a, 0.7 + 0.3 * a);
-          dynamicGroup.add(dm);
-          fxMeshes.push(dm);
+          var dm = takeDash(e.col || '#fb923c', a * 0.55);
+          if (dm) { dm.position.set(wp.x, 0.42, wp.z); dm.scale.set(0.7 + 0.3 * a, 0.85 + 0.15 * a, 0.7 + 0.3 * a); }
         } else if (e.k === 'sp') {
-          var sm = new THREE.Mesh(_spGeo, new THREE.MeshBasicMaterial({ color: e.col || '#ffffff', transparent: true, opacity: a }));
-          sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z);
-          sm.scale.setScalar(Math.max(0.2, a));
-          dynamicGroup.add(sm);
-          fxMeshes.push(sm);
+          var sm = takeSp(e.col || '#ffffff', a);
+          if (sm) { sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z); sm.scale.setScalar(Math.max(0.2, a)); }
         }
       });
       if (!G.spec && !fight.specNames) {
@@ -574,24 +646,25 @@
       });
     }
 
-    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥
+    // Loot Orbs — 보석 코어 + 회전 링 + 바닥 빛무리 + 빛기둥 (풀링)
     orbHits = [];
     (G.orbs || []).forEach(function (o, oi) {
       var wp = gridToWorld(o.gx != null ? o.gx : 3.5, o.gy != null ? o.gy : 5.0), big = !!o.big;
       var col = o.k === 'gold' ? 0xffc83a : o.k === 'item' ? 0xb86bff : o.k === 'mag' ? 0xff5a6e : 0x38d8ff;
       var sc = big ? 1.45 : 1, bob = 0.62 * sc + Math.sin(clockTime * 3 + oi * 1.7) * 0.1;
-      var g = new THREE.Group(); g.position.set(wp.x, 0, wp.z); var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1; g.scale.set(sc * urg, sc * urg, sc * urg);   // 준비 시간이 5초 남으면 구슬이 깜빡여 곧 모인다는 신호
-      var m = orbMats(col);
-      var glow = new THREE.Mesh(_orbGlowGeo, m.glow); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08); g.add(glow);
-      var beam = new THREE.Mesh(_orbBeamGeo, m.beam); beam.position.y = 1.0; g.add(beam);
-      var core = new THREE.Mesh(_orbCoreGeo, m.core); core.position.y = bob; core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0); g.add(core);
-      var inner = new THREE.Mesh(_orbInnerGeo, m.inner); inner.position.y = bob; inner.rotation.y = -clockTime * 3; g.add(inner);
-      var r1 = new THREE.Mesh(_orbRingGeo, m.ring); r1.position.y = bob; r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4); g.add(r1);
-      var r2 = new THREE.Mesh(_orbRingGeo, m.ring); r2.position.y = bob; r2.scale.setScalar(0.8); r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3); g.add(r2);
-      if (big) { var r3 = new THREE.Mesh(_orbRingGeo, m.ring); r3.position.y = bob; r3.scale.setScalar(1.45); r3.rotation.set(clockTime * 1.3, 0, Math.PI / 3 + clockTime); g.add(r3); beam.scale.set(1.5, 1.6, 1.5); }   // 유물 구슬: 바깥 링 하나 더 + 굵고 높은 빛기둥
-      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571, sp = new THREE.Mesh(_orbSparkGeo, m.spark); sp.position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); sp.rotation.set(sa, sa, 0); g.add(sp); }
-      var hit = new THREE.Mesh(_orbHitGeo, _orbHitMat); hit.position.y = bob; hit.userData.orbIdx = oi; g.add(hit); orbHits.push(hit);
-      dynamicGroup.add(g); orbPool.push(g);
+      var og = takeOrbGroup(col); if (!og) return;
+      var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1;
+      og.g.position.set(wp.x, 0, wp.z); og.g.scale.set(sc * urg, sc * urg, sc * urg);
+      og.glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08);
+      og.beam.scale.set(big ? 1.5 : 1, big ? 1.6 : 1, big ? 1.5 : 1);
+      og.core.position.y = bob; og.core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0);
+      og.inner.position.y = bob; og.inner.rotation.y = -clockTime * 3;
+      og.r1.position.y = bob; og.r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4);
+      og.r2.position.y = bob; og.r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3);
+      og.r3.visible = big;
+      if (big) { og.r3.position.y = bob; og.r3.rotation.set(clockTime * 1.3, 0, Math.PI / 3 + clockTime); }
+      for (var si = 0; si < 4; si++) { var sa = clockTime * 1.7 + si * 1.571; og.sparks[si].position.set(Math.cos(sa) * 0.5, bob + 0.18 * Math.sin(clockTime * 3 + si * 2) + 0.1, Math.sin(sa) * 0.5); og.sparks[si].rotation.set(sa, sa, 0); }
+      og.hit.position.y = bob; og.hit.userData.orbIdx = oi; orbHits.push(og.hit);
     });
     (function () {   // 상대 대기석 유닛
       var eb = (G.peek && G.peek.bench) || (state.oppExtra && state.oppExtra.bench) || [], S2 = state.SUB_MAP || {};
@@ -612,6 +685,24 @@
     syncUnits(unitsToSync, _wasPrep && isPrepNow);
     _wasPrep = isPrepNow;
     syncPets(petsToSync, dt || 0.016);
+
+    var bdt = dt || 0.016;
+    for (var dbi = duelBolts.length - 1; dbi >= 0; dbi--) {
+      var db = duelBolts[dbi];
+      if (db.delay > 0) { db.delay -= bdt; continue; }
+      db.m.visible = true;
+      db.t += bdt;
+      var dp = Math.min(1, db.t / db.dur);
+      var bx0 = db.sx + (db.tx - db.sx) * dp;
+      var bz0 = db.sz + (db.tz - db.sz) * dp;
+      var by0 = 0.7 + (0.55 - 0.7) * dp + Math.sin(dp * Math.PI) * 1.45;
+      db.m.position.set(bx0, by0, bz0);
+      db.m.scale.setScalar(1.0 - dp * 0.25);
+      if (dp >= 1) {
+        dynamicGroup.remove(db.m);
+        duelBolts.splice(dbi, 1);
+      }
+    }
 
     // 3D Merge VFX step
     for (var mi = mergeEffects.length - 1; mi >= 0; mi--) {
@@ -839,6 +930,19 @@
     });
   }
 
+  var duelBolts = [];
+  function triggerDuelBolts(sources, tx, tz, col) {
+    if (!sources || !sources.length) return;
+    sources.slice(0, 9).forEach(function (src, i) {
+      var wp = gridToWorld(src.gx, src.gy);
+      var m = new THREE.Mesh(_projGeo, projMat(col || '#fbbf24'));
+      m.position.set(wp.x, 0.7, wp.z);
+      m.visible = false;
+      dynamicGroup.add(m);
+      duelBolts.push({ m: m, sx: wp.x, sz: wp.z, tx: tx, tz: tz, delay: i * 0.075, t: 0, dur: 0.46 });
+    });
+  }
+
   function orbAt(e, orbs) {
     if (!orbs || !orbs.length) return -1;
     setPointer(e);
@@ -871,6 +975,7 @@
     canvas: canvas,
     buildChamp: buildChampMesh,
     mergeFx: triggerMergeFx,
-    petReact: triggerPetReact
+    petReact: triggerPetReact,
+    duelBolts: triggerDuelBolts
   };
 })();

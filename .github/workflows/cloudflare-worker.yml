@@ -1,0 +1,60 @@
+name: Deploy Cloudflare Worker (class-26)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/**"
+      - ".github/workflows/cloudflare-worker.yml"
+
+concurrency:
+  group: "cloudflare-worker"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Assets
+        run: node build-assets.js
+
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'ab0b99f7b77fb096093a7ddf50045714' }}
+        run: |
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN secret is empty or not set."
+            exit 1
+          fi
+          set +e
+          npx wrangler deploy > deploy.log 2>&1
+          RC=$?
+          cat deploy.log
+          if [ $RC -ne 0 ]; then
+            MSG="$(grep -E 'ERROR|Authentication|permission|code:|Unable|Invalid' deploy.log | tail -n 5 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then
+              MSG="$(tail -n 5 deploy.log | tr '\n' ' ')"
+            fi
+            echo "::error::$MSG"
+            exit $RC
+          fi

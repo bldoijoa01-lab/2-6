@@ -259,6 +259,10 @@
     if (fight.specNames) { fight.banner = 'WINNER'; fight.bannerWon = true; fight.sub = '🏆 ' + fight.specNames[winner] + ' 승리 · 생존 ' + surv + '명'; if (window.Fx2D) Fx2D.victoryFx(); fight.shake = 0.3; return; }
     if (window.Sfx26) Sfx26.play(won ? 'win' : 'lose');
     if (window.Arena3D && window.Arena3D.petReact) window.Arena3D.petReact(won ? 'win' : 'lose', { dur: 3.6 });
+    if (window.Arena3D && window.Arena3D.duelBolts) {
+      var survUnits = (winner === 0 ? t0 : t1).slice(0, 9).map(function (u) { var q = fxy(u.x, u.y); return { gx: q.x, gy: q.y }; });
+      if (survUnits.length) window.Arena3D.duelBolts(survUnits, won ? 4.9 : -4.8, won ? -4.2 : 4.5, won ? '#38bdf8' : '#f43f5e');
+    }
     if (window.Fx2D) { if (won) { Fx2D.victoryFx(); setTimeout(function () { if (Fx2D.victoryFx) Fx2D.victoryFx(); }, 700); setTimeout(function () { Fx2D.victoryFx(); }, 1400); } else Fx2D.defeatFx(); }
     fight.shake = won ? 0.3 : 0.55;
   }

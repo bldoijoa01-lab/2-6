@@ -8,8 +8,9 @@ const types = {
   '.webmanifest': 'application/manifest+json; charset=utf-8'
 };
 const zlib = require('zlib');
-// 옵션: --min (esbuild 가 설치돼 있으면 .js/.css 공백·주석 제거, 없으면 경고 후 원본 그대로) / --out=파일경로 (기본 src/assets.js) / --quiet (크기 표 생략)
-const argv = process.argv.slice(2), MIN = argv.includes('--min'), QUIET = argv.includes('--quiet');
+// 옵션: --min (esbuild 가 설치돼 있으면 .js/.css 공백·주석 제거, 없으면 경고 후 원본 그대로) / --out=파일경로 (기본 src/assets.js) / --quiet (크기 표 생략) / --no-mirror (../game 동기화 생략)
+const argv = process.argv.slice(2), MIN = argv.includes('--min'), QUIET = argv.includes('--quiet'), MIRROR = !argv.includes('--no-mirror');
+const crypto = require('crypto');
 const outArg = argv.find((a) => a.startsWith('--out=')), OUT = outArg ? path.resolve(outArg.slice(6)) : path.join(__dirname, 'src/assets.js');
 let esb = null;
 if (MIN) { try { esb = require('esbuild'); } catch (e) { console.warn('[build-assets] --min: esbuild 가 없어 원본 그대로 내장합니다 (cd cloudflare && npm i -D esbuild 후 다시).'); } }
@@ -21,11 +22,36 @@ function minify(file, code) {
   catch (e) { console.warn('[build-assets] 압축 실패, 원본 사용:', file, String(e.message).split('\n')[0]); return code; }
 }
 // 큰 스크립트는 game-src/<이름>/NN-*.js 조각으로 나눠 관리하고, 빌드 때 순서대로 이어 붙여 public/game/<이름>.js 로 만든다 (수정은 조각에서, public/game/*.js 는 생성물)
+const pubGameDir = path.join(__dirname, 'public/game');
 for (const name of ['app', 'renderer3d']) {
   const dir = path.join(__dirname, 'game-src', name);
   if (!fs.existsSync(dir)) continue;
   const parts = fs.readdirSync(dir).filter((f) => /^\d+-.*\.js$/.test(f)).sort();
-  fs.writeFileSync(path.join(__dirname, 'public/game', name + '.js'), parts.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join(''));
+  fs.writeFileSync(path.join(pubGameDir, name + '.js'), parts.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join(''));
+}
+// public/game/index.html 의 로컬 ./파일.(js|css)?v=... 캐시 버스팅 해시 자동 갱신
+const gameHtmlPath = path.join(pubGameDir, 'index.html');
+if (fs.existsSync(gameHtmlPath)) {
+  const html0 = fs.readFileSync(gameHtmlPath, 'utf8');
+  const html1 = html0.replace(/(["'])\.\/([a-zA-Z0-9_.-]+\.(?:js|css))(?:\?v=[^"']*)?\1/g, (m, q, fname) => {
+    const fp = path.join(pubGameDir, fname);
+    if (!fs.existsSync(fp)) return m;
+    const h = crypto.createHash('sha1').update(fs.readFileSync(fp)).digest('hex').slice(0, 8);
+    return q + './' + fname + '?v=' + h + q;
+  });
+  if (html1 !== html0) fs.writeFileSync(gameHtmlPath, html1);
+}
+// public/game/ → ../game/ 미러 동기화
+if (MIRROR) {
+  const mirrorDir = path.resolve(__dirname, '../game');
+  if (fs.existsSync(mirrorDir)) {
+    for (const ent of fs.readdirSync(pubGameDir, { withFileTypes: true })) {
+      if (!ent.isFile()) continue;
+      const srcF = path.join(pubGameDir, ent.name), dstF = path.join(mirrorDir, ent.name);
+      const buf = fs.readFileSync(srcF);
+      if (!fs.existsSync(dstF) || Buffer.compare(fs.readFileSync(dstF), buf) !== 0) fs.writeFileSync(dstF, buf);
+    }
+  }
 }
 const pubDir = path.join(__dirname, 'public');
 const out = {}, rawSize = {};
@@ -38,7 +64,7 @@ function walk(dir, prefix) {
   }
 }
 walk(pubDir, '');
-const BUILD = require('crypto').createHash('sha1').update(JSON.stringify(out)).digest('hex').slice(0, 10);   // 내용이 바뀔 때만 바뀌는 배포 버전
+const BUILD = crypto.createHash('sha1').update(JSON.stringify(out)).digest('hex').slice(0, 10);   // 내용이 바뀔 때만 바뀌는 배포 버전
 fs.writeFileSync(OUT, 'export default ' + JSON.stringify(out) + ';\nexport const BUILD = ' + JSON.stringify(BUILD) + ';\n');
 
 if (!QUIET) {   // 용량 점검용 표: 큰 파일 순 (원본 → 내장본, gzip/brotli 은 엣지 압축 후 전송량의 근사치)

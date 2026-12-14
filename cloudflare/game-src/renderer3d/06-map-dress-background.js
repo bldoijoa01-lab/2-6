@@ -192,8 +192,8 @@
     var NP = 28, pp = new Float32Array(NP * 3);
     for (var pi2 = 0; pi2 < NP; pi2++) { pp[pi2 * 3] = (rnd() - 0.5) * 26; pp[pi2 * 3 + 1] = rnd() * 8; pp[pi2 * 3 + 2] = (rnd() - 0.5) * 22; }
     var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-    window.__petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc2d4, size: 0.06, sizeAttenuation: true, transparent: true, opacity: 0.9 }));
-    window.__petals.visible = false; scene.add(window.__petals);
+    window.__petals = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc2d4, size: 0.08, sizeAttenuation: true, transparent: true, opacity: 0.85 }));
+    window.__petals.visible = true; scene.add(window.__petals);
   })();
 
   (function declutter() {

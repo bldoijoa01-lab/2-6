@@ -126,7 +126,14 @@
     fight.rival = oppN || (1 + hashSeed(G.seed, gidx(G.sem, G.round), 5, 9) % 7);
     fight.intro = fight.introMax = 2.3; petW.tx = petW.tz = null; petW.orb = null;
     if (window.Sfx26) { Sfx26.setMode('combat', G.sem >= 1 && G.round === 5); if (!fight.noPortal) Sfx26.play('portal'); }
-    try { if (!fight.noPortal) gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
+    if (!oppN && isPveRd(G.sem, G.round) && G.sem >= 1) {
+      var bossU = oppBoard.filter(function (u) { var s0 = SUB_MAP[u.name]; return s0 && s0.mob && s0.mob.boss; })[0] || oppBoard[0];
+      fight.shake = Math.max(fight.shake, 0.35);
+      if (window.Sfx26) Sfx26.play('ko');
+      try { gToast('⚠️ <b>보스 출현!</b> ' + esc(bossU ? bossU.name : '학기말 보스') + '<br><small>처치 시 유물 구슬이 떨어져요!</small>', 'ev', 3200); } catch (e) {}
+    } else if (!fight.noPortal) {
+      try { gToast(fight.away ? '🌀 <b>상대 섬으로 원정!</b> 파랑 = 우리 팀 · 빨강 = 상대' : '🌀 <b>상대가 쳐들어와요!</b> 파랑 = 우리 팀 · 빨강 = 상대', 'syn', 1800); } catch (e) {}
+    }
     document.getElementById('btnFight').disabled = true; if (G.pvp) document.getElementById('btnFight').textContent = '⚔️ 전투 중';
     document.getElementById('btnAuto').disabled = true;
     renderAll();
@@ -354,6 +361,21 @@
         }
       }
     });
+    var live = t0.concat(t1);
+    for (var si = 0; si < live.length; si++) {
+      var ua = live[si];
+      if (ua.dash > 0 || ua.spawnT > 0) continue;
+      for (var sj = si + 1; sj < live.length; sj++) {
+        var ub = live[sj];
+        if (ub.dash > 0 || ub.spawnT > 0) continue;
+        var sdx = ua.x - ub.x, sdy = ua.y - ub.y, sd = Math.sqrt(sdx * sdx + sdy * sdy);
+        if (sd > 0.0001 && sd < 0.58) {
+          var push = (0.58 - sd) * 2.2 * dt, px0 = (sdx / sd) * push, py0 = (sdy / sd) * push;
+          ua.x = Math.max(0.3, Math.min(7.2, ua.x + px0)); ua.y = Math.max(0.3, Math.min(7.7, ua.y + py0));
+          ub.x = Math.max(0.3, Math.min(7.2, ub.x - px0)); ub.y = Math.max(0.3, Math.min(7.7, ub.y - py0));
+        }
+      }
+    }
     for (var i = fight.projs.length - 1; i >= 0; i--) {
       var p = fight.projs[i];
       if (p.delay > 0) { p.delay -= dt; continue; }

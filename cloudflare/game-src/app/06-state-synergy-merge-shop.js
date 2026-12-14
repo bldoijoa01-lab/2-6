@@ -3,6 +3,7 @@
     if (G && G.spec) return;
     try {
       var copy = Object.assign({}, G);
+      copy._v = 2;
       delete copy._rngFn;
       localStorage.setItem('osong_tft_v1', JSON.stringify(copy));
     } catch (e) {}
@@ -12,7 +13,14 @@
       var raw = localStorage.getItem('osong_tft_v1');
       if (!raw) return null;
       var obj = JSON.parse(raw);
-      if (obj && Array.isArray(obj.bench) && Array.isArray(obj.board) && !obj.finished) { if (obj.magnets == null) obj.magnets = 1; return obj; }
+      if (!obj || obj.finished) return null;
+      if (!Number.isFinite(obj.hp) || obj.hp <= 0 || !Number.isFinite(obj.gold)) return null;
+      if (!Array.isArray(obj.bench) || !Array.isArray(obj.board) || !Array.isArray(obj.shop) || !Array.isArray(obj.items)) return null;
+      if (obj.magnets == null) obj.magnets = 1;
+      if (!Array.isArray(obj.augList)) obj.augList = [];
+      if (!Array.isArray(obj.augDone)) obj.augDone = [];
+      if (!Array.isArray(obj.orbs)) obj.orbs = [];
+      return obj;
     } catch (e) {}
     return null;
   }

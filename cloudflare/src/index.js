@@ -278,7 +278,7 @@ async function saveOfficial(env, roster, rows) {
 // ---------- 수업 의견 보드 (Durable Object: 여러 학생이 동시에 올려도 순서·개수가 꼬이지 않게 한 곳에서 처리) ----------
 const BOARD_COLORS = 8;
 export class Board {
-  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.tftRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
+  constructor(state, env) { this.state = state; this.env = env; this.s = null; this.last = {}; this.ttRooms = new Map(); this.tftRooms = new Map(); this.urRooms = new Map(); this.ttTimer = null; this.ttSeq = 0; }
   async load() { if (!this.s) this.s = (await this.state.storage.get('s')) || { open: false, topic: '', seq: 0, msgs: [], counts: {} }; return this.s; }
   async tftRun(me, body) {
     if (!this.tftLoaded) { this.tftLoaded = true; try { const saved = await this.state.storage.get('tftrooms'); if (Array.isArray(saved)) for (const [k, v] of saved) if (!this.tftRooms.has(k)) this.tftRooms.set(k, v); } catch (e) {} }   // 배포·재시작·메모리 정리 뒤에도 방이 유지되도록 저장소에서 복구
@@ -323,6 +323,25 @@ export class Board {
     if (b.op === 'tft') { const r = await this.tftRun(me, b.body || {}); return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }); }
     if (b.op === 'tt_rooms') {
       return new Response(JSON.stringify({ ok: true, rooms: this.ttRoomList() }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (b.op === 'ur_post') {
+      const nowUr = Date.now();
+      for (const [k, v] of this.urRooms) if (nowUr - (v.at || 0) > 20000) this.urRooms.delete(k);
+      const d = b.data || {}, code = String(d.code || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
+      if (!code) return new Response(JSON.stringify({ error: 'bad_code' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      this.urRooms.set(code, { ...d, code, at: nowUr });
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (b.op === 'ur_list') {
+      const nowUr = Date.now();
+      for (const [k, v] of this.urRooms) if (nowUr - (v.at || 0) > 20000) this.urRooms.delete(k);
+      const rooms = Array.from(this.urRooms.values()).sort((a, c) => (c.at || 0) - (a.at || 0));
+      return new Response(JSON.stringify({ ok: true, rooms }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (b.op === 'ur_get') {
+      const code = String(b.code || '').slice(0, 16), rm = this.urRooms.get(code) || null;
+      if (rm && Date.now() - (rm.at || 0) > 20000) { this.urRooms.delete(code); return new Response(JSON.stringify({ ok: true, room: null }), { status: 200, headers: { 'content-type': 'application/json' } }); }
+      return new Response(JSON.stringify({ ok: true, room: rm }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     const view = () => ({
       open: s.open, topic: s.topic, seq: s.seq, mine: s.counts[me.n] || 0, max: 0, power,
@@ -1568,6 +1587,31 @@ export default {
       du.searchParams.set('name', dispName);
       du.searchParams.set('role', me0.role === 'other' ? 'student' : (me0.role || 'student'));
       return stub.fetch(du.toString(), { headers: request.headers });
+    }
+    if (url.pathname.startsWith('/api/unrailed/') && env.BOARD) {
+      const urCors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, POST, OPTIONS',
+        'access-control-allow-headers': 'Content-Type, Authorization',
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store'
+      };
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: urCors });
+      const stub = env.BOARD.get(env.BOARD.idFromName('main'));
+      if (url.pathname === '/api/unrailed/state' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'ur_post', data: body }) });
+        return new Response(await r.text(), { status: r.status, headers: urCors });
+      }
+      if (url.pathname === '/api/unrailed/rooms' && request.method === 'GET') {
+        const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'ur_list' }) });
+        return new Response(await r.text(), { status: r.status, headers: urCors });
+      }
+      if (url.pathname === '/api/unrailed/room' && request.method === 'GET') {
+        const code = url.searchParams.get('code') || '';
+        const r = await stub.fetch('https://board/', { method: 'POST', body: JSON.stringify({ op: 'ur_get', code }) });
+        return new Response(await r.text(), { status: r.status, headers: urCors });
+      }
     }
     if (url.pathname === '/api/tt/rooms' && request.method === 'GET' && env.BOARD) {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');

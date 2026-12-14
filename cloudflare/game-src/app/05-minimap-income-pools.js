@@ -5,7 +5,8 @@
     var names = ['나', '1반', '3반', '4반', '5반', '7반', '8반', '9반'], out = []; names.forEach(function (nm, i) { out.push({ n: i === 0 ? 0 : i, name: i === 0 ? '내 섬' : '2-' + nm.replace('반', '') + '반'.replace('', ''), alive: true, hp: 100, me: i === 0, ai: true }); }); return out;
   }
   function drawMini(now) {
-    if (!miniCv || !G || miniCv.offsetParent === null) return;   // 숨겨진 미니맵은 그리지 않음 if (now - miniT < 66) return; miniT = now;
+    if (!miniCv || !G || miniCv.offsetParent === null) return;
+    if (now - miniT < 125) return; miniT = now;
     var dpr = window.devicePixelRatio || 1, cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
     if (miniCv.width !== Math.round(176 * k)) { miniCv.width = Math.round(176 * k); miniCv.height = Math.round(124 * k); }
     var c = miniCv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;

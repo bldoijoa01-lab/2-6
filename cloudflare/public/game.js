@@ -3264,6 +3264,99 @@
     f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#0b0b1a'; document.body.appendChild(f); tftFrame = f;
     window.addEventListener('message', onTftMsg);
   }
+  var unrailedWrap = null, unrailedSpec = null;
+  function closeUnrailed(opts) {
+    if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
+    if (opts && opts.onExit) { try { opts.onExit(); } catch (e) {} }
+  }
+  function closeUnrailedSpec(opts) {
+    if (unrailedSpec) { try { unrailedSpec.close(); } catch (e) {} unrailedSpec = null; }
+    if (opts && opts.onExit) { try { opts.onExit(); } catch (e) {} }
+  }
+  function openUnrailed(opts) {
+    if (unrailedWrap) return; closeAll();
+    var myName = (window.DATA && window.DATA.me && window.DATA.me.name) ? String(window.DATA.me.name) : '';
+    var qs = '?api=' + encodeURIComponent(location.origin) + (myName ? '&name=' + encodeURIComponent(myName) : '');
+    var gameUrl = 'https://bldoijoa01-lab.github.io/2-6/' + qs;
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:8000;background:#0b1120';
+    var splash = document.createElement('div');
+    splash.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f8fafc;background:#0b1120;z-index:1;transition:opacity .3s;font-family:monospace';
+    splash.innerHTML = '<div style="background:#141b2d;border:4px solid #fbbf24;box-shadow:6px 6px 0 #000;padding:22px 28px;text-align:center"><div style="font-size:40px;margin-bottom:8px">🚂</div><div style="font-size:20px;font-weight:800;color:#fde047">언레일드 2 불러오는 중...</div><div style="font-size:13px;color:#cbd5e1;margin-top:6px">도트 UI와 복셀 월드를 준비하고 있어요</div></div>';
+    var f = document.createElement('iframe');
+    f.src = gameUrl;
+    f.allow = 'autoplay; fullscreen; gamepad';
+    f.title = '언레일드 2';
+    f.style.cssText = 'width:100%;height:100%;border:0;display:block;position:relative;z-index:0';
+    f.onload = function () { splash.style.opacity = '0'; setTimeout(function () { try { splash.remove(); } catch (e) {} }, 320); };
+    wrap.appendChild(splash);
+    wrap.appendChild(f);
+    var bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;top:10px;right:10px;z-index:8002;display:flex;gap:6px';
+    var nw = document.createElement('a');
+    nw.href = gameUrl; nw.target = '_blank'; nw.rel = 'noopener';
+    nw.textContent = '↗ 새 창';
+    nw.style.cssText = 'padding:6px 10px;background:#1e293b;color:#fff;font-size:12px;text-decoration:none;border:3px solid #64748b;box-shadow:3px 3px 0 #000;font-family:monospace';
+    var ex = document.createElement('button');
+    ex.type = 'button'; ex.textContent = '✕ 나가기';
+    ex.style.cssText = 'padding:6px 10px;background:#dc2626;color:#fff;font-size:12px;border:3px solid #fca5a5;box-shadow:3px 3px 0 #000;cursor:pointer;font-family:monospace';
+    ex.addEventListener('click', function () { closeUnrailed(opts); });
+    bar.appendChild(nw); bar.appendChild(ex); wrap.appendChild(bar);
+    document.body.appendChild(wrap); unrailedWrap = wrap;
+  }
+  function openUnrailedSpec(code, opts) {
+    if (unrailedSpec) return; closeAll();
+    var root = document.createElement('div');
+    root.style.cssText = 'position:fixed;inset:0;z-index:8000;background:repeating-linear-gradient(0deg,#0b1120 0px,#0b1120 4px,#0f172a 4px,#0f172a 8px);color:#f8fafc;display:flex;flex-direction:column;padding:24px;font-family:monospace';
+    var top = document.createElement('div');
+    top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:20px';
+    var title = document.createElement('div');
+    title.style.cssText = 'font-size:24px;font-weight:900;text-shadow:3px 3px 0 #000';
+    title.textContent = '📺 언레일드 2 실시간 중계 · 방 ' + code;
+    var exitBtn = document.createElement('button');
+    exitBtn.type = 'button'; exitBtn.textContent = '✕ 중계 닫기';
+    exitBtn.style.cssText = 'padding:10px 18px;background:#dc2626;color:#fff;font-size:15px;font-weight:700;border:3px solid #fca5a5;box-shadow:4px 4px 0 #000;cursor:pointer;font-family:monospace';
+    exitBtn.addEventListener('click', function () { closeUnrailedSpec(opts); });
+    top.appendChild(title); top.appendChild(exitBtn); root.appendChild(top);
+    var body = document.createElement('div');
+    body.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;max-width:980px;width:100%;margin:0 auto';
+    root.appendChild(body);
+    document.body.appendChild(root);
+
+    function laneHtml(label, color, d) {
+      var pct = Math.max(0, Math.min(100, (d && d.pct) || 0));
+      var heat = (d && d.heat) || 0;
+      var fire = d && d.fire;
+      return '<div style="background:#141b2d;border:4px solid ' + color + ';box-shadow:6px 6px 0 #000;padding:18px 22px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+          '<b style="font-size:20px;text-shadow:2px 2px 0 #000">' + label + '</b>' +
+          '<span style="font-size:17px;color:' + (fire ? '#f87171' : '#fbbf24') + ';font-weight:800;text-shadow:2px 2px 0 #000">' + (fire ? '🔥 엔진 화재!' : '🌡 온도 ' + heat + '%') + ' · 🪵' + ((d && d.wood) || 0) + ' · 🪨' + ((d && d.iron) || 0) + ' · 🛤' + ((d && d.tracks) || 0) + '</span>' +
+        '</div>' +
+        '<div style="position:relative;height:38px;background:#050811;border:3px solid #64748b;overflow:hidden">' +
+          '<div style="height:100%;width:' + pct + '%;background:repeating-linear-gradient(90deg,' + color + ' 0px,' + color + ' 12px,#0f172a 12px,#0f172a 16px);opacity:.65;transition:width .4s"></div>' +
+          '<div style="position:absolute;top:4px;left:calc(' + Math.min(93, pct) + '%);font-size:24px;transition:left .4s">🚂</div>' +
+          '<div style="position:absolute;right:12px;top:6px;font-size:18px;font-weight:800;text-shadow:2px 2px 0 #000">' + pct + '% 🏁</div>' +
+        '</div>' +
+      '</div>';
+    }
+    function refresh() {
+      fetch('/api/unrailed/room?code=' + encodeURIComponent(code), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var rm = j && j.room;
+          if (!rm) { body.innerHTML = '<div style="text-align:center;font-size:22px;color:#94a3b8">⏳ 경기 신호를 기다리는 중... (방 ' + code + ')</div>'; return; }
+          var modeTxt = rm.mode === '1v1' ? '⚔️ 1v1 대전' : rm.mode === '2v2' ? '👥 2v2 대전' : '🚂 협동 모드';
+          var headHtml = '<div style="text-align:center;font-size:20px;color:#cbd5e1;font-weight:700">호스트: ' + (rm.host || '학생') + ' · ' + modeTxt + ' · STAGE ' + (rm.stage || 1) + ' (' + (rm.biome || '초원') + ')</div>';
+          var lanes = rm.red ? (laneHtml('🔵 블루 팀', '#3b82f6', rm.blue) + laneHtml('🔴 레드 팀', '#ef4444', rm.red)) : laneHtml('🚂 협동 기차', '#f59e0b', rm.blue);
+          var bossHtml = (rm.boss && rm.boss.active) ? '<div style="text-align:center;font-size:20px;color:#fca5a5;font-weight:800;background:rgba(127,29,29,.45);padding:10px;border-radius:12px">👹 볼더 골렘 출현! HP ' + rm.boss.hp + ' / ' + rm.boss.max_hp + '</div>' : '';
+          var winHtml = rm.winner ? '<div style="text-align:center;font-size:30px;font-weight:900;color:#fde047;background:rgba(234,179,8,.16);padding:16px;border-radius:14px;border:2px solid #facc15">' + rm.winner + '</div>' : '';
+          body.innerHTML = headHtml + lanes + bossHtml + winHtml;
+        }).catch(function () {});
+    }
+    refresh();
+    var timer = setInterval(refresh, 1000);
+    unrailedSpec = { close: function () { clearInterval(timer); try { root.remove(); } catch (e) {} } };
+  }
   var hubOpen = null, hubLite = false;   // 학생(교사·관리자 제외)에게는 맞드라이브·수강신청 체스 두 가지만 보여줌
   function hub(opts) {
     if (hubOpen) return; opts = opts || {}; if (opts.lite !== undefined) hubLite = !!opts.lite;
@@ -3275,19 +3368,22 @@
     [tGames, tLive].forEach(function (b) { b.type = 'button'; tabs.appendChild(b); });
     card.appendChild(tabs);
 
+    var isAdmin = !!(window.DATA && window.DATA.me && window.DATA.me.admin);
     var row = el('div', 'gm-hubrow');
-    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
+    var games = [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 4; }).forEach(function (g) {
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 4; });
+    if (isAdmin) games.push(['🚂', '언레일드 2 (관리자)', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }]);
+    games.forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
 
-    var bcList = el('div', 'gm-bc-list'), tftList = el('div', 'gm-bc-list gm-tft-list');
+    var bcList = el('div', 'gm-bc-list'), tftList = el('div', 'gm-bc-list gm-tft-list'), urList = el('div', 'gm-bc-list');
     function tk() { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } }
     function loadLive() {
       fetch('/api/tt/rooms', { headers: { authorization: 'Bearer ' + tk() }, cache: 'no-store' })
@@ -3339,25 +3435,50 @@
           });
         }).catch(function () {});
     }
+    function loadUr() {
+      if (!isAdmin || urList.style.display === 'none') return;
+      fetch('/api/unrailed/rooms', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!hubOpen || !j || !j.rooms) return;
+          urList.innerHTML = '';
+          urList.appendChild(el('div', 'gm-bc-sec', '🚂 언레일드 2 실시간 중계'));
+          if (!j.rooms.length) { urList.appendChild(el('div', 'gm-pp-empty', '지금 진행 중인 언레일드 2 경기가 없어요.')); return; }
+          j.rooms.forEach(function (rm) {
+            var c = el('div', 'gm-bc-card');
+            var mTxt = rm.mode === '1v1' ? '⚔️ 1v1' : rm.mode === '2v2' ? '👥 2v2' : '🚂 협동';
+            c.appendChild(el('div', 'gm-bc-top', '🔴 LIVE · ' + mTxt + ' · 방 ' + rm.code));
+            c.appendChild(el('div', 'gm-bc-score', (rm.host || '학생') + ' · STAGE ' + (rm.stage || 1) + ' (' + (rm.biome || '초원') + ')'));
+            var metaTxt = rm.red ? ('🔵 ' + ((rm.blue && rm.blue.pct) || 0) + '% vs 🔴 ' + (rm.red.pct || 0) + '%') : ('진행 ' + ((rm.blue && rm.blue.pct) || 0) + '%');
+            c.appendChild(el('div', 'gm-bc-meta', metaTxt));
+            var wb = el('button', 'gm-big', '📺 칠판 중계 시작'); wb.type = 'button';
+            wb.addEventListener('click', function () { closeHub(); openUnrailedSpec(rm.code, opts); });
+            c.appendChild(wb); urList.appendChild(c);
+          });
+        }).catch(function () {});
+    }
     function setTab(which) {
       tGames.classList.toggle('on', which === 'games');
       tLive.classList.toggle('on', which === 'broadcast');
       row.style.display = which === 'games' ? 'flex' : 'none';
-      bcList.style.display = which === 'broadcast' ? 'flex' : 'none'; tftList.style.display = which === 'broadcast' ? 'flex' : 'none';
-      if (which === 'broadcast') { loadLive(); loadTft(); }
+      bcList.style.display = which === 'broadcast' ? 'flex' : 'none'; tftList.style.display = which === 'broadcast' ? 'flex' : 'none'; urList.style.display = (which === 'broadcast' && isAdmin) ? 'flex' : 'none';
+      if (which === 'broadcast') { loadLive(); loadTft(); loadUr(); }
     }
     tGames.addEventListener('click', function () { setTab('games'); });
     tLive.addEventListener('click', function () { setTab('broadcast'); });
 
-    var poll = setInterval(function () { loadLive(); loadTft(); }, 2500);
+    var poll = setInterval(function () { loadLive(); loadTft(); loadUr(); }, 2500);
     function closeHub() { clearInterval(poll); root.remove(); hubOpen = null; }
     var x = el('button', 'gm-btn', '✕ 닫기'); x.type = 'button'; x.addEventListener('click', function () { closeHub(); if (opts.onExit) opts.onExit(); });
-    card.appendChild(row); card.appendChild(bcList); card.appendChild(tftList); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
+    card.appendChild(row); card.appendChild(bcList); card.appendChild(tftList); card.appendChild(urList); card.appendChild(x); root.appendChild(card); document.body.appendChild(root); hubOpen = root;
     setTab(opts.tab === 'broadcast' ? 'broadcast' : 'games');
     loadLive();
   }
   function closeAll() {
     [cur, curC, curF, curS, curB, curW, curP].forEach(function (g) { if (g && g.close) { try { g.close(); } catch (e) {} } });
+    if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
+    if (unrailedSpec) { try { unrailedSpec.close(); } catch (e) {} unrailedSpec = null; }
+    if (tftFrame) { try { tftFrame.remove(); } catch (e) {} tftFrame = null; }
     if (hubOpen) { try { hubOpen.remove(); } catch (e) {} hubOpen = null; }
   }
   function active() {
@@ -3368,6 +3489,8 @@
     if (curB) return '클래식 벽돌깨기';
     if (curW) return '스와이프 벽돌깨기';
     if (curP) return (curP.isSpec && curP.isSpec()) ? '맞드라이브 탁구 (중계)' : '맞드라이브 탁구';
+    if (unrailedSpec) return '언레일드 2 (중계)';
+    if (unrailedWrap) return '언레일드 2';
     if (tftFrame) return '수강신청 체스';
     if (hubOpen) return '미니게임 메뉴';
     return '';
