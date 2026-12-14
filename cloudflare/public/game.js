@@ -3368,16 +3368,18 @@
     [tGames, tLive].forEach(function (b) { b.type = 'button'; tabs.appendChild(b); });
     card.appendChild(tabs);
 
+    var isAdmin = !!(window.DATA && window.DATA.me && window.DATA.me.admin);
     var row = el('div', 'gm-hubrow');
-    [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
+    var games = [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
-     ['🚂', '언레일드 2', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 5; }).forEach(function (g) {
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 4; });
+    if (isAdmin) games.push(['🚂', '언레일드 2 (관리자)', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }]);
+    games.forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
     });
 
@@ -3434,7 +3436,7 @@
         }).catch(function () {});
     }
     function loadUr() {
-      if (urList.style.display === 'none') return;
+      if (!isAdmin || urList.style.display === 'none') return;
       fetch('/api/unrailed/rooms', { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
@@ -3459,7 +3461,7 @@
       tGames.classList.toggle('on', which === 'games');
       tLive.classList.toggle('on', which === 'broadcast');
       row.style.display = which === 'games' ? 'flex' : 'none';
-      bcList.style.display = which === 'broadcast' ? 'flex' : 'none'; tftList.style.display = which === 'broadcast' ? 'flex' : 'none'; urList.style.display = which === 'broadcast' ? 'flex' : 'none';
+      bcList.style.display = which === 'broadcast' ? 'flex' : 'none'; tftList.style.display = which === 'broadcast' ? 'flex' : 'none'; urList.style.display = (which === 'broadcast' && isAdmin) ? 'flex' : 'none';
       if (which === 'broadcast') { loadLive(); loadTft(); loadUr(); }
     }
     tGames.addEventListener('click', function () { setTab('games'); });
