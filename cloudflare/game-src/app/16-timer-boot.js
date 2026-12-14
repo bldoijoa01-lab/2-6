@@ -50,7 +50,7 @@
   function initTestBar() {
     hideHome();
     initNewGame(7777);
-    G.gold = 99; G.magnets = 3;
+    G.gold = 99; G.magnets = 3; G.reforgers = 2;
     G.items = ['pencil', 'pen', 'eraser', 'ruler'];
     G.board = [
       { id: G.nextId++, name: '공통국어', star: 1, items: [], r: 1, c: 2 },
@@ -104,7 +104,7 @@
       pb.textContent = '🔍 도트(' + pxMode + 'x)';
     });
     tbtn('🧬 증강', function () { openAugModal(Math.floor(Math.random() * AUG_ROUNDS.length), false); });
-    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🎠 캐러셀', function () { if (!fight) { G.carDone = false; startDepartToCarousel(startCarousel); } });
     tbtn('🧑‍🏫 비밀모드', function () {
       G.secret = !G.secret; rollShopSlots(); renderAll();
       gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);
@@ -183,14 +183,44 @@
     if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
       G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();
       G.rs = null; G.fightRound = -1; pvpStart();
+      gToast('<b>🔄 진행 중이던 방 #' + saved.room + '에 다시 연결했어요!</b>', 'syn', 3500);
     } else {
       var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
       hm.saved = keep; showHome();
       if (qs.get('test') === '1') { initTestBar(); }
       else if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
+      else {
+        try {
+          var lb = JSON.parse(localStorage.getItem('osong_tft_lobby') || 'null');
+          if (lb && /^\d{4}$/.test(lb.code || '') && Date.now() - (lb.at || 0) < 600000) {
+            homeMsg('이전 대기실 #' + lb.code + '에 재연결 중…'); joinAndLobby(lb.code, true);
+          }
+        } catch (e) {}
+      }
     }
     rafId = requestAnimationFrame(loop);
     if (window.ChampModels && ChampModels.prewarm) setTimeout(function () { ChampModels.prewarm(); }, 1200);   // 챔피언 모델·스프라이트 캐시를 유휴 시간에 미리 채움 (perf)
+  });
+
+  var _errShown = 0;
+  function showErrGuard(msg) {
+    var now = Date.now();
+    if (now - _errShown < 8000) return;
+    _errShown = now;
+    var el = document.getElementById('errGuard');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'errGuard'; el.className = 'os-err-guard';
+      document.body.appendChild(el);
+    }
+    var txt = String(msg || '알 수 없는 오류').slice(0, 90);
+    el.innerHTML = '<span>⚠️ ' + esc(txt) + '</span><button type="button" class="eg-rel">🔄 새로고침</button><button type="button" class="eg-x">✕</button>';
+    el.querySelector('.eg-rel').addEventListener('click', function () { location.reload(); });
+    el.querySelector('.eg-x').addEventListener('click', function () { el.remove(); });
+  }
+  window.addEventListener('error', function (e) { showErrGuard(e && e.message); });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    showErrGuard(r && r.message ? r.message : String(r || '비동기 오류'));
   });
 })();

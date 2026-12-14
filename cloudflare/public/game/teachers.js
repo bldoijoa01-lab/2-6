@@ -37,30 +37,31 @@
     var HEAD4 = { '교무기획': 1, '교육연구': 1, '교육과정운영': 1, '1학년': 1, '2학년': 1, '3학년': 1 };
     if (pos === '교장' || pos === '전교장' || pos === '사감') { cost = 5; type = '진로(고시외)'; } else if (pos === '교감' || (pos === '부장' && HEAD4[duty])) { cost = 4; type = '융합'; } else if (pos === '부장') { cost = 3; type = '진로'; } else if (cls) { cost = 2; type = '일반'; } else { cost = 1; type = '공통'; }
     if (nm === '김주열') tags.push('오송학사');   // 오송학사 = 사감 김광직 + 김주열
+    if (nm === '채희병' || nm === '장인숙' || nm === '허민지') { cost = 2; type = '일반'; }   // 시너지 상대가 적거나 단독으론 과한 쌤: 시뮬레이션으로 코스트 재조정
     TEACHERS.push({ name: nm, group: ART[grp] || grp || tags[0], grp: grp, tags: tags, type: type, ai: false, teacher: true, pos: pos === '전교장' ? '전 교장' : pos, cls: cls, subj: sub, duty: duty });
   });
   // 태그 시너지: tiers = 발동 인원, fx = 단계별 효과(해당 태그를 가진 유닛에게), all=true 면 전원에게
   var T = {
-    '1학년부': { ico: '🌱', col: '#86efac', tiers: [2,4,6,8], desc: '공속 +16/34/56/85%', fx: [{ aspd: 0.16 }, { aspd: 0.34 }, { aspd: 0.56 }, { aspd: 0.85 }] },
-    '2학년부': { ico: '🌿', col: '#4ade80', tiers: [2,4,6,8], desc: '공격·체력 +12/26/44/70%', fx: [{ atk: 0.12, hp: 0.12 }, { atk: 0.26, hp: 0.26 }, { atk: 0.44, hp: 0.44 }, { atk: 0.7, hp: 0.7 }] },
-    '3학년부': { ico: '🌳', col: '#16a34a', tiers: [2,4,6,8], desc: '방어 +16/34/56/85 · 치명 +10/22/36/55%', fx: [{ def: 16, crit: 0.1 }, { def: 34, crit: 0.22 }, { def: 56, crit: 0.36 }, { def: 85, crit: 0.55 }] },
-    '부장': { ico: '🎖️', col: '#f59e0b', tiers: [2,4,6,8], desc: '스킬피해 +18/40/70/115% · 마나 +3/6/10/16', fx: [{ skill: 0.18, mana: 3 }, { skill: 0.4, mana: 6 }, { skill: 0.7, mana: 10 }, { skill: 1.15, mana: 16 }] },
-    '담임': { ico: '📒', col: '#fb923c', tiers: [2,4,6,8], desc: '체력 +14/30/52/85%', fx: [{ hp: 0.14 }, { hp: 0.3 }, { hp: 0.52 }, { hp: 0.85 }] },
-    '비담임': { ico: '🕶️', col: '#94a3b8', tiers: [2,4,6,8], desc: '초당 회복 1.5/3/5/8% · 공격 +8/18/30/48%', fx: [{ regen: 0.015, atk: 0.08 }, { regen: 0.03, atk: 0.18 }, { regen: 0.05, atk: 0.3 }, { regen: 0.08, atk: 0.48 }] },
-    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +8/18/32% · 보호막 +60/140/260', all: true, fx: [{ atk: .08, hp: .08, shield: 60 }, { atk: .18, hp: .18, shield: 140 }, { atk: .32, hp: .32, shield: 260, aspd: .12 }] },
-    '생활안전': { ico: '🦺', col: '#38bdf8', tiers: [2, 3], desc: '방어 +18/40 · 보호막 +160/340', fx: [{ def: 18, shield: 160 }, { def: 40, shield: 340 }] },
-    '진로진학': { ico: '🎓', col: '#c084fc', tiers: [2, 3], desc: '공격 +16/35% · 흡혈 12/24%', fx: [{ atk: .16, ls: .12 }, { atk: .35, ls: .24 }] },
-    '상담보건': { ico: '🩺', col: '#f472b6', tiers: [2], desc: '전원 초당 회복 2.5% · 보호막 +160', all: true, fx: [{ regen: 0.025, shield: 160 }] },
-    '급식': { ico: '🍚', col: '#fde047', tiers: [2], desc: '전원 체력 +18% · 초당 회복 2%', all: true, fx: [{ hp: .18, regen: .02 }] },
-    '평가': { ico: '📝', col: '#f87171', tiers: [2,4,6,8], desc: '치명 +10/20/32/48% · 치명피해 +20/40/65/100%', fx: [{ crit: 0.1, cd: 0.2 }, { crit: 0.2, cd: 0.4 }, { crit: 0.32, cd: 0.65 }, { crit: 0.48, cd: 1.0 }] },
-    '교육과정': { ico: '📚', col: '#2dd4bf', tiers: [2, 3], desc: '스킬피해 +18/40% · 마나 +6/12', fx: [{ skill: .18, mana: 6 }, { skill: .4, mana: 12 }] },
-    '방과후창체': { ico: '🎒', col: '#fb923c', tiers: [2,4,6,8], desc: '공격 +12/26/45/72%', fx: [{ atk: 0.12 }, { atk: 0.26 }, { atk: 0.45 }, { atk: 0.72 }] },
-    '방송사서': { ico: '📻', col: '#67e8f9', tiers: [2], desc: '사거리 +1 · 공속 +22%', fx: [{ range: 1, aspd: .22 }] },
-    '교무기획': { ico: '🗂️', col: '#a3e635', tiers: [2, 3], desc: '전원 공격·체력 +10/22%', all: true, fx: [{ atk: .1, hp: .1 }, { atk: .22, hp: .22 }] },
-    '오송학사': { ico: '🏠', col: '#fb7185', tiers: [1, 2], desc: '김광직 · 김주열 — 전원 방어 +10/24 · 보호막 +80/200 · 둘이 함께면 체력 +12%', all: true, fx: [{ def: 10, shield: 80 }, { def: 24, shield: 200, hp: .12 }] },
-    '교무실회의': { ico: '🪑', col: '#fcd34d', tiers: [1], desc: '부장 5명↑ — 전원 공격·체력 +15%', all: true, special: 1, fx: [{ atk: .15, hp: .15 }] },
-    '학년협의': { ico: '🤝', col: '#5eead4', tiers: [1], desc: '1·2·3학년부 모두 — 전원 공격·체력 +14%', all: true, special: 1, fx: [{ atk: .14, hp: .14 }] },
-    '담임어벤저스': { ico: '🦸', col: '#fdba74', tiers: [1], desc: '담임 4명↑ — 전원 체력 +18%', all: true, special: 1, fx: [{ hp: .18 }] }
+    '1학년부': { ico: '🌱', col: '#86efac', tiers: [2, 4, 6, 8], desc: '공속 +9/16/21/27%', fx: [{ aspd: 0.09 }, { aspd: 0.16 }, { aspd: 0.21 }, { aspd: 0.27 }] },
+    '2학년부': { ico: '🌿', col: '#4ade80', tiers: [2, 4, 6, 8], desc: '공격 +7/12/17/22% · 체력 +7/12/17/22%', fx: [{ atk: 0.07, hp: 0.07 }, { atk: 0.12, hp: 0.12 }, { atk: 0.17, hp: 0.17 }, { atk: 0.22, hp: 0.22 }] },
+    '3학년부': { ico: '🌳', col: '#16a34a', tiers: [2, 4, 6, 8], desc: '치명 +6/10/14/17% · 방어 +9/16/21/27', fx: [{ def: 9, crit: 0.06 }, { def: 16, crit: 0.1 }, { def: 21, crit: 0.14 }, { def: 27, crit: 0.17 }] },
+    '부장': { ico: '🎖️', col: '#f59e0b', tiers: [2, 4, 6, 8], desc: '스킬피해 +10/19/27/35% · 마나 +2/3/4/5', fx: [{ skill: 0.1, mana: 2 }, { skill: 0.19, mana: 3 }, { skill: 0.27, mana: 4 }, { skill: 0.35, mana: 5 }] },
+    '담임': { ico: '📒', col: '#fb923c', tiers: [2, 4, 6, 8], desc: '체력 +7/12/17/22%', fx: [{ hp: 0.07 }, { hp: 0.12 }, { hp: 0.17 }, { hp: 0.22 }] },
+    '비담임': { ico: '🕶️', col: '#94a3b8', tiers: [2, 4, 6, 8], desc: '공격 +4/9/12/14% · 초당 회복 +0.9/1.4/1.9/2.5%', fx: [{ regen: 0.0085, atk: 0.04 }, { regen: 0.014, atk: 0.09 }, { regen: 0.019, atk: 0.12 }, { regen: 0.0245, atk: 0.14 }] },
+    '관리자': { ico: '👔', col: '#facc15', tiers: [1, 2, 3], desc: '전원 공격·체력 +3/7/13% · 보호막 +20/60/110 (3명이면 공속 +6%)', all: true, fx: [{ atk: 0.03, hp: 0.03, shield: 20 }, { atk: 0.07, hp: 0.07, shield: 60 }, { atk: 0.13, hp: 0.13, shield: 110, aspd: 0.06 }] },
+    '생활안전': { ico: '🦺', col: '#38bdf8', tiers: [2, 3], desc: '방어 +6/14 · 보호막 +60/120', fx: [{ def: 6, shield: 60 }, { def: 14, shield: 120 }] },
+    '진로진학': { ico: '🎓', col: '#c084fc', tiers: [1, 2, 3, 4], desc: '공격 +6/12/17/21% · 흡혈 +4/6/9/11%', fx: [{ atk: 0.06, ls: 0.04 }, { atk: 0.12, ls: 0.06 }, { atk: 0.17, ls: 0.09 }, { atk: 0.21, ls: 0.11 }] },
+    '상담보건': { ico: '🩺', col: '#f472b6', tiers: [1, 2], desc: '전원 초당 회복 +0.4/1.1% · 보호막 +20/70', all: true, fx: [{ regen: 0.0035, shield: 20 }, { regen: 0.011, shield: 70 }] },
+    '급식': { ico: '🍚', col: '#fde047', tiers: [1, 2], desc: '전원 체력 +3/7% · 초당 회복 +0/0.7%', all: true, fx: [{ hp: 0.03 }, { hp: 0.07, regen: 0.007 }] },
+    '평가': { ico: '📝', col: '#f87171', tiers: [2, 4, 6, 8], desc: '치명 +6/9/12/14% · 치명피해 +12/19/25/31%', fx: [{ crit: 0.06, cd: 0.12 }, { crit: 0.09, cd: 0.19 }, { crit: 0.12, cd: 0.25 }, { crit: 0.14, cd: 0.31 }] },
+    '교육과정': { ico: '📚', col: '#2dd4bf', tiers: [2, 3], desc: '스킬피해 +6/14% · 마나 +2/4', fx: [{ skill: 0.06, mana: 2 }, { skill: 0.14, mana: 4 }] },
+    '방과후창체': { ico: '🎒', col: '#fb923c', tiers: [2, 4, 6, 8], desc: '공격 +7/12/17/22%', fx: [{ atk: 0.07 }, { atk: 0.12 }, { atk: 0.17 }, { atk: 0.22 }] },
+    '방송사서': { ico: '📻', col: '#67e8f9', tiers: [1, 2, 3], desc: '공속 +6/12/17% · 2명부터 사거리 +1', fx: [{ aspd: 0.06 }, { range: 1, aspd: 0.12 }, { range: 1, aspd: 0.17 }] },
+    '교무기획': { ico: '🗂️', col: '#a3e635', tiers: [2, 3], desc: '전원 공격 +4/10% · 체력 +4/10%', all: true, fx: [{ atk: 0.04, hp: 0.04 }, { atk: 0.1, hp: 0.1 }] },
+    '오송학사': { ico: '🏠', col: '#fb7185', tiers: [1, 2], desc: '김광직 · 김주열 — 전원 방어 +3/12 · 보호막 +20/100 (둘이 함께면 체력 +6%)', all: true, fx: [{ def: 3, shield: 20 }, { def: 12, shield: 100, hp: 0.06 }] },
+    '교무실회의': { ico: '🪑', col: '#fcd34d', tiers: [1], desc: '부장 5명↑ — 전원 공격 +8% · 체력 +8%', all: true, special: 1, fx: [{ atk: 0.08, hp: 0.08 }] },
+    '학년협의': { ico: '🤝', col: '#5eead4', tiers: [1], desc: '1·2·3학년부 모두 — 전원 공격 +8% · 체력 +8%', all: true, special: 1, fx: [{ atk: 0.08, hp: 0.08 }] },
+    '담임어벤저스': { ico: '🦸', col: '#fdba74', tiers: [1], desc: '담임 4명↑ — 전원 체력 +6%', all: true, special: 1, fx: [{ hp: 0.06 }] }
   };
   window.SECRET = { TEACHERS: TEACHERS, TAGS: T, PW: '0411' };
 })();

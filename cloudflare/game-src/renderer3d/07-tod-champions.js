@@ -404,7 +404,7 @@
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -441,6 +441,15 @@
           var b = (sp - 0.62) / 0.38;
           var sq = Math.cos(b * Math.PI * 1.5) * (1 - b);
           sy *= (1 - 0.32 * sq); sx *= (1 + 0.24 * sq);
+        }
+      }
+      if (rec.dropT > 0 && !dead) {
+        rec.dropT = Math.max(0, rec.dropT - dt);
+        var dp0 = 1 - rec.dropT / 0.28;
+        wy += (1 - dp0) * (1 - dp0) * 1.1;
+        if (dp0 > 0.55) {
+          var sq0 = Math.sin(((dp0 - 0.55) / 0.45) * Math.PI);
+          sy *= 1 - 0.22 * sq0; sx *= 1 + 0.16 * sq0;
         }
       }
       if (!dead && item.stun > 0) {

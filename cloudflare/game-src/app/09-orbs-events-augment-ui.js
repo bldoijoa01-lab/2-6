@@ -6,12 +6,14 @@
       if (i === 0) { o.k = 'item'; o.v = rollItemKey(); }
       else if (r < 0.48) { o.k = 'gold'; o.v = 1 + randInt(3); }
       else if (r < 0.7) { o.k = 'item'; o.v = rollItemKey(); }
-      else if (r < 0.84) { o.k = 'mag'; o.v = 1; }
+      else if (r < 0.80) { o.k = 'mag'; o.v = 1; }
+      else if (r < 0.89) { o.k = 'reforge'; o.v = 1; }
       else { o.k = 'xp'; o.v = 2; }
       orbs.push(o);
     }
-    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: 'mag', v: 1 }); }   // 스테이지 보스: 유물 구슬
+    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: rng() < 0.5 ? 'mag' : 'reforge', v: 1 }); }   // 스테이지 보스: 유물 구슬
     G.orbs = orbs;
+    if (window.Sfx26) Sfx26.play('orbDrop');
     gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
   }
   function collectOrb(i, silent) {
@@ -22,6 +24,7 @@
     if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
     else if (o.k === 'xp') { addXp(o.v); msg = '📈 경험치 +' + o.v; }
     else if (o.k === 'mag') { G.magnets = (G.magnets || 0) + 1; msg = '🧲 자석 제거기 +1'; }
+    else if (o.k === 'reforge') { G.reforgers = (G.reforgers || 0) + 1; msg = '🔧 재조합기 +1'; }
     else if (G.items.length >= 10) { G.gold += 2; msg = '🎒 가방이 가득 차서 💰 +2'; }
     else { G.items.push(o.v); msg = (ITEMS[o.v] ? ITEMS[o.v].ico + ' ' + ITEMS[o.v].name : '아이템') + ' 획득!'; }
     gToast('<b>' + msg + '</b>', 'syn', 2200);
@@ -108,7 +111,7 @@
     }
     startRoundEconomy();
     saveState(); renderAll();
-    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
   }
 
 
@@ -181,7 +184,7 @@
         var tr = AUG_TIER[ag.t];
         var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc ' + tr.c;
         b.innerHTML = '<em>' + tr.n + '</em><i class="aug-orb"><big>' + ag.ico + '</big></i><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
-        b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
+        b.addEventListener('click', function () { ag.fn(); augChosen(ag); if (window.Sfx26) Sfx26.play('augPick'); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
         box.appendChild(b);
       });
       m.dataset.aug = pick[0].k;

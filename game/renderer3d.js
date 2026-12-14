@@ -1486,7 +1486,7 @@
           tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -1523,6 +1523,15 @@
           var b = (sp - 0.62) / 0.38;
           var sq = Math.cos(b * Math.PI * 1.5) * (1 - b);
           sy *= (1 - 0.32 * sq); sx *= (1 + 0.24 * sq);
+        }
+      }
+      if (rec.dropT > 0 && !dead) {
+        rec.dropT = Math.max(0, rec.dropT - dt);
+        var dp0 = 1 - rec.dropT / 0.28;
+        wy += (1 - dp0) * (1 - dp0) * 1.1;
+        if (dp0 > 0.55) {
+          var sq0 = Math.sin(((dp0 - 0.55) / 0.45) * Math.PI);
+          sy *= 1 - 0.22 * sq0; sx *= 1 + 0.16 * sq0;
         }
       }
       if (!dead && item.stun > 0) {
@@ -1932,6 +1941,39 @@
   var _fp = [[-5.1, 0, -5.7], [5.1, 0, -5.7], [-4.9, 0, 5.7], [4.9, 0, 5.7], [-5.25, 1.5, -5.95], [5.25, 1.5, -5.95]].map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
   var _camFit = { w: 1, h: 1, bx: 0, by: 0, top: 46, fh: 200, baseK: 1, mul: 1 };
   var _redMot = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var camTilt = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, drag: false, lx: 0, ly: 0 };
+  var _lastPeekKey = '';
+  function applyCamTilt() {
+    camera.position.set(Math.sin(camTilt.yaw) * 9.7, 9.4 + camTilt.pitch * 6.5, 0.9 + Math.cos(camTilt.yaw) * 9.7);
+    camera.lookAt(0, 0, 0.9);
+  }
+  function isArenaTarget(t) {
+    return t === canvas || t === ui2d || t === document.getElementById('arena');
+  }
+  window.addEventListener('wheel', function (e) {
+    if (isCovered() || !isArenaTarget(e.target)) return;
+    camTilt.tpitch = Math.max(-0.12, Math.min(0.12, camTilt.tpitch + (e.deltaY > 0 ? 0.03 : -0.03)));
+  }, { passive: true });
+  window.addEventListener('pointerdown', function (e) {
+    if (isCovered() || !isArenaTarget(e.target)) return;
+    if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+      camTilt.drag = true; camTilt.lx = e.clientX; camTilt.ly = e.clientY;
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!camTilt.drag) return;
+    var dx = e.clientX - camTilt.lx, dy = e.clientY - camTilt.ly;
+    camTilt.lx = e.clientX; camTilt.ly = e.clientY;
+    camTilt.tyaw = Math.max(-0.14, Math.min(0.14, camTilt.tyaw - dx * 0.0025));
+    camTilt.tpitch = Math.max(-0.12, Math.min(0.12, camTilt.tpitch + dy * 0.0025));
+  });
+  window.addEventListener('pointerup', function () { camTilt.drag = false; });
+  window.addEventListener('pointercancel', function () { camTilt.drag = false; });
+  window.addEventListener('dblclick', function (e) {
+    if (isCovered() || !isArenaTarget(e.target)) return;
+    camTilt.tyaw = 0; camTilt.tpitch = 0;
+  });
   function applyCamZoom(mul) {
     var k = _camFit.baseK * mul;
     camera.zoom = k;
@@ -1948,12 +1990,14 @@
     document.documentElement.style.setProperty('--bh', Math.round(bh) + 'px');
     var top = 46, side = w > 960 ? 84 : 4;
     var fw = Math.max(200, w - side * 2), fh = Math.max(200, h - top - bh);
+    camera.position.set(0, 9.4, 10.6); camera.lookAt(0, 0, 0.9);
     camera.zoom = 1; camera.clearViewOffset(); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     _fp.forEach(function (p) { var v = p.clone().project(camera); var px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
     var bw = x1 - x0, bhh = y1 - y0, bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
     var k = Math.min(1.7, fw / bw, fh / bhh) * 0.98;
     _camFit.w = w; _camFit.h = h; _camFit.bx = bx; _camFit.by = by; _camFit.top = top; _camFit.fh = fh; _camFit.baseK = k;
+    applyCamTilt();
     applyCamZoom(_camFit.mul);
   }
   window.__fit3d = fitView;
@@ -1994,7 +2038,8 @@
     if (_covT) qualityTick((_now - _covT) / 1000); _covT = _now;
     var _hasActiveTween = false;
     unitPool.forEach(function (r) { if (r.tw || r.landT > 0) _hasActiveTween = true; });
-    if (Q.prep30 && !state.fight && !state.drag && !mergeEffects.length && !petAnim.kind && !_hasActiveTween && Math.abs(_camFit.mul - 1.0) <= 0.0002) {   // 준비 단계 30fps 제한: 건너뛴 프레임의 dt 는 모아서 다음 프레임에 반영
+    var _tiltActive = Math.abs(camTilt.yaw - camTilt.tyaw) > 0.001 || Math.abs(camTilt.pitch - camTilt.tpitch) > 0.001;
+    if (Q.prep30 && !state.fight && !state.drag && !mergeEffects.length && !petAnim.kind && !_hasActiveTween && !_tiltActive && Math.abs(_camFit.mul - 1.0) <= 0.0002) {   // 준비 단계 30fps 제한: 건너뛴 프레임의 dt 는 모아서 다음 프레임에 반영
       _skipDt += dt || 0.016;
       if (_skipDt < 0.030) { _covT = _now; return; }
       dt = _skipDt; _skipDt = 0;
@@ -2002,6 +2047,20 @@
     clockTime += dt || 0.016;
 
     var zDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    if (_tiltActive) {
+      var tAlpha = 1 - Math.exp(-zDt * 8);
+      camTilt.yaw += (camTilt.tyaw - camTilt.yaw) * tAlpha;
+      camTilt.pitch += (camTilt.tpitch - camTilt.pitch) * tAlpha;
+      if (Math.abs(camTilt.yaw - camTilt.tyaw) <= 0.001) camTilt.yaw = camTilt.tyaw;
+      if (Math.abs(camTilt.pitch - camTilt.tpitch) <= 0.001) camTilt.pitch = camTilt.tpitch;
+      applyCamTilt();
+    }
+    var pkKey = G.peek ? ('p:' + (G.peek.n || G.peek.name || '1')) : (state.fight && state.fight.away ? 'away' : 'home');
+    if (_lastPeekKey && pkKey !== _lastPeekKey && !_redMot) {
+      _camFit.mul = 0.93;
+      applyCamZoom(_camFit.mul);
+    }
+    _lastPeekKey = pkKey;
     var zTarget = (!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0;
     if (Math.abs(_camFit.mul - zTarget) > 0.0002) {
       var zAlpha = 1 - Math.exp(-zDt * 4.5);
@@ -2164,6 +2223,10 @@
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
         if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (u.alive && u.spawnT > 0 && u.spawnT <= 0.16) {
+          var dr = takeRing('#e2e8f0', (u.spawnT / 0.16) * 0.45);
+          if (dr) { dr.scale.setScalar(0.45 + (1 - u.spawnT / 0.16) * 0.45); dr.position.set(wp.x, 0.10, wp.z); }
+        }
         if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
       });
 
@@ -2213,6 +2276,46 @@
         } else if (e.k === 'sp') {
           var sm = takeSp(e.col || '#ffffff', a);
           if (sm) { sm.position.set(wp.x, 0.45 + (1 - a) * 0.45, wp.z); sm.scale.setScalar(Math.max(0.2, a)); }
+        } else if (e.k === 'cloud') {
+          var crm = takeRing(e.col || '#22c55e', a * 0.55);
+          if (crm) { crm.scale.setScalar(Math.max(0.2, (e.r || 1.8) * (1.15 - a * 0.35))); crm.position.set(wp.x, 0.15, wp.z); }
+          for (var ci = 0; ci < 5; ci++) {
+            var cang = ci * 1.256 + (1 - a) * 2.5, crad = (e.r || 1.6) * 0.42 * (1 - a * 0.3);
+            var csm = takeSp(ci % 2 ? (e.col || '#4ade80') : '#bef264', a * 0.85);
+            if (csm) { csm.position.set(wp.x + Math.cos(cang) * crad, 0.35 + (1 - a) * 1.1 + (ci % 2) * 0.25, wp.z + Math.sin(cang) * crad); csm.scale.setScalar(0.9 + (1 - a) * 1.1); }
+          }
+        } else if (e.k === 'bolt') {
+          var gx2b = fight.flip ? 7.5 - e.x2 : e.x2, gy2b = fight.flip ? 8 - e.y2 : e.y2;
+          var wp2b = gridToWorld(gx2b, gy2b);
+          var prevX = wp.x, prevY = 0.65, prevZ = wp.z;
+          for (var bi = 1; bi <= 3; bi++) {
+            var bt = bi / 3;
+            var nx = wp.x + (wp2b.x - wp.x) * bt + (bi < 3 ? (bi % 2 ? 0.26 : -0.26) : 0);
+            var nz = wp.z + (wp2b.z - wp.z) * bt + (bi < 3 ? (bi % 2 ? -0.22 : 0.22) : 0);
+            var ny = 0.65 + (bi < 3 ? 0.18 : 0);
+            var bbm = takeBeam(e.col || '#38bdf8', a);
+            if (bbm) {
+              var bpa = bbm.geometry.attributes.position;
+              bpa.array[0] = prevX; bpa.array[1] = prevY; bpa.array[2] = prevZ;
+              bpa.array[3] = nx; bpa.array[4] = ny; bpa.array[5] = nz;
+              bpa.needsUpdate = true;
+            }
+            prevX = nx; prevY = ny; prevZ = nz;
+          }
+        } else if (e.k === 'note') {
+          for (var ni = 0; ni < 3; ni++) {
+            var nsm = takeSp(ni % 2 ? '#fde047' : (e.col || '#f472b6'), a * 0.9);
+            if (nsm) {
+              var np = 1 - a;
+              nsm.position.set(wp.x + Math.sin(np * 8 + ni * 2.1) * 0.35, 0.7 + np * 1.3 + ni * 0.22, wp.z + Math.cos(np * 6 + ni * 2.1) * 0.25);
+              nsm.scale.setScalar(0.85 * a + 0.35);
+            }
+          }
+        } else if (e.k === 'dome') {
+          var dm1 = takeRing(e.col || '#60a5fa', a * 0.7);
+          if (dm1) { dm1.scale.setScalar(0.55); dm1.position.set(wp.x, 0.55, wp.z); }
+          var dm2 = takeRing('#e0f2fe', a * 0.55);
+          if (dm2) { dm2.scale.setScalar(0.36); dm2.position.set(wp.x, 0.95, wp.z); }
         }
       });
       if (!G.spec && !fight.specNames) {
@@ -2320,6 +2423,43 @@
       while (pool.length < auraList.length) { var g = new THREE.RingGeometry(0.46, 0.62, 28); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 4; var g2 = new THREE.RingGeometry(0.62, 0.7, 28); g2.rotateX(-Math.PI / 2); var o2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x0c1030, transparent: true, opacity: 0.8, depthWrite: false })); m.add(o2); scene.add(m); pool.push(m); }
       pool.forEach(function (m, i) { var a = auraList[i]; if (!a) { m.visible = false; return; } m.visible = true; m.position.set(a.x, 0.07, a.z); m.material.color.set(a.col); var k = 1 + 0.08 * Math.sin(tt + i); m.scale.set(k, 1, k); });
     })();
+    (state.hexBuffs || []).forEach(function (hb) {
+      var hwp = cellToWorld(4 + hb.r, hb.c);
+      var hcol = hb.k === 'aspd' ? '#facc15' : hb.k === 'mana' ? '#38bdf8' : '#34d399';
+      var rm = takeRing(hcol, 0.65 + 0.2 * Math.sin(clockTime * 3.5));
+      if (rm) { rm.scale.setScalar(0.56); rm.position.set(hwp.x, 0.09, hwp.z); }
+    });
+    (state.synLinks || []).forEach(function (lk) {
+      var w1 = cellToWorld(4 + lk.r1, lk.c1), w2 = cellToWorld(4 + lk.r2, lk.c2);
+      var bm = takeBeam(lk.col || '#fde047', 0.55);
+      if (bm) {
+        var pa = bm.geometry.attributes.position;
+        pa.array[0] = w1.x; pa.array[1] = 0.22; pa.array[2] = w1.z;
+        pa.array[3] = w2.x; pa.array[4] = 0.22; pa.array[5] = w2.z;
+        pa.needsUpdate = true;
+      }
+    });
+    if (state.rangeRing) {
+      var rwp = cellToWorld(4 + state.rangeRing.r, state.rangeRing.c);
+      var rrm = takeRing('#38bdf8', 0.42);
+      if (rrm) { rrm.scale.setScalar(Math.max(0.85, state.rangeRing.range * 1.12)); rrm.position.set(rwp.x, 0.10, rwp.z); }
+    }
+    for (var ui3 = 0; ui3 < unitsToSync.length; ui3++) {
+      var u3 = unitsToSync[ui3];
+      if (u3.star >= 3 && u3.alive !== false && (u3.scale == null || u3.scale > 0.5)) {
+        var gr = takeRing('#fbbf24', 0.65 + 0.2 * Math.sin(clockTime * 4.5 + ui3));
+        if (gr) {
+          var gsc = 0.62 + 0.05 * Math.sin(clockTime * 4.5 + ui3);
+          gr.scale.setScalar(gsc); gr.position.set(u3.wx, 0.11, u3.wz);
+        }
+        for (var gsi = 0; gsi < 2; gsi++) {
+          var gp = (clockTime * 0.85 + gsi * 0.5 + ui3 * 0.31) % 1;
+          var ga = clockTime * 2.4 + gsi * Math.PI + ui3;
+          var gsp = takeSp('#fde047', (1 - gp) * 0.85);
+          if (gsp) { gsp.position.set(u3.wx + Math.cos(ga) * 0.42, 0.25 + gp * 1.35, u3.wz + Math.sin(ga) * 0.42); gsp.scale.setScalar(0.55 + (1 - gp) * 0.35); }
+        }
+      }
+    }
     syncUnits(unitsToSync, _wasPrep && isPrepNow);
     _wasPrep = isPrepNow;
     syncPets(petsToSync, dt || 0.016);
@@ -2402,6 +2542,17 @@
     // 2D Projected Floating Unit HUD
     if (uctx) {
       uctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (!fight && !G.peek && state.hexBuffs && state.hexBuffs.length) {
+        state.hexBuffs.forEach(function (hb) {
+          var hwp = cellToWorld(4 + hb.r, hb.c), hp2 = project2D(hwp.x, 0.15, hwp.z);
+          if (!hp2) return;
+          uctx.font = '700 10px Galmuri11, system-ui, sans-serif'; uctx.textAlign = 'center';
+          uctx.fillStyle = hb.k === 'aspd' ? '#fde047' : hb.k === 'mana' ? '#7dd3fc' : '#6ee7b7';
+          uctx.strokeStyle = 'rgba(0,0,0,0.85)'; uctx.lineWidth = 3;
+          var hlbl = hb.k === 'aspd' ? '⚡공속+' : hb.k === 'mana' ? '🔷마나+' : '🛡보호막';
+          uctx.strokeText(hlbl, hp2.x, hp2.y + 18); uctx.fillText(hlbl, hp2.x, hp2.y + 18);
+        });
+      }
       hudUnits.forEach(function (entry) {
         var u = entry.u;
         var p = project2D(entry.wx, 1.38, entry.wz);

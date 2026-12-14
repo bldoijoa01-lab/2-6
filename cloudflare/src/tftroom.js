@@ -7,7 +7,7 @@ const isPve = (r) => { const s = stageOf(r); return s.sem === 0 || s.k === 5; };
 const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 5000, IDLE = 28000;
 
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const prepMs = (r) => (r < 3 ? PREP_FIRST : PREP);
+const prepMs = (r, room) => { const ps = room && room.prepSec; if (ps) return (r < 3 ? Math.max(15, ps - 10) : ps) * 1000; return r < 3 ? PREP_FIRST : PREP; };
 
 function cleanBench(b) {
   if (!Array.isArray(b)) return [];
@@ -59,7 +59,7 @@ function alive(room) { return room.players.filter((p) => p.alive); }
 function idle(p, now) { return now - p.seen > IDLE; }
 
 function startPrep(room, now) {
-  room.phase = 'prep'; room.phaseEnd = now + prepMs(room.round); room.pairs = {}; room.ghost = {}; room.res = {};
+  room.phase = 'prep'; room.phaseEnd = now + prepMs(room.round, room); room.pairs = {}; room.ghost = {}; room.res = {};
   room.players.forEach((p) => { p.ready = false; });
 }
 function startFight(room, now) {
@@ -126,8 +126,8 @@ function standings(room) {
 }
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
-    code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
-    players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, st: p.streak | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1 })),
+    code: room.code, title: room.title || '', max: room.max || 12, prepSec: room.prepSec || 40, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
+    players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, st: p.streak | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1, x: p.px, z: p.pz })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
     fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
   };
@@ -138,6 +138,16 @@ function view(room, me, now) {
   }
   if (room.status === 'over') v.standings = standings(room);
   return v;
+}
+
+// 진행 중·대기 중인 방을 모두 끝낸 방으로 바꿈 (결과 화면은 남기고 3분 뒤 자동 삭제). 반환값: 종료한 방 수
+export function endAllRooms(rooms, now) {
+  let n = 0;
+  for (const r of rooms.values()) {
+    if (r.status === 'over') continue;
+    r.status = 'over'; r.phase = 'over'; r.overAt = now; r.updatedAt = now; r.ended = 'admin'; n++;
+  }
+  return n;
 }
 
 export function tftRoomOp(rooms, me, b, now) {
@@ -156,11 +166,15 @@ export function tftRoomOp(rooms, me, b, now) {
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
-    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), prepSec: Math.max(15, Math.min(60, Number(b.prepSec) | 0 || 40)), pub: b.pub !== false, secret };
     if (b.rid) room.rid = String(b.rid).slice(0, 24);
     rooms.set(code, room); return ok(room);
   }
-  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, prepSec: r.prepSec || 40, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  if (b.op === 'endall') {   // 관리자·교사·칠판 전용: 모든 방 강제 종료
+    if (!me.power) return { status: 403, body: { error: 'forbidden' } };
+    return { status: 200, body: { ok: true, ended: endAllRooms(rooms, now) } };
+  }
   if (b.op === 'list') {   // 방 목록: 공개방은 누구나, 비공개방은 선생님·관리자·칠판만 (탁구처럼 코드 없이 목록에서 바로 참가·구경)
     const list = [];
     for (const r of rooms.values()) if (r.status !== 'over' && (r.pub !== false || me.power)) list.push(listRoom(r));   // 끝난 방은 목록에서 바로 숨김
@@ -169,7 +183,7 @@ export function tftRoomOp(rooms, me, b, now) {
   }
   if (b.op === 'quick') {   // 빠른 참가: 자리 있는 공개 대기실 중 가장 사람이 많은 방, 없으면 새로 만듦
     let best = null;
-    for (const r of rooms.values()) if (r.status === 'lobby' && r.pub !== false && r.players.length < (r.max || 12) && (!best || r.players.length > best.players.length)) best = r;
+    for (const r of rooms.values()) if (r.status === 'lobby' && r.pub !== false && r.players.length < (r.max || 12) && !(r.banned || []).includes(me.n) && (!best || r.players.length > best.players.length)) best = r;
     if (!best) return tftRoomOp(rooms, me, { op: 'create' }, now);
     const ex = best.players.find((x) => x.n === me.n);
     if (!ex) best.players.push({ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 });
@@ -181,26 +195,43 @@ export function tftRoomOp(rooms, me, b, now) {
     if (room.pub === false && !me.power && !room.players.some((x) => x.n === me.n)) return { status: 403, body: { error: 'forbidden' } };
     advance(room, now);
     const fight = room.phase === 'fight';
-    return { status: 200, body: { ok: true, spec: {
+    const spec = {
       code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
       max: room.max || 12, host: room.host, hostName: (room.players.find((x) => x.n === room.host) || {}).name || '', feed: (room.feed || []).filter((f) => now - f.t < 90000), done: Object.keys(room.res || {}).map(Number),
       players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, wins: p.wins | 0, ms: p.ms | 0, out: p.out | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
       last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
-    } } };
+    };
+    // 변경이 없으면 본문 대신 짧은 응답(중계 폴링 부하 절감): now 를 뺀 내용의 해시가 같으면 same
+    const { now: _n, ...rest } = spec; let h = 5381; const js = JSON.stringify(rest); for (let k = 0; k < js.length; k++) h = ((h * 33) ^ js.charCodeAt(k)) >>> 0;
+    const sig = h.toString(36) + ':' + js.length;
+    if (b.sig && b.sig === sig) return { status: 200, body: { ok: true, same: true, now, sig } };
+    spec.sig = sig; return { status: 200, body: { ok: true, spec } };
   }
   room.updatedAt = now;
   let p = room.players.find((x) => x.n === me.n);
   if (b.op === 'join') {
     if (!p) {
       if (room.status !== 'lobby') return { status: 409, body: { error: 'started' } };
+      if ((room.banned || []).includes(me.n)) return { status: 403, body: { error: 'kicked' } };
       if (room.players.length >= (room.max || 12)) return { status: 409, body: { error: 'full' } };
       room.players.push({ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 });
     }
     return ok(room);
   }
-  if (!p) return { status: 403, body: { error: 'not_member' } };
+  if (!p) return { status: 403, body: { error: (room.banned || []).includes(me.n) ? 'kicked' : 'not_member' } };
   p.seen = now;
   if (b.op === 'get') { advance(room, now); return ok(room); }
+  if (b.op === 'move') {   // 대기실에서 내 캐릭터 위치를 올리고 방 상태를 받는다
+    if (room.status === 'lobby') { const x = Number(b.x), z = Number(b.z); if (isFinite(x) && isFinite(z)) { p.px = Math.round(Math.max(-18, Math.min(18, x)) * 10) / 10; p.pz = Math.round(Math.max(-3, Math.min(13, z)) * 10) / 10; } }
+    return ok(room);
+  }
+  if (b.op === 'kick') {   // 방장이 대기실에서 강퇴: 다시 들어오지 못하게 막는다
+    if (room.host !== me.n) return { status: 403, body: { error: 'forbidden' } };
+    if (room.status !== 'lobby') return { status: 409, body: { error: 'started' } };
+    const t = Number(b.n);
+    if (t !== me.n && room.players.some((x) => x.n === t)) { room.players = room.players.filter((x) => x.n !== t); (room.banned = room.banned || []).push(t); }
+    return ok(room);
+  }
   if (b.op === 'start') {
     if (room.host !== me.n) return { status: 403, body: { error: 'forbidden' } };
     if (room.status === 'lobby') { room.status = 'playing'; room.round = 0; room.seed = room.seed; startPrep(room, now); carInit(room, now); room.phaseEnd += CAR_HOLD + CAR_RUN + CAR_TAIL; }

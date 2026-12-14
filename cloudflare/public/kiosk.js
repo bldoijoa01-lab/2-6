@@ -1,3 +1,4 @@
+window.__KIOSK = 1;
 // 전자칠판 전용 화면 (role 'board' 계정으로 로그인했을 때): 교실에 띄워 두는 대시보드 + 수업 도구
 // 오늘(알림장·일과·급식·일정·청소) / 의견 보드 / 발표자 뽑기 / 모둠 나누기
 (function () {
@@ -277,7 +278,21 @@
         C.zones.forEach(function (z) { (z.rows || []).forEach(function (r) { var row = el('div', 'ks-cl'); row.appendChild(el('span', 'ks-clp', (z.zone + ' ' + (r.task || '')).replace(/\(\d+\)/g, '').trim())); row.appendChild(el('span', 'ks-clw', r.who.join(', '))); c5.appendChild(row); }); });
         todayEl.appendChild(c5);
       }
+      var xc = extraCards(iso); if (xc) todayEl.appendChild(xc);
       if (!keep) { main.scrollTop = 0; }
+    }
+    // ---- 학급 정보(오늘의 한마디·생일·1인 1역): 앱에서 교사·관리자가 입력, 칠판 오늘 화면 맨 아래에 표시 ----
+    var CI = null, QUOTES = ['오늘 하루도 천천히, 그러나 꾸준히!', '작은 노력이 쌓이면 큰 변화가 돼요', '실수는 배움의 다른 이름이에요', '할 수 있다고 믿는 순간 이미 반은 온 거예요', '어제보다 한 걸음만 더!', '서로 도와주면 어려운 일도 가벼워져요', '지금의 땀방울이 내일의 나를 만들어요', '포기하지 않으면 끝이 아니에요', '친절한 한마디가 누군가의 하루를 바꿔요', '오늘 배운 것 하나만 기억해도 성공!', '쉬는 시간도 공부만큼 소중해요', '질문하는 사람이 가장 많이 배워요', '시작이 반이에요. 일단 펴 보자!', '비교는 어제의 나와 해요', '고마워요, 미안해요, 괜찮아요 — 세 마디면 충분해요', '집중 15분, 그 뒤엔 스트레칭!', '완벽하지 않아도 괜찮아요, 계속하는 게 중요해요', '웃는 얼굴이 우리 반의 분위기를 만들어요', '정리정돈은 마음정리의 시작', '오늘의 노력은 반드시 어딘가에서 빛나요'];
+    function loadCI() { fetch('/api/classinfo', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { CI = j; if (mode === 'today') paintToday(true); } }).catch(function () {}); }
+    setTimeout(loadCI, 2500); setInterval(loadCI, 10 * 60 * 1000);
+    function extraCards(iso) {
+      var parts = [], md = iso.slice(5), dayN = Math.floor((toUTC(iso) - toUTC(iso.slice(0, 4) + '-01-01')) / 86400000);
+      var q = (CI && CI.quote) || QUOTES[dayN % QUOTES.length], xq = el('div', 'ks-xc ks-xq'); xq.appendChild(el('small', null, '💬 오늘의 한마디')); xq.appendChild(el('b', null, q)); parts.push(xq);
+      var bd = (CI && CI.birthdays) || [], today = bd.filter(function (b) { return b.md === md; }).map(function (b) { return b.name; });
+      var soon = bd.map(function (b) { var d = Math.round((toUTC(iso.slice(0, 4) + '-' + b.md) - toUTC(iso)) / 86400000); return { n: b.name, d: d, md: b.md }; }).filter(function (b) { return b.d > 0 && b.d <= 7; }).sort(function (a, b2) { return a.d - b2.d; });
+      if (today.length || soon.length) { var xb = el('div', 'ks-xc ks-xb' + (today.length ? ' hot' : '')); xb.appendChild(el('small', null, '🎂 생일')); xb.appendChild(el('b', null, today.length ? today.join(', ') + ' 생일 축하해요! 🎉' : soon[0].n + ' · ' + soon[0].md.replace('-', '/') + ' (D-' + soon[0].d + ')')); parts.push(xb); }
+      var roles = (CI && CI.roles) || []; if (roles.length) { var xr = el('div', 'ks-xc ks-xr'); xr.appendChild(el('small', null, '📌 1인 1역')); var rl = el('div', 'ks-xrl'); roles.slice(0, 14).forEach(function (r) { var s = el('span'); s.appendChild(el('i', null, r.role)); s.appendChild(document.createTextNode(' ' + r.who.join(', '))); rl.appendChild(s); }); xr.appendChild(rl); parts.push(xr); }
+      var w = el('div', 'ks-extra'); parts.forEach(function (p) { w.appendChild(p); }); return w;
     }
 
     // ---------- 청소 시간 ----------
@@ -355,6 +370,59 @@
         if (cleanBusy === 0 && seq === cleanSeq && j && j.logs) { CL = j.logs[j.today] || {}; paintChips(); }
       }).catch(function () {});
     }
+    // ---- 고사 직전 최종 점검 체크리스트(학교 안내): 청소 화면 맨 위 카드. 눌러서 ✓ 하면 서버에 저장돼 새로고침해도 유지(그날 기준) ----
+    var EXAM_CHECK = { from: '2026-12-04', until: '2026-12-07', groups: [
+      ['1. 책상 배열 확인', ['고사 계획에 따라 각 학급 실정에 맞게 배치 (4열~5열 등)', '전체 이동 학생 수를 고려해 <b>책걸상 31개 반드시 확보</b>']],
+      ['2. 학급 환경 정돈', ['모든 <b>게시판</b>의 모든 부착물 제거', '<b>책상</b> 위 오염(낙서·스티커 등) 제거 및 <b>서랍 속 비우기</b>', '<b>측면 책꽂이</b> 정리 및 개인 사물 비우기', '학급에 비치된 전자기기 <b>충전함 내부 모두 비우기</b>', '전자칠판 <b>전원 슬립모드</b> 후 <b>미닫이 칠판</b>으로 닫아두기']],
+      ['3. 고사 관련 안내지 부착', ['학급 표지판에 <b>고사실(원반)-이동반 표찰</b> 부착 <span class="ks-chkr">※ 변경된 학급 배치도 참고</span>', '학급 LED 전광판 전원 OFF (혹은 고사실 표시)', '<b>정기시험 학생 유의사항</b> 및 <b>고사 시간표(A3)</b> 부착', '<b>선택과목 응시 현황</b> 부착 (교탁 위 혹은 칠판)', '시험 당일 칠판에 고사 정보 작성 (교시별·학년별 고사 정보, 학급별 재적-응시-결시 현황)', '<1학년-2학년> 자리 배치를 <b>열만 간단히</b> 칠판에 표시 (예: 1,3,5열 2학년 / 2,4열 1학년)']]
+    ] };
+    function chkCard() {
+      var iso = isoOf(kst()); if (iso < EXAM_CHECK.from || iso > EXAM_CHECK.until) return null;
+      var card = el('div', 'ks-zone ks-chkcard'), hdr = el('div', 'ks-zhdr'), tot = 0, items = [];
+      var ttl = el('div', 'ks-zn', '📋 고사 직전 최종 점검'); hdr.appendChild(ttl); var badge = el('span', 'ks-zbadge', '0 / 0'); hdr.appendChild(badge); card.appendChild(hdr);
+      var cols = el('div', 'ks-chkcols');
+      EXAM_CHECK.groups.forEach(function (g) {
+        var gb = el('div', 'ks-chkg'); gb.appendChild(el('div', 'ks-chkt', g[0]));
+        g[1].forEach(function (t) {
+          var id = ++tot, row = el('button', 'ks-chki'); row.type = 'button'; row.dataset.id = id;
+          row.appendChild(el('span', 'ks-chkb', '')); var tx = el('span', 'ks-chkx'); tx.innerHTML = t; row.appendChild(tx);   // 고정 문구라 HTML 안전
+          row.addEventListener('click', function () {
+            var now = Date.now(); if (now - (row._tap || 0) < 350) return; row._tap = now;
+            var key = 'chk:' + id, done = !CL[key]; if (done) CL[key] = now; else delete CL[key]; cleanSeq++; paint();
+            cleanBusy++; cleanChain = cleanChain.then(function () { return api('POST', { name: key, done: done }); }).then(function () { cleanBusy--; }).catch(function () { cleanBusy--; });
+          });
+          items.push(row); gb.appendChild(row);
+        });
+        cols.appendChild(gb);
+      });
+      // 탭: 📋 점검 / 🪑 책걸상 배치 (시험실 402호·406호, 5열 6-6-6-7-6)
+      var tabs = el('div', 'ks-chktabs'), desks = el('div', 'ks-dkwrap'), tabBtns = [], names = {};
+      function deskRoom(title, tag, owners) {
+        var r = el('div', 'ks-dkroom'), h2 = el('div', 'ks-dkh'); h2.appendChild(el('b', null, title)); h2.appendChild(el('span', null, tag)); r.appendChild(h2); r.appendChild(el('div', 'ks-dkpod', '교탁 · 칠판 (앞)'));
+        var g = el('div', 'ks-dkgrid'), RW = [6, 6, 6, 7, 6];
+        RW.forEach(function (n, ci) {
+          var col = el('div', 'ks-dkcol'), own = owners[ci]; col.appendChild(el('div', 'ks-dkch' + (own ? ' me' : ''), (ci + 1) + '열 ' + (own ? '우리 반' : '1학년')));
+          for (var ri = 0; ri < 7; ri++) { var d = el('div', 'ks-dk' + (ri >= n ? ' empty' : own ? ' me' : ' org')); if (ri < n) { if (own) { var no = own[ri]; d.appendChild(el('small', null, no + '번')); d.appendChild(el('b', null, names[no] || '')); } else d.appendChild(el('small', null, '1학년')); } col.appendChild(d); }
+          g.appendChild(col);
+        });
+        r.appendChild(g); return r;
+      }
+      function seq(a, b2) { var o = []; for (var i = a; i <= b2; i++) o.push(i); return o; }
+      function paintDesks() {
+        clear(desks);
+        desks.appendChild(deskRoom('4층 406호 (표찰 1-6)', '앞번호 1~13번 · 1학년 18명 + 우리 반 13명', [null, seq(1, 6), null, seq(7, 13), null]));
+        desks.appendChild(deskRoom('4층 402호 (표찰 2-6)', '뒷번호 14~31번 · 우리 반 18명 + 1학년 13명', [seq(14, 19), null, seq(20, 25), null, seq(26, 31)]));
+      }
+      fetch('/api/classmates', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { (j.students || []).forEach(function (s0) { names[s0.n] = s0.name; }); if (card.isConnected) paintDesks(); }).catch(function () {});
+      paintDesks();
+      var curTab = 'chk'; try { curTab = load('ks_chktab') === 'desk' ? 'desk' : 'chk'; } catch (e) {}
+      function showTab(t) { curTab = t; store('ks_chktab', t); cols.hidden = t !== 'chk'; desks.hidden = t !== 'desk'; tabBtns.forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); }
+      [['chk', '📋 점검 체크리스트'], ['desk', '🪑 책걸상 배치']].forEach(function (x) { var b = el('button', 'ks-chip', x[1]); b.type = 'button'; b.dataset.t = x[0]; b.addEventListener('click', function () { showTab(x[0]); }); tabBtns.push(b); tabs.appendChild(b); });
+      card.appendChild(tabs); card.appendChild(cols); card.appendChild(desks); showTab(curTab);
+      function paint() { var n = 0; items.forEach(function (r) { var on = !!CL['chk:' + r.dataset.id]; r.classList.toggle('on', on); r.firstChild.textContent = on ? '✓' : ''; if (on) n++; }); badge.textContent = n + ' / ' + tot; ttl.textContent = '📋 고사 직전 최종 점검  ' + n + ' / ' + tot + (n === tot ? '  ✅ 완료!' : ''); card.classList.toggle('alldone', n === tot); }
+      paint(); var iv2 = setInterval(function () { if (card.isConnected) paint(); }, 2000); cleanups.push(function () { clearInterval(iv2); });
+      return card;
+    }
     function paintClean() {
       chips = []; zoneCards = []; var box = el('div', 'ks-cleanbox'), zs = cleanZones();
       box.appendChild(banner('clean', 'clean', '차분하게 청소 시간', SCe().cs + ' ~ ' + SCe().js + ' · 맡은 구역을 조용히 정리해요', SCe().js, '종례까지'));
@@ -382,6 +450,7 @@
         zoneCards.push({ el: c, btns: zBtns });
         grid.appendChild(c);
       });
+      var cc = chkCard(); if (cc) box.appendChild(cc);
       box.appendChild(sumEl); box.appendChild(grid); main.appendChild(box); paintChips(); pullLog();
       var iv = setInterval(pullLog, 15000); cleanups.push(function () { clearInterval(iv); sumEl = null; chips = []; zoneCards = []; });
     }
@@ -1251,6 +1320,10 @@
     var SEAT_SEED = { id: '2026-12-02a', seats: [[['박윤서', '김경하'], ['김태연', '신재경'], ['이민진', '김가빈'], ['강다연', '이서연'], ['고준서', '정서진']],
       [['윤기원', '박준선'], ['정수진', '안채빈'], ['최호연', '박상범'], ['김진호', '김성현'], ['오은혁', '송은준']],
       [['이채민', null], ['유예준', '한호승'], ['김서연', '김관우'], ['성시윤', '유동경'], ['윤희선', '이윤지'], ['이수환', '이찬민']]] };   // 11/30에 칠판에서 섞은 자리(사진)를 저장해 둔 것 — 한 번만 적용
+    // ---- 자리 배치를 서버에도 저장: 칠판을 초기화해도 복구되고, 서버 쪽이 더 최근이면 그걸 이어받음 ----
+    function seatPush(seats) { try { fetch('/api/seats', { method: 'POST', headers: { authorization: 'Bearer ' + tok(), 'content-type': 'application/json' }, body: JSON.stringify({ seats: seats }) }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.at) store('ks_seats_at', String(j.at)); }).catch(function () {}); } catch (e) {} }
+    function seatPull(done) { try { fetch('/api/seats', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j) return; var la = parseInt(load('ks_seats_at') || '0', 10) || 0; if (j.seats && j.at && j.at > la) { store('ks_seats', JSON.stringify(j.seats)); store('ks_seats_at', String(j.at)); if (done) done(true); } else if (!j.seats) { try { seatPush(seatsLoad()); } catch (e) {} } }).catch(function () {}); } catch (e) {} }
+    setTimeout(function () { seatPull(function () { if (mode === 'seat') setMode('seat'); }); }, 4000);
     function seatsLoad() {
       try { if (load('ks_seat_seed') !== SEAT_SEED.id) { store('ks_seats', JSON.stringify(SEAT_SEED.seats)); store('ks_seat_seed', SEAT_SEED.id); } } catch (e) {} try { var j = JSON.parse(load('ks_seats') || 'null'); if (j && j.length === 3) return j; } catch (e) {} return JSON.parse(JSON.stringify(SEAT_DEF)); }
     // ---------- 자리 바꾸기: 3가지 연출(추첨 쇼 · 카드 뒤집기 · 날아가기) ----------
@@ -1272,7 +1345,7 @@
         return best;
       }
       var dirty = false, sbar = el('div', 'ks-sbar'); sbar.hidden = true;
-      function commit() { store('ks_seats', JSON.stringify(seats)); dirty = false; sbar.hidden = true; }
+      function commit() { store('ks_seats', JSON.stringify(seats)); seatPush(seats); dirty = false; sbar.hidden = true; }
       function save() { dirty = true; sbar.hidden = false; }   // 바꾼 자리는 '저장'을 눌러야 확정 (자습 자리표에도 그때 반영)
       function revert() { seats = seatsLoad(); sel = null; dirty = false; sbar.hidden = true; draw(true); note.textContent = '저장해 둔 자리로 되돌렸어요'; }
       (function () { var t = el('span', null, '✏️ 아직 저장하지 않은 자리예요'), ok = el('button', 'ks-btn big', '✅ 이 자리로 저장'), no = el('button', 'ks-btn', '↩ 되돌리기'); ok.type = no.type = 'button';
@@ -1535,6 +1608,13 @@
         th.appendChild(b);
       });
       card.appendChild(th);
+      var tr = el('div', 'ks-row left'); tr.appendChild(el('span', 'ks-lbl', '읽어주기 속도'));
+      [['느리게', 0.85], ['보통', 1], ['빠르게', 1.25]].forEach(function (o) {
+        var b = el('button', 'ks-chip' + (Math.abs(ttsScale() - o[1]) < 0.02 ? ' on' : ''), o[0]); b.type = 'button';
+        b.addEventListener('click', function () { store('ks_tts_scale', String(o[1])); Array.prototype.forEach.call(tr.querySelectorAll('.ks-chip'), function (x) { x.classList.remove('on'); }); b.classList.add('on'); speakWeb('읽어주기 속도 테스트입니다.', 0.95); });
+        tr.appendChild(b);
+      });
+      card.appendChild(tr);
       var pf = el('div', 'ks-row left'); pf.appendChild(el('span', 'ks-lbl', '화면 효과'));
       [['⚡ 가벼운 화면 (권장)', true], ['✨ 화려한 효과', false]].forEach(function (o) { var b = el('button', 'ks-chip' + (lite === o[1] ? ' on' : ''), o[0]); b.type = 'button'; b.addEventListener('click', function () { applyLite(o[1]); Array.prototype.forEach.call(pf.querySelectorAll('.ks-chip'), function (x) { x.classList.remove('on'); }); b.classList.add('on'); }); pf.appendChild(b); });
       card.appendChild(pf); card.appendChild(el('div', 'ks-note', '버벅이면 "가벼운 화면"을 쓰세요. 블러·움직이는 배경을 꺼요.'));
@@ -1599,14 +1679,14 @@
     function paintCheer() {
       var box = el('div', 'ks-ch2'), head = el('div', 'ks-ch2h'), wall = el('div', 'ks-ch2w'), list = [], show = false, si = 0, showT = 0;
       head.appendChild(el('h2', null, '💌 기말고사 응원')); head.appendChild(el('div', 'ks-ch2s', '시험 준비하는 우리 반에게 한마디! 쓰면 바로 벽에 붙어요'));
-      var form = el('div', 'ks-ch2f'), fi = el('input', 'ks-in'), ti = el('input', 'ks-in ks-ch2t'), sb = el('button', 'ks-btn big', '💌 붙이기'), mb = el('button', 'ks-btn', '🎞 하나씩 크게'), msg = el('span', 'ks-ch2m');
-      fi.type = 'text'; fi.maxLength = 12; fi.placeholder = '이름 (선생님 성함 등)'; ti.type = 'text'; ti.maxLength = 140; ti.placeholder = '응원 한마디를 써 주세요'; sb.type = mb.type = 'button';
+      var form = el('div', 'ks-ch2f'), fi = el('input', 'ks-in'), ti = el('textarea', 'ks-in ks-ch2t'), sb = el('button', 'ks-btn big', '💌 붙이기'), mb = el('button', 'ks-btn', '🎞 하나씩 크게'), msg = el('span', 'ks-ch2m');
+      fi.type = 'text'; fi.maxLength = 30; fi.placeholder = '이름 (선생님 성함 등)'; ti.rows = 2; ti.placeholder = '응원 한마디를 써 주세요'; sb.type = mb.type = 'button';
       try { fi.value = load('ks_cheer_from') || ''; } catch (e) {}
       form.appendChild(fi); form.appendChild(ti); form.appendChild(sb); form.appendChild(mb); form.appendChild(msg);
       box.appendChild(head); box.appendChild(form); box.appendChild(wall); main.appendChild(box);
       function note(x, big) {
-        var n = el('div', 'ks-ch2n' + (x.teacher ? ' t' : '') + (big ? ' big' : '')); n.style.setProperty('--h', String(x.hue)); n.style.setProperty('--r', ((x.hue % 7) - 3) * 0.7 + 'deg');
-        n.appendChild(el('div', 'ks-ch2x', x.text)); n.appendChild(el('b', 'ks-ch2b', (x.teacher ? '👩‍🏫 ' : '') + x.from));
+        var n = el('div', 'ks-ch2n' + (x.teacher ? ' t' : '') + (big ? ' big' : '') + (!big && x.text.length > 180 ? ' long' : '')); n.style.setProperty('--h', String(x.hue)); n.style.setProperty('--r', ((x.hue % 7) - 3) * 0.7 + 'deg');
+        var tx0 = el('div', 'ks-ch2x', x.text); if (big) { var L0 = x.text.length; tx0.style.fontSize = (L0 > 700 ? 1.05 : L0 > 350 ? 1.5 : L0 > 160 ? 2 : 2.6) + 'em'; } n.appendChild(tx0); n.appendChild(el('b', 'ks-ch2b', (x.teacher ? '👩‍🏫 ' : '') + x.from));
         if (!big) { var d = el('button', 'ks-ch2d', '✕'); d.type = 'button'; d.addEventListener('click', function (e) { e.stopPropagation(); if (window.confirm('이 응원을 지울까요?')) cheerApi({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { list = j.list; paint(); } }); }); n.appendChild(d); n.addEventListener('click', function () { openFullText('💌 ' + x.from, x.text, ''); }); }
         return n;
       }
@@ -1621,17 +1701,25 @@
         var t = ti.value.trim(), f = fi.value.trim(); if (!t) { msg.textContent = '응원 내용을 써 주세요'; return; } sb.disabled = true; msg.textContent = '';
         cheerApi({ text: t, from: f }).then(function (j) { sb.disabled = false; if (j && j.list) { list = j.list; ti.value = ''; try { store('ks_cheer_from', f); } catch (e) {} msg.textContent = '✅ 붙였어요!'; paint(); setTimeout(function () { msg.textContent = ''; }, 2500); } else msg.textContent = j && j._st === 429 ? '잠깐만요, 너무 빨라요 (10분에 5개까지)' : '붙이지 못했어요'; }).catch(function () { sb.disabled = false; msg.textContent = '연결이 불안정해요'; });
       });
-      ti.addEventListener('keydown', function (e) { if (e.key === 'Enter') sb.click(); });
+      ti.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sb.click(); });   // 줄바꿈은 Enter, 붙이기는 Ctrl+Enter 또는 버튼
       mb.addEventListener('click', function () { show = !show; mb.textContent = show ? '🧱 벽으로 보기' : '🎞 하나씩 크게'; form.classList.toggle('hide', show); clearInterval(showT); if (show) { si = list.length - 1; showT = setInterval(function () { si = (si + list.length - 1) % Math.max(1, list.length); paint(); }, 7000); } paint(); });
       load2(); var iv = setInterval(load2, 12000); cleanups.push(function () { clearInterval(iv); clearInterval(showT); });
     }
+    // ---- 알림 안 읽음 표시(칠판 기기에 저장): 독의 '알림' 버튼에 숫자 배지 ----
+    var alRead = {}; try { alRead = JSON.parse(load('ks_alert_read') || '{}') || {}; } catch (e) { alRead = {}; }
+    var alUnread = 0;
+    function alIsRead(key) { return !!alRead[key]; }
+    function alMark(keys) { var ch = false; keys.forEach(function (x) { if (!alRead[x]) { alRead[x] = Date.now(); ch = true; } }); if (ch) { var ks = Object.keys(alRead); if (ks.length > 300) ks.sort(function (a, b) { return alRead[a] - alRead[b]; }).slice(0, ks.length - 300).forEach(function (x) { delete alRead[x]; }); store('ks_alert_read', JSON.stringify(alRead)); } return ch; }
+    function alCount(items) { var n = items.filter(function (x) { return !alIsRead(x.key) && Date.now() - (x.at || 0) < 3 * 86400e3; }).length; if (n !== alUnread) { alUnread = n; try { paintDock(); } catch (e) {} } }
+    function alBadgeLoop() { try { fetchAlertItems(function (it) { alCount(it); }); } catch (e) {} }
+    setTimeout(alBadgeLoop, 6000); setInterval(function () { if (mode !== 'alert' && !document.hidden) alBadgeLoop(); }, 30000);
     function paintDock() {
       clear(dock);
       MODES.forEach(function (m) {
         if (m[0] === 'cheer' && !cheerOn()) return;   // 응원 탭은 기말고사 기간에만
         var b = el('button', 'ks-dbtn' + (mode === m[0] ? ' on' : '')); b.type = 'button';
         var ic = el('span', 'ks-de'); ic.appendChild(svgIcon(m[1]));
-        b.appendChild(ic); b.appendChild(el('span', 'ks-dl', m[2]));
+        b.appendChild(ic); b.appendChild(el('span', 'ks-dl', m[2])); if (m[0] === 'alert' && alUnread > 0) b.appendChild(el('span', 'ks-dbadge', alUnread > 9 ? '9+' : String(alUnread)));
         b.addEventListener('click', function () { setMode(m[0]); }); dock.appendChild(b);
       });
       var tBtn = el('button', 'ks-dbtn small ks-tbtn'); tBtn.type = 'button';
@@ -1652,7 +1740,7 @@
         y.addEventListener('click', function () { ov2.remove(); g.commit(); setMode(m, true); }); n2.addEventListener('click', function () { ov2.remove(); g.revert(); setMode(m, true); }); c.addEventListener('click', function () { ov2.remove(); });
         bx.appendChild(y); bx.appendChild(n2); bx.appendChild(c); ov2.appendChild(bx); root.appendChild(ov2); return;
       }
-      if (m === 'game') { if (window.Game26) window.Game26.hub({ onExit: function () { paintDock(); } }); return; }
+      if (m === 'game') { if (window.Game26) window.__KIOSK = 1; window.Game26.hub({ kiosk: true, onExit: function () { paintDock(); } }); return; }
       if (m === 'board') { if (window.Board26) window.Board26.show({ power: true, onExit: function () { paintDock(); } }); return; }
       if (m !== 'board' && m !== 'game') store('ks_mode', JSON.stringify({ m: m, v: jView, at: Date.now() })); try { history.replaceState(null, '', '#k-' + m); } catch (e) {}   // 새로고침·자동 업데이트 후에도 보던 화면 유지 (저장소 + 주소 뒤 #k-화면)
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
@@ -1967,13 +2055,14 @@
     function annSync(a) { if (!a) { if (annEl) annClose(annSeen); return; } if (a.id !== annSeen) annShow(a); }   // 방송이 서버에서 사라지면(교사가 내림) 칠판에서도 닫음
     // ---- 알림 방송: 위쪽 노란 띠에 글이 오른쪽으로 흘러가며(기본 2분) 처음에 딩동 소리 후 한 번만 읽어 줌. 긴급 방송과 별개 ----
     var ntcCa = false, ntcEl = null, ntcRaf = 0, ntcTimer = 0, ntcSeen = 0; try { ntcSeen = parseInt(load('ks_ntc') || '0', 10) || 0; } catch (e) {}
+    function ttsScale() { var v = parseFloat(load('ks_tts_scale') || '1'); return v > 0.4 && v < 2 ? v : 1; }   // 칠판 설정: 읽어주기 속도(느리게 0.85 / 보통 1 / 빠르게 1.25)
     function stopSpeakWeb() {
       try { if (window.AndroidApp && window.AndroidApp.stopSpeak) window.AndroidApp.stopSpeak(); } catch (e) {}
       try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     }
     function speakWeb(text, rate) {
       if (!text) return;
-      var clean = String(text).trim().slice(0, 3000), r = Math.max(0.6, Math.min(1.6, parseFloat(rate) || 0.95));
+      var clean = String(text).trim().slice(0, 3000), r = Math.max(0.5, Math.min(1.8, (parseFloat(rate) || 0.95) * ttsScale()));
       if (!clean) return;
       if (window.AndroidApp && window.AndroidApp.speak) {
         try { window.AndroidApp.speak(clean, r); return; } catch (e) {}
@@ -2004,7 +2093,7 @@
     }
     function ntcClose(id) { if (ntcEl) { ntcEl.remove(); ntcEl = null; } cancelAnimationFrame(ntcRaf); clearTimeout(ntcTimer); stopSpeakWeb(); if (id && typeof id === 'number') { ntcSeen = id; store('ks_ntc', String(id)); } }
     function openFullText(title, text, meta, imgId) {   // 흐르는 띠·기록을 눌렀을 때 전체 내용을 큰 글씨로
-      var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); card.appendChild(el('div', 'ks-fullt', text)); if (imgId) card.appendChild(annPhoto(imgId, 'ks-full-img')); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
+      var ov = el('div', 'ks-modal ks-fulltx'), card = el('div', 'ks-mcard'); card.appendChild(el('h2', null, title)); var ft = el('div', 'ks-fullt', text); { var L1 = String(text).length; if (L1 > 900) ft.style.fontSize = '1.25em'; else if (L1 > 450) ft.style.fontSize = '1.6em'; else if (L1 > 220) ft.style.fontSize = '1.95em'; } card.appendChild(ft); if (imgId) card.appendChild(annPhoto(imgId, 'ks-full-img')); if (meta) card.appendChild(el('small', 'ks-fullm', meta));
       var close = el('button', 'ks-btn big', '닫기'); close.type = 'button'; close.addEventListener('click', function () { ov.remove(); }); card.appendChild(close); ov.appendChild(card); ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); root.appendChild(ov);
     }
     function ntcShow(n) {
@@ -2047,11 +2136,11 @@
       });
     }
     function paintAlerts() {
-      var box = el('div', 'ks-al'), extEl = el('div', 'ks-alext'), left = el('div', 'ks-all'), right = el('div', 'ks-alr'), chips = el('div', 'ks-alc'), listEl = el('div', 'ks-alist'), items = [], filt = 'all', sel = '';
-      left.appendChild(extEl); left.appendChild(chips); left.appendChild(listEl); box.appendChild(left); box.appendChild(right); main.appendChild(box);
+      var box = el('div', 'ks-al'), qIn = el('input', 'ks-in ks-alq'), q = '', extEl = el('div', 'ks-alext'), left = el('div', 'ks-all'), right = el('div', 'ks-alr'), chips = el('div', 'ks-alc'), listEl = el('div', 'ks-alist'), items = [], filt = 'all', sel = '';
+      qIn.type = 'search'; qIn.placeholder = '🔍 알림 검색 (제목·보낸 사람)'; qIn.addEventListener('input', function () { q = qIn.value.trim().toLowerCase(); paintList(); }); left.appendChild(extEl); left.appendChild(qIn); left.appendChild(chips); left.appendChild(listEl); box.appendChild(left); box.appendChild(right); main.appendChild(box);
       function stamp(at) { var d = new Date((at || 0) + 9 * 3600e3); return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
       function detail() {
-        clear(right); var it = items.filter(function (x) { return x.key === sel; })[0];
+        clear(right); var it = items.filter(function (x) { return x.key === sel; })[0]; if (it && alMark([it.key])) { alCount(items); }
         if (!it) { right.appendChild(el('div', 'ks-empty', '왼쪽에서 알림을 누르면 자세히 볼 수 있어요')); return; }
         var kh = el('div', 'ks-ald-k');
         if (it.live) kh.appendChild(el('span', 'ks-live-dot'));
@@ -2072,15 +2161,16 @@
         if (it.photos && it.photos.length) right.appendChild(galleryNode(it.photos));
       }
       function paintList() {
-        clear(listEl); var shown = items.filter(function (x) { return filt === 'all' || x.cat === filt; });
+        clear(listEl); var shown = items.filter(function (x) { return (filt === 'all' || x.cat === filt) && (!q || (String(x.title) + ' ' + x.kind + ' ' + (x.by || '') + ' ' + (x.body || '')).toLowerCase().indexOf(q) >= 0); });
         if (!shown.length) listEl.appendChild(el('div', 'ks-note', '아직 받은 알림이 없어요'));
         shown.forEach(function (it) {
-          var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : ''));
+          var r = el('div', 'ks-ali' + (it.key === sel ? ' on' : '') + (it.live ? ' live' : '') + (alIsRead(it.key) ? '' : ' unread'));
           var hd = el('b');
           if (it.live) hd.appendChild(el('span', 'ks-live-dot'));
+          if (!alIsRead(it.key)) hd.appendChild(el('span', 'ks-unr', 'NEW'));
           hd.appendChild(document.createTextNode(it.icon + ' ' + it.kind + (it.photo || it.img ? ' 📷' : '') + (it.photos && it.photos.length ? ' 📷' + it.photos.length : '')));
           r.appendChild(hd); r.appendChild(el('small', null, stamp(it.at) + (it.st ? ' · ' + it.st : '')));
-          r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; paintList(); detail(); }); listEl.appendChild(r);
+          r.appendChild(el('div', 'ks-alx', it.title)); r.addEventListener('click', function () { sel = it.key; alMark([it.key]); alCount(items); paintList(); detail(); }); listEl.appendChild(r);
         });
       }
       function paintChips() {
@@ -2094,10 +2184,10 @@
       }
       function paintExt(ext, n) {
         var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
-        if (ok) { extEl.className = 'ks-alext'; extEl.textContent = ''; return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
+        if (ok) { var dg = ext.diag; if (dg && dg.dropped && dg.dropped.length) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 공지 ' + dg.raw + '개 중 ' + dg.dropped.length + '개를 못 띄웠어요 — ' + dg.dropped.map(function (d) { return d.title + '(' + d.why + ')'; }).join(', '); } else { extEl.className = 'ks-alext'; extEl.textContent = ''; } return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
         extEl.className = 'ks-alext bad'; extEl.textContent = t;
       }
-      function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintChips(); paintList(); detail(); }); }
+      function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; alCount(items); if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintChips(); paintList(); detail(); }); }
       paintChips(); listEl.appendChild(el('div', 'ks-note', '불러오는 중…')); detail(); refresh();
       var iv = setInterval(refresh, 10000); cleanups.push(function () { clearInterval(iv); });
     }

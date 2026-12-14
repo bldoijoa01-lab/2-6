@@ -13,7 +13,7 @@
       sc.background = sky; sc.fog = new THREE.Fog(sky, 40, 90);
       var cam = new THREE.PerspectiveCamera(34, 1, 0.1, 200), lw = 0, lh = 0;
       sc.add(new THREE.HemisphereLight(0xffffff, 0x9ad0a0, 0.78));
-      var key = new THREE.DirectionalLight(0xfff6e0, 0.7); key.position.set(-6, 14, 8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+      var key = new THREE.DirectionalLight(0xfff6e0, 0.7); key.position.set(-6, 14, 8); key.castShadow = true; var smz = (host.clientWidth || innerWidth) < 800 ? 512 : 1024; key.shadow.mapSize.set(smz, smz);
       key.shadow.camera.left = -12; key.shadow.camera.right = 12; key.shadow.camera.top = 12; key.shadow.camera.bottom = -12; key.shadow.camera.far = 40; key.shadow.bias = -0.0006; sc.add(key);
       var mats = {}; function M(c) { return mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c })); }
       var BX = new THREE.BoxGeometry(1, 1, 1);
@@ -43,9 +43,47 @@
       for (var di = 0; di < 70; di++) { var da = Math.random() * 6.28, dr = (5.4 + Math.random() * 2.4) * K; if (di % 3 === 0) box(Math.cos(da) * dr, TOP + 0.12, Math.sin(da) * dr, 0.34, 0.24, 0.3, 0xaab0bc, isl); else { box(Math.cos(da) * dr, TOP + 0.2, Math.sin(da) * dr, 0.1, 0.36, 0.1, 0x3f9a45, isl, false); box(Math.cos(da) * dr + 0.12, TOP + 0.15, Math.sin(da) * dr, 0.1, 0.26, 0.1, 0x6fcf6a, isl, false); } }
       // 구름
       var clouds = []; for (var ci = 0; ci < 6; ci++) { var cg = new THREE.Group(); for (var cj = 0; cj < 4; cj++) box(cj * 1.1 - 1.6, (cj % 2) * 0.35, 0, 1.4, 0.8, 1.2, 0xffffff, cg, false); cg.position.set(-30 + ci * 12, 9 + (ci % 3) * 2, -22 - (ci % 2) * 6); sc.add(cg); clouds.push(cg); }
+      // 학기 테마 파티클
+      var sem = (opt.sem | 0) % 6;
+      var ambCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];
+      var ambCount = 28, ambPos = new Float32Array(ambCount * 3);
+      for (var ai = 0; ai < ambCount; ai++) {
+        ambPos[ai * 3] = (Math.random() - 0.5) * 30;
+        ambPos[ai * 3 + 1] = TOP + 0.5 + Math.random() * 9.5;
+        ambPos[ai * 3 + 2] = (Math.random() - 0.5) * 30;
+      }
+      var ambGeo = new THREE.BufferGeometry();
+      ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
+      var ambMat = new THREE.PointsMaterial({ color: ambCols[sem] || 0xffc2d4, size: 0.28, transparent: true, opacity: 0.85 });
+      sc.add(new THREE.Points(ambGeo, ambMat));
       // 캐릭터 풀
       var pool = {}, itemTex = {}, fxs = [];
       var _pG = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      // 3D 포탈 (도착·출발 공용): 보라 소용돌이 + 어두운 코어 + 바닥 빛무리
+      var carPortal = new THREE.Group(), carPortalTex = null, carPortalDisc, carPortalR1, carPortalR2;
+      (function () {
+        carPortal.visible = false; sc.add(carPortal);
+        var pcv = document.createElement('canvas'); pcv.width = pcv.height = 128; var pg = pcv.getContext('2d');
+        var prg = pg.createRadialGradient(64, 64, 4, 64, 64, 62);
+        prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.35, 'rgba(255,255,255,.55)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
+        pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
+        for (var arm = 0; arm < 4; arm++) {
+          pg.beginPath();
+          for (var i = 0; i <= 40; i++) { var t = i / 40, a = arm * Math.PI / 2 + t * 5.2, r = 6 + t * 54; var x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r; i ? pg.lineTo(x, y) : pg.moveTo(x, y); }
+          pg.strokeStyle = 'rgba(255,255,255,.9)'; pg.lineWidth = 7; pg.stroke();
+        }
+        carPortalTex = new THREE.CanvasTexture(pcv);
+        carPortalDisc = new THREE.Mesh(new THREE.CircleGeometry(1.45, 32), new THREE.MeshBasicMaterial({ map: carPortalTex, color: 0xc77dff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        carPortalDisc.position.set(0, 1.55, 0.04); carPortal.add(carPortalDisc);
+        var pCore = new THREE.Mesh(new THREE.CircleGeometry(1.36, 28), new THREE.MeshBasicMaterial({ color: 0x0b0418, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide }));
+        pCore.position.y = 1.55; carPortal.add(pCore);
+        var pGlow = new THREE.Mesh(new THREE.CircleGeometry(2.1, 28), new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.32, depthWrite: false }));
+        pGlow.rotation.x = -Math.PI / 2; pGlow.position.y = 0.05; carPortal.add(pGlow);
+        carPortalR1 = new THREE.Mesh(new THREE.RingGeometry(1.32, 1.44, 24), new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+        carPortalR1.position.set(0, 1.55, 0.06); carPortal.add(carPortalR1);
+        carPortalR2 = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.06, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide }));
+        carPortalR2.position.set(0, 1.55, 0.08); carPortal.add(carPortalR2);
+      })();
       function toW(ux, uy, phi) { var c = Math.cos(phi), s = Math.sin(phi); return { x: (ux * c - uy * s) * R3, z: (ux * s + uy * c) * R3 }; }
       function itemSprite(k) {
         var t = itemTex[k]; if (!t) { var ic = opt.itemIc(k); if (!ic) return null; var tx = new THREE.CanvasTexture(ic); tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.NearestFilter; t = itemTex[k] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }); }
@@ -69,6 +107,7 @@
           var c = Math.cos(-phi), s = Math.sin(-phi), X = h.x / R3, Z = h.z / R3; return { x: X * c - Z * s, y: X * s + Z * c };
         },
         frame: function (st, now) {
+          if (document.hidden) return [];
           var dt = lastNow ? Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)) : 1 / 60;
           lastNow = now;
           var step60 = dt * 60;
@@ -76,6 +115,18 @@
           foam.forEach(function (f) { f.position.x += 0.24 * dt; if (f.position.x > 26) f.position.x = -26; f.scale.x = 0.9 + Math.sin(T * 1.4 + f.userData.ph) * 0.4; });
           flames.forEach(function (f, i) { var fl = Math.sin(T * 9 + f[0].userData.ph) > 0 ? 1 : 0; f[0].scale.y = 0.5 + fl * 0.18; f[1].scale.y = 0.34 + fl * 0.12; });
           clouds.forEach(function (c, i) { c.position.x += 0.6 * dt; if (c.position.x > 40) c.position.x = -40; });
+          var ap = ambGeo.attributes.position;
+          var avy = sem === 4 ? 0.9 : sem === 1 ? -0.3 : sem === 5 ? -0.22 : sem === 2 ? -0.55 : -0.42;
+          var avx = sem === 1 ? 0.95 : 0;
+          for (var ai2 = 0; ai2 < ambCount; ai2++) {
+            var ay = ap.getY(ai2) + avy * dt;
+            if (avy > 0 && ay > TOP + 10.5) ay = TOP + 0.5;
+            else if (avy < 0 && ay < TOP + 0.2) ay = TOP + 10.2;
+            var ax = ap.getX(ai2) + avx * dt + Math.sin(T * (sem === 2 ? 1.8 : 1.1) + ai2) * (sem === 2 ? 0.015 : 0.008);
+            if (ax > 15) ax = -15; else if (ax < -15) ax = 15;
+            ap.setY(ai2, ay); ap.setX(ai2, ax);
+          }
+          ap.needsUpdate = true;
           var seen = {};
           if (st.ready) {
             st.cs.forEach(function (cc) {
@@ -103,7 +154,27 @@
               else { r.mv *= m0; r.ang += angDiff(0, r.ang) * a0; }
               r.lx = w.x; r.lz = w.z;
               var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
-              r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
+              var scU = 1.5, extraY = 0;
+              if (p.me) {
+                if (st.enterScale != null && st.enterScale < 1) {
+                  scU *= Math.max(0.05, st.enterScale);
+                  extraY += Math.sin(st.enterScale * Math.PI) * 0.45;
+                }
+                if (st.exitDive > 0) {
+                  scU *= Math.max(0.03, 1 - st.exitDive);
+                  extraY += Math.sin(st.exitDive * Math.PI) * 0.4;
+                  if (st.exitDive > 0.1 && !r.exitBurst) {
+                    r.exitBurst = true;
+                    for (var ei = 0; ei < 14; ei++) {
+                      var em = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xc77dff, 0xffffff, 0x38bdf8][ei % 3], transparent: true }));
+                      var ea = ei / 14 * 6.2832 + Math.random() * 0.3, esp = 1.6 + Math.random() * 1.8;
+                      em.position.set(w.x, TOP + 0.8, w.z); sc.add(em);
+                      fxs.push({ m: em, vx: Math.cos(ea) * esp, vy: 1.6 + Math.random() * 2.0, vz: Math.sin(ea) * esp, l: 0.55 });
+                    }
+                  }
+                } else { r.exitBurst = false; }
+              }
+              r.g.scale.setScalar(scU); r.g.position.set(w.x, TOP + 0.02 + hop + extraY, w.z); r.ch.rotation.y = r.ang;
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
               if (!st.goDone) {
                 r.cageT = 0; r.cageSpark = false;
@@ -131,6 +202,18 @@
             });
           }
           Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
+          var portalOpen = Math.max(st.enterP || 0, st.exitP || 0);
+          if (st.ready && st.me && portalOpen > 0.01) {
+            var pw = toW(st.me.hx, st.me.hy, phi);
+            carPortal.visible = true;
+            carPortal.position.set(pw.x, TOP + 0.04, pw.z);
+            carPortal.scale.setScalar(Math.max(0.05, portalOpen) * 1.35);
+            carPortalDisc.rotation.z -= dt * 3.8;
+            carPortalR1.rotation.z += dt * 2.5;
+            carPortalR2.rotation.z -= dt * 3.1;
+          } else {
+            carPortal.visible = false;
+          }
           // 이펙트: 새 fx 를 입자로
           st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], transparent: true })), a = Math.random() * 6.28, sp = 1 + Math.random() * 2; m.position.set(w.x, TOP + 0.8, w.z); sc.add(m); fxs.push({ m: m, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, l: 1 }); } });
           for (var q = fxs.length - 1; q >= 0; q--) {
@@ -157,6 +240,7 @@
             });
             Object.keys(mats).forEach(function (k) { mats[k].dispose(); });
             Object.keys(itemTex).forEach(function (k) { var t = itemTex[k]; if (t) { if (t.map) t.map.dispose(); t.dispose(); } });
+            if (carPortalTex) carPortalTex.dispose();
             _pG.dispose(); BX.dispose();
             fxs.length = 0; pool = {};
           } catch (e) {}

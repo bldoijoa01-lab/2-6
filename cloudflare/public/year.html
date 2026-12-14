@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2학년 6반 우리의 기록</title>
+<style>*{box-sizing:border-box} body{margin:0;min-height:100vh;background:#0d1030;color:#f1f3ff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 14px 40px;gap:16px}
+canvas{width:min(94vw,560px);height:auto;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.5)} .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center} a.btn,button{padding:12px 22px;border-radius:12px;border:0;background:linear-gradient(135deg,#8b7bff,#c06bff);color:#fff;font:inherit;font-weight:800;text-decoration:none;cursor:pointer} .msg{color:#a9b0e0;font-weight:700;text-align:center;line-height:1.6}</style></head><body>
+<canvas id="c" width="1080" height="1350"></canvas><div class="bar"><a class="btn" id="dl" download="2-6-우리의-기록.png">⬇ 이미지로 저장</a><button id="rf" type="button">🔄 새로고침</button></div><div class="msg" id="msg"></div>
+<script>
+(function(){
+  var cv=document.getElementById('c'),x=cv.getContext('2d'),msg=document.getElementById('msg'),tk='';try{tk=localStorage.getItem('tok26')||''}catch(e){}
+  function rr(a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+  function tile(px,py,w,h,icon,big,label,sub,hue){x.fillStyle='rgba(255,255,255,.07)';rr(px,py,w,h,34);x.fill();x.strokeStyle='hsla('+hue+',80%,70%,.45)';x.lineWidth=3;x.stroke();x.textAlign='left';x.textBaseline='alphabetic';x.font='64px system-ui';x.fillText(icon,px+34,py+96);x.fillStyle='hsl('+hue+',90%,80%)';x.font='900 84px system-ui,sans-serif';x.fillText(big,px+34,py+192);x.fillStyle='#EAEEFB';x.font='800 34px system-ui,sans-serif';x.fillText(label,px+34,py+h-62);if(sub){x.fillStyle='#A9B0E0';x.font='700 26px system-ui,sans-serif';x.fillText(sub,px+34,py+h-24)}}
+  function draw(d){
+    var g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#1b1f5e');g.addColorStop(1,'#0b0d26');x.fillStyle=g;x.fillRect(0,0,1080,1350);
+    var r1=x.createRadialGradient(150,100,0,150,100,700);r1.addColorStop(0,'rgba(110,100,255,.4)');r1.addColorStop(1,'rgba(110,100,255,0)');x.fillStyle=r1;x.fillRect(0,0,1080,1350);
+    var r2=x.createRadialGradient(1000,1300,0,1000,1300,700);r2.addColorStop(0,'rgba(220,90,200,.35)');r2.addColorStop(1,'rgba(220,90,200,0)');x.fillStyle=r2;x.fillRect(0,0,1080,1350);
+    x.textAlign='center';x.fillStyle='#FFD27A';x.font='800 36px system-ui,sans-serif';x.fillText('2026 · 2학년 6반',540,110);x.fillStyle='#fff';x.font='900 92px system-ui,sans-serif';x.fillText('우리의 기록',540,215);x.fillStyle='#A9B0E0';x.font='700 32px system-ui,sans-serif';x.fillText(d.students+'명이 함께한 한 학기',540,272);
+    var W=470,H=270,X1=50,X2=560,Y=330,G=28;
+    tile(X1,Y,W,H,'💌',String(d.cheer.count),'응원 한마디','선생님 글 '+d.cheer.teacher+'개',340);
+    tile(X2,Y,W,H,'🧹',String(d.clean.days)+'일','청소 체크','총 '+d.clean.check+'번 ✓',150);
+    tile(X1,Y+H+G,W,H,'🖼',String(d.album)+'장','학급 앨범','',210);
+    tile(X2,Y+H+G,W,H,'🎂',String(d.birthdays)+'명','생일 친구들','',30);
+    // 게임 챔피언
+    var cy=Y+2*(H+G)+4;x.fillStyle='rgba(255,255,255,.07)';rr(50,cy,980,300,34);x.fill();x.strokeStyle='rgba(255,210,122,.5)';x.lineWidth=3;x.stroke();x.textAlign='left';x.fillStyle='#FFD27A';x.font='900 42px system-ui,sans-serif';x.fillText('🏆 미니게임 챔피언',90,cy+70);
+    var rows=[['원 그리기',d.rank.circle,function(a){return a+'%'}],['기억력 테스트',d.rank.seq,function(a){return 'Lv.'+a}],['벽돌깨기',d.rank.brick,function(a){return a+'점'}],['스와이프 벽돌',d.rank.swipe,function(a){return a+'라운드'}]];
+    rows.forEach(function(r,i){var col=i%2,row=Math.floor(i/2),px=90+col*470,py=cy+130+row*84;x.fillStyle='#A9B0E0';x.font='700 28px system-ui,sans-serif';x.fillText(r[0],px,py);x.fillStyle='#fff';x.font='900 36px system-ui,sans-serif';x.fillText(r[1]?r[1].name+'  '+r[2](r[1].acc):'아직 없어요',px,py+44)});
+    x.textAlign='center';x.fillStyle='#8E98C0';x.font='700 30px system-ui,sans-serif';x.fillText('2학년 6반 알림장 · '+d.today,540,1300);
+    document.getElementById('dl').href=cv.toDataURL('image/png');
+  }
+  function load(){ if(!tk){msg.innerHTML='로그인한 브라우저에서 열어 주세요.<br>(2-6 알림장에 로그인되어 있어야 해요)';return}
+    msg.textContent='불러오는 중…';fetch('/api/summary',{headers:{authorization:'Bearer '+tk},cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(!d||!d.ok){msg.textContent='기록을 불러오지 못했어요 (로그인이 풀렸을 수 있어요)';return}msg.textContent='';draw(d)}).catch(function(){msg.textContent='연결이 불안정해요'}) }
+  document.getElementById('rf').addEventListener('click',load);load();
+})();
+</script></body></html>

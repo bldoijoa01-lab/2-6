@@ -139,7 +139,7 @@
   var tabBox = document.querySelector('.tabs');
   var nsSegBox = document.getElementById('ns-seg');
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var TAB_ORDER = ['teacher', 'home', 'today', 'exam', 'prep', 'naesin', 'me', 'admin', 'more'];
+  var TAB_ORDER = ['teacher', 'home', 'today', 'exam', 'cheer', 'prep', 'naesin', 'me', 'admin', 'more'];
   var curTab = 'home', BOOTED = false;
   var nsSub = 'main';
   function applyNsSub(dir) {
@@ -542,7 +542,7 @@
       if (window.Game26) {
         var gb0 = h('button', { class: 'btn', type: 'button', text: '🎮 미니게임 시작' });
         gb0.addEventListener('click', function () { window.Game26.hub({ lite: true }); });
-        p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '♟️ 수강신청 체스(오송고 롤토체스) · 🏓 맞드라이브 탁구 · 🚂 언레일드 2' }), gb0])]));
+        p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '♟️ 수강신청 체스(오송고 롤토체스) · 🏓 맞드라이브 탁구(1:1 실시간 대결)' }), gb0])]));
       }
       var ml = DATA.today && DATA.today.meals;
       if (ml && (ml.lunch || ml.dinner)) {
@@ -567,7 +567,7 @@
     var pn0 = pushNudge(); if (pn0) p.appendChild(pn0);   // 알림 켜기 안내
     p.appendChild(dailyCard());   // 오늘의 알림장
     var jhc = jongryeHomeCard(); if (jhc) p.appendChild(jhc);   // 오늘의 종례 안내사항
-    var chc = cheerCard(); if (chc) p.appendChild(chc);   // 💌 기말고사 응원 (기말 기간에만)
+    var chc = cheerCard(false); if (chc) p.appendChild(chc);   // 💌 기말고사 응원 (기말 기간에만)
     if (!PREVIEW) {   // 쪽지 보내기 (눌러서 펼침 — 펼칠 때 받는 사람 목록을 불러옴)
       var mdet = h('details', { class: 'card el-card msg-det' }, [h('summary', { class: 'el-sum' }, [h('div', null, [h('div', { class: 'eyebrow', text: 'MESSAGE' }), h('h2', { text: '💌 쪽지 보내기' })]), h('span', { class: 'el-count', text: '친구에게' })])]), mfilled = false;
       function fillMsg() { if (mfilled || !mdet.open) return; mfilled = true; var c = msgComposer(); c.className = 'msg-inner'; var hd = c.querySelector('.card-h'); if (hd) hd.parentNode.removeChild(hd); mdet.appendChild(c); }
@@ -589,7 +589,7 @@
     });
     var ns = nsStat();
     if (ns) grid.push(stat('내신 평균', nsFmt(ns.avg), '9등급제 ' + c9txt(ns.avg), function () { goTab('naesin'); }));
-    var moveTxt = me.n <= mv.frontCount ? mv.otherRoom + '로 이동' : '우리 교실 그대로';
+    var moveTxt = me.n <= mv.frontCount ? mv.otherRoom + '로 이동' : mv.ownRoom + '로 이동';
     var spTxt = DATA.special.length ? ' · 특별실 ' + DATA.special.length + '과목(' + DATA.special[0].label.split(' ')[0] + ' 시작)' : '';
     grid.push(stat('기말고사 공지 확인', moveTxt, me.n + '번 · ' + (me.n <= mv.frontCount ? '앞번호 ' + mv.frontCount + '명 이동' : mv.ownRoom + ' 응시') + spTxt + ' →', function () { goTab('exam'); setTimeout(function () { jumpTo('sec-move'); }, 60); }, DATA.special.length || me.n <= mv.frontCount ? 'hot' : ''));
     grid.push(stat('예정 일정', upcoming.length + '개', others[0] ? '다음: ' + others[0].title : '예정 없음', function () { goTab('today'); }));
@@ -1434,10 +1434,11 @@
   }
   function renderMore() {
     var p = document.getElementById('panel-more'); if (!p || !DATA) return; clear(p);
+    try { renderCheerTab(); } catch (e) {}
     var isOther = DATA.me && DATA.me.role === 'other';
     if (!PREVIEW && DATA.me.role !== 'teacher' && !isOther) p.appendChild(pushCard());
     if (!isOther) p.appendChild(jongryeMoreCard());
-    if (!PREVIEW && window.Game26) { var lite = !(DATA.me.role === 'teacher' || DATA.me.admin), gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub({ lite: lite }); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: lite ? '🏓 맞드라이브 탁구 · ♟️ 수강신청 체스 · 🚂 언레일드 2 (협동/대전 기차 선로 게임)' : '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
+    if (!PREVIEW && window.Game26) { var lite = !(DATA.me.role === 'teacher' || DATA.me.admin), gb = h('button', { class: 'btn', type: 'button', text: '🎮 게임 시작' }); gb.addEventListener('click', function () { window.Game26.hub({ lite: lite }); }); p.appendChild(h('div', { class: 'card' }, [head('MINI GAME', '🎮 미니게임'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: lite ? '🏓 맞드라이브 탁구(각자 패드에서 1:1 실시간 대결) · ♟️ 수강신청 체스(방을 만들어 친구들과 같은 판으로 롤토체스)' : '⚔️ 2인 대전(한 화면을 둘로 나눠 마주 보고 결투: 🔥 버튼으로 발사, 가운데 선은 못 넘어요) · ⭕ 원 그리기(한 번에 원을 그려 정확도 도전)' }), gb])])); }
     var clc = isOther ? null : cleanCard(); if (clc) p.appendChild(clc);
     var about = DATA.about || {}, ups = (DATA.updates || []).slice().sort(function (x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
     p.appendChild(h('div', { class: 'card' }, [head('UPDATES', '업데이트 내역'), h('div', { class: 'card-b' },
@@ -2313,7 +2314,7 @@
     })));
     var cellRefs = [];
     var rows = ex.periods.map(function (per, pi) {
-      var tr = h('tr', null, [h('th', null, [per.name, h('small', { text: per.time })])]);
+      var tr = h('tr', null, [h('th', null, [per.name, h('small', { text: (per.prep ? per.prep + ' · ' : '') + per.time })])]);
       var rowRefs = [];
       ex.days.forEach(function (d) {
         var c = ttCells(d, pi, mineView);
@@ -2710,20 +2711,40 @@
     return h('div', null, kids);
   }
   // ---------- 💌 기말고사 응원 한마디 (기말고사 2주 전 ~ 시험 마지막 날에만 보임, 전자칠판 '응원' 탭과 같은 벽) ----------
-  function cheerCard() {
-    var a = '', z = ''; (DATA.events || []).forEach(function (e) { if (e.date && /기말고사/.test(e.title)) { if (!a || e.date < a) a = e.date; var en = e.end || e.date; if (!z || en > z) z = en; } });
-    if (!a) return null; var iso = isoToday(); if (diffDays(a, toUTC(iso)) > 14 || iso > z) return null;
+  function cheerInPeriod() {   // 기말고사 2주 전 ~ 시험 마지막 날
+    var s0 = '', z = ''; (DATA.events || []).forEach(function (e) { if (e.date && /기말고사/.test(e.title)) { if (!s0 || e.date < s0) s0 = e.date; var en = e.end || e.date; if (!z || en > z) z = en; } });
+    if (!s0) return false; var iso = isoToday(); return !(diffDays(s0, toUTC(iso)) > 14 || iso > z);
+  }
+  function cheerCard(full) {   // full=true: 응원 탭의 전체 벽 / false: 홈의 요약 카드
+    if (!cheerInPeriod()) return null;
+    var canDel = !!(DATA.me && (DATA.me.admin || DATA.me.role === 'teacher'));
     var tk = function () { try { return localStorage.getItem('tok26') || ''; } catch (e) { return ''; } };
     function api(b) { return fetch('/api/cheer', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { j._st = r.status; return j; }); }); }
-    var from = h('input', { type: 'text', class: 'rc-in', maxlength: '12', placeholder: '이름 (비우면 내 이름)' }), tx = h('textarea', { class: 'rc-in wide', maxlength: '140', rows: '2', placeholder: '응원 한마디를 남겨요 (칠판 응원 벽에 붙어요)' });
-    var st = h('div', { class: 'note-sm', text: '' }), list = h('div', { class: 'cheer-list' }), all = false, data = [];
+    var from = h('input', { type: 'text', class: 'rc-in', maxlength: '30', placeholder: '이름 (비우면 내 이름)' }), tx = h('textarea', { class: 'rc-in wide', rows: full ? '3' : '2', placeholder: '응원을 남겨요 (길게 써도 돼요 · 칠판 응원 벽에 붙어요)' });
+    var st = h('div', { class: 'note-sm', text: '' }), list = h('div', { class: 'cheer-list' + (full ? ' full' : '') }), all = false, data = [];
     var send = h('button', { class: 'btn', type: 'button', text: '💌 붙이기' }), more = h('button', { class: 'linkbtn', type: 'button', text: '전체 보기' });
-    function paint() { clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' })); (all ? arr : arr.slice(0, 4)).forEach(function (x) { list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })])); }); more.style.display = arr.length > 4 ? '' : 'none'; more.textContent = all ? '접기' : '전체 보기 (' + arr.length + ')'; }
+    function paint() {
+      clear(list); var arr = data.slice().reverse(); if (!arr.length) list.appendChild(h('div', { class: 'note-sm', text: '아직 응원이 없어요. 첫 응원을 남겨 주세요!' }));
+      (full || all ? arr : arr.slice(0, 4)).forEach(function (x) {
+        var kids = [h('div', { text: x.text, style: 'white-space:pre-wrap' }), h('small', { text: (x.teacher ? '👩‍🏫 ' : '') + x.from })];
+        var lk = h('button', { class: 'cheer-lk', type: 'button', text: '🔗 링크' }); lk.addEventListener('click', function () { var u = location.origin + '/cheer?id=' + encodeURIComponent(x.id); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { st.textContent = '🔗 이 응원만 보는 링크를 복사했어요'; }).catch(function () { prompt('이 링크를 복사하세요', u); }); }); kids.push(lk);
+        if (canDel || x.mine) { var d = h('button', { class: 'cheer-del', type: 'button', text: '삭제', 'aria-label': '이 응원 삭제' }); d.addEventListener('click', function () { if (!confirm('이 응원을 지울까요?')) return; api({ op: 'del', id: x.id }).then(function (j) { if (j && j.list) { data = j.list; paint(); } else st.textContent = '⚠ 지우지 못했어요'; }); }); kids.push(d); }
+        list.appendChild(h('div', { class: 'cheer-n' + (x.teacher ? ' t' : ''), style: '--h:' + x.hue }, kids));
+      });
+      more.style.display = !full && arr.length > 4 ? '' : 'none'; more.textContent = all ? '접기' : '전체 보기 (' + arr.length + ')';
+    }
     function load() { api().then(function (j) { if (j && j.list) { data = j.list; paint(); } }).catch(function () {}); }
     send.addEventListener('click', function () { var t = tx.value.trim(); if (!t) { st.textContent = '응원 내용을 써 주세요'; return; } send.disabled = true; api({ text: t, from: from.value.trim() }).then(function (j) { send.disabled = false; if (j && j.list) { data = j.list; tx.value = ''; st.textContent = '✅ 칠판 응원 벽에 붙였어요!'; paint(); } else st.textContent = j && j._st === 429 ? '너무 빨라요. 잠시 후 다시 (10분에 5개까지)' : '붙이지 못했어요'; }).catch(function () { send.disabled = false; st.textContent = '연결이 불안정해요'; }); });
     more.addEventListener('click', function () { all = !all; paint(); });
-    var c = h('div', { class: 'card cheer-card' }, [head('CHEER', '💌 기말고사 응원'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '시험 보는 우리 반에게 응원 한마디! 전자칠판 \'응원\' 벽에 바로 붙어요.' }), from, tx, h('div', { class: 'rc-row' }, [send, more]), st, list])]);
-    load(); return c;
+    var c = h('div', { class: 'card cheer-card' }, [head('CHEER', '💌 기말고사 응원'), h('div', { class: 'card-b' }, [h('div', { class: 'note-sm', text: '시험 보는 우리 반에게 응원을! 전자칠판 \'응원\' 벽에 바로 붙어요.' }), from, tx, h('div', { class: 'rc-row' }, [send, more]), st, list])]);
+    load(); if (full) { var iv = setInterval(function () { if (!document.body.contains(c)) { clearInterval(iv); return; } if (!document.hidden) load(); }, 12000); }
+    return c;
+  }
+  function renderCheerTab() {   // 학생·교사 모두 보는 '응원' 탭(응원 기간에만 표시)
+    var tb = document.getElementById('tab-cheer'), p = document.getElementById('panel-cheer'); if (!tb || !p || !DATA) return;
+    var on = cheerInPeriod(); tb.style.display = on ? '' : 'none'; clear(p);
+    if (!on) { if (curTab === 'cheer') selectTab('home'); return; }
+    var c = cheerCard(true); if (c) p.appendChild(c);
   }
   function jongryeHomeCard() {
     var jr = DATA && DATA.jongrye;
@@ -2835,6 +2856,23 @@
     var ntcMsg = h('input', { type: 'text', class: 'rc-in wide', maxlength: '300', placeholder: '위쪽 노란 띠로 흘려 보낼 알림 (예: 5교시 전에 체육복으로 갈아입으세요)' }), ntcSecs = h('select', { class: 'rc-in' }, [h('option', { value: '60', text: '1분' }), h('option', { value: '120', selected: 'selected', text: '2분' }), h('option', { value: '180', text: '3분' })]), ntcTts = h('input', { type: 'checkbox', checked: 'checked' }), ntcSt = h('div', { class: 'note-sm', text: '' });
     body.appendChild(sec('🔔 알림 방송 (노란 띠 + 한 번 읽어 주기)', [ntcMsg, ntcSecs, h('label', { class: 'rc-chk' }, [ntcTts, h('span', { text: ' 읽어 주기' })]), btn('🔔 알림 보내기', function () { var t = ntcMsg.value.trim() || (photoId ? '📷 사진 공지' : ''); if (!t) { toast.textContent = '알림 내용을 써 주세요'; return; } send('notice', { text: t, secs: parseInt(ntcSecs.value, 10) || 120, tts: ntcTts.checked, img: photoId }, '알림 방송을 보냈어요').then(function () { ntcMsg.value = ''; clearPhoto(); }); }, 'rc-on'), btn('✕ 알림 내리기', function () { send('ntcclear', {}, '알림을 내렸어요'); })]));
     body.appendChild(ntcSt);
+    // ---- 자주 쓰는 방송 문구 템플릿(이 기기에 저장): 눌러서 긴급·알림 입력칸에 채움 ----
+    var TPL_KEY = 'bc_tpl26', TPL_DEF = ['5교시 전에 체육복으로 갈아입으세요', '복도에서는 조용히 이동해 주세요', '청소 시간입니다. 맡은 구역을 정리해요', '종례합니다. 자리에 앉아 주세요'], tplLast = ntcMsg, tplBox = h('div', { class: 'tpl-box' });
+    function tplLoad() { try { var v = JSON.parse(localStorage.getItem(TPL_KEY) || 'null'); if (Array.isArray(v)) return v.filter(function (t) { return typeof t === 'string' && t; }).slice(0, 20); } catch (e) {} return TPL_DEF.slice(); }
+    function tplSave(v) { try { localStorage.setItem(TPL_KEY, JSON.stringify(v.slice(0, 20))); } catch (e) {} }
+    [annMsg, ntcMsg].forEach(function (f) { f.addEventListener('focus', function () { tplLast = f; }); });
+    function tplPaint() {
+      clear(tplBox); tplLoad().forEach(function (t, i) {
+        var chip = h('span', { class: 'tpl-chip' }, [h('button', { type: 'button', class: 'tpl-use', text: t.length > 22 ? t.slice(0, 22) + '…' : t, title: t }), h('button', { type: 'button', class: 'tpl-x', text: '✕', 'aria-label': '템플릿 삭제' })]);
+        chip.firstChild.addEventListener('click', function () { tplLast.value = t; try { tplLast.focus(); } catch (e) {} });
+        chip.lastChild.addEventListener('click', function () { var v = tplLoad(); v.splice(i, 1); tplSave(v); tplPaint(); });
+        tplBox.appendChild(chip);
+      });
+      var add = h('button', { type: 'button', class: 'linkbtn', text: '💾 지금 쓴 문구를 템플릿으로 저장' });
+      add.addEventListener('click', function () { var t = (tplLast.value || '').trim(); if (!t) { toast.textContent = '저장할 문구를 먼저 써 주세요'; return; } var v = tplLoad(); if (v.indexOf(t) < 0) v.unshift(t); tplSave(v); tplPaint(); toast.textContent = '✅ 템플릿으로 저장했어요'; });
+      tplBox.appendChild(add);
+    }
+    tplPaint(); body.appendChild(h('div', { class: 'note-sm', text: '📝 자주 쓰는 문구 (눌러서 위 입력칸에 채워요)' })); body.appendChild(tplBox);
     var ddName = h('input', { type: 'text', class: 'rc-in wide', maxlength: '20', placeholder: '디데이 이름 (예: 수학여행)' }), ddDate = h('input', { type: 'date', class: 'rc-in' }), ddList = h('div', { class: 'rc-out' });
     function ddFetch(b) { return fetch('/api/dday', { method: b ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk(), 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined, cache: 'no-store' }).then(function (r) { return r.json(); }); }
     function ddPaint(list) { clear(ddList); if (!list.length) { ddList.appendChild(h('div', { class: 'note-sm', text: '직접 추가한 디데이가 없어요' })); return; } list.forEach(function (c) { var d = h('button', { class: 'linkbtn del-b', type: 'button', text: '삭제' }); d.addEventListener('click', function () { ddFetch({ op: 'del', id: c.id }).then(function (j) { if (j.list) ddPaint(j.list); }); }); ddList.appendChild(h('div', { class: 'rc-orow' }, [h('span', { text: (c.emoji ? c.emoji + ' ' : '') + c.label + ' · ' + c.date }), d])); }); }
@@ -3123,6 +3161,8 @@
           capi('ext', { action: 'disconnect' }).then(function (j) { if (j._ok) { state = j; paintExt(); paintList(); syncBoard(); } });
         });
         row.appendChild(sel); row.appendChild(dis); extBox.appendChild(row);
+        if (ex.autoLogin) { var al = h('div', { class: 'ca-ext-row' }, [h('span', { class: 'note-sm', text: '🔄 자동 재로그인 켜짐 — 세션이 끊겨도 스스로 다시 로그인해요 (비밀번호는 암호화해서 보관)' }), h('button', { class: 'btn out rc-b', type: 'button', text: '저장된 비밀번호 지우기' })]); al.lastChild.addEventListener('click', function () { if (!confirm('저장된 비밀번호를 지울까요? 이후 세션이 끊기면 다시 연결해야 해요.')) return; capi('ext', { action: 'forget' }).then(function (j) { if (j._ok) { state = j; paintExt(); toast.textContent = '🔓 저장된 비밀번호를 지웠어요'; } }); }); extBox.appendChild(al); }
+        else extBox.appendChild(h('div', { class: 'note-sm', text: '자동 재로그인 꺼짐 — 세션이 끊기면 \'연결 해제\' 후 다시 연결해 주세요.' }));
       } else {
         var hdr = h('div', { class: 'ca-ext-row' }, [
           h('span', { class: 'note-sm', text: '외부 classroom-alert-cloud 서버와 연동하면 다른 선생님이 보낸 호출·공지도 2-6 전자칠판에 바로 뜹니다.' }),
@@ -3133,16 +3173,17 @@
         if (extOpen) {
           var uIn = h('input', { type: 'text', class: 'rc-in', placeholder: '아이디 (예: 김민수)' });
           var pwIn = h('input', { type: 'password', class: 'rc-in', placeholder: '비밀번호' });
+          var remChk = h('input', { type: 'checkbox' }); remChk.checked = true; var remLbl = h('label', { class: 'rc-chk', style: 'display:block; margin:6px 0' }, [remChk, h('span', { text: ' 자동으로 다시 로그인 (세션이 끊겨도 계속 연동 · 비밀번호는 암호화해서 서버에 보관, 언제든 지울 수 있어요)' })]);
           var go = h('button', { class: 'btn pri rc-b', type: 'button', text: '연결하기' });
           go.addEventListener('click', function () {
             go.disabled = true;
-            capi('ext', { action: 'connect', username: uIn.value.trim(), password: pwIn.value }).then(function (j) {
+            capi('ext', { action: 'connect', username: uIn.value.trim(), password: pwIn.value, remember: remChk.checked }).then(function (j) {
               go.disabled = false;
               if (!j._ok) { toast.textContent = '⚠ ' + (j.error || '연결 실패'); return; }
               state = j; extOpen = false; paintExt(); paintList(); syncBoard(); toast.textContent = '✅ 외부 classroom-alert 서버와 연결됐어요';
             }).catch(function () { go.disabled = false; toast.textContent = '⚠ 연결 오류'; });
           });
-          extBox.appendChild(h('div', { class: 'rc-row ca-ext-form' }, [uIn, pwIn, go]));
+          extBox.appendChild(h('div', { class: 'rc-row ca-ext-form' }, [uIn, pwIn, go])); extBox.appendChild(remLbl);
         }
       }
     }
@@ -3502,12 +3543,12 @@
     if (n <= mv.frontCount) {
       numOut.classList.add('go');
       numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → ' + mv.otherRoom + ' 교실로 이동!' }));
-      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동 (1교시 시작 10분 전까지 도착). 책상 번호순 착석.'));
+      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동 (예비령 08:40 전까지 도착). 책상 번호순 착석.'));
       numOut.appendChild(h('div', { class: 'note-sm', style: 'margin-top:6px', text: '※ 빈 번호(자퇴·전출 등)가 있으면 앞번호 컷이 밀려요. 애매하면 담임쌤께 확인!' }));
     } else {
-      numOut.classList.add('stay');
-      numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → 우리 교실(' + mv.ownRoom + ') 그대로!' }));
-      numOut.appendChild(document.createTextNode('1학년 6반 앞번호 ' + mv.frontCount + '명이 우리 교실로 와요.'));
+      numOut.classList.add('go');
+      numOut.appendChild(h('strong', { text: me.name + '(' + n + '번) → ' + mv.ownRoom + '로 이동!' }));
+      numOut.appendChild(document.createTextNode(mv.moveTime + ' 사이에 이동해요. 1학년 6반 앞번호 ' + mv.frontCount + '명과 함께 시험을 봐요.'));
     }
     p.appendChild(h('div', { class: 'card' }, [head('MOVING ROOM', '① 내 원반 이동'), h('div', { class: 'card-b' }, [
       numOut, seatBlock(),
@@ -3684,7 +3725,7 @@
     btn.addEventListener('click', go);
     p2.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     back.addEventListener('click', function () { showLogin(); });
-    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '다른 반 친구 가입' })]), h('div', { class: 'login-sub', text: '가입하면 미니게임(수강신청 체스·맞드라이브 탁구·언레일드 2), 급식, 학사일정을 함께 이용할 수 있어요.' }), clsIn, nameIn, p1, p2, btn, err, back]);
+    card([h('div', { class: 'login-brand' }, [logoSvg(), h('b', { text: '다른 반 친구 가입' })]), h('div', { class: 'login-sub', text: '가입하면 미니게임(수강신청 체스·맞드라이브 탁구), 급식, 학사일정을 함께 이용할 수 있어요.' }), clsIn, nameIn, p1, p2, btn, err, back]);
   }
 
   function showSetup(setupToken, num) {

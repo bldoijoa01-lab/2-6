@@ -13,34 +13,87 @@
     document.getElementById('emoRow').hidden = true;
     specMsg('📺 중계 연결 중…');
     bcInit();
-    SPEC.timer = setInterval(specPoll, 1200); SPEC.ui = setInterval(specUi, 300); specPoll();
+    specKeepAlive();
+    SPEC.timer = setInterval(specPoll, 600); SPEC.ui = setInterval(specUi, 300); specPoll();   // 600ms 틱, 실제 요청 간격은 specPoll 이 상황에 맞춰 조절
   }
   function specPoll() {
-    if (!SPEC || SPEC.busy) return; SPEC.busy = true;
-    roomApi({ op: 'spec', code: SPEC.code }).then(function (j) {
-      SPEC.busy = false;
-      if (j && j.spec) specApply(j.spec);
-      else if (j && j.error === 'no_room') specMsg('방이 사라졌거나 아직 열리지 않았어요');
+    if (!SPEC || SPEC.busy) return;
+    var rs0 = SPEC.rs, gap = document.hidden ? 5000 : !rs0 ? 1200 : rs0.status === 'lobby' ? 1000 : rs0.status === 'over' ? 6000 : 1200;   // 대기실·종료 후·숨김 탭은 천천히
+    if (Date.now() - (SPEC.reqAt || 0) < gap) return;
+    SPEC.busy = true; SPEC.reqAt = Date.now();
+    var sp = SPEC;
+    roomApi({ op: 'spec', code: sp.code, sig: sp.sig || undefined }).then(function (j) {
+      sp.busy = false; if (SPEC !== sp) return;
+      if (j && j.same && sp.rs) { sp.fail = 0; sp.okAt = Date.now(); sp.rs.now = j.now; sp.rsAt = Date.now(); sp.endLocal = sp.rs.phaseEnd - (j.now - Date.now()); var lb = document.getElementById('bcLive'); if (lb && lb.classList.contains('off')) { lb.className = 'bc-live'; lb.textContent = '🔴 LIVE'; } }
+      else if (j && j.spec) { sp.sig = j.spec.sig; sp.gone = 0; sp.fail = 0; sp.okAt = Date.now(); specApply(j.spec); }
+      else if (j && j.error === 'no_room') { if (!sp.gone) sp.gone = Date.now(); specMsg('방이 사라졌거나 아직 열리지 않았어요 · 새 방이 열리면 자동으로 연결돼요'); }
       else if (j && (j.error === 'forbidden' || j.error === 'unauthorized')) specMsg('중계는 선생님·관리자·전자칠판 계정에서만 볼 수 있어요');
-    });
+      else specLost();
+    }, function () { sp.busy = false; specLost(); });
+  }
+  function specKeepAlive() {   // 칠판이 절전으로 꺼지거나 연결이 오래 끊겨도 스스로 복구
+    var getWl = function () { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(function () {}, function () {}); } catch (e) {} };
+    getWl(); document.addEventListener('visibilitychange', function () { if (!document.hidden) getWl(); });
+    setInterval(function () {   // 60초 넘게 정상 응답이 없으면 새로고침 (10분에 5번까지만)
+      if (!SPEC || document.hidden) return; var last = SPEC.okAt || SPEC.t0 || (SPEC.t0 = Date.now());
+      if (Date.now() - last < 60000) return;
+      try { var a = JSON.parse(sessionStorage.getItem('specReload') || '[]').filter(function (t) { return Date.now() - t < 600000; }); if (a.length >= 5) return; a.push(Date.now()); sessionStorage.setItem('specReload', JSON.stringify(a)); } catch (e) {}
+      location.reload();
+    }, 10000);
+    setInterval(specNextRoom, 5000);
+  }
+  function specNextRoom() {   // 게임이 끝났거나 방이 사라졌으면, 열려 있는 다른 방(대기실 우선)으로 자동 이동 → 반 화면은 계속 켜 둬도 됨
+    if (!SPEC || SPEC.hop) return; var r = SPEC.rs, gone = SPEC.gone && Date.now() - SPEC.gone > 8000, fin = r && r.status === 'over' && SPEC.overAt && Date.now() - SPEC.overAt > 30000;
+    if (!gone && !fin) return; SPEC.hop = true;
+    roomApi({ op: 'list' }).then(function (j) {
+      var l = (j && j.rooms || []).filter(function (x) { return x.code !== SPEC.code && x.status !== 'over'; })[0];
+      if (l) location.replace(location.pathname + '?spec=' + l.code); else if (SPEC) SPEC.hop = false;
+    }, function () { if (SPEC) SPEC.hop = false; });
+  }
+  function specLost() {   // 연속 실패 시 화면에 알리고, 마지막 상태는 그대로 둔 채 계속 재시도
+    if (!SPEC) return; SPEC.fail = (SPEC.fail || 0) + 1;
+    if (SPEC.fail >= 3 && !SPEC.rs) specMsg('📡 중계 서버에 다시 연결하는 중…');
+    var b = document.getElementById('bcLive'); if (b && SPEC.fail >= 3) { b.className = 'bc-live off'; b.textContent = '📡 재연결 중'; }
   }
   function specPlayer(n) { var P = SPEC.rs ? SPEC.rs.players : []; for (var i = 0; i < P.length; i++) if (P[i].n === n) return P[i]; return null; }
-  function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어
-    var f = specPlayer(SPEC.focus); if (f && f.alive) return;
-    var P = r.players.filter(function (p) { return p.alive; }); SPEC.focus = P.length ? P[0].n : 0;
-    var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; }); if (real.length) SPEC.focus = real[0].n;
-    if (BC && BC.auto && r.phase === 'fight' && BC.dirRound !== r.round) {   // 자동 중계: 체력이 가장 위태로운 사람이 있는 대전을 비춘다
+  function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어 + 자동 중계 감독
+    var f = specPlayer(SPEC.focus);
+    var P = r.players.filter(function (p) { return p.alive; });
+    var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; });
+    if (!f || !f.alive) {
+      SPEC.focus = P.length ? P[0].n : 0;
+      if (real.length) SPEC.focus = real[0].n;
+    }
+    if (BC && BC.auto && r.phase === 'fight' && BC.dirRound !== r.round) {   // 자동 중계: 탈락 위기 또는 1위 vs 2위 빅매치를 우선 비춘다
       BC.dirRound = r.round; var bestN = 0, bestS = 1e9;
-      (real.length ? real : P).forEach(function (p) { var op = specPlayer(r.pairs[p.n] || 0), sc = Math.min(p.hp, op ? op.hp : 999) + (op ? 0 : 20); if (sc < bestS) { bestS = sc; bestN = p.n; } });
+      var alSorted = P.slice().sort(function (a, b) { return b.hp - a.hp; }), top1 = alSorted[0], top2 = alSorted[1];
+      (real.length ? real : P).forEach(function (p) {
+        var op = specPlayer(r.pairs[p.n] || 0), minHp = Math.min(p.hp, op ? op.hp : 999);
+        var sc = minHp <= 20 ? (-1000 + minHp) : (top1 && top2 && op && ((p.n === top1.n && op.n === top2.n) || (p.n === top2.n && op.n === top1.n)) ? -500 : minHp + (op ? 0 : 20));
+        if (sc < bestS) { bestS = sc; bestN = p.n; }
+      });
       if (bestN && bestN !== SPEC.focus) { SPEC.focus = bestN; SPEC.shownRound = -1; if (fight) { fight = null; hideResultOverlay(); } }
     }
+  }
+  function specDirectNext() {   // 자동 중계: 이번 라운드에 아직 안 본 진행 중 대전 중 가장 박빙인(체력 낮은) 경기로 넘어간다
+    var r = SPEC && SPEC.rs; if (!r || r.phase !== 'fight' || r.status !== 'playing') return false;
+    var W = SPEC.watched || (SPEC.watched = {}), done = r.done || [], best = 0, bestS = 1e9;
+    r.players.forEach(function (p) {
+      if (!p.alive || W[r.round + ':' + p.n] || done.indexOf(p.n) >= 0) return;
+      var o = r.pairs[p.n] || 0, op = o ? specPlayer(o) : null; if (o && (W[r.round + ':' + o] || r.ghost[p.n])) return;
+      var sc = Math.min(p.hp, op ? op.hp : 999) + (op ? 0 : 20); if (sc < bestS) { bestS = sc; best = p.n; }
+    });
+    if (!best) return false;
+    SPEC.focus = best; SPEC.shownRound = r.round; document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === best); });
+    return specStartFight(best);
   }
   function specApply(r) {
     SPEC.rs = r; SPEC.rsAt = Date.now(); G.seed = r.seed; var dd = decIdx(r.round); G.sem = dd.sem; G.round = dd.k; SPEC.endLocal = r.phaseEnd - (r.now - Date.now());
     renderRank(r); specAutoFocus(r); bcUpdate(r);
     document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === SPEC.focus); });
     if (r.status === 'lobby') { var ov0 = document.getElementById('fightOverlay'); if (ov0) ov0.hidden = true; return; }
-    if (r.status === 'over') { if (!SPEC.over) { SPEC.over = true; if (fight) { fight = null; hideResultOverlay(); } var st = r.standings || []; showModal('🏁 게임 종료', st.length ? '🏆 우승: ' + esc(st[0].name) : '', standHtml(r), [{ label: '확인', pri: true }]); } return; }
+    if (r.status === 'over') { if (!SPEC.over) { SPEC.over = true; SPEC.overAt = Date.now(); if (fight) { fight = null; hideResultOverlay(); } bcPodium(r); } return; }
+    if (fight && fight.replay && r.phase === 'fight') { fight = null; hideResultOverlay(); SPEC.focus = SPEC.liveFocus || SPEC.focus; SPEC.shownRound = -1; }
     if (r.phase === 'fight' && !fight && SPEC.shownRound !== r.round) { SPEC.shownRound = r.round; if (!specStartFight(SPEC.focus)) specShowBoard(); }
     else if (r.phase === 'prep' || (!fight && r.phase === 'fight')) specShowBoard();
   }
@@ -50,25 +103,33 @@
     var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek');
     var r = SPEC.rs; document.getElementById('fightLabel').textContent = '📺 ' + p.name + ' 님의 판 · ' + (r.phase === 'prep' ? '준비 중 🛒' : '전투 대기 ⚔️');
   }
-  function specStartFight(focusN) {
-    var r = SPEC.rs, me = specPlayer(focusN); if (!me || !me.alive || fight) return false;
-    var opN = r.pairs[focusN] || 0, op = opN ? specPlayer(opN) : null; if (opN && !op) return false;
+  function specSnap(r) {   // 이번 라운드 전투 시작 시점의 대진·보드·시드를 저장 (다시보기용, 최근 4라운드만)
+    var H = SPEC.hist || (SPEC.hist = {}); if (H[r.round]) return;
+    H[r.round] = { round: r.round, seed: r.seed, pairs: r.pairs, ghost: r.ghost, players: r.players.map(function (p) { return { n: p.n, name: p.name, alive: p.alive, board: p.board || [] }; }) };
+    Object.keys(H).map(Number).sort(function (a, b) { return a - b; }).slice(0, -4).forEach(function (k) { delete H[k]; });
+  }
+  function specStartFight(focusN, snap) {
+    var r = snap || SPEC.rs, me = snap ? snap.players.filter(function (p) { return p.n === focusN; })[0] : specPlayer(focusN); if (!me || !me.alive || fight) return false;
+    var pOf = snap ? function (n) { return snap.players.filter(function (p) { return p.n === n; })[0] || null; } : specPlayer;
+    if (!snap) specSnap(r);
+    var opN = r.pairs[focusN] || 0, op = opN ? pOf(opN) : null; if (opN && !op) return false;
     var lo = Math.min(focusN, opN), hi = Math.max(focusN, opN), A, B, nA, nB;
-    if (opN) { var pl = specPlayer(lo), ph = specPlayer(hi); A = pl.board || []; B = ph.board || []; nA = pl.name; nB = ph.name; }
-    else { A = me.board || []; SPEC.ai = SPEC.ai || {}; var ak = r.round + ':' + focusN; B = SPEC.ai[ak] || (SPEC.ai[ak] = buildEnemyTeam()); nA = me.name; nB = '몬스터'; }   // AI 적 팀은 라운드·플레이어별로 고정(보는 사람 바꿔도 같은 상대)
+    if (opN) { var pl = pOf(lo), ph = pOf(hi); A = pl.board || []; B = ph.board || []; nA = pl.name; nB = ph.name; }
+    else { A = me.board || []; SPEC.ai = SPEC.ai || {}; var ak = r.round + ':' + focusN; B = SPEC.ai[ak] || (snap ? null : (SPEC.ai[ak] = buildEnemyTeam())); if (!B) return false; nA = me.name; nB = '몬스터'; }   // AI 적 팀은 라운드·플레이어별로 고정(보는 사람 바꿔도 같은 상대)
     if (!A.length && !B.length) return false;
     var seed = hashSeed(r.seed, r.round, lo, hi), aSyn = calcSynergies(A), bSyn = calcSynergies(B), units = [];
     A.forEach(function (u, i) { units.push(makeCombatUnit(u, 0, aSyn, { x: u.c + 0.5 + hexOff(4 + u.r), y: 4.5 + u.r }, true, i)); });
     B.forEach(function (u, i) { units.push(makeCombatUnit(u, 1, bSyn, opN ? { x: 7.5 - (u.c + 0.5 + hexOff(4 + u.r)), y: 3.5 - u.r } : { x: u.c + 0.5 + hexOff(u.r), y: u.r + 0.5 }, false, i + 3)); });
-    G.peek = null;
+    G.peek = null; if (SPEC && !snap) { var W = SPEC.watched || (SPEC.watched = {}); W[r.round + ':' + focusN] = 1; if (opN) W[r.round + ':' + opN] = 1; }
     fight = {
       units: units, projs: [], pops: [], fx: [], t: 0, acc: 0, aiLearnT: 0, rng: makeRng(seed), flip: false, myTeam: 0, oppN: opN, oppName: nB,
       reviveUsed: [!(aSyn.grpCounts['제2외국어'] >= 2), !(bSyn.grpCounts['제2외국어'] >= 2)], ai9: [aSyn.aiCount >= 8, bSyn.aiCount >= 8],
-      shake: 0, banner: null, bannerT: 0, done: false, away: false, rival: opN || 1, intro: 0, introMax: 0.01, specNames: [nA, nB]
+      shake: 0, banner: null, bannerT: 0, done: false, away: false, rival: opN || 1, intro: 0, introMax: 0.01, specNames: [nA, nB], syIco: [bcSynIcons(A), bcSynIcons(B)]
     };
-    var el0 = (r.now - (r.phaseEnd - 60000)) / 1000 + (Date.now() - SPEC.rsAt) / 1000 - 1.5;   // 이 라운드 전투가 시작된 뒤 지난 시간 → 그만큼 빨리 감아서 이어서 보여 줌
-    if (el0 > 0.2) specFastForward(el0);
-    var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek'); document.getElementById('fightLabel').textContent = '⚔️ ' + nA + '  VS  ' + nB;
+    if (snap) fight.replay = true;
+    else { var el0 = (r.now - (r.phaseEnd - 60000)) / 1000 + (Date.now() - SPEC.rsAt) / 1000 - 1.5;   // 이 라운드 전투가 시작된 뒤 지난 시간 → 그만큼 빨리 감아서 이어서 보여 줌
+      if (el0 > 0.2) specFastForward(el0); }
+    var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek'); document.getElementById('fightLabel').textContent = (snap ? '⏪ 다시보기 · ' : '⚔️ ') + nA + '  VS  ' + nB;
     if (window.Sfx26) { Sfx26.setMode('combat', false); Sfx26.play('portal'); }
     return true;
   }
@@ -78,9 +139,28 @@
     finally { window.Fx2D = F; window.Sfx26 = S; }
     if (fight) { fight.fx.length = 0; fight.pops.length = 0; fight.shake = 0; fight.hitStop = 0; }
   }
+  function specResult(winner, surv) {   // 중계 전투가 끝난 순간: 승자 배너 문구 + MVP 집계 + 해설
+    if (!SPEC || !SPEC.rs || !fight) return '';
+    var r = SPEC.rs, mv = null; fight.units.forEach(function (u) { if (!mv || (u.dmgDone || 0) > (mv.dmgDone || 0)) mv = u; });
+    var wn = fight.specNames[winner], ln = fight.specNames[1 - winner], extra = '';
+    if (mv && mv.dmgDone > 0) {
+      extra = ' · ⚔️ MVP ' + mv.name + ' ' + Math.round(mv.dmgDone);
+      var M = SPEC.mvp || (SPEC.mvp = {}), cur = M[r.round]; if (!cur || mv.dmgDone > cur.d) M[r.round] = { d: mv.dmgDone, unit: mv.name, star: mv.star, who: fight.specNames[mv.team] };
+    }
+    var hs = (surv === 1 ? 3 : 0) + (mv ? Math.min(2, mv.dmgDone / 400) : 0) + (fight.oppN ? 1 : 0), HL = SPEC.hl || (SPEC.hl = {});
+    if (!fight.replay && (!HL[r.round] || hs > HL[r.round].s)) HL[r.round] = { s: hs, n: SPEC.focus };
+    if (BC) {
+      var wp = null, lp = null;
+      if (surv === 1) bcSay('😮 <b>' + esc(wn) + '</b> 님, 마지막 1명으로 승리! ' + esc(ln) + ' 님 아깝다…', 'big');
+      else if (wp && lp && fight.oppN && wp.hp <= 30 && lp.hp > wp.hp + 20) bcSay('🔥 <b>' + esc(wn) + '</b> 님 위기 탈출! 체력 ' + wp.hp + '로 역전승', 'big');
+      if (mv && mv.dmgDone > 150) bcSay('⚔️ 이 경기 MVP <b>' + esc(mv.name) + '</b> (' + esc(fight.specNames[mv.team]) + ') 피해 ' + Math.round(mv.dmgDone));
+    }
+    return extra;
+  }
   function specFightEnd() {
-    fight = null; hideResultOverlay(); if (window.Sfx26) Sfx26.setMode('prep', false);
-    if (G.spec) { specShowBoard(); return; }
+    var wasReplay = fight && fight.replay;
+    fight = null; if (wasReplay && SPEC) { SPEC.shownRound = -1; SPEC.focus = SPEC.liveFocus || SPEC.focus; SPEC.rotAt = Date.now(); } hideResultOverlay(); if (window.Sfx26) Sfx26.setMode('prep', false);
+    if (G.spec) { if (!(BC && BC.auto && specDirectNext())) specShowBoard(); return; }
     stopWatch(); G.watchN = 0; renderAll();
   }
   // 내 전투가 끝난 뒤(또는 탈락 후) 다른 친구의 전투를 실시간으로 구경 — 몬스터전·대전 모두
@@ -111,10 +191,22 @@
     BC = { auto: true, lines: [], prev: null, names: {}, dirRound: -1, tip: 0 };
     BC.lobby = bcEl('bcLobby', 'bc-lobby'); BC.lobby.hidden = true;
     BC.score = bcEl('bcScore', 'bc-score'); BC.vs = bcEl('bcVs', 'bc-vs'); BC.vs.hidden = true; BC.cap = bcEl('bcCap', 'bc-cap');
+    BC.sum = bcEl('bcSum', 'bc-sum'); BC.sum.hidden = true; BC.sum.addEventListener('click', function () { BC.sum.hidden = true; });
+    BC.live = bcEl('bcLive', 'bc-live'); BC.live.textContent = '🔴 LIVE';
     BC.btn = document.createElement('button'); BC.btn.type = 'button'; BC.btn.id = 'bcAuto'; BC.btn.className = 'bc-auto on'; BC.btn.textContent = '🎬 자동 중계 ON';
     BC.btn.addEventListener('click', function () { BC.auto = !BC.auto; BC.dirRound = -1; BC.btn.classList.toggle('on', BC.auto); BC.btn.textContent = BC.auto ? '🎬 자동 중계 ON' : '🎬 자동 중계 OFF'; });
     document.body.appendChild(BC.btn);
     setInterval(function () { if (BC) { BC.tip = (BC.tip + 1) % BC_TIPS.length; var t = document.getElementById('bcTip'); if (t) t.textContent = BC_TIPS[BC.tip]; bcCapRender(); } }, 4000);
+  }
+  function bcBreakBanner(html) {
+    var el = document.getElementById('bcBreak');
+    if (!el) { el = document.createElement('div'); el.id = 'bcBreak'; el.className = 'bc-break'; document.body.appendChild(el); }
+    el.innerHTML = html;
+    el.hidden = false;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(bcBreakBanner.t);
+    bcBreakBanner.t = setTimeout(function () { el.hidden = true; }, 4200);
+    if (window.Sfx26) try { Sfx26.play('merge3'); } catch (e) {}
   }
   function bcSay(html, cls) { if (!BC) return; BC.lines.push({ t: Date.now(), html: html, cls: cls || '' }); if (BC.lines.length > 6) BC.lines.shift(); bcCapRender(); if (window.Sfx26 && cls === 'big') { try { Sfx26.play('merge2'); } catch (e) {} } }
   function bcCapRender() {
@@ -123,20 +215,35 @@
     BC.cap.hidden = !BC.lines.length;
   }
   function bcSynIcons(board) { try { return calcSynergies(board || []).list.filter(function (x) { return x.tier > 0; }).slice(0, 4).map(function (x) { return x.ico; }).join(''); } catch (e) { return ''; } }
+  function bcLobby3d(r) {   // 대기실: 친구들이 3D 광장에서 돌아다니는 모습을 그대로 중계
+    if (!BC) return;
+    if (r.status !== 'lobby') { if (BC.l3) { try { BC.l3.destroy(); } catch (e) {} BC.l3 = null; } if (BC.l3host) { BC.l3host.innerHTML = ''; BC.l3host.hidden = true; } return; }
+    if (!BC.l3 && window.Lobby3D && window.THREE && !BC.l3fail) {
+      try {
+        if (!BC.l3host) BC.l3host = bcEl('bcL3', 'bc-l3');
+        BC.l3host.hidden = false; BC.l3host.innerHTML = '';
+        BC.l3 = Lobby3D.create(BC.l3host, { me: -1, seed: Number(r.code) || 7, icons: [], onScore: function () {} });
+      } catch (e) { BC.l3 = null; BC.l3fail = true; if (BC.l3host) BC.l3host.hidden = true; }
+    }
+    if (BC.l3) { try { BC.l3.set(r.players, r.max); } catch (e) {} }
+  }
   function bcUpdate(r) {
     if (!BC) return;
     var nm = function (n) { var p = specPlayer(n); return p ? '<b>' + esc(p.name) + '</b>' : '?'; };
     var rd = rdLabel(decIdx(r.round).sem, decIdx(r.round).k);
+    if (BC.pod && r.status !== 'over') BC.pod.hidden = true;
     // ---- 대기실 ----
     BC.lobby.hidden = r.status !== 'lobby';
+    bcLobby3d(r);
     if (r.status === 'lobby') {
       var h = '<div class="bc-lb-h">♟️ 수강신청 체스 <small>대기실</small></div><div class="bc-lb-t">' + esc(r.title || (r.hostName ? r.hostName + '의 방' : '친구들의 방')) + '</div><div class="bc-lb-code">방 코드 <b>' + esc(r.code) + '</b></div><div class="bc-lb-grid">';
       var max = Math.max(r.max || 12, r.players.length);
       for (var i = 0; i < max; i++) { var p = r.players[i]; if (p) { var isNew = !BC.names[p.n]; BC.names[p.n] = 1; h += '<div class="bc-lb-p' + (isNew ? ' new' : '') + (p.n === r.host ? ' host' : '') + '"><span class="av">' + BC_AVA[p.n % BC_AVA.length] + '</span><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<i>👑 방장</i>' : (p.ready ? '<i>✅ 준비</i>' : '')) + '</div>'; } else h += '<div class="bc-lb-p empty"><span class="av">·</span><b>대기 중</b></div>'; }
       h += '</div><div class="bc-lb-f"><span class="dot"></span> ' + r.players.length + ' / ' + (r.max || 12) + '명 입장 · ' + esc(r.hostName || '방장') + ' 님이 시작하면 바로 중계가 시작돼요</div><div id="bcTip" class="bc-lb-tip">' + BC_TIPS[BC.tip] + '</div>';
-      BC.lobby.innerHTML = h; BC.score.hidden = true; BC.btn.hidden = true; BC.vs.hidden = true; BC.prev = null; return;
+      if (BC.l3) h = h.replace(/<div class="bc-lb-grid">.*?<\/div><div class="bc-lb-f">/, '<div class="bc-lb-f">'); BC.lobby.classList.toggle('l3', !!BC.l3);
+      BC.lobby.innerHTML = h; BC.score.hidden = true; BC.btn.hidden = true; BC.vs.hidden = true; BC.sum.hidden = true; BC.prev = null; return;
     }
-    BC.score.hidden = false; BC.btn.hidden = false;
+    BC.score.hidden = false; BC.btn.hidden = false; BC.live.className = 'bc-live' + (r.status === 'over' ? ' end' : ''); BC.live.textContent = r.status === 'over' ? '🏁 종료' : '🔴 LIVE';
     // ---- 전광판 ----
     var P = r.players.slice().sort(function (a, b) { return (b.alive - a.alive) || (b.hp - a.hp) || ((b.out || 0) - (a.out || 0)); });
     var hh = '<div class="bc-sc-h">📊 순위 · ' + rd + ' <small>' + (r.phase === 'prep' ? '🛒 준비' : r.phase === 'fight' ? '⚔️ 전투' : '') + '</small></div>';
@@ -164,20 +271,66 @@
         (r.last || []).forEach(function (e) { if (e.opp && !done[e.n] && !done[e.opp]) { var o = (r.last || []).filter(function (x) { return x.n === e.opp; })[0]; done[e.n] = done[e.opp] = 1; var w = e.won ? e : (o && o.won ? o : null), l = w === e ? o : e; if (w && l) bcSay('🏆 ' + nm(w.n) + ' 승! ' + nm(l.n) + ' 체력 <b>' + l.hp + '</b>', ''); else bcSay('🤝 ' + nm(e.n) + ' vs ' + nm(e.opp) + ' 무승부 같은 접전'); } else if (!e.opp) { if (e.won) wins++; else losses++; } });
         if (wins + losses > 0) bcSay('👾 몬스터전 결과: ' + wins + '명 승리 · ' + losses + '명 패배');
       }
+      if (pv.phase !== 'fight' && r.phase === 'fight') BC.fs = { round: r.round, pl: JSON.parse(JSON.stringify(pv.pl || {})) };   // 전투 시작 시점 체력 기록(요약용)
+      if (pv.phase === 'fight' && r.phase === 'prep' && r.status === 'playing') { bcSummary(r, pv.round); if (window.Sfx26 && !fight) { try { Sfx26.setMode('prep', false); } catch (e) {} } }
       r.players.forEach(function (p) {
         var q = pv.pl[p.n]; if (!q) return;
-        if (q.alive && !p.alive) bcSay('☠️ ' + nm(p.n) + ' 탈락! 남은 ' + r.players.filter(function (x) { return x.alive; }).length + '명', 'big');
+        if (q.alive && !p.alive) { var left = r.players.filter(function (x) { return x.alive; }).length; bcSay('☠️ ' + nm(p.n) + ' 탈락! 남은 ' + left + '명', 'big'); if (window.Sfx26) { try { Sfx26.play('lose'); } catch (e) {} } if (left === 3) bcSay('🥉 <b>TOP 3</b> 확정! 끝까지 가자', 'big'); else if (left === 2) bcSay('🏁 <b>결승전!</b> 마지막 2명만 남았어요', 'big'); }
         else if (p.alive && q.hp > 30 && p.hp <= 30) bcSay('🚨 ' + nm(p.n) + ' 체력 <b>' + p.hp + '</b> — 위험해요!');
         if (p.streak >= 3 && q.streak < p.streak && (p.streak === 3 || p.streak === 5 || p.streak === 7)) bcSay('🔥 ' + nm(p.n) + ' <b>' + p.streak + '연승</b>!');
         if (p.streak <= -3 && q.streak > p.streak && (p.streak === -3 || p.streak === -5)) bcSay('💧 ' + nm(p.n) + ' ' + (-p.streak) + '연패… 힘내요');
       });
       var top = P.filter(function (p) { return p.alive; })[0]; if (top && pv.top && top.n !== pv.top && r.round > 2) bcSay('👑 선두 교체! ' + nm(top.n) + ' 체력 ' + top.hp, 'big');
-      (r.feed || []).forEach(function (f) { if (f.id > pv.feedMax) bcSay((f.star === 3 ? '⭐⭐⭐ ' : '🔥 ') + '<b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> ' + (f.star === 3 ? '3성 완성!!' : '★2 완성'), f.star === 3 ? 'big' : ''); });
+      (r.feed || []).forEach(function (f) {
+        if (f.id > pv.feedMax) {
+          bcSay((f.star === 3 ? '⭐⭐⭐ ' : '🔥 ') + '<b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> ' + (f.star === 3 ? '3성 완성!!' : '★2 완성'), f.star === 3 ? 'big' : '');
+          if (f.star === 3) bcBreakBanner('🚨 속보! ⭐⭐⭐ <b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> 3성 완성!!');
+        }
+      });
       if (r.status === 'over' && pv.status !== 'over' && r.standings && r.standings[0]) bcSay('🏁 게임 종료! 우승 <b>' + esc(r.standings[0].name) + '</b> 🎉', 'big');
     } else if (r.status === 'playing') { bcSay('📺 중계 시작 — <b>' + rd + '</b> · 생존 ' + r.players.filter(function (x) { return x.alive; }).length + '명'); }
+    if (!pv && r.phase === 'fight') BC.fs = { round: r.round, pl: {} };
     var plm = {}; r.players.forEach(function (p) { plm[p.n] = { hp: p.hp, alive: p.alive, streak: p.streak }; });
     var tp = P.filter(function (p) { return p.alive; })[0];
     BC.prev = { round: r.round, phase: r.phase, status: r.status, lastSig: lastSig, feedMax: feedMax, pl: plm, top: tp ? tp.n : 0 };
+  }
+  function bcPodium(r) {   // 시상식: 1~3위 단상 + 반 기록
+    var st = r.standings || []; if (!st.length || !BC) return; var el = BC.pod || (BC.pod = bcEl('bcPod', 'bc-pod')), top = st.slice(0, 3);
+    var col = function (p, cls, med) { return p ? '<div class="pd ' + cls + '"><span class="md">' + med + '</span><b>' + esc(p.name) + '</b><small>❤ ' + Math.max(0, p.hp) + ' · ' + (p.wins | 0) + '승</small><div class="blk"></div></div>' : '<div class="pd ' + cls + '"></div>'; };
+    var mw = st.slice().sort(function (a, b) { return (b.wins | 0) - (a.wins | 0); })[0], ms = st.slice().sort(function (a, b) { return (b.ms | 0) - (a.ms | 0); })[0], k = [];
+    if (mw && mw.wins) k.push('🥊 최다승 <b>' + esc(mw.name) + '</b> ' + mw.wins + '승'); if (ms && ms.ms >= 3) k.push('🔥 최다 연승 <b>' + esc(ms.name) + '</b> ' + ms.ms + '연승'); k.push('📅 총 ' + (r.round + 1) + '라운드');
+    el.innerHTML = '<div class="pod-t">🏆 게임 종료!</div><div class="pod-w">' + esc(top[0].name) + ' 우승</div><div class="pod-row">' + col(top[1], 'p2', '🥈') + col(top[0], 'p1', '🥇') + col(top[2], 'p3', '🥉') + '</div><div class="pod-k">' + k.join('<span>·</span>') + '</div><div class="pod-n">잠시 뒤 다음 방으로 자동 연결돼요</div>';
+    el.hidden = false; if (window.Sfx26) { try { Sfx26.setMode('prep', false); Sfx26.play('win'); } catch (e) {} }
+    for (var i = 0; i < 4; i++) setTimeout(function () { if (window.Fx2D && Fx2D.victoryFx) { try { Fx2D.victoryFx(); } catch (e) {} } }, i * 900);
+  }
+  function bcSummary(r, rd0) {   // 라운드 요약 카드: 결과·탈락·최대 피해·연승·MVP — 준비 시간 시작 시 9초간 표시
+    var fs = BC.fs && BC.fs.round === rd0 ? BC.fs.pl : {}, nm = function (n) { var p = specPlayer(n); return p ? '<b>' + esc(p.name) + '</b>' : '?'; };
+    var rows = [], done = {}, mon = [0, 0], L = r.last || [];
+    L.forEach(function (e) {
+      if (!e.opp) { if (e.won) mon[0]++; else mon[1]++; return; }
+      if (done[e.n] || done[e.opp]) return; done[e.n] = done[e.opp] = 1;
+      var o = L.filter(function (x) { return x.n === e.opp; })[0], w = e.won ? e : (o && o.won ? o : null), l = w === e ? o : e;
+      if (w && l) rows.push('🏆 ' + nm(w.n) + ' <span class="vs">승</span> ' + nm(l.n) + ' <em>(체력 ' + l.hp + ')</em>'); else rows.push('🤝 ' + nm(e.n) + ' · ' + nm(e.opp) + ' 무승부');
+    });
+    var loss = null, out = [], hot = null;
+    r.players.forEach(function (p) {
+      var b = fs[p.n]; if (b) { var d = b.hp - p.hp; if (d > 0 && (!loss || d > loss.d)) loss = { n: p.n, d: d }; if (b.alive && !p.alive) out.push(nm(p.n)); }
+      if (p.alive && p.streak >= 3 && (!hot || p.streak > hot.s)) hot = { n: p.n, s: p.streak };
+    });
+    var mv = SPEC.mvp && SPEC.mvp[rd0], top = r.players.filter(function (p) { return p.alive; }).sort(function (a, b) { return b.hp - a.hp; })[0];
+    var h = '<div class="bc-sm-h">📋 ' + rdLabel(decIdx(rd0).sem, decIdx(rd0).k) + ' 요약</div>';
+    rows.slice(0, 6).forEach(function (t) { h += '<div class="bc-sm-r">' + t + '</div>'; });
+    if (rows.length > 6) h += '<div class="bc-sm-r dim">… 외 ' + (rows.length - 6) + '경기</div>';
+    if (mon[0] + mon[1]) h += '<div class="bc-sm-r">👾 몬스터전 ' + mon[0] + '승 ' + mon[1] + '패</div>';
+    h += '<div class="bc-sm-k">';
+    if (out.length) h += '<span>☠️ 탈락 ' + out.join(', ') + '</span>';
+    if (loss) h += '<span>💥 최대 피해 ' + nm(loss.n) + ' -' + loss.d + '</span>';
+    if (hot) h += '<span>🔥 ' + nm(hot.n) + ' ' + hot.s + '연승</span>';
+    if (mv) h += '<span>⚔️ MVP ' + esc(mv.unit) + (mv.star > 1 ? '★' + mv.star : '') + ' (' + esc(mv.who) + ')</span>';
+    if (top) h += '<span>👑 선두 ' + nm(top.n) + ' ' + top.hp + '</span>';
+    h += '</div>';
+    SPEC.hlDue = SPEC.hl && SPEC.hl[rd0] ? { round: rd0, at: Date.now() + 9500 } : null;
+    BC.sum.innerHTML = h; BC.sum.hidden = false; clearTimeout(BC.sumT); BC.sumT = setTimeout(function () { BC.sum.hidden = true; }, 9000);
   }
   function bcTick() {   // VS 바: 지금 보고 있는 전투의 양쪽 팀 체력·생존자
     if (!BC || !SPEC || !SPEC.rs) return;
@@ -186,11 +339,20 @@
     var t = [0, 0], mx = [0, 0], al = [0, 0]; f.units.forEach(function (u) { mx[u.team] += u.maxHp; if (u.alive) { t[u.team] += Math.max(0, u.hp); al[u.team]++; } });
     var pa = Math.round(t[0] / Math.max(1, mx[0]) * 100), pb = Math.round(t[1] / Math.max(1, mx[1]) * 100);
     var r = SPEC.rs, lo = Math.min(SPEC.focus, f.oppN || 0), hi = Math.max(SPEC.focus, f.oppN || 0), pA = specPlayer(f.oppN ? lo : SPEC.focus), pB = f.oppN ? specPlayer(hi) : null;
-    BC.vs.innerHTML = '<div class="s a"><b>' + esc(f.specNames[0]) + '</b><small>' + (pA ? '❤ ' + pA.hp + (pA.streak >= 2 ? ' · 🔥' + pA.streak : '') : '') + '</small><div class="bar"><i style="width:' + pa + '%"></i></div><em>' + al[0] + '명 생존</em></div><div class="vs">VS<small>' + Math.floor(f.t) + 's</small></div><div class="s b"><b>' + esc(f.specNames[1]) + '</b><small>' + (pB ? '❤ ' + pB.hp + (pB.streak >= 2 ? ' · 🔥' + pB.streak : '') : '몬스터') + '</small><div class="bar"><i style="width:' + pb + '%"></i></div><em>' + al[1] + '명 생존</em></div>';
+    BC.vs.innerHTML = '<div class="s a"><b>' + esc(f.specNames[0]) + '</b><small>' + (pA ? '❤ ' + pA.hp + (pA.streak >= 2 ? ' · 🔥' + pA.streak : '') : '') + '</small><div class="bar"><i style="width:' + pa + '%"></i></div><em>' + al[0] + '명 생존 ' + (f.syIco ? f.syIco[0] : '') + '</em></div><div class="vs">VS<small>' + Math.floor(f.t) + 's</small></div><div class="s b"><b>' + esc(f.specNames[1]) + '</b><small>' + (pB ? '❤ ' + pB.hp + (pB.streak >= 2 ? ' · 🔥' + pB.streak : '') : '몬스터') + '</small><div class="bar"><i style="width:' + pb + '%"></i></div><em>' + al[1] + '명 생존 ' + (f.syIco ? f.syIco[1] : '') + '</em></div>';
   }
 
   function specUi() {
     if (!SPEC || !SPEC.rs) return; var r = SPEC.rs, pill = document.getElementById('pillTimer'), left = Math.max(0, Math.ceil((SPEC.endLocal - Date.now()) / 1000));
+    var hd = SPEC.hlDue;
+    if (hd && BC && BC.auto && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() >= hd.at) {   // 방금 끝난 라운드의 하이라이트 전투를 한 번 더 보여 준다
+      SPEC.hlDue = null; var sn = SPEC.hist && SPEC.hist[hd.round], hl = SPEC.hl[hd.round];
+      if (sn && hl && SPEC.endLocal - Date.now() > 24000) { SPEC.liveFocus = SPEC.focus; SPEC.focus = hl.n; if (!specStartFight(hl.n, sn)) SPEC.focus = SPEC.liveFocus; else { SPEC.rotAt = Date.now() + 40000; bcSay('⏪ <b>하이라이트</b> 다시보기'); } }
+    }
+    if (BC && BC.auto && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() - (SPEC.rotAt || 0) > 9000) {   // 준비 시간엔 살아있는 친구들의 판을 차례로 비춘다
+      SPEC.rotAt = Date.now(); var al = r.players.filter(function (p) { return p.alive; }), ix = -1; al.forEach(function (p, i) { if (p.n === SPEC.focus) ix = i; });
+      if (al.length > 1) { SPEC.focus = al[(ix + 1) % al.length].n; document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === SPEC.focus); }); specShowBoard(); }
+    }
     bcTick(); pill.hidden = r.status !== 'playing'; document.getElementById('timerPh').textContent = r.phase === 'prep' ? '🛒' : '⚔️'; document.getElementById('hudTimer').textContent = left;
     document.getElementById('hudSem').textContent = rdLabel(G.sem, G.round); document.getElementById('hudRound').textContent = (isPveRd(G.sem, G.round) ? '몬스터' : '대전') + ' ' + (r.round + 1) + '/' + TOTAL_RDS;
   }

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>중계 응원 · 승부 예측</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0f0d20;color:#fff;font-family:system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;padding:12px 12px 40px;max-width:520px;margin:0 auto}
+h1{font-size:18px;margin:4px 0 2px;color:#fbbf24} .sub{font-size:12px;color:#a5b4fc;margin-bottom:10px}
+.card{background:#1b1838;border:2px solid #3b3566;border-radius:14px;padding:12px;margin-bottom:12px}
+.emo{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.emo button{font-size:30px;padding:10px 0;background:#262050;border:2px solid #3b3566;border-radius:12px;color:#fff}
+.emo button:active{transform:scale(.92);background:#3a3070}.emo button[disabled]{opacity:.45}
+.m{display:flex;align-items:center;gap:8px;margin:6px 0}.m button{flex:1;padding:12px 6px;font-size:15px;font-weight:800;color:#fff;background:#262050;border:2px solid #3b3566;border-radius:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m button.on{border-color:#f5c542;background:#4a3a10}.m .vs{font-weight:900;color:#f5c542}.m button small{display:block;font-size:11px;color:#c9c5ee;font-weight:600}
+.msg{font-size:13px;color:#fde68a;min-height:1.4em;margin:4px 0}.dim{color:#9ca3d4;font-size:13px}
+a{color:#93c5fd}.room{display:block;width:100%;text-align:left;margin:6px 0;padding:12px;font-size:15px;font-weight:800;color:#fff;background:#262050;border:2px solid #3b3566;border-radius:12px}
+</style></head><body>
+<h1>📺 중계 응원 · 승부 예측</h1><div class="sub" id="sub">연결 중…</div>
+<div id="app"></div>
+<script>
+(function () {
+  var tok = ''; try { tok = localStorage.getItem('tok26') || ''; } catch (e) {}
+  var code = (new URLSearchParams(location.search).get('c') || '').replace(/\D/g, '').slice(0, 4), app = document.getElementById('app'), sub = document.getElementById('sub');
+  function api(b) { return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(b), cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  if (!tok) { sub.textContent = ''; app.innerHTML = '<div class="card">먼저 <a href="/">앱에서 로그인</a>한 뒤 이 링크를 다시 열어 주세요.</div>'; return; }
+  if (code.length !== 4) {   // 방 코드가 없으면 열려 있는 방 목록에서 고른다
+    sub.textContent = '구경할 방을 골라요';
+    api({ op: 'list' }).then(function (j) {
+      var l = (j && j.rooms || []).filter(function (x) { return x.status !== 'over'; });
+      app.innerHTML = l.length ? l.map(function (x) { return '<button class="room" data-c="' + x.code + '">♟️ ' + esc(x.title || '친구들의 방') + ' <span class="dim">방 ' + x.code + ' · ' + x.total + '명 · ' + (x.status === 'lobby' ? '대기 중' : '진행 중') + '</span></button>'; }).join('') : '<div class="card dim">지금 열려 있는 방이 없어요.</div>';
+      Array.prototype.forEach.call(app.querySelectorAll('.room'), function (b) { b.onclick = function () { location.search = '?c=' + b.dataset.c; }; });
+    }); return;
+  }
+  var EMO = ['🔥', '👏', '😂', '😱', '💪', '❤️', '🎉', '😭'], st = null, mine = null, cool = 0, sig = '', msgT = 0, lastPick = null, resultMsg = '';
+  app.innerHTML = '<div class="card"><div class="emo" id="emo"></div></div><div class="msg" id="msg"></div><div class="card" id="pk"><div class="dim">전투가 시작되면 여기서 승부를 예측할 수 있어요</div></div>';
+  var emo = document.getElementById('emo'), msg = document.getElementById('msg'), pk = document.getElementById('pk');
+  EMO.forEach(function (e) { var b = document.createElement('button'); b.textContent = e; b.onclick = function () { if (Date.now() < cool) return; cool = Date.now() + 900; emo.classList.add('cd'); Array.prototype.forEach.call(emo.children, function (x) { x.disabled = true; }); api({ op: 'react', code: code, e: e }); setTimeout(function () { Array.prototype.forEach.call(emo.children, function (x) { x.disabled = false; }); }, 900); }; emo.appendChild(b); });
+  function say(t) { msg.textContent = t; clearTimeout(msgT); msgT = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function pName(r, n) { var p = r.players.filter(function (x) { return x.n === n; })[0]; return p ? p.name : '?'; }
+  function render(r) {
+    sub.textContent = '방 ' + r.code + ' · ' + (r.status === 'lobby' ? '대기 중' : r.status === 'over' ? '게임 종료' : r.phase === 'fight' ? '⚔️ 전투 중' : '🛒 준비 중');
+    // 지난 예측 결과
+    if (lastPick && r.round > lastPick.round && r.last) { var e = r.last.filter(function (x) { return x.n === lastPick.n; })[0]; if (e) { say(e.won ? '🎯 예측 적중! ' + pName(r, lastPick.n) + ' 승리' : '😅 아쉽게 빗나갔어요'); lastPick = null; } }
+    if (r.status !== 'playing' || r.phase !== 'fight') { pk.innerHTML = '<div class="dim">' + (r.status === 'over' ? '게임이 끝났어요 🏁' : '전투가 시작되면 승부를 예측할 수 있어요') + '</div>'; return; }
+    var open = (r.now - (r.phaseEnd - 60000)) < 20000, seen = {}, h = '<div class="dim" style="margin-bottom:4px">' + (open ? '🎯 이길 것 같은 쪽을 눌러요 (20초 안에)' : '예측이 마감됐어요') + '</div>';
+    r.players.forEach(function (p) { var o = r.pairs[p.n] || 0; if (!p.alive || !o || r.ghost[p.n] || seen[p.n] || seen[o]) return; seen[p.n] = seen[o] = 1;
+      var c = r.picks && r.picks.round === r.round ? r.picks.c : {}, mp = r.picks && r.picks.round === r.round ? mine : 0;
+      h += '<div class="m"><button data-n="' + p.n + '" class="' + (mp === p.n ? 'on' : '') + '"' + (open ? '' : ' disabled') + '>' + esc(p.name) + '<small>' + (c[p.n] | 0) + '명</small></button><span class="vs">VS</span><button data-n="' + o + '" class="' + (mp === o ? 'on' : '') + '"' + (open ? '' : ' disabled') + '>' + esc(pName(r, o)) + '<small>' + (c[o] | 0) + '명</small></button></div>'; });
+    pk.innerHTML = h;
+    Array.prototype.forEach.call(pk.querySelectorAll('button[data-n]'), function (b) { b.onclick = function () { var n = Number(b.dataset.n); api({ op: 'pick', code: code, n: n }).then(function (j) { if (j && j.ok) { mine = n; lastPick = { round: st.round, n: n }; say('✅ ' + pName(st, n) + ' 승리에 걸었어요'); render(st); } else say(j && j.error === 'late' ? '⏰ 예측이 마감됐어요' : '지금은 예측할 수 없어요'); }); };
+    });
+  }
+  function poll() {
+    api({ op: 'spec', code: code, sig: sig || undefined }).then(function (j) {
+      if (j && j.spec) { sig = j.spec.sig; st = j.spec; mine = j.spec.my | 0; render(st); }
+      else if (j && j.same && st) { mine = j.my | 0; st.now = j.now; render(st); }
+      else if (j && j.error === 'no_room') sub.textContent = '방이 사라졌어요';
+      else if (j && (j.error === 'forbidden' || j.error === 'unauthorized')) sub.textContent = '이 방은 볼 수 없어요 (로그인을 확인해요)';
+    });
+  }
+  poll(); setInterval(function () { if (!document.hidden) poll(); }, 2000);
+})();
+</script></body></html>
