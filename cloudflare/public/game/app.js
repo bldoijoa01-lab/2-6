@@ -3335,6 +3335,7 @@
     s.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       WS.lastRx = Date.now();
+      if (m && m.push === 'sync') { if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll(); return; }
       if (!m || m.id == null) return;
       var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
       var j = m.body || {}; j._st = m.status; p.res(j);
@@ -3424,7 +3425,7 @@
   function showStart() { showHome(); }
   function showHome() {
     if (window.Sfx26) Sfx26.setMode('off', false);
-    if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); } catch (e) {} }
+    if (G && G.pvp) { pvpStop(); G.pvpOver = true; try { localStorage.removeItem('osong_tft_v1'); localStorage.removeItem('osong_tft_lobby'); } catch (e) {} }
     closeLobby(); homeMsg('');
     var home = document.getElementById('home'); home.hidden = false;
     loadHomeRooms(); if (hmRoomsTimer) clearInterval(hmRoomsTimer); hmRoomsTimer = setInterval(function () { if (!lobbyEl) loadHomeRooms(); }, 3000);
@@ -3466,7 +3467,7 @@
         var row = document.createElement('div'); row.className = 'hm-room ' + r.status;
         var st = r.status === 'lobby' ? '🟡 대기중' : r.status === 'playing' ? '🔴 진행 ' + (r.round + 1) + '/' + TOTAL_RDS : '🏁 종료';
         var info = document.createElement('div'); info.className = 'hm-rinfo';
-        info.innerHTML = '<b>' + esc(r.title || (r.host + '의 방')) + (r.pub ? '' : ' 🔒') + (r.secret ? ' 🤫' : '') + '</b><small>' + st + ' · ' + (r.status === 'playing' ? r.alive + '/' + r.total + '명 생존' : r.total + '/' + r.max + '명') + ' · #' + r.code + '</small><small class="hm-rn">' + esc((r.names || []).join(' · ')) + '</small>';
+        info.innerHTML = '<b>' + esc(r.title || (r.host + '의 방')) + (r.pub ? '' : ' 🔒') + (r.secret ? ' 🤫' : '') + '</b><small>' + st + ' · ' + (r.status === 'playing' ? r.alive + '/' + r.total + '명 생존' : r.total + '/' + r.max + '명') + (r.prepSec && r.prepSec !== 40 ? (r.prepSec < 30 ? ' · ⚡' + r.prepSec + 's' : ' · ☕' + r.prepSec + 's') : '') + ' · #' + r.code + '</small><small class="hm-rn">' + esc((r.names || []).join(' · ')) + '</small>';
         var act = document.createElement('button'); act.type = 'button'; act.className = 'hm-b sm';
         if (r.mine && r.status !== 'over') { act.textContent = r.status === 'lobby' ? '입장' : '↩ 재입장'; act.classList.add('pri'); act.addEventListener('click', function () { homeMsg('들어가는 중…'); joinAndLobby(r.code, true); }); }
         else if (r.status === 'lobby') {
@@ -3482,10 +3483,11 @@
     document.getElementById('hmCreate').addEventListener('click', function () {
       showModal('🏠 방 만들기', '이름과 인원을 정해요', '<div class="cr-f"><label>방 이름 <small>(선택)</small></label><input id="crTitle" class="hm-in cr-in" maxlength="14" placeholder="예: 점심시간 한판" autocomplete="off"></div>' +
         '<div class="cr-f"><label>최대 인원</label><select id="crMax" class="hm-in cr-in">' + [2, 3, 4, 5, 6, 8, 10, 12, 16, 20].map(function (n) { return '<option value="' + n + '"' + (n === 8 ? ' selected' : '') + '>' + n + '명</option>'; }).join('') + '</select></div>' +
+        '<div class="cr-f"><label>준비 시간</label><select id="crPrep" class="hm-in cr-in"><option value="20">⚡ 빠름 (20초)</option><option value="40" selected>⏱️ 보통 (40초)</option><option value="55">☕ 여유 (55초)</option></select></div>' +
         '<label class="cr-chk"><input id="crPub" type="checkbox" checked> 목록에 공개 <small>(끄면 코드를 아는 친구만 들어와요)</small></label>' +
         '<label class="cr-chk"><input id="crSec" type="checkbox"> 🔒 비밀모드 <small>(비밀번호 필요)</small></label><div class="cr-f" id="crPwBox" hidden><input id="crPw" class="hm-in cr-in" type="password" inputmode="numeric" maxlength="8" placeholder="비밀번호" autocomplete="off"></div>',
         [{ label: '만들기', pri: true, fn: function () {
-          var body = { op: 'create', title: document.getElementById('crTitle').value, max: Number(document.getElementById('crMax').value), pub: document.getElementById('crPub').checked };
+          var body = { op: 'create', title: document.getElementById('crTitle').value, max: Number(document.getElementById('crMax').value), prepSec: Number(document.getElementById('crPrep').value), pub: document.getElementById('crPub').checked };
           if (document.getElementById('crSec').checked) { body.secret = true; body.pw = document.getElementById('crPw').value; }
           homeMsg('방을 만드는 중…'); roomApi(body).then(function (j) { if (j && j.room) { homeMsg(''); lobby(j.room, j.me); } else homeMsg(errText(j)); });
         } }, { label: '취소' }]);
@@ -3518,6 +3520,7 @@
   function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
   function lobby(room, me) {
     var code = room.code, started = false, seen = null;
+    try { localStorage.setItem('osong_tft_lobby', JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
     var sh = lobbyShell('🏠 ' + (room.title || '방') + ' #' + code, room.pub === false ? '🔒 비공개 — 코드를 알려 주세요' : '목록에 공개된 방이에요 · 코드로도 들어올 수 있어요');
     lobbyEl.classList.add('os-lobby3d');
     sh.bar = document.createElement('div'); sh.bar.className = 'l3-bar'; var barW = document.createElement('div'); barW.className = 'l3-barw'; barW.appendChild(sh.bar); sh.body.parentNode.insertBefore(barW, sh.btns);
@@ -3548,8 +3551,8 @@
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     var early = lbtn(sh.btns, '지금 인원으로 시작', false, function () { if (!confirm('정원이 다 차지 않았어요. 지금 인원으로 시작할까요?')) return; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else msg.textContent = errText(j); }); }); early.style.display = 'none';
-    lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; document.title = '수강신청 체스'; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
+    lbtn(sh.btns, '← 나가기', false, function () { try { localStorage.removeItem('osong_tft_lobby'); } catch (e) {} roomApi({ op: 'leave', code: code }); showStart(); });
+    function begin(r) { if (started) return; started = true; try { localStorage.removeItem('osong_tft_lobby'); } catch (e) {} document.title = '수강신청 체스'; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
       var prev = seen; seen = {}; r.players.forEach(function (p) { seen[p.n] = p.name; });
       if (prev) {
@@ -3967,13 +3970,22 @@
     var b = document.getElementById('bcLive'); if (b && SPEC.fail >= 3) { b.className = 'bc-live off'; b.textContent = '📡 재연결 중'; }
   }
   function specPlayer(n) { var P = SPEC.rs ? SPEC.rs.players : []; for (var i = 0; i < P.length; i++) if (P[i].n === n) return P[i]; return null; }
-  function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어
-    var f = specPlayer(SPEC.focus); if (f && f.alive) return;
-    var P = r.players.filter(function (p) { return p.alive; }); SPEC.focus = P.length ? P[0].n : 0;
-    var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; }); if (real.length) SPEC.focus = real[0].n;
-    if (BC && BC.auto && r.phase === 'fight' && BC.dirRound !== r.round) {   // 자동 중계: 체력이 가장 위태로운 사람이 있는 대전을 비춘다
+  function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어 + 자동 중계 감독
+    var f = specPlayer(SPEC.focus);
+    var P = r.players.filter(function (p) { return p.alive; });
+    var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; });
+    if (!f || !f.alive) {
+      SPEC.focus = P.length ? P[0].n : 0;
+      if (real.length) SPEC.focus = real[0].n;
+    }
+    if (BC && BC.auto && r.phase === 'fight' && BC.dirRound !== r.round) {   // 자동 중계: 탈락 위기 또는 1위 vs 2위 빅매치를 우선 비춘다
       BC.dirRound = r.round; var bestN = 0, bestS = 1e9;
-      (real.length ? real : P).forEach(function (p) { var op = specPlayer(r.pairs[p.n] || 0), sc = Math.min(p.hp, op ? op.hp : 999) + (op ? 0 : 20); if (sc < bestS) { bestS = sc; bestN = p.n; } });
+      var alSorted = P.slice().sort(function (a, b) { return b.hp - a.hp; }), top1 = alSorted[0], top2 = alSorted[1];
+      (real.length ? real : P).forEach(function (p) {
+        var op = specPlayer(r.pairs[p.n] || 0), minHp = Math.min(p.hp, op ? op.hp : 999);
+        var sc = minHp <= 20 ? (-1000 + minHp) : (top1 && top2 && op && ((p.n === top1.n && op.n === top2.n) || (p.n === top2.n && op.n === top1.n)) ? -500 : minHp + (op ? 0 : 20));
+        if (sc < bestS) { bestS = sc; bestN = p.n; }
+      });
       if (bestN && bestN !== SPEC.focus) { SPEC.focus = bestN; SPEC.shownRound = -1; if (fight) { fight = null; hideResultOverlay(); } }
     }
   }
@@ -4100,6 +4112,16 @@
     document.body.appendChild(BC.btn);
     setInterval(function () { if (BC) { BC.tip = (BC.tip + 1) % BC_TIPS.length; var t = document.getElementById('bcTip'); if (t) t.textContent = BC_TIPS[BC.tip]; bcCapRender(); } }, 4000);
   }
+  function bcBreakBanner(html) {
+    var el = document.getElementById('bcBreak');
+    if (!el) { el = document.createElement('div'); el.id = 'bcBreak'; el.className = 'bc-break'; document.body.appendChild(el); }
+    el.innerHTML = html;
+    el.hidden = false;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(bcBreakBanner.t);
+    bcBreakBanner.t = setTimeout(function () { el.hidden = true; }, 4200);
+    if (window.Sfx26) try { Sfx26.play('merge3'); } catch (e) {}
+  }
   function bcSay(html, cls) { if (!BC) return; BC.lines.push({ t: Date.now(), html: html, cls: cls || '' }); if (BC.lines.length > 6) BC.lines.shift(); bcCapRender(); if (window.Sfx26 && cls === 'big') { try { Sfx26.play('merge2'); } catch (e) {} } }
   function bcCapRender() {
     if (!BC) return; var now = Date.now(); BC.lines = BC.lines.filter(function (l) { return now - l.t < 14000; });
@@ -4173,7 +4195,12 @@
         if (p.streak <= -3 && q.streak > p.streak && (p.streak === -3 || p.streak === -5)) bcSay('💧 ' + nm(p.n) + ' ' + (-p.streak) + '연패… 힘내요');
       });
       var top = P.filter(function (p) { return p.alive; })[0]; if (top && pv.top && top.n !== pv.top && r.round > 2) bcSay('👑 선두 교체! ' + nm(top.n) + ' 체력 ' + top.hp, 'big');
-      (r.feed || []).forEach(function (f) { if (f.id > pv.feedMax) bcSay((f.star === 3 ? '⭐⭐⭐ ' : '🔥 ') + '<b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> ' + (f.star === 3 ? '3성 완성!!' : '★2 완성'), f.star === 3 ? 'big' : ''); });
+      (r.feed || []).forEach(function (f) {
+        if (f.id > pv.feedMax) {
+          bcSay((f.star === 3 ? '⭐⭐⭐ ' : '🔥 ') + '<b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> ' + (f.star === 3 ? '3성 완성!!' : '★2 완성'), f.star === 3 ? 'big' : '');
+          if (f.star === 3) bcBreakBanner('🚨 속보! ⭐⭐⭐ <b>' + esc(f.name) + '</b> 님이 <b>' + esc(f.unit) + '</b> 3성 완성!!');
+        }
+      });
       if (r.status === 'over' && pv.status !== 'over' && r.standings && r.standings[0]) bcSay('🏁 게임 종료! 우승 <b>' + esc(r.standings[0].name) + '</b> 🎉', 'big');
     } else if (r.status === 'playing') { bcSay('📺 중계 시작 — <b>' + rd + '</b> · 생존 ' + r.players.filter(function (x) { return x.alive; }).length + '명'); }
     if (!pv && r.phase === 'fight') BC.fs = { round: r.round, pl: {} };
@@ -4430,12 +4457,21 @@
     if (saved && saved.pvp && !saved.pvpOver && !saved.finished && saved.room && !urlRoom) {   // 진행 중이던 방 대전 복귀
       G = saved; G._rngFn = makeRng(G.rngState || G.seed); renderAll();
       G.rs = null; G.fightRound = -1; pvpStart();
+      gToast('<b>🔄 진행 중이던 방 #' + saved.room + '에 다시 연결했어요!</b>', 'syn', 3500);
     } else {
       var keep = saved && !saved.pvp && !saved.finished && !urlRoom && (!urlSeed || Number(urlSeed) === saved.seed) ? saved : null;
       initNewGame(urlSeed ? Number(urlSeed) : undefined);   // 뒤에 깔리는 빈 판 (방/연습에서 시작하면 새로 만들어짐)
       hm.saved = keep; showHome();
       if (qs.get('test') === '1') { initTestBar(); }
       else if (urlRoom) { homeMsg('방에 들어가는 중…'); joinAndLobby(urlRoom, true); }
+      else {
+        try {
+          var lb = JSON.parse(localStorage.getItem('osong_tft_lobby') || 'null');
+          if (lb && /^\d{4}$/.test(lb.code || '') && Date.now() - (lb.at || 0) < 600000) {
+            homeMsg('이전 대기실 #' + lb.code + '에 재연결 중…'); joinAndLobby(lb.code, true);
+          }
+        } catch (e) {}
+      }
     }
     rafId = requestAnimationFrame(loop);
     if (window.ChampModels && ChampModels.prewarm) setTimeout(function () { ChampModels.prewarm(); }, 1200);   // 챔피언 모델·스프라이트 캐시를 유휴 시간에 미리 채움 (perf)

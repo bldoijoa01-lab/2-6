@@ -480,3 +480,6 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .os-flash.big{background:radial-gradient(circle at center,transparent 34%,var(--fc,#fde047) 120%);animation:osFlashBig .55s ease-out forwards}
 @keyframes osFlash{0%{opacity:.55}100%{opacity:0}}
 @keyframes osFlashBig{0%{opacity:.82}100%{opacity:0}}
+.bc-break{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:90;padding:10px 24px;background:linear-gradient(90deg,rgba(15,23,42,.95),rgba(120,53,15,.95),rgba(15,23,42,.95));border:2px solid #fbbf24;border-radius:12px;color:#fff;font-size:17px;font-weight:800;text-align:center;box-shadow:0 8px 30px rgba(251,191,36,.45);pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.bc-break.on{animation:bcBreakIn .35s ease-out}
+@keyframes bcBreakIn{0%{opacity:0;transform:translate(-50%,-18px) scale(.94)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}

@@ -331,8 +331,19 @@ export class Board {
     if (!m || m.ping) { try { ws.send('{"pong":1}'); } catch (e) {} return; }
     let me; try { me = ws.deserializeAttachment(); } catch (e) {}
     if (!me) return;
-    let r; try { r = await this.tftRun(me, m.body || {}); } catch (e) { r = { status: 500, body: { error: 'server' } }; }
+    const body = m.body || {}, code = String(body.code || '').replace(/\D/g, '').slice(0, 4);
+    if (code && me.code !== code) { me.code = code; try { ws.serializeAttachment(me); } catch (e) {} }
+    let r; try { r = await this.tftRun(me, body); } catch (e) { r = { status: 500, body: { error: 'server' } }; }
     try { ws.send(JSON.stringify({ id: m.id, status: r.status, body: r.body })); } catch (e) {}
+    if (code && r.status === 200 && /^(start|join|leave|ready|fres|emote|feat|kick)$/.test(body.op || '')) {
+      const pushMsg = JSON.stringify({ push: 'sync', code });
+      try {
+        for (const s of this.state.getWebSockets()) {
+          if (s === ws) continue;
+          try { const a = s.deserializeAttachment(); if (a && a.code === code) s.send(pushMsg); } catch (e) {}
+        }
+      } catch (e) {}
+    }
   }
   async webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   async webSocketError() {}
