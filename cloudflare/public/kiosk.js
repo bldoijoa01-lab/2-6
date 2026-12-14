@@ -1581,6 +1581,7 @@
       ['vote', 'board', '퀵 투표'],
       ['alert', 'announce', '알림'],
       ['dday', 'clock', '디데이'],
+      ['grade', 'board', '등급컷'],
       ['cheer', 'notice', '응원'],
       ['seat', 'seat', '자리'],
       ['game', 'game', '미니게임'],
@@ -1657,7 +1658,59 @@
       cleanups.forEach(function (f) { f(); }); cleanups = []; KAPI = {}; resetTimers(); cdEl = null; mode = m; setTimeout(paintBadge, 0); clear(main); main.scrollTop = 0; paintDock(); root.classList.toggle('ks-solid', m === 'clean' || m === 'jongrye' || m === 'study'); root.classList.toggle('ks-cleanmode', m === 'clean');
       if (m === 'today') { todayEl = null; paintToday(); sumBox = el('div', 'ks-sumbn'); main.appendChild(sumBox); paintSum(); main.appendChild(todayEl); lastIdx = -2; tick(); }
       else if (m === 'clean') { paintClean(); tick(); } else if (m === 'jongrye') { paintJongrye(); tick(); } else if (m === 'study') { paintStudy(); tick(); } else if (m === 'seat') paintSeat();
-      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer(); else if (m === 'alert') paintAlerts(); else if (m === 'vote') paintVote();
+      else if (m === 'pick') paintPick(); else if (m === 'group') paintGroup(); else if (m === 'dday') paintDday(); else if (m === 'cheer') paintCheer(); else if (m === 'alert') paintAlerts(); else if (m === 'vote') paintVote(); else if (m === 'grade') paintGrade();
+    }
+
+    // ---------- 📊 등급컷 (학생들이 모은 과목별 1~4컷, 읽기 전용 · 기말 직후 교실에서 같이 보는 용) ----------
+    function paintGrade() {
+      var box = el('div', 'ks-gc'), head = el('div', 'ks-gch'), bar = el('div', 'ks-gcbar'), grid = el('div', 'ks-gcg');
+      var G = window.GradeCut, GCD = null, exam = '', filt = load('ks_gc_f') || 'all', asof = el('span', 'ks-gcas', '');
+      head.appendChild(el('h2', null, '📊 등급컷')); head.appendChild(el('div', 'ks-gcs', '오송고 2학년 · 학생들이 모은 정보 (학교 공식 자료 아님) · 1컷 상위 10% · 2컷 34% · 3컷 66% · 4컷 90%'));
+      box.appendChild(head); box.appendChild(bar); box.appendChild(grid); main.appendChild(box);
+      function msg(t) { clear(grid); grid.appendChild(el('div', 'ks-empty', t)); }
+      function cutBox(i, v) {
+        var pr = G && G.parse(v), t = String(v || '').trim(), b = el('div', 'ks-gcc' + (!pr ? ' none' : pr.unsure ? ' est' : ''));
+        b.appendChild(el('small', null, (i + 1) + '컷')); b.appendChild(el('b', null, pr ? (pr.unsure ? '≈' : '') + G.num(pr.n) + (/x/i.test(t) ? '+' : '') : '—')); return b;
+      }
+      function paintBar() {
+        clear(bar); var exams = [];
+        GCD.subjects.forEach(function (s) { if (exams.indexOf(s.exam) < 0) exams.push(s.exam); });
+        function chip(txt, on, fn) { var b = el('button', 'ks-chip' + (on ? ' on' : ''), txt); b.type = 'button'; b.addEventListener('click', fn); bar.appendChild(b); }
+        if (exams.length > 1) exams.forEach(function (ex) { chip(ex, ex === exam, function () { exam = ex; try { store('ks_gc_e', ex); } catch (e) {} paintBar(); paintList(); }); });
+        [['all', '전체'], ['common', '공통'], ['elec', '선택']].forEach(function (f) { chip(f[1], filt === f[0], function () { filt = f[0]; try { store('ks_gc_f', filt); } catch (e) {} paintBar(); paintList(); }); });
+        bar.appendChild(asof);
+      }
+      function paintList() {
+        clear(grid);
+        var subs = GCD.subjects.filter(function (s) { return s.exam === exam && (filt === 'all' || (filt === 'common') === !!s.common); })
+          .sort(function (a, b) { return (b.common ? 1 : 0) - (a.common ? 1 : 0); });
+        if (!subs.length) { msg('이 시험의 등급컷이 아직 없어요.'); return; }
+        subs.forEach(function (d) {
+          var c = el('div', 'ks-gcard'), top = el('div', 'ks-gct'), nm = el('div', 'ks-gcn', d.subject);
+          if (d.common) nm.appendChild(el('span', 'ks-gcchip', '공통')); else if (d.alias) nm.appendChild(el('span', 'ks-gcchip', d.alias));
+          var meta = [d.avg ? '평균 ' + String(d.avg).replace('x', '') : null, d.n ? '응시 ' + d.n + '명' : null, d.cr ? d.cr + '단위' : null].filter(Boolean).join(' · ');
+          top.appendChild(nm); top.appendChild(el('div', 'ks-gcm', meta || '정보 수집 중')); c.appendChild(top);
+          if (!(d.c || []).some(function (v) { return String(v || '').trim(); })) c.appendChild(el('div', 'ks-gcno', '아직 등급컷 정보가 없어요'));
+          else { var row = el('div', 'ks-gcr'); [0, 1, 2, 3].forEach(function (i) { row.appendChild(cutBox(i, (d.c || [])[i])); }); c.appendChild(row); }
+          grid.appendChild(c);
+        });
+      }
+      function loadCuts() {
+        fetch('/api/cuts', { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (j) {
+            if (!j || !j.subjects) throw new Error('bad'); var first = !GCD; GCD = j;
+            asof.textContent = j.updated ? '업데이트 ' + new Date(j.updated).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+            if (first) {
+              var exams = []; j.subjects.forEach(function (s) { if (exams.indexOf(s.exam) < 0) exams.push(s.exam); });
+              var sv = load('ks_gc_e'); exam = exams.indexOf(sv) >= 0 ? sv : (exams.filter(function (x) { return /기말/.test(x); })[0] || exams[0] || '');
+            }
+            paintBar(); paintList();
+          }).catch(function () { if (!GCD) msg('등급컷을 못 불러왔어요. 잠시 후 다시 눌러 보세요.'); });
+      }
+      if (!G) { msg('등급컷 계산 모듈을 못 불러왔어요. 새로고침해 보세요.'); return; }
+      msg('등급컷을 불러오는 중이에요…'); loadCuts();
+      var iv = setInterval(loadCuts, 300000); cleanups.push(function () { clearInterval(iv); });
     }
 
     // ---------- 📊 실시간 1초 퀵 투표 ----------
