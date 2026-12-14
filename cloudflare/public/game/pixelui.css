@@ -455,3 +455,11 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .it-rec { display: inline-block; padding: 2px 5px; font-size: 10px; background: rgba(15,23,42,.85); border: 1px solid var(--hi); color: var(--muted); }
 .it-rec.has { border-color: #fbbf24; color: #fef08a; background: rgba(120,53,15,.7); }
 .sh-gold.near-int { box-shadow: inset 0 0 0 2px #fbbf24, 0 0 0 2px var(--ink), 0 0 10px rgba(251,191,36,.55) !important; }
+
+/* 대기실 개선: 코드 탭하면 복사, 9명 이상이면 목록을 촘촘하게 */
+.os-lobby3d .os-bigcode{pointer-events:auto;cursor:pointer}
+.os-lobby3d .os-bigcode:active{transform:translateY(1px)}
+.os-lobby3d .os-plist.dense{gap:2px;max-height:calc(100vh - 90px);overflow:hidden}
+.os-lobby3d .os-plist.dense .l3-pr{padding:3px 8px;font-size:11px}
+.os-lobby3d .os-lmsg{max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+.os-lobby3d .os-lmsg:empty{display:none}

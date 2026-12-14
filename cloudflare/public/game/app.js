@@ -3355,7 +3355,7 @@
   }
   function showStartBg() { lobbyShell('♟️ 수강신청 체스', '방에 들어가는 중…'); }
   function lobby(room, me) {
-    var code = room.code, started = false;
+    var code = room.code, started = false, seen = null;
     var sh = lobbyShell('🏠 ' + (room.title || '방') + ' #' + code, room.pub === false ? '🔒 비공개 — 코드를 알려 주세요' : '목록에 공개된 방이에요 · 코드로도 들어올 수 있어요');
     lobbyEl.classList.add('os-lobby3d');
     sh.bar = document.createElement('div'); sh.bar.className = 'l3-bar'; var barW = document.createElement('div'); barW.className = 'l3-barw'; barW.appendChild(sh.bar); sh.body.parentNode.insertBefore(barW, sh.btns);
@@ -3368,18 +3368,33 @@
       l3emo.appendChild(b);
     });
     var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
-    lbtn(sh.btns, '🔗 초대', false, function () { try { navigator.clipboard.writeText(location.origin + '/game/?room=' + code); msg.textContent = '링크를 복사했어요!'; } catch (e) { msg.textContent = '코드 ' + code + ' 를 알려 주세요.'; } });
+    var link = location.origin + '/game/?room=' + code;
+    function say(t) { msg.textContent = t; clearTimeout(say.t); say.t = setTimeout(function () { if (msg.textContent === t) msg.textContent = ''; }, 3500); }
+    function copyInvite() {
+      if (navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) { navigator.share({ title: '수강신청 체스', text: '같이 하자! 방 코드 ' + code, url: link }).catch(function () {}); return; }
+      try { navigator.clipboard.writeText(link).then(function () { say('초대 링크를 복사했어요!'); }, function () { say('코드 ' + code + ' 를 알려 주세요.'); }); } catch (e) { say('코드 ' + code + ' 를 알려 주세요.'); }
+    }
+    sh.body.querySelector('.os-bigcode').addEventListener('click', copyInvite);
+    lbtn(sh.btns, '🔗 초대', false, copyInvite);
     var go = lbtn(sh.btns, '▶ 게임 시작', true, function () {
       go.disabled = true; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else { go.disabled = false; msg.textContent = errText(j); } });
     });
     var early = lbtn(sh.btns, '지금 인원으로 시작', false, function () { if (!confirm('정원이 다 차지 않았어요. 지금 인원으로 시작할까요?')) return; roomApi({ op: 'start', code: code }).then(function (j) { if (j && j.room) begin(j.room); else msg.textContent = errText(j); }); }); early.style.display = 'none';
     lbtn(sh.btns, '← 나가기', false, function () { roomApi({ op: 'leave', code: code }); showStart(); });
-    function begin(r) { if (started) return; started = true; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
+    function begin(r) { if (started) return; started = true; document.title = '수강신청 체스'; wr.destroy && wr.destroy(); closeLobby(); hideHome(); initNewGame(r.seed, r.code, r.secret); G.pvp = true; G.me = me; G.rngState = hashSeed(r.seed, me, 991, 3); G._rngFn = null; /* 같은 방이어도 상점·증강 뽑기는 사람마다 다르게 */ G.carNames = (r.players || []).filter(function (x) { return x.n !== me; }).map(function (x) { return x.name; }); G.pvpApplied = 0; G.fightRound = -1; G.rs = null; saveState(); pvpStart(); startCarousel(); }
     function paint(r) {
+      var prev = seen; seen = {}; r.players.forEach(function (p) { seen[p.n] = p.name; });
+      if (prev) {
+        r.players.forEach(function (p) { if (!prev[p.n] && p.n !== me) say('👋 ' + p.name + ' 님이 들어왔어요'); });
+        Object.keys(prev).forEach(function (k) { if (!seen[k]) say('🚪 ' + prev[k] + ' 님이 나갔어요'); });
+        if (r.host === me && room && room.host !== me) say('👑 이제 내가 방장이에요');
+      }
       room = r; var isHost = r.host === me; wr.set(r.players, r.max);
+      document.title = '(' + r.players.length + '/' + (r.max || 12) + ') 수강신청 체스 대기실';
       sh.sub.textContent = r.players.length + ' / ' + (r.max || 12) + '명 · ' + (isHost ? (r.players.length >= (r.max || 12) ? '모두 모였어요! 시작하세요' : '친구를 기다리는 중') : '방장이 시작하길 기다리는 중');
-      var LC = ['#fbbf24', '#38bdf8', '#f472b6', '#4ade80', '#a78bfa', '#fb7185', '#fb923c', '#2dd4bf'], mx = r.max || 12, shown = Math.min(mx, 8);
-      pl.innerHTML = r.players.map(function (p) { return '<div class="l3-pr' + (p.n === me ? ' me' : '') + '"><i style="background:' + LC[Math.abs(p.n) % 8] + '"></i><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<em>👑</em>' : '') + '</div>'; }).join('') + Array(Math.max(0, shown - r.players.length) + 1).join('<div class="l3-pr empty"><i></i><b>대기 중…</b></div>') + (mx > 8 && r.players.length > 8 ? '' : '') + (mx > shown ? '<div class="l3-more">+' + (mx - shown) + '자리 더</div>' : '');
+      pl.classList.toggle('dense', r.players.length > 8);
+      var LC = ['#fbbf24', '#38bdf8', '#f472b6', '#4ade80', '#a78bfa', '#fb7185', '#fb923c', '#2dd4bf'], mx = r.max || 12, shown = Math.min(mx, Math.max(8, r.players.length));
+      pl.innerHTML = r.players.map(function (p) { return '<div class="l3-pr' + (p.n === me ? ' me' : '') + '"><i style="background:' + LC[Math.abs(p.n) % 8] + '"></i><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<em>👑</em>' : '') + '</div>'; }).join('') + Array(Math.max(0, shown - r.players.length) + 1).join('<div class="l3-pr empty"><i></i><b>대기 중…</b></div>') + (mx > shown ? '<div class="l3-more">+' + (mx - shown) + '자리 더</div>' : '');
       sh.title.textContent = '🏠 ' + (r.title || '방'); sh.bar.style.width = Math.min(100, r.players.length / mx * 100) + '%';
       var full = r.players.length >= (r.max || 12);
       go.style.display = isHost ? '' : 'none'; go.disabled = !full; go.textContent = full ? '▶ 게임 시작' : '⏳ ' + r.players.length + '/' + (r.max || 12) + ' 모이면 시작';
@@ -3391,6 +3406,7 @@
       if (lobbyEl && lobbyEl.__wr) lobbyEl.__wr();
       roomApi({ op: 'get', code: code }).then(function (j) {
         if (started) return;
+        if (j && j.error === 'net') { say('📡 연결이 불안정해요… 다시 연결하는 중'); return; }
         if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }); }
         else if (j && j.error === 'no_room') { showHome(); homeMsg('방이 사라졌어요.'); }
       });
