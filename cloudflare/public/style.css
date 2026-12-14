@@ -1873,3 +1873,6 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-gcwt{color:#e8a93a; font-size:1.05em} .ks-gcwr{display:grid; grid-template-columns:repeat(3,1fr); gap:.9em} .ks-gcwc{display:flex; flex-direction:column; gap:.1em; min-width:0} .ks-gcwc b{font-size:.95em} .ks-gcwc span{color:var(--k-sub); font-size:.8em; line-height:1.4}
 .ks-gcone{gap:.4em} .ks-gcrl{padding-top:2.5em} .ks-gcax{height:2.2em} .ks-gcsb{padding:.3em .6em .4em}
 .ks-gctabs{gap:.3em} .ks-gctabs .ks-chip{font-size:.92em; padding:.18em .7em} .ks-gcwarn{padding:.4em .9em .5em; gap:.2em} .ks-gcrlbar{height:3.8em} .ks-gcone{padding:.55em 1.3em .65em}
+
+.ks-gcnomid{display:flex; flex-direction:column; gap:.2em; padding:.5em .9em; border-radius:.9em; background:rgba(127,159,208,.12); border:1px solid rgba(127,159,208,.45)} .ks-gcnomid b{color:#7f9fd0} .ks-gcnomid span{color:var(--k-sub); font-size:.9em}
+.ks-gcnres{display:grid; grid-template-columns:auto auto 1fr auto; gap:.8em; align-items:center; background:var(--k-row); border-radius:.9em; padding:.5em .9em} .ks-gcnres small{color:var(--k-sub)} .ks-gcnv{font-size:2em; min-width:3.2em; font-variant-numeric:tabular-nums} .ks-gcnr{font-size:2.2em; font-weight:900}

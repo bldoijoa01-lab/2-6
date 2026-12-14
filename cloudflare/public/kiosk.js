@@ -1712,9 +1712,11 @@
       var SEL = load('ks_gc_s') || '', view1 = null;   // 합계 화면: 과목 하나를 크게 (view1 = 지금 그려 둔 요소들)
       function allSubs() {   // 합계 컷이 계산된 과목(board.json) + 아카이브에는 있지만 중간 자료가 없어 계산 못 한 과목(잠금)
         var out = (BD && BD.subjects ? BD.subjects : []).slice(), have = {}; out.forEach(function (x) { have[x.subject] = 1; });
-        if (GCD) GCD.subjects.forEach(function (d) { if (/기말/.test(d.exam) && !have[d.subject]) { have[d.subject] = 1; out.push({ id: d.id, subject: d.subject, n: null, cuts: [], noData: true }); } });
+        if (GCD) GCD.subjects.forEach(function (d) { if (/기말/.test(d.exam) && !have[d.subject]) { have[d.subject] = 1; out.push({ id: d.id, subject: d.subject, n: d.n || null, cuts: [], noData: true, rc: d.c || [], cr: d.cr }); } });
         return out;
       }
+      function rcOn(sj) { return !!(sj.noData && (sj.rc || []).some(function (v) { return String(v || '').trim(); })); }
+      function isOpen(sj) { return hasFin(sj) || rcOn(sj); }
       function hasFin(sj) { return !!(sj.diff || sj.basis === 'actual'); }
       function pctOf(v) { return Math.max(0, Math.min(100, v / 2)); }
       function paintProbs() {
@@ -1738,14 +1740,28 @@
       function paintSum() {
         clear(grid); view1 = null; grid.classList.add('one');
         if (!BD || !BD.subjects || !BD.subjects.length) { msg('합계 컷 자료를 아직 못 불러왔어요.'); return; }
-        var subs = allSubs().sort(function (a, b) { return (hasFin(b) ? 1 : 0) - (hasFin(a) ? 1 : 0) || (b.n || 0) - (a.n || 0); });
+        var subs = allSubs().sort(function (a, b) { return (isOpen(b) ? 1 : 0) - (isOpen(a) ? 1 : 0) || (b.n || 0) - (a.n || 0); });
         var sj = subs.filter(function (x) { return x.id === SEL; })[0] || subs[0]; SEL = sj.id;
         var tabs = el('div', 'ks-gctabs');
-        subs.forEach(function (x) { var b = el('button', 'ks-chip' + (x.id === sj.id ? ' on' : '') + (hasFin(x) ? '' : ' lock'), (hasFin(x) ? '' : '🔒 ') + x.subject); b.type = 'button'; b.addEventListener('click', function () { SEL = x.id; try { store('ks_gc_s', SEL); } catch (e) {} paintSum(); }); tabs.appendChild(b); });
+        subs.forEach(function (x) { var b = el('button', 'ks-chip' + (x.id === sj.id ? ' on' : '') + (isOpen(x) ? '' : ' lock'), (isOpen(x) ? '' : '🔒 ') + x.subject); b.type = 'button'; b.addEventListener('click', function () { SEL = x.id; try { store('ks_gc_s', SEL); } catch (e) {} paintSum(); }); tabs.appendChild(b); });
         grid.appendChild(tabs);
         var c = el('div', 'ks-gcone'), hd = el('div', 'ks-gcohd');
         var l = el('div'); l.appendChild(el('div', 'ks-gcn big', sj.subject)); l.appendChild(el('div', 'ks-gcm', (sj.n ? '응시 ' + sj.n + '명' : '') + (hasFin(sj) ? (sj.basis === 'estimated' ? ' · 기말 컷은 추정' : ' · 기말 실제 분포') : '')));
         hd.appendChild(l); c.appendChild(hd);
+        if (sj.noData) {   // 중간고사가 없는 과목: 수행을 합친 학기말 원점수 컷 (반영 비율이 과목마다 달라 제보로 채움)
+          var nb = el('div', 'ks-gcnomid'); nb.appendChild(el('b', null, '📝 중간고사가 없는 과목이에요 — 수행평가를 합친 학기말 원점수 기준'));
+          nb.appendChild(el('span', null, '수행 반영 비율이 과목마다 달라서, 컷은 학생들 제보로 채우고 있어요. 합계(200점) 환산은 하지 않아요.')); c.appendChild(nb);
+          if (!rcOn(sj)) { var lk0 = el('div', 'ks-gclockbig'); lk0.appendChild(el('b', null, '🔒 학기말 원점수 컷이 아직 없어요')); lk0.appendChild(el('span', null, '수행까지 합친 내 학기말 점수와 컷·석차를 아시면 오른쪽 위 QR로 제보해 주세요. 컷이 모이면 이 과목도 열려요!')); c.appendChild(lk0); grid.appendChild(c); return; }
+          var cr = el('div', 'ks-gcr'); [0, 1, 2, 3].forEach(function (i) { cr.appendChild(cutBox(i, sj.rc[i])); }); c.appendChild(cr);
+          var allc = [0, 1, 2, 3].every(function (i) { var q = G.parse(sj.rc[i]); return q; });
+          if (allc) {
+            var res = el('div', 'ks-gcnres'), rg = el('input', 'ks-gcrng'); rg.type = 'range'; rg.min = 0; rg.max = 100; rg.step = 0.5; rg.value = 80;
+            var rv = el('b', 'ks-gcnv', ''), rr = el('div', 'ks-gcnr', '');
+            function calcN() { var v = parseFloat(rg.value), g = 5; for (var i = 3; i >= 0; i--) { if (v >= G.parse(sj.rc[i]).n) g = i + 1; } rv.textContent = v + '점'; rr.textContent = '→ ' + g + '등급'; rr.style.color = GCOL[g - 1]; }
+            rg.addEventListener('input', calcN); calcN(); res.appendChild(el('small', null, '내 학기말 원점수(수행 합산)')); res.appendChild(rv); res.appendChild(rg); res.appendChild(rr); c.appendChild(res);
+          } else c.appendChild(el('div', 'ks-gcno', '컷이 4개 다 모이면 점수를 넣어 등급을 볼 수 있어요'));
+          c.appendChild(el('div', 'ks-gclegd', '≈ 표시는 추정 컷이에요 · 원점수 기준이라 위의 합계(200점) 컷과는 달라요')); grid.appendChild(c); return;
+        }
         if (!hasFin(sj)) {
           var lk = el('div', 'ks-gclockbig'); lk.appendChild(el('b', null, sj.noData ? '🔒 아직 중간·기말 정보가 모두 없어요' : '🔒 아직 기말 관련 정보가 없어요')); lk.appendChild(el('span', null, (sj.noData ? '중간 점수·컷도 아직 없어서 합계 컷을 계산할 수 없어요. ' : '') + '점수·석차·컷을 아시면 오른쪽 위 QR로 제보해 주세요. 정보가 모이면 이 과목도 열려요!')); c.appendChild(lk); grid.appendChild(c); return;
         }
