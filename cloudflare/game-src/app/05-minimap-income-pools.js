@@ -6,8 +6,8 @@
   }
   function drawMini(now) {
     if (!miniCv || !G || miniCv.offsetParent === null) return;
-    if (now - miniT < 125) return; miniT = now;
-    var dpr = window.devicePixelRatio || 1, cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
+    if (now - miniT < (fight ? 125 : 250)) return; miniT = now;
+    var dpr = Math.min(1.5, window.devicePixelRatio || 1), cssW = miniCv.clientWidth || 176, k = cssW / 176 * dpr;
     if (miniCv.width !== Math.round(176 * k)) { miniCv.width = Math.round(176 * k); miniCv.height = Math.round(124 * k); }
     var c = miniCv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
     var S = SEAS[Math.min(5, G.sem)], t = now / 1000; c.fillStyle = S.sea[1]; c.fillRect(0, 0, 176, 124); c.fillStyle = S.sea[0]; c.fillRect(0, 0, 176, 62);

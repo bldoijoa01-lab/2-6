@@ -66,6 +66,7 @@
     c.restore(); resCv.style.display = '';
   }
 
+  var _iconRe = null, _resPts = null;
   function drawResultBanner(f, ctx, LW, LH) {
     var e = RES_T - f.bannerT, won = f.bannerWon;
     var ease = function (x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); };
@@ -153,7 +154,9 @@
 
     // 6. 부제
     var sa = ease((e - 0.35) / 0.32);
-    var sub = (f.sub ? f.sub : won ? '★ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요').replace(new RegExp(Icons.src, 'gu'), '★');
+    if (!_iconRe && Icons && Icons.src) _iconRe = new RegExp(Icons.src, 'gu');
+    var sub = (f.sub ? f.sub : won ? '★ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요');
+    if (_iconRe) sub = sub.replace(_iconRe, '★');
     if (sa > 0.02) {
       ctx.globalAlpha = sa;
       ctx.font = '700 15px system-ui,sans-serif';
@@ -162,9 +165,13 @@
     }
 
     // 7. 세련된 파티클 (승리=빛나는 다이아/리본, 패배=불씨/비)
+    if (!_resPts) {
+      _resPts = [];
+      for (var pk = 0; pk < 44; pk++) _resPts.push([Math.abs((Math.sin(pk * 127.1) * 43758.5) % 1), Math.abs((Math.sin(pk * 311.7) * 12543.1) % 1), Math.abs((Math.sin(pk * 74.7) * 9871.3) % 1)]);
+    }
     var N = won ? 44 : 36;
     for (var k = 0; k < N; k++) {
-      var r1 = Math.abs((Math.sin(k * 127.1) * 43758.5) % 1), r2 = Math.abs((Math.sin(k * 311.7) * 12543.1) % 1), r3 = Math.abs((Math.sin(k * 74.7) * 9871.3) % 1);
+      var rp = _resPts[k], r1 = rp[0], r2 = rp[1], r3 = rp[2];
       if (won) {
         var py = ((e * (120 + r2 * 110) + r1 * LH * 2) % (LH + 40)) - 20;
         var px = r3 * LW + Math.sin(e * 3.5 + k) * 24;

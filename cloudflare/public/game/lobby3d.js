@@ -19,7 +19,12 @@
     return new THREE.CanvasTexture(c);
   }
   var COLS = [0xfbbf24, 0x38bdf8, 0xf472b6, 0x4ade80, 0xa78bfa, 0xfb7185, 0xfb923c, 0x2dd4bf];
-  function box(g, w, h, d, x, y, z, col, cast) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); g.add(m); return m; }
+  var _uBox = null, _lMats = {};
+  function box(g, w, h, d, x, y, z, col, cast) {
+    if (!_uBox) _uBox = new THREE.BoxGeometry(1, 1, 1);
+    var mat = _lMats[col] || (_lMats[col] = new THREE.MeshLambertMaterial({ color: col }));
+    var m = new THREE.Mesh(_uBox, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m;
+  }
   var SKIN = [0xffd2a8, 0xf2b98a, 0xc98b5e, 0xffe0c4];
   function buildPet(n) {
     var g = new THREE.Group(), q = Math.abs(n), col = COLS[q % COLS.length], hat = COLS[(q * 3 + 2) % COLS.length], skin = SKIN[q % SKIN.length], s = 1.5;
@@ -80,8 +85,8 @@
     box(loco, 2.6, 1.1, 1.3, 0, 0.85, 0, 0x2f6fd8); box(loco, 1.3, 0.7, 1.3, 0.8, 1.7, 0, 0x2a2f46); box(loco, 0.5, 1.0, 0.5, -0.9, 1.7, 0, 0xe8484d); box(loco, 0.7, 0.2, 0.7, -0.9, 2.28, 0, 0x22252f); box(loco, 2.7, 0.2, 1.5, 0, 0.3, 0, 0x2a2f46);
     box(loco, 1.1, 0.5, 0.06, 0.8, 1.72, 0.66, 0xbfe6ff); box(loco, 0.5, 0.5, 0.5, -1.6, 0.6, 0, 0xffd23a);
     var wheels = []; [-0.9, 0.2, 1.0].forEach(function (x) { [-0.7, 0.7].forEach(function (z) { wheels.push(box(loco, 0.6, 0.6, 0.16, x, 0.3, z, 0x15171f)); }); });
-    var wag = [], nW = 9; for (i = 0; i < nW; i++) { var wg = new THREE.Group(); wg.position.x = -5.4 + i * 3.3 - 0.0; box(wg, 2.8, 0.2, 1.3, 0, 0.3, 0, 0x2a2f46); var wb = box(wg, 2.6, 0.9, 1.2, 0, 0.9, 0, 0x6b6f80); box(wg, 2.7, 0.12, 1.3, 0, 1.4, 0, 0x2a2f46); [-1, 1].forEach(function (xx) { box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, 0.66, 0x15171f); box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, -0.66, 0x15171f); }); train.add(wg); wag.push(wb); }
-    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material.transparent = true; sm.userData.dyn = 1; smoke.push(sm); }
+    var wag = [], nW = 9; for (i = 0; i < nW; i++) { var wg = new THREE.Group(); wg.position.x = -5.4 + i * 3.3 - 0.0; box(wg, 2.8, 0.2, 1.3, 0, 0.3, 0, 0x2a2f46); var wb = box(wg, 2.6, 0.9, 1.2, 0, 0.9, 0, 0x6b6f80); wb.material = wb.material.clone(); box(wg, 2.7, 0.12, 1.3, 0, 1.4, 0, 0x2a2f46); [-1, 1].forEach(function (xx) { box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, 0.66, 0x15171f); box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, -0.66, 0x15171f); }); train.add(wg); wag.push(wb); }
+    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material = sm.material.clone(); sm.material.transparent = true; sm.userData.dyn = 1; smoke.push(sm); }
     // 역 간판
     box(scene, 0.2, 2.2, 0.2, -6.2, 1.1, -3.6, 0x7a5230); box(scene, 0.2, 2.2, 0.2, -3.4, 1.1, -3.6, 0x7a5230); box(scene, 3.4, 0.9, 0.2, -4.8, 2.4, -3.6, 0xffd23a); box(scene, 3.0, 0.6, 0.22, -4.8, 2.4, -3.6, 0x2a2f46);
     // 상자·석탄·바위

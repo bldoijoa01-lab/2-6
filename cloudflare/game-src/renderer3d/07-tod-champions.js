@@ -409,13 +409,27 @@
     var rg = allocEvoRing(star >= 3 ? 0xffd23a : 0x9ad0ff);
     if (rg) { rg.scale.setScalar(1); rg.position.set(x, y + 0.06, z); evoRings.push({ m: rg, life: 1 }); }
   }
+  var _seenUnits = new Set();
   function glow(rec, v) {
+    if (v <= 0 && !rec._glowing) return;
     var ms = rec.mesh.userData.body && rec.mesh.userData.body.userData.mats;
-    if (!ms) return; for (var i = 0; i < ms.length; i++) if (ms[i].emissive) ms[i].emissive.setRGB(v, v, v);
+    if (!ms) return;
+    for (var i = 0; i < ms.length; i++) {
+      if (ms[i].userData && ms[i].userData.shared) {
+        ms[i] = ms[i].clone();
+        ms[i].userData = {};
+        if (rec.mesh.userData.body.children && rec.mesh.userData.body.children[0]) {
+          rec.mesh.userData.body.children[0].material = ms[i];
+        }
+      }
+      if (ms[i].emissive) ms[i].emissive.setRGB(v, v, v);
+    }
+    rec._glowing = v > 0;
   }
   var _wasPrep = false, _isDragging = false;
   function syncUnits(activeList, isPrepSpawn) {
-    var seen = new Set(), nowT = performance.now() / 1000, dt = Math.min(0.1, nowT - (_lastSync || nowT)); _lastSync = nowT;
+    _seenUnits.clear();
+    var seen = _seenUnits, nowT = performance.now() / 1000, dt = Math.min(0.1, nowT - (_lastSync || nowT)); _lastSync = nowT;
     for (var pi = evoParts.length - 1; pi >= 0; pi--) {
       var ep = evoParts[pi]; ep.life -= dt * (ep.decay || 1.3); ep.vy -= (ep.grav != null ? ep.grav : 5) * dt;
       ep.m.position.x += ep.vx * dt; ep.m.position.y += ep.vy * dt; ep.m.position.z += ep.vz * dt;
@@ -429,7 +443,7 @@
       var er = evoRings[ri]; er.life -= dt * 1.4; var rs = 1 + (1 - er.life) * 4; er.m.scale.set(rs, rs, rs); er.m.material.opacity = Math.max(0, er.life);
       if (er.life <= 0) { er.m.visible = false; _evoRingPool.push(er.m); evoRings.splice(ri, 1); }
     }
-    unitHitMeshes = [];
+    unitHitMeshes.length = 0;
     activeList.forEach(function (item) {
       seen.add(item.key);
       var rec = unitPool.get(item.key), evolved = false;

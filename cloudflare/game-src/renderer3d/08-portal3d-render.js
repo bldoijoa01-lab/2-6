@@ -44,12 +44,14 @@
     }
   }
 
+  var _seenPets = new Set();
   function syncPets(pets, dt) {
     if (petAnim.kind) {
       petAnim.t += dt || 0.016;
       if (petAnim.t >= petAnim.dur) petAnim.kind = null;
     }
-    var seen = new Set();
+    _seenPets.clear();
+    var seen = _seenPets;
     pets.forEach(function (p) {
       seen.add(p.key);
       var rec = petPool.get(p.key);
@@ -195,14 +197,13 @@
   function orbMat(col) { return _orbMats[col] || (_orbMats[col] = SH(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.2, flatShading: true }))); }
 
   // Project 3D world position to 2D canvas
-  var tmpV = new THREE.Vector3();
+  var tmpV = new THREE.Vector3(), _projOut = { x: 0, y: 0 };
   function project2D(wx, wy, wz) {
     tmpV.set(wx, wy, wz).project(camera);
     if (tmpV.z > 1) return null;
-    return {
-      x: (tmpV.x * 0.5 + 0.5) * window.innerWidth,
-      y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight
-    };
+    _projOut.x = (tmpV.x * 0.5 + 0.5) * window.innerWidth;
+    _projOut.y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+    return _projOut;
   }
 
   function drawRoundedBar(ctx, x, y, w, h, r, fill) {
@@ -375,6 +376,7 @@
 
   var clockTime = 0;
 
+  var _unitsBuf = [], _auraBuf = [], _hudBuf = [], _petsBuf = [];
   var _covT = 0, _skipDt = 0;
   function isCovered() {
     if (document.hidden) return true;
@@ -484,9 +486,10 @@
 
     clearFx();
     updPortal(state.portal3d, clockTime);
-    var unitsToSync = [], auraList = [];
-    var hudUnits = [];
-    var petsToSync = [];
+    _unitsBuf.length = 0; _auraBuf.length = 0; _hudBuf.length = 0; _petsBuf.length = 0;
+    var unitsToSync = _unitsBuf, auraList = _auraBuf;
+    var hudUnits = _hudBuf;
+    var petsToSync = _petsBuf;
     var fight = state.fight;
     var selUnit = state.selUnit;
     var drag = state.drag || null;
@@ -894,11 +897,14 @@
     // 2D Projected Floating Unit HUD
     if (uctx) {
       uctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      var _lastFont = '', _lastAlign = '';
+      function setFont(f) { if (_lastFont !== f) { uctx.font = f; _lastFont = f; } }
+      function setAlign(a) { if (_lastAlign !== a) { uctx.textAlign = a; _lastAlign = a; } }
       if (!fight && !G.peek && state.hexBuffs && state.hexBuffs.length) {
         state.hexBuffs.forEach(function (hb) {
           var hwp = cellToWorld(4 + hb.r, hb.c), hp2 = project2D(hwp.x, 0.15, hwp.z);
           if (!hp2) return;
-          uctx.font = '700 10px Galmuri11, system-ui, sans-serif'; uctx.textAlign = 'center';
+          setFont('700 10px Galmuri11, system-ui, sans-serif'); setAlign('center');
           uctx.fillStyle = hb.k === 'aspd' ? '#fde047' : hb.k === 'mana' ? '#7dd3fc' : '#6ee7b7';
           uctx.strokeStyle = 'rgba(0,0,0,0.85)'; uctx.lineWidth = 3;
           var hlbl = hb.k === 'aspd' ? '⚡공속+' : hb.k === 'mana' ? '🔷마나+' : '🛡보호막';
@@ -931,15 +937,15 @@
           drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? '#ffffff' : '#38bdf8');
           var stIc = (u.stun > 0 ? '💫' : '') + (u.silence > 0 ? '🤐' : '') + (u.burnT > 0 ? '🔥' : '');
           if ((u.star || 1) >= 2 || stIc) {
-            uctx.font = 'bold 10px system-ui, sans-serif';
+            setFont('bold 10px system-ui, sans-serif');
             uctx.fillStyle = u.star >= 3 ? '#fbbf24' : '#93c5fd';
-            uctx.textAlign = 'center';
+            setAlign('center');
             var topTxt = ((u.star || 1) >= 2 ? '★'.repeat(u.star) : '') + (stIc ? ((u.star || 1) >= 2 ? ' ' : '') + stIc : '');
             uctx.fillText(topTxt, p.x, by - 4);
           }
         } else {
-          uctx.font = '700 11px system-ui, sans-serif';
-          uctx.textAlign = 'center';
+          setFont('700 11px system-ui, sans-serif');
+          setAlign('center');
           var label = ((u.star || 1) > 1 ? '★'.repeat(u.star) + ' ' : '') + u.name;
           var tw = Math.min(110, uctx.measureText(label).width + 12);
           drawRoundedBar(uctx, p.x - tw / 2, by - 4, tw, 17, 4, 'rgba(10,14,26,0.78)');
@@ -947,7 +953,7 @@
           uctx.fillText(label, p.x, by + 8);
           if (u.items && u.items.length) {
             var icons = u.items.map(function (k) { return ITEMS[k] ? ITEMS[k].ico : ''; }).join('');
-            uctx.font = '11px system-ui, sans-serif';
+            setFont('11px system-ui, sans-serif');
             uctx.fillText(icons, p.x, by + 22);
           }
         }

@@ -274,11 +274,13 @@
   window.addEventListener('keydown', onGesture, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      stopLoop();
       if (masterGain && ctx) masterGain.gain.setValueAtTime(0, ctx.currentTime);
     } else {
       if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
       applyAudioMode();
       if (ctx) nextNoteTime = ctx.currentTime + 0.04;
+      if (mode !== 'off' && audioMode === 0 && ctx) startLoop();
     }
   });
 

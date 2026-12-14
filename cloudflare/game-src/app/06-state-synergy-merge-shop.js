@@ -1,6 +1,8 @@
   // ---- 상태 저장/복구 ----
-  function saveState() {
-    if (G && G.spec) return;
+  var _saveT = 0;
+  function flushSaveState() {
+    if (_saveT) { clearTimeout(_saveT); _saveT = 0; }
+    if (!G || G.spec) return;
     try {
       var copy = Object.assign({}, G);
       copy._v = 2;
@@ -8,6 +10,13 @@
       localStorage.setItem('osong_tft_v1', JSON.stringify(copy));
     } catch (e) {}
   }
+  function saveState() {
+    if (!G || G.spec) return;
+    if (_saveT) clearTimeout(_saveT);
+    _saveT = setTimeout(flushSaveState, 250);
+  }
+  window.addEventListener('beforeunload', flushSaveState);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSaveState(); });
   function loadState() {
     try {
       var raw = localStorage.getItem('osong_tft_v1');
