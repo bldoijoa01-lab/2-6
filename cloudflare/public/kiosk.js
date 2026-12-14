@@ -52,7 +52,16 @@ window.__KIOSK = 1;
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function tok() { return load('tok26') || ''; }
-  function kst() { return new Date(Date.now() + 9 * 3600e3); }               // UTC getter로 읽으면 한국 시각
+  var CLK = 0;   // 칠판 기기 시계 오차(ms) — 서버 시각과 맞춰서 보정
+  function syncClock() {
+    var t0 = Date.now();
+    fetch('/api/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var t1 = Date.now(); if (!j || !j.t || t1 - t0 > 3000) return;   // 응답이 느리면 믿을 수 없으니 버림
+      CLK = j.t - (t0 + t1) / 2;
+    }).catch(function () {});
+  }
+  syncClock(); setInterval(syncClock, 30 * 60 * 1000);
+  function kst() { return new Date(Date.now() + CLK + 9 * 3600e3); }               // UTC getter로 읽으면 한국 시각
   function isoOf(d) { return d.toISOString().slice(0, 10); }
   function toUTC(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -144,12 +153,19 @@ window.__KIOSK = 1;
       else { o.cs = hmStr(ds.jong); o.js = hmStr(ds.jong + 15); o.ee = hmStr(ds.jong + 20); }
       return o;
     }
+    function cellName(P, dow) { var c = P && P.row && P.row.cells && P.row.cells[dow - 1]; return !c ? '' : c.k === 'block' ? c.b + ' 선택' : (c.t || ''); }
+    function lunchWin() {   // 점심시간: 오늘 일정에 적혀 있으면 그것, 없으면 시간표에서 교시 사이가 30분 이상 벌어진 구간(보통 4·5교시 사이)
+      var ds = daySched(); if (ds && ds.lunch) return ds.lunch;
+      var P = periods(); for (var i = 0; i + 1 < P.length; i++) if (P[i + 1].s - P[i].e >= 30) return { s: P[i].e, e: P[i + 1].s };
+      return null;
+    }
+    function leftTxt(sec) { var mn = Math.ceil(sec / 60); return mn >= 1 ? mn + '분' : '곧'; }
     function curPeriod() {
-      var k = kst(), dow = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), P = periods();
+      var k = kst(), dow = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), ns = m * 60 + k.getUTCSeconds(), P = periods();
       if (!P.length || dow < 1 || dow > 5) return { idx: -1, text: dow === 0 || dow === 6 ? '주말' : '' };
-      for (var i = 0; i < P.length; i++) if (m >= P[i].s && m < P[i].e) return { idx: i, text: P[i].n + '교시 수업 중' };
-      var dsl = daySched(); if (dsl && dsl.lunch && m >= dsl.lunch.s && m < dsl.lunch.e) return { idx: -1, text: '점심시간 · ~' + hmStr(dsl.lunch.e) };
-      for (var j = 0; j < P.length; j++) if (m < P[j].s) return { idx: -1, text: j === 0 ? '등교 전' : '쉬는 시간 · 다음 ' + P[j].n + '교시 ' + hmStr(P[j].s) };
+      for (var i = 0; i < P.length; i++) if (m >= P[i].s && m < P[i].e) { var nm = cellName(P[i], dow); return { idx: i, text: P[i].n + '교시' + (nm ? ' ' + nm : '') + ' · ' + leftTxt(P[i].e * 60 - ns) + (P[i].e * 60 - ns > 60 ? ' 남음' : '') }; }
+      var lw = lunchWin(); if (lw && m >= lw.s && m < lw.e) return { idx: -1, text: '점심시간 · ' + leftTxt(lw.e * 60 - ns) + ' 남음 (~' + hmStr(lw.e) + ')' };
+      for (var j = 0; j < P.length; j++) if (m < P[j].s) { var nx = cellName(P[j], dow); return { idx: -1, text: j === 0 ? '등교 전' : '쉬는 시간 · 다음 ' + P[j].n + '교시' + (nx ? ' ' + nx : '') + ' ' + hmStr(P[j].s) + ' (' + leftTxt(P[j].s * 60 - ns) + (P[j].s * 60 - ns > 60 ? ' 후' : '') + ')' }; }
       return { idx: -1, text: '수업 끝' };
     }
     function phase() {   // 평일(등교일)의 청소/종례 시간대인지
@@ -251,7 +267,7 @@ window.__KIOSK = 1;
         if (isNow) row.appendChild(el('span', 'ks-nowtag', '진행 중'));
         c2.appendChild(row);
       });
-      var dsx = daySched(); if (dsx && dsx.lunch && !noSchool && dow >= 1 && dow <= 5) { var lr = el('div', 'ks-tt lunch'); lr.appendChild(el('span', 'ks-tp', '점심')); lr.appendChild(el('span', 'ks-tm', hmStr(dsx.lunch.s) + '~' + hmStr(dsx.lunch.e))); lr.appendChild(el('span', 'ks-ts', '중식')); var rowsEl = c2.querySelectorAll('.ks-tt'), put = false; Array.prototype.forEach.call(rowsEl, function (re) { if (!put && +re.dataset.s > dsx.lunch.s) { c2.insertBefore(lr, re); put = true; } }); if (!put) c2.appendChild(lr); }
+      var dsx = daySched(), lwx = lunchWin(); if (lwx && !noSchool && dow >= 1 && dow <= 5) { var lr = el('div', 'ks-tt lunch'); lr.appendChild(el('span', 'ks-tp', '점심')); lr.appendChild(el('span', 'ks-tm', hmStr(lwx.s) + '~' + hmStr(lwx.e))); lr.appendChild(el('span', 'ks-ts', '중식')); var rowsEl = c2.querySelectorAll('.ks-tt'), put = false; Array.prototype.forEach.call(rowsEl, function (re) { if (!put && +re.dataset.s > lwx.s) { c2.insertBefore(lr, re); put = true; } }); if (!put) c2.appendChild(lr); }
       if (dsx && dsx.clean && !noSchool && dow >= 1 && dow <= 5) { var cr = el('div', 'ks-tt'); cr.appendChild(el('span', 'ks-tp', '청소')); cr.appendChild(el('span', 'ks-tm', hmStr(dsx.clean.s) + '~' + hmStr(dsx.clean.e))); cr.appendChild(el('span', 'ks-ts', '청소 · 하교')); c2.appendChild(cr); }
       if (dsx && !noSchool && dow >= 1 && dow <= 5) { var tag = el('div', 'ks-ttnote', '특별 일과 · ' + dsx.title.replace(/\(.*?\)/g, '').trim() + (dsx.jong != null ? ' · 종례 ' + hmStr(dsx.jong) + ' 이후' : '')); c2.appendChild(tag); }
       todayEl.appendChild(c2);
