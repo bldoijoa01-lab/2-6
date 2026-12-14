@@ -1908,3 +1908,38 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
  .ks-gcpl{gap:.1em} .ks-gcpr{font-size:.85em} .ks-gcptr{height:.6em}
  .ks-gcrvt{padding:.35em .9em} .ks-gcrvt b{font-size:1.4em} .ks-gcrvw{-webkit-line-clamp:2} .ks-gcrvc{padding:.45em .8em; gap:.3em}
 }
+
+/* 📊 학생 앱 등급컷: 합계·확률 / 총평 */
+#panel-grade .seg.gs-seg-b{max-width:100%; overflow-x:auto; scrollbar-width:none} #panel-grade .seg.gs-seg-b .seg-b{padding:7px 13px; white-space:nowrap}
+.gs-tabs{top:auto; position:static; padding-bottom:10px; flex-wrap:wrap; overflow:visible} .gs-lock{opacity:.55}
+.gs-card{margin:0 0 12px} .gs-card .card-b{gap:10px} .gs-name{font-size:22px; font-weight:800}
+.gs-head{display:flex; flex-direction:column; align-items:flex-end; line-height:1.1} .gs-head small{color:var(--sub); font-size:12px} .gs-big{font-size:38px; font-weight:900} .gs-pct{color:var(--sub); font-weight:700}
+.gs-ruler{position:relative; padding-top:34px; margin:4px 6px 0} .gs-bar{position:relative; height:46px; border-radius:10px; touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none}
+.gs-seg{position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; overflow:hidden} .gs-seg:first-child{border-radius:10px 0 0 10px} .gs-seg:nth-child(5){border-radius:0 10px 10px 0}
+.gs-seg b{font-size:12px; color:#fff; background:rgba(15,18,30,.6); padding:1px 6px; border-radius:6px; white-space:nowrap; position:relative; z-index:1}
+.gs-zone{position:absolute; top:0; bottom:0; background:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 4px,rgba(255,255,255,0) 4px 8px); border-left:1.5px solid rgba(255,255,255,.9); border-right:1.5px solid rgba(255,255,255,.9); pointer-events:none}
+.gs-tick{position:absolute; top:0; transform:translateX(-50%); text-align:center; display:flex; flex-direction:column; line-height:1.1} .gs-tick b{font-size:13px; font-variant-numeric:tabular-nums} .gs-tick small{color:var(--sub); font-size:10px}
+.gs-tick::after{content:""; position:absolute; left:50%; top:100%; height:5px; border-left:1.5px solid var(--mute)}
+.gs-mark{position:absolute; top:-5px; bottom:-5px; width:0; border-left:3px solid var(--ink); pointer-events:none; filter:drop-shadow(0 0 3px rgba(0,0,0,.35))}
+.gs-mark span{position:absolute; bottom:-24px; left:0; transform:translateX(-50%); background:var(--ink); color:var(--card); font-weight:800; font-size:12px; padding:1px 7px; border-radius:7px}
+.gs-mark.flip span{transform:translateX(-85%)}
+.gs-ax{position:relative; height:34px; margin-top:2px} .gs-ax span{position:absolute; transform:translateX(-50%); color:var(--mute); font-size:11px}
+.gs-sl{display:flex; flex-direction:column; gap:4px; background:var(--gray-t); border-radius:14px; padding:10px 12px} .gs-sl small{color:var(--sub); font-size:12px} .gs-num{font-size:34px; line-height:1; font-variant-numeric:tabular-nums}
+.gs-sl-r{display:flex; align-items:center; gap:6px} .gs-rng{flex:1; min-width:0; accent-color:var(--indigo); height:30px} .gs-step{border:1px solid var(--glass-line); background:var(--glass-2); color:var(--ink); border-radius:999px; font:inherit; font-size:12px; font-weight:700; padding:6px 9px; cursor:pointer}
+.gs-safe{display:grid; grid-template-columns:1fr 1fr; gap:8px} .gs-sb{font:inherit; color:var(--ink); background:var(--gray-t); border:0; border-top:4px solid var(--line); border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; align-items:flex-start; gap:1px; cursor:pointer; text-align:left}
+.gs-sb small{font-weight:900; font-size:13px} .gs-sb b{font-size:22px; line-height:1.1} .gs-sb span{color:var(--sub); font-size:11.5px}
+.gs-warn{border:1px solid rgba(232,169,58,.6); background:var(--amber-t); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; margin:0 0 12px} .gs-warn-t{color:var(--amber); font-size:14px}
+.gs-warn-r{display:flex; flex-direction:column; gap:1px} .gs-warn-r b{font-size:13.5px} .gs-warn-r span{color:var(--sub); font-size:12.5px; line-height:1.45}
+.gs-report{align-self:flex-start; margin-bottom:10px}
+.gs-note{display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:12px; background:var(--blue-t)} .gs-note b{color:var(--blue); font-size:13.5px} .gs-note span{color:var(--sub); font-size:12.5px}
+.gs-nres{display:flex; align-items:baseline; gap:10px} .gs-nres b{font-size:30px} .gs-nres strong{font-size:30px}
+.gs-hero{display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:12px} .gs-tile{background:var(--card); border:1px solid var(--glass-line); border-left:4px solid var(--amber); border-radius:14px; padding:10px 14px; display:flex; flex-direction:column; gap:1px} .gs-tile small{color:var(--sub); font-weight:700; font-size:12.5px} .gs-tile b{font-size:21px} .gs-tile span{color:var(--sub); font-size:13px}
+.gs-rvhd{display:flex; justify-content:space-between; align-items:flex-start; gap:8px} .gs-tag{font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; white-space:nowrap} .gs-tag.e{background:var(--amber-t); color:var(--amber)} .gs-tag.h{background:var(--blue-t); color:var(--blue)}
+.gs-gz{display:flex; align-items:center; gap:6px} .gs-gz small{color:var(--mute); font-size:11px} .gs-gzt{position:relative; flex:1; height:8px; border-radius:4px; background:linear-gradient(90deg,#7f9fd0,#aab2bf 50%,#e8a93a)} .gs-gzt i{position:absolute; top:-4px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background:var(--ink)}
+.gs-chips{display:grid; grid-template-columns:repeat(3,1fr); gap:6px} .gs-chip{background:var(--gray-t); border-top:3px solid var(--line); border-radius:9px; padding:4px 8px; display:flex; justify-content:space-between; align-items:baseline} .gs-chip small{font-weight:800; color:var(--sub); font-size:11.5px} .gs-chip b{font-size:16px; font-variant-numeric:tabular-nums}
+.gs-why summary{cursor:pointer; color:var(--blue); font-size:13px; font-weight:700} .gs-shut{margin:4px 0 12px}
+@media (min-width:720px){ .gs-hero{grid-template-columns:repeat(3,1fr)} .gs-safe{grid-template-columns:repeat(4,1fr)} }
+
+.gs-tabs{flex-wrap:nowrap !important; overflow-x:auto !important; padding-bottom:10px} .gs-tabs .jump-b{white-space:nowrap}
+.gs-sl-r{justify-content:space-between} .gs-sl .gs-rng{width:100%; flex:none; height:34px} .gs-step{flex:1; padding:8px 0; text-align:center; font-size:13px}
+.gs-seg b{font-size:11px; padding:1px 5px}
