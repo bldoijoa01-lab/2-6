@@ -1872,3 +1872,4 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-gcwarn{border:1px solid rgba(232,169,58,.55); background:rgba(232,169,58,.1); border-radius:1em; padding:.55em .9em .7em; display:flex; flex-direction:column; gap:.35em}
 .ks-gcwt{color:#e8a93a; font-size:1.05em} .ks-gcwr{display:grid; grid-template-columns:repeat(3,1fr); gap:.9em} .ks-gcwc{display:flex; flex-direction:column; gap:.1em; min-width:0} .ks-gcwc b{font-size:.95em} .ks-gcwc span{color:var(--k-sub); font-size:.8em; line-height:1.4}
 .ks-gcone{gap:.4em} .ks-gcrl{padding-top:2.5em} .ks-gcax{height:2.2em} .ks-gcsb{padding:.3em .6em .4em}
+.ks-gctabs{gap:.3em} .ks-gctabs .ks-chip{font-size:.92em; padding:.18em .7em} .ks-gcwarn{padding:.4em .9em .5em; gap:.2em} .ks-gcrlbar{height:3.8em} .ks-gcone{padding:.55em 1.3em .65em}
