@@ -12,7 +12,11 @@
     s.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       WS.lastRx = Date.now();
-      if (m && m.push === 'sync') { if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll(); return; }
+      if (m && m.push === 'sync') {
+        if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll();
+        if (G && G.spec && G.room === m.code && typeof specPoll === 'function' && SPEC) { SPEC.reqAt = 0; specPoll(); }
+        return;
+      }
       if (!m || m.id == null) return;
       var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
       var j = m.body || {}; j._st = m.status; p.res(j);

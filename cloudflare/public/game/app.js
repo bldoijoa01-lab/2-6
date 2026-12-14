@@ -3354,7 +3354,11 @@
     s.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       WS.lastRx = Date.now();
-      if (m && m.push === 'sync') { if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll(); return; }
+      if (m && m.push === 'sync') {
+        if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll();
+        if (G && G.spec && G.room === m.code && typeof specPoll === 'function' && SPEC) { SPEC.reqAt = 0; specPoll(); }
+        return;
+      }
       if (!m || m.id == null) return;
       var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
       var j = m.body || {}; j._st = m.status; p.res(j);
@@ -3617,7 +3621,7 @@
   function pvpBody() {
     var r = G.rs;
     if (r && r.phase === 'fight' && G.fres && G.fres.round === r.round) return { op: 'fres', code: G.room, round: G.fres.round, won: G.fres.won, surv: G.fres.surv, pen: G.fres.pen };
-    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard(), bench: G.bench.filter(Boolean).map(function (u) { return { name: u.name, star: u.star }; }), gold: G.gold | 0 };
+    if (r && r.phase === 'prep' && !G.out && !fight) return { op: G.ready ? 'ready' : 'board', code: G.room, board: snapshotBoard(), bench: G.bench.filter(Boolean).map(function (u) { return { name: u.name, star: u.star }; }), gold: G.gold | 0, lv: lvOf(), augs: (G.augList || []).slice(0, 4) };
     return { op: 'get', code: G.room };
   }
   function pvpPoll() {
@@ -3951,12 +3955,14 @@
     document.getElementById('emoRow').hidden = true;
     specMsg('📺 중계 연결 중…');
     bcInit();
+    if (window.__setQuality && !/[?&]q=/.test(location.search)) try { window.__setQuality(2); } catch (e) {}
     specKeepAlive();
     SPEC.timer = setInterval(specPoll, 600); SPEC.ui = setInterval(specUi, 300); specPoll();   // 600ms 틱, 실제 요청 간격은 specPoll 이 상황에 맞춰 조절
   }
   function specPoll() {
     if (!SPEC || SPEC.busy) return;
     var rs0 = SPEC.rs, gap = document.hidden ? 5000 : !rs0 ? 1200 : rs0.status === 'lobby' ? 1000 : rs0.status === 'over' ? 6000 : 1200;   // 대기실·종료 후·숨김 탭은 천천히
+    if (SPEC.fail > 0) gap = Math.min(8000, Math.round(1200 * Math.pow(1.5, Math.min(5, SPEC.fail))));
     if (Date.now() - (SPEC.reqAt || 0) < gap) return;
     SPEC.busy = true; SPEC.reqAt = Date.now();
     var sp = SPEC;
@@ -3990,6 +3996,7 @@
   }
   function specLost() {   // 연속 실패 시 화면에 알리고, 마지막 상태는 그대로 둔 채 계속 재시도
     if (!SPEC) return; SPEC.fail = (SPEC.fail || 0) + 1;
+    if (SPEC.fail === 3 && typeof wsKill === 'function') try { wsKill(); } catch (e) {}
     if (SPEC.fail >= 3 && !SPEC.rs) specMsg('📡 중계 서버에 다시 연결하는 중…');
     var b = document.getElementById('bcLive'); if (b && SPEC.fail >= 3) { b.className = 'bc-live off'; b.textContent = '📡 재연결 중'; }
   }
@@ -4027,6 +4034,14 @@
   }
   function specApply(r) {
     SPEC.rs = r; SPEC.rsAt = Date.now(); G.seed = r.seed; var dd = decIdx(r.round); G.sem = dd.sem; G.round = dd.k; SPEC.endLocal = r.phaseEnd - (r.now - Date.now());
+    if (r.round !== SPEC._pruneRd) {
+      SPEC._pruneRd = r.round;
+      var keepFrom = Math.max(0, r.round - 2);
+      if (SPEC.ai) Object.keys(SPEC.ai).forEach(function (k) { if (Number(k.split(':')[0]) < keepFrom) delete SPEC.ai[k]; });
+      if (SPEC.watched) Object.keys(SPEC.watched).forEach(function (k) { if (Number(k.split(':')[0]) < keepFrom) delete SPEC.watched[k]; });
+      if (SPEC.mvp) Object.keys(SPEC.mvp).forEach(function (k) { if (Number(k) < keepFrom) delete SPEC.mvp[k]; });
+      if (SPEC.hl) Object.keys(SPEC.hl).forEach(function (k) { if (Number(k) < keepFrom) delete SPEC.hl[k]; });
+    }
     renderRank(r); specAutoFocus(r); bcUpdate(r);
     document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === SPEC.focus); });
     if (r.status === 'lobby') { var ov0 = document.getElementById('fightOverlay'); if (ov0) ov0.hidden = true; return; }
@@ -4065,8 +4080,8 @@
       shake: 0, banner: null, bannerT: 0, done: false, away: false, rival: opN || 1, intro: 0, introMax: 0.01, specNames: [nA, nB], syIco: [bcSynIcons(A), bcSynIcons(B)]
     };
     if (snap) fight.replay = true;
-    else { var el0 = (r.now - (r.phaseEnd - 60000)) / 1000 + (Date.now() - SPEC.rsAt) / 1000 - 1.5;   // 이 라운드 전투가 시작된 뒤 지난 시간 → 그만큼 빨리 감아서 이어서 보여 줌
-      if (el0 > 0.2) specFastForward(el0); }
+    else { var el0 = Math.max(0, Math.min(34, (r.now - (r.phaseEnd - 60000)) / 1000 + (Date.now() - SPEC.rsAt) / 1000 - 1.0));   // 이 라운드 전투가 시작된 뒤 지난 시간 → 그만큼 빨리 감아서 이어서 보여 줌
+      if (el0 > 0.4) specFastForward(el0); }
     var ov = document.getElementById('fightOverlay'); ov.hidden = false; ov.classList.add('peek'); document.getElementById('fightLabel').textContent = (snap ? '⏪ 다시보기 · ' : '⚔️ ') + nA + '  VS  ' + nB;
     if (window.Sfx26) { Sfx26.setMode('combat', false); Sfx26.play('portal'); }
     return true;
@@ -4088,7 +4103,8 @@
     var hs = (surv === 1 ? 3 : 0) + (mv ? Math.min(2, mv.dmgDone / 400) : 0) + (fight.oppN ? 1 : 0), HL = SPEC.hl || (SPEC.hl = {});
     if (!fight.replay && (!HL[r.round] || hs > HL[r.round].s)) HL[r.round] = { s: hs, n: SPEC.focus };
     if (BC) {
-      var wp = null, lp = null;
+      var lo0 = fight.oppN ? Math.min(SPEC.focus, fight.oppN) : SPEC.focus, hi0 = fight.oppN ? Math.max(SPEC.focus, fight.oppN) : 0;
+      var wp = specPlayer(winner === 0 ? lo0 : hi0), lp = specPlayer(winner === 0 ? hi0 : lo0);
       if (surv === 1) bcSay('😮 <b>' + esc(wn) + '</b> 님, 마지막 1명으로 승리! ' + esc(ln) + ' 님 아깝다…', 'big');
       else if (wp && lp && fight.oppN && wp.hp <= 30 && lp.hp > wp.hp + 20) bcSay('🔥 <b>' + esc(wn) + '</b> 님 위기 탈출! 체력 ' + wp.hp + '로 역전승', 'big');
       if (mv && mv.dmgDone > 150) bcSay('⚔️ 이 경기 MVP <b>' + esc(mv.name) + '</b> (' + esc(fight.specNames[mv.team]) + ') 피해 ' + Math.round(mv.dmgDone));
@@ -4128,7 +4144,10 @@
     if (BC) return;
     BC = { auto: true, lines: [], prev: null, names: {}, dirRound: -1, tip: 0 };
     BC.lobby = bcEl('bcLobby', 'bc-lobby'); BC.lobby.hidden = true;
-    BC.score = bcEl('bcScore', 'bc-score'); BC.vs = bcEl('bcVs', 'bc-vs'); BC.vs.hidden = true; BC.cap = bcEl('bcCap', 'bc-cap');
+    BC.score = bcEl('bcScore', 'bc-score');
+    BC.score.addEventListener('click', function (ev) { var e = ev.target.closest && ev.target.closest('.bc-sc-r'); if (!e) return; BC.auto = false; BC.btn.classList.remove('on'); BC.btn.textContent = '🎬 자동 중계 OFF'; specFocus(Number(e.dataset.n)); });
+    BC.augs = bcEl('bcAugs', 'bc-augs'); BC.augs.hidden = true;
+    BC.vs = bcEl('bcVs', 'bc-vs'); BC.vs.hidden = true; BC.cap = bcEl('bcCap', 'bc-cap');
     BC.sum = bcEl('bcSum', 'bc-sum'); BC.sum.hidden = true; BC.sum.addEventListener('click', function () { BC.sum.hidden = true; });
     BC.live = bcEl('bcLive', 'bc-live'); BC.live.textContent = '🔴 LIVE';
     BC.btn = document.createElement('button'); BC.btn.type = 'button'; BC.btn.id = 'bcAuto'; BC.btn.className = 'bc-auto on'; BC.btn.textContent = '🎬 자동 중계 ON';
@@ -4155,7 +4174,13 @@
   function bcSynIcons(board) { try { return calcSynergies(board || []).list.filter(function (x) { return x.tier > 0; }).slice(0, 4).map(function (x) { return x.ico; }).join(''); } catch (e) { return ''; } }
   function bcLobby3d(r) {   // 대기실: 친구들이 3D 광장에서 돌아다니는 모습을 그대로 중계
     if (!BC) return;
-    if (r.status !== 'lobby') { if (BC.l3) { try { BC.l3.destroy(); } catch (e) {} BC.l3 = null; } if (BC.l3host) { BC.l3host.innerHTML = ''; BC.l3host.hidden = true; } return; }
+    if (r.status !== 'lobby') {
+      var hadL3 = !!BC.l3;
+      if (BC.l3) { try { BC.l3.destroy(); } catch (e) {} BC.l3 = null; }
+      if (BC.l3host) { BC.l3host.innerHTML = ''; BC.l3host.hidden = true; }
+      if (hadL3 && window.__fit3d) setTimeout(window.__fit3d, 60);
+      return;
+    }
     if (!BC.l3 && window.Lobby3D && window.THREE && !BC.l3fail) {
       try {
         if (!BC.l3host) BC.l3host = bcEl('bcL3', 'bc-l3');
@@ -4188,12 +4213,19 @@
     P.forEach(function (p, i) {
       var op = r.phase === 'fight' ? r.pairs[p.n] : undefined, st = !p.alive ? '☠️' : r.status === 'over' ? '' : r.phase === 'fight' ? ((r.done || []).indexOf(p.n) >= 0 ? '✅' : '⚔️') : (p.ready ? '✅' : '🛒');
       var pct = Math.max(0, Math.min(100, p.hp)), col = pct > 60 ? '#34d399' : pct > 30 ? '#fbbf24' : '#ef4444';
+      var eco = 'Lv' + (p.lv || 3) + ' 💰' + (p.gold | 0);
       hh += '<div class="bc-sc-r' + (p.alive ? '' : ' dead') + (p.n === SPEC.focus ? ' foc' : '') + '" data-n="' + p.n + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(p.name) + '</span><span class="stt">' + st + '</span>' +
         '<div class="hp"><i style="width:' + pct + '%;background:' + col + '"></i><em>' + Math.max(0, p.hp) + '</em></div>' +
-        '<div class="sub"><span>' + (p.streak >= 2 ? '🔥' + p.streak + '연승' : p.streak <= -2 ? '💧' + (-p.streak) + '연패' : '') + '</span><span>' + (op === undefined ? '' : op ? (r.ghost[p.n] ? '👻 ' : 'vs ') + esc((specPlayer(op) || {}).name || '?') : '👾 몬스터') + '</span><span class="sy">' + bcSynIcons(p.board) + '</span></div></div>';
+        '<div class="sub"><span>' + eco + (p.streak >= 2 ? ' 🔥' + p.streak : p.streak <= -2 ? ' 💧' + (-p.streak) : '') + '</span><span>' + (op === undefined ? '' : op ? (r.ghost[p.n] ? '👻 ' : 'vs ') + esc((specPlayer(op) || {}).name || '?') : '👾 몬스터') + '</span><span class="sy">' + bcSynIcons(p.board) + '</span></div></div>';
     });
-    BC.score.innerHTML = hh; BC.score.classList.toggle('many', r.players.length > 10);
-    Array.prototype.forEach.call(BC.score.querySelectorAll('.bc-sc-r'), function (e) { e.addEventListener('click', function () { BC.auto = false; BC.btn.classList.remove('on'); BC.btn.textContent = '🎬 자동 중계 OFF'; specFocus(Number(e.dataset.n)); }); });
+    if (BC.score._html !== hh) { BC.score._html = hh; BC.score.innerHTML = hh; }
+    BC.score.classList.toggle('many', r.players.length > 10);
+    if (BC.augs) {
+      var fp = specPlayer(SPEC.focus);
+      var augHtml = (fp && fp.augs && fp.augs.length && typeof AUG_MAP !== 'undefined') ? fp.augs.map(function (ak) { var a = AUG_MAP[ak]; return a ? '<span>' + a.ico + ' ' + esc(a.name) + '</span>' : ''; }).filter(Boolean).join('') : '';
+      if (BC.augs._html !== augHtml) { BC.augs._html = augHtml; BC.augs.innerHTML = augHtml; }
+      BC.augs.hidden = !augHtml;
+    }
     // ---- 해설 (변화 감지) ----
     var pv = BC.prev, lastSig = JSON.stringify(r.last || []), feedMax = 0; (r.feed || []).forEach(function (f) { if (f.id > feedMax) feedMax = f.id; });
     if (pv) {
@@ -4277,7 +4309,8 @@
     var t = [0, 0], mx = [0, 0], al = [0, 0]; f.units.forEach(function (u) { mx[u.team] += u.maxHp; if (u.alive) { t[u.team] += Math.max(0, u.hp); al[u.team]++; } });
     var pa = Math.round(t[0] / Math.max(1, mx[0]) * 100), pb = Math.round(t[1] / Math.max(1, mx[1]) * 100);
     var r = SPEC.rs, lo = Math.min(SPEC.focus, f.oppN || 0), hi = Math.max(SPEC.focus, f.oppN || 0), pA = specPlayer(f.oppN ? lo : SPEC.focus), pB = f.oppN ? specPlayer(hi) : null;
-    BC.vs.innerHTML = '<div class="s a"><b>' + esc(f.specNames[0]) + '</b><small>' + (pA ? '❤ ' + pA.hp + (pA.streak >= 2 ? ' · 🔥' + pA.streak : '') : '') + '</small><div class="bar"><i style="width:' + pa + '%"></i></div><em>' + al[0] + '명 생존 ' + (f.syIco ? f.syIco[0] : '') + '</em></div><div class="vs">VS<small>' + Math.floor(f.t) + 's</small></div><div class="s b"><b>' + esc(f.specNames[1]) + '</b><small>' + (pB ? '❤ ' + pB.hp + (pB.streak >= 2 ? ' · 🔥' + pB.streak : '') : '몬스터') + '</small><div class="bar"><i style="width:' + pb + '%"></i></div><em>' + al[1] + '명 생존 ' + (f.syIco ? f.syIco[1] : '') + '</em></div>';
+    var vh = '<div class="s a"><b>' + esc(f.specNames[0]) + '</b><small>' + (pA ? '❤ ' + pA.hp + (pA.streak >= 2 ? ' · 🔥' + pA.streak : '') : '') + '</small><div class="bar"><i style="width:' + pa + '%"></i></div><em>' + al[0] + '명 생존 ' + (f.syIco ? f.syIco[0] : '') + '</em></div><div class="vs">VS<small>' + Math.floor(f.t) + 's</small></div><div class="s b"><b>' + esc(f.specNames[1]) + '</b><small>' + (pB ? '❤ ' + pB.hp + (pB.streak >= 2 ? ' · 🔥' + pB.streak : '') : '몬스터') + '</small><div class="bar"><i style="width:' + pb + '%"></i></div><em>' + al[1] + '명 생존 ' + (f.syIco ? f.syIco[1] : '') + '</em></div>';
+    if (BC.vs._html !== vh) { BC.vs._html = vh; BC.vs.innerHTML = vh; }
   }
 
   function specUi() {

@@ -97,7 +97,10 @@ function resolve(room, now) {
     p.hp = Math.max(0, p.hp - Math.max(0, Math.min(36, r.pen | 0)));
     if (!r.won) { p.hp = Math.max(0, p.hp - ((sem < 2 ? 4 : 7) + Math.max(0, Math.min(9, r.surv | 0)) * (sem < 2 ? 2 : 3))); }
     p.streak = r.won ? Math.max(1, (p.streak || 0) + 1) : Math.min(-1, (p.streak || 0) - 1);
-    if (r.won) { p.wins = (p.wins | 0) + 1; p.ms = Math.max(p.ms | 0, p.streak); }
+    if (r.won) {
+      p.wins = (p.wins | 0) + 1; p.ms = Math.max(p.ms | 0, p.streak);
+      if (room.pairs[p.n]) { room.h2h = room.h2h || {}; const hk = p.n + ':' + room.pairs[p.n]; room.h2h[hk] = (room.h2h[hk] || 0) + 1; }
+    }
     last.push({ n: p.n, name: p.name, opp: room.pairs[p.n] || 0, won: !!r.won, hp: p.hp });
     if (room.pairs[p.n]) { room.hist = room.hist || {}; (room.hist[p.n] = room.hist[p.n] || []).push(room.pairs[p.n]); if (room.hist[p.n].length > 12) room.hist[p.n].shift(); }
     if (p.hp <= 0) { p.alive = false; p.out = ++room.outSeq; releaseHold(room, p); }
@@ -196,9 +199,10 @@ export function tftRoomOp(rooms, me, b, now) {
     advance(room, now);
     const fight = room.phase === 'fight';
     const spec = {
-      code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
+      code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {}, h2h: room.h2h || {},
+      car: room.car && !room.car.done ? carView(room, now) : null,
       max: room.max || 12, host: room.host, hostName: (room.players.find((x) => x.n === room.host) || {}).name || '', feed: (room.feed || []).filter((f) => now - f.t < 90000), done: Object.keys(room.res || {}).map(Number),
-      players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, wins: p.wins | 0, ms: p.ms | 0, out: p.out | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
+      players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, wins: p.wins | 0, ms: p.ms | 0, out: p.out | 0, gold: p.gold | 0, lv: p.lv || 3, bench: p.bench || [], augs: p.augs || [], em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1, emT: p.emote ? p.emote.t : 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
       last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
     };
     // 변경이 없으면 본문 대신 짧은 응답(중계 폴링 부하 절감): now 를 뺀 내용의 해시가 같으면 same
@@ -271,7 +275,12 @@ export function tftRoomOp(rooms, me, b, now) {
     const res = ok(room); res.body.pool = out; return res;
   }
   if (b.op === 'board' || b.op === 'ready') {
-    if (room.status === 'playing' && room.phase === 'prep' && p.alive) { p.board = cleanBoard(b.board); p.bench = cleanBench(b.bench); p.gold = Math.max(0, Math.min(999, Number(b.gold) | 0)); if (b.op === 'ready') p.ready = true; }
+    if (room.status === 'playing' && room.phase === 'prep' && p.alive) {
+      p.board = cleanBoard(b.board); p.bench = cleanBench(b.bench); p.gold = Math.max(0, Math.min(999, Number(b.gold) | 0));
+      p.lv = Math.max(1, Math.min(9, Number(b.lv) | 0 || 3));
+      if (Array.isArray(b.augs)) p.augs = b.augs.slice(0, 4).map((x) => String(x).slice(0, 16));
+      if (b.op === 'ready') p.ready = true;
+    }
     advance(room, now); return ok(room);
   }
   if (b.op === 'fres') {

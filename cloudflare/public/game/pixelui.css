@@ -488,3 +488,8 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .os-err-guard button{background:#f43f5e;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer}
 .os-err-guard .eg-x{background:#334155}
 .os-ldps,.os-uinfo,#feedBox,.os-shop-wrap,.os-rk{contain:layout style}
+.bc-score.many{display:grid;grid-template-columns:repeat(2,minmax(145px,1fr));gap:4px;max-width:340px}
+.bc-score.many .bc-sc-h{grid-column:1 / -1}
+.bc-score.many .bc-sc-r{padding:4px 6px;font-size:11px}
+.bc-augs{position:fixed;left:12px;bottom:14px;z-index:48;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;max-width:44vw}
+.bc-augs span{background:rgba(15,23,42,.88);border:1px solid #38bdf8;border-radius:8px;padding:3px 8px;color:#e0f2fe;font-size:11px;font-weight:800}
