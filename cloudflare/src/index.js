@@ -2094,10 +2094,10 @@ export default {
     const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const isImmut = url.pathname === '/three.min.js' || (url.searchParams.has('v') && a.type.indexOf('text/html') !== 0);
-    const cc = isImmut ? 'public, max-age=31536000, immutable' : 'no-cache';
+    const cc = url.pathname === '/game/subjects.json' ? 'public, max-age=300, stale-while-revalidate=3600' : (isImmut ? 'public, max-age=31536000, immutable' : 'no-cache');
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
-    if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': cc } });
-    if (a.type.indexOf('text/html') === 0) return new Response(a.body.replace('<head>', '<head><script>window.BUILD=' + JSON.stringify(BUILD) + '</script>'), { headers: { 'content-type': a.type, 'cache-control': 'no-cache', etag: et } });
-    return new Response(a.body, { headers: { 'content-type': a.type, 'cache-control': cc, etag: et } });
+    if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': cc, vary: 'Accept-Encoding' } });
+    if (a.type.indexOf('text/html') === 0) return new Response(a.body.replace('<head>', '<head><script>window.BUILD=' + JSON.stringify(BUILD) + '</script>'), { headers: { 'content-type': a.type, 'cache-control': 'no-cache', etag: et, vary: 'Accept-Encoding' } });
+    return new Response(a.body, { headers: { 'content-type': a.type, 'cache-control': cc, etag: et, vary: 'Accept-Encoding' } });
   },
 };

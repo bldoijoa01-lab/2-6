@@ -62,11 +62,12 @@
     var list = fight.units.slice().sort(function (a, b) { return (b[fld] || 0) - (a[fld] || 0); }).slice(0, 4);
     var mx = Math.max(1, list[0] ? (list[0][fld] || 0) : 1);
     el.hidden = false;
-    el.innerHTML = '<div class="ld-h"><button type="button" class="ld-mode" data-ld="mode">' + cfg[0] + '</button><button type="button" class="ld-tog" data-ld="tog">' + (liveDpsCollapsed ? '▾' : '▴') + '</button></div>' +
+    var ldHtml = '<div class="ld-h"><button type="button" class="ld-mode" data-ld="mode">' + cfg[0] + '</button><button type="button" class="ld-tog" data-ld="tog">' + (liveDpsCollapsed ? '▾' : '▴') + '</button></div>' +
       (liveDpsCollapsed ? '' : '<div class="ld-rows">' + list.map(function (u) {
         var v = Math.round(u[fld] || 0), pct = Math.min(100, Math.round(v / mx * 100));
         return '<div class="ld-r ' + (u.mine ? 'me' : 'foe') + (u.alive ? '' : ' dead') + '"><span class="ld-n">' + esc(u.name) + (u.star > 1 ? '★' + u.star : '') + '</span><span class="ld-b"><i style="width:' + pct + '%"></i></span><span class="ld-v">' + v + '</span></div>';
       }).join('') + '</div>');
+    if (el._lastHtml !== ldHtml) { el._lastHtml = ldHtml; el.innerHTML = ldHtml; }
   }
   (function () {
     var ld = document.getElementById('liveDps');
@@ -91,9 +92,9 @@
     renderLiveDps();
     var uiEl = document.getElementById('unitInfo'); if (!uiEl || !fight || fight.specNames) return;
     var u = fight.sel && fight.units.indexOf(fight.sel) >= 0 ? fight.sel : null;
-    if (!u) { fight.sel = null; uiEl.innerHTML = statsHtml(fight.units.map(function (x) { return { name: x.name, star: x.star, mine: !!x.mine, d: x.dmgDone, t: x.dmgTaken, h: x.healDone, alive: x.alive }; }), '📊 실시간 전투 통계') + '<div class="os-uinfo-empty" style="margin-top:6px">전투 중에도 유닛을 누르면 정보가 나와요.</div>'; return; }
+    if (!u) { fight.sel = null; var eh = statsHtml(fight.units.map(function (x) { return { name: x.name, star: x.star, mine: !!x.mine, d: x.dmgDone, t: x.dmgTaken, h: x.healDone, alive: x.alive }; }), '📊 실시간 전투 통계') + '<div class="os-uinfo-empty" style="margin-top:6px">전투 중에도 유닛을 누르면 정보가 나와요.</div>'; if (uiEl._lastHtml !== eh) { uiEl._lastHtml = eh; uiEl.innerHTML = eh; } return; }
     var ss = SUB_MAP[u.name] || {}, rl = roleOf(u.name), gm = GROUP_META[u.group] || {}, hpP = Math.max(0, Math.round(u.hp / u.maxHp * 100));
-    uiEl.innerHTML = '<div class="os-uinfo-card"><div class="os-uinfo-top"><b>' + (u.mine ? '🟦 ' : '🟥 ') + esc(u.name) + ' <span style="color:#fbbf24">' + '★'.repeat(u.star) + '</span></b><span>💰' + u.cost + '</span></div>' +
+    var fh = '<div class="os-uinfo-card"><div class="os-uinfo-top"><b>' + (u.mine ? '🟦 ' : '🟥 ') + esc(u.name) + ' <span style="color:#fbbf24">' + '★'.repeat(u.star) + '</span></b><span>💰' + u.cost + '</span></div>' +
       (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
       '<div class="os-hpbar"><i style="width:' + hpP + '%"></i><em>❤ ' + Math.max(0, Math.round(u.hp)) + ' / ' + u.maxHp + (u.shield > 0 ? ' · 🛡' + Math.round(u.shield) : '') + '</em></div>' +
       '<div class="os-uinfo-stats"><span>⚔️ 공격 ' + u.atk + '</span><span>⚡ 공속 ' + (Math.round(u.aspd * 100) / 100) + '</span><span>🎯 사거리 ' + u.range + '</span><span>🛡 방어 ' + Math.round(u.def) + '</span><span>💥 치명 ' + Math.round(u.crit * 100) + '%</span><span>🔷 마나 ' + Math.round(u.mana) + '/100</span></div>' +
@@ -101,6 +102,7 @@
       '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[u.group] || '') + '</div>' +
       (u.items && u.items.length ? '<div class="os-eq">' + u.items.map(function (k) { return '<span class="os-eqb" title="' + ITEMS[k].desc + '">' + ITEMS[k].ico + ' ' + ITEMS[k].name + '</span>'; }).join('') + '</div>' : '') +
       '<button type="button" class="os-sell" id="btnStatBack">📊 통계 보기</button></div>';
+    if (uiEl._lastHtml !== fh) { uiEl._lastHtml = fh; uiEl.innerHTML = fh; }
     var bk = document.getElementById('btnStatBack'); if (bk) bk.addEventListener('click', function () { fight.sel = null; renderFightInfo(); });
   }
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!G || G.finished || G.peek || !window.Arena3D || !Arena3D.groundAt) return; var gp = Arena3D.groundAt(e); if (gp) petGo(gp.wx, gp.wz); });   // 우클릭 = 이동(롤체)

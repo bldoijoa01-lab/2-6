@@ -118,6 +118,7 @@
   }
   function homeLoop(now) {
     hm.raf = requestAnimationFrame(homeLoop);
+    if (document.hidden || document.getElementById('home').hidden) return;
     var hcv = document.getElementById('hmCv'), PSz = 3, lw = Math.ceil(innerWidth / PSz), lh = Math.ceil(innerHeight / PSz), dt = Math.min(0.05, (now - hm.last) / 1000); hm.last = now;
     if (hcv.width !== lw || hcv.height !== lh) { hcv.width = lw; hcv.height = lh; }
     var c = hcv.getContext('2d'); c.imageSmoothingEnabled = false;
@@ -134,6 +135,7 @@
   // ---- 방 목록 (탁구처럼 코드 없이 목록에서 바로 참가·구경) ----
   var hmRoomsTimer = null;
   function loadHomeRooms() {
+    if (document.hidden) return;
     var box = document.getElementById('hmRooms'); if (!box || document.getElementById('home').hidden) return;
     roomApi({ op: 'list' }).then(function (j) {
       if (document.getElementById('home').hidden) return;

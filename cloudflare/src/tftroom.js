@@ -129,7 +129,7 @@ function view(room, me, now) {
     code: room.code, title: room.title || '', max: room.max || 12, prepSec: room.prepSec || 40, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, st: p.streak | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1, x: p.px, z: p.pz })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
-    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
+    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: room.status === 'lobby' ? undefined : (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.status === 'lobby' ? undefined : (room.last || []), taken: room.status === 'lobby' ? undefined : (room.taken || {}),
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];

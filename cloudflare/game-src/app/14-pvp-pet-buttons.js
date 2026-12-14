@@ -1,5 +1,5 @@
   // ---- 실시간 대전 (서버는 타이머·상대·체력만 관리, 전투는 각자 같은 시드로 계산) ----
-  var pvp = { timer: null, ui: null, busy: false };
+  var pvp = { timer: null, ui: null, busy: false, lastAt: 0 };
   function pvpStart() {
     pvpStop(); G.pvp = true;
     pvp.timer = setInterval(pvpPoll, 1200); pvp.ui = setInterval(pvpUi, 250); roomApi({ op: 'legend', code: G.room, l: myLegend() }); pvpPoll();
@@ -13,6 +13,9 @@
   }
   function pvpPoll() {
     if (!G || !G.pvp || G.pvpOver || pvp.busy) return;
+    var now = Date.now();
+    if (document.hidden && now - (pvp.lastAt || 0) < 3500) return;
+    pvp.lastAt = now;
     pvp.busy = true;
     roomApi(pvpBody()).then(function (j) {
       pvp.busy = false;

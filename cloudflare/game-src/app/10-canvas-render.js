@@ -618,8 +618,9 @@
   function unitAt(t) { return t.loc === 'board' ? G.board.find(function (u) { return u.r === t.r && u.c === t.c; }) : G.bench[t.idx]; }
 
 
-  function updSelClass() { var inF = !!(fight && !fight.specNames && !G.spec); document.body.classList.toggle('in-fight', inF); var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); document.body.classList.toggle('has-sel', on); }
-  setInterval(updSelClass, 150);
+  var _lastInF = null, _lastSelOn = null;
+  function updSelClass() { var inF = !!(fight && !fight.specNames && !G.spec); if (inF !== _lastInF) { _lastInF = inF; document.body.classList.toggle('in-fight', inF); } var on = !!(selUnit || G && G._prev || (fight && fight.sel && !fight.specNames)); if (on !== _lastSelOn) { _lastSelOn = on; document.body.classList.toggle('has-sel', on); } }
+  setInterval(updSelClass, 500);
   (function () { var t = document.getElementById('statTog'); if (t) t.addEventListener('click', function () { document.body.classList.toggle('stat-min'); }); })();
   (function () { var b = document.createElement('button'); b.type = 'button'; b.id = 'selX'; b.textContent = '✕ 닫기'; b.addEventListener('click', function () { selUnit = null; if (fight) fight.sel = null; updSelClass(); renderAll(); }); document.body.appendChild(b); })();
   function renderInfoPanel() {
