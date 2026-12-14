@@ -101,6 +101,8 @@ async function extRelogin(env, ext) {   // 성공하면 새 쿠키를 ext 에 �
   try { const c = await credOpen(env, ext.cred); if (!c) { ext.error = '자동 재로그인 정보를 읽지 못했어요 (다시 연결해 주세요)'; return false; } const ck = await extLogin(ext.base, c.u, c.p); if (ck) { ext.cookie = ck; ext.error = ''; ext.reloginOk = Date.now(); return true; } ext.error = '자동 재로그인 실패 (선생님 비밀번호가 바뀌었는지 확인해 주세요)'; } catch { ext.error = '자동 재로그인 중 연결 오류'; }
   return false;
 }
+// 선생님 서버 호출(messages) 점검용: 내용은 남기지 않고 개수·항목 이름·못 띄운 이유만 기록 → 알림 탭에서 확인
+function msgDiag(v) { const a = Array.isArray(v && v.messages) ? v.messages : []; const noBody = a.filter((m) => m && !m.body).length, off = a.filter((m) => m && (m.cancelled || m.acked)).length; return { raw: a.length, noBody, off, keys: a[0] && typeof a[0] === 'object' ? Object.keys(a[0]).slice(0, 12) : [], top: v && typeof v === 'object' ? Object.keys(v).slice(0, 12) : [] }; }
 // 선생님 서버 게시 공지 → 우리 형식. 시간 값이 초/밀리초/날짜 글자 어느 쪽이어도 읽고, 못 띄운 공지는 이유와 함께 diag 로 남김(알림 탭에 표시)
 const tsNorm = (x) => { if (x == null || x === '') return 0; const n = typeof x === 'number' ? x : (String(x).trim() !== '' && !isNaN(Number(x)) ? Number(x) : NaN); if (!isNaN(n)) return n < 1e11 ? n * 1000 : n; const d = Date.parse(x); return isNaN(d) ? 0 : d; };
 function extMapPosts(v, now) {
@@ -405,7 +407,7 @@ export class Board {
                 id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
                 body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
               }));
-              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = mp.diag; }
+              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = { ...mp.diag, msgs: msgDiag(ev) }; }
             } else ca0.ext.error = er.status === 401 || er.status === 403 ? (ca0.ext.cred ? (/자동/.test(ca0.ext.error || '') ? ca0.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '로그인이 만료됐어요 (다시 연결해 주세요)') : '선생님 서버 응답 오류 (' + er.status + ')';
           } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
@@ -527,7 +529,7 @@ export class Board {
             id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
             body: m.body, created: m.created || now, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
           }));
-          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = mp.diag; }
+          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = { ...mp.diag, msgs: msgDiag(v) }; }
         } catch { ca.ext.error = '외부 서버 연결 지연'; }
       };
       const caView = () => ({
