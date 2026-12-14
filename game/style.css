@@ -490,3 +490,12 @@ body.spec .bc-pod[hidden]{display:none}
 .pod-k{font-size:clamp(13px,1.8vw,24px); color:#fde68a; display:flex; gap:10px; flex-wrap:wrap; justify-content:center} .pod-k span{color:#6b64a8} .pod-n{font-size:clamp(11px,1.3vw,16px); color:#9ca3d4}
 /* 중계 화면: 플레이용 패널(시너지·아이템·상점)은 숨겨 해설·전광판이 가리지 않게 */
 body.spec .os-left,body.spec .os-bottom,body.spec #btnSide,body.spec #btnGuide,body.spec #btnQual{display:none !important}
+
+/* 중계 대기실: 3D 광장 위에 안내 문구만 얹는다 */
+.bc-l3{display:none}
+body.spec .bc-l3{display:block; position:fixed; inset:0; z-index:39; background:#8fd3ff}
+body.spec .bc-l3[hidden]{display:none}
+body.spec .bc-l3 .l3-cv{position:absolute; inset:0; width:100%; height:100%; display:block}
+body.spec .bc-lobby.l3{background:none; justify-content:flex-start; pointer-events:none; padding:14px 20px 18px}
+body.spec .bc-lobby.l3 .bc-lb-h,body.spec .bc-lobby.l3 .bc-lb-t,body.spec .bc-lobby.l3 .bc-lb-code,body.spec .bc-lobby.l3 .bc-lb-f,body.spec .bc-lobby.l3 .bc-lb-tip{background:rgba(14,10,40,.72); padding:4px 16px; border-radius:12px; text-shadow:0 2px 0 rgba(0,0,0,.4)}
+body.spec .bc-lobby.l3 .bc-lb-f{margin-top:auto}

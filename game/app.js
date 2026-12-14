@@ -3738,7 +3738,7 @@
   }
   function specPoll() {
     if (!SPEC || SPEC.busy) return;
-    var rs0 = SPEC.rs, gap = document.hidden ? 5000 : !rs0 ? 1200 : rs0.status === 'lobby' ? 2500 : rs0.status === 'over' ? 6000 : 1200;   // 대기실·종료 후·숨김 탭은 천천히
+    var rs0 = SPEC.rs, gap = document.hidden ? 5000 : !rs0 ? 1200 : rs0.status === 'lobby' ? 1000 : rs0.status === 'over' ? 6000 : 1200;   // 대기실·종료 후·숨김 탭은 천천히
     if (Date.now() - (SPEC.reqAt || 0) < gap) return;
     SPEC.busy = true; SPEC.reqAt = Date.now();
     var sp = SPEC;
@@ -3916,6 +3916,18 @@
     BC.cap.hidden = !BC.lines.length;
   }
   function bcSynIcons(board) { try { return calcSynergies(board || []).list.filter(function (x) { return x.tier > 0; }).slice(0, 4).map(function (x) { return x.ico; }).join(''); } catch (e) { return ''; } }
+  function bcLobby3d(r) {   // 대기실: 친구들이 3D 광장에서 돌아다니는 모습을 그대로 중계
+    if (!BC) return;
+    if (r.status !== 'lobby') { if (BC.l3) { try { BC.l3.destroy(); } catch (e) {} BC.l3 = null; } if (BC.l3host) { BC.l3host.innerHTML = ''; BC.l3host.hidden = true; } return; }
+    if (!BC.l3 && window.Lobby3D && window.THREE && !BC.l3fail) {
+      try {
+        if (!BC.l3host) BC.l3host = bcEl('bcL3', 'bc-l3');
+        BC.l3host.hidden = false; BC.l3host.innerHTML = '';
+        BC.l3 = Lobby3D.create(BC.l3host, { me: -1, seed: Number(r.code) || 7, icons: [], onScore: function () {} });
+      } catch (e) { BC.l3 = null; BC.l3fail = true; if (BC.l3host) BC.l3host.hidden = true; }
+    }
+    if (BC.l3) { try { BC.l3.set(r.players, r.max); } catch (e) {} }
+  }
   function bcUpdate(r) {
     if (!BC) return;
     var nm = function (n) { var p = specPlayer(n); return p ? '<b>' + esc(p.name) + '</b>' : '?'; };
@@ -3923,11 +3935,13 @@
     if (BC.pod && r.status !== 'over') BC.pod.hidden = true;
     // ---- 대기실 ----
     BC.lobby.hidden = r.status !== 'lobby';
+    bcLobby3d(r);
     if (r.status === 'lobby') {
       var h = '<div class="bc-lb-h">♟️ 수강신청 체스 <small>대기실</small></div><div class="bc-lb-t">' + esc(r.title || (r.hostName ? r.hostName + '의 방' : '친구들의 방')) + '</div><div class="bc-lb-code">방 코드 <b>' + esc(r.code) + '</b></div><div class="bc-lb-grid">';
       var max = Math.max(r.max || 12, r.players.length);
       for (var i = 0; i < max; i++) { var p = r.players[i]; if (p) { var isNew = !BC.names[p.n]; BC.names[p.n] = 1; h += '<div class="bc-lb-p' + (isNew ? ' new' : '') + (p.n === r.host ? ' host' : '') + '"><span class="av">' + BC_AVA[p.n % BC_AVA.length] + '</span><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<i>👑 방장</i>' : (p.ready ? '<i>✅ 준비</i>' : '')) + '</div>'; } else h += '<div class="bc-lb-p empty"><span class="av">·</span><b>대기 중</b></div>'; }
       h += '</div><div class="bc-lb-f"><span class="dot"></span> ' + r.players.length + ' / ' + (r.max || 12) + '명 입장 · ' + esc(r.hostName || '방장') + ' 님이 시작하면 바로 중계가 시작돼요</div><div id="bcTip" class="bc-lb-tip">' + BC_TIPS[BC.tip] + '</div>';
+      if (BC.l3) h = h.replace(/<div class="bc-lb-grid">.*?<\/div><div class="bc-lb-f">/, '<div class="bc-lb-f">'); BC.lobby.classList.toggle('l3', !!BC.l3);
       BC.lobby.innerHTML = h; BC.score.hidden = true; BC.btn.hidden = true; BC.vs.hidden = true; BC.sum.hidden = true; BC.prev = null; return;
     }
     BC.score.hidden = false; BC.btn.hidden = false; BC.live.className = 'bc-live' + (r.status === 'over' ? ' end' : ''); BC.live.textContent = r.status === 'over' ? '🏁 종료' : '🔴 LIVE';
