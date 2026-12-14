@@ -156,7 +156,7 @@
   }
   function selectTab(name) {
     if (name === 'prep') { examView = 'prep'; name = 'exam'; applyExamView(); }   // 예전 주소(#prep)는 기말고사 탭의 시험 대비로
-    if (name === 'grade') { nsSub = 'grade'; name = 'naesin'; }   // 등급컷은 내신 탭 안의 하위 페이지
+    if (name === 'grade') { name = 'naesin'; }   // 등급컷 하위 탭은 삭제됨 — 예전 링크는 총 내신으로   // 등급컷은 내신 탭 안의 하위 페이지
     var prevIdx = TAB_ORDER.indexOf(curTab);
     var nextIdx = TAB_ORDER.indexOf(name);
     var dir = prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx ? (nextIdx > prevIdx ? 'right' : 'left') : '';
