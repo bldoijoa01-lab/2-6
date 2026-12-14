@@ -44,7 +44,12 @@
       drawAnamorphic(c, lw / 2, cy - 38, lw * 0.9, 10, '#fde047', 0.85 * fadeOut);
       drawAnamorphic(c, lw / 2, cy + 38, lw * 0.9, 10, '#fde047', 0.85 * fadeOut);
       var sx = lw / 2 - 150 - (1 - slide) * 140;
-      c.save(); c.translate(sx, cy); c.imageSmoothingEnabled = false; Sprites.draw(c, ci.name, ci.group, 0, 0, 4.5, { team: 0 }); c.restore();
+      var halo = c.createRadialGradient(sx, cy, 4, sx, cy, 72);
+      halo.addColorStop(0, 'rgba(253,224,71,' + (0.55 * fadeOut) + ')');
+      halo.addColorStop(1, 'rgba(253,224,71,0)');
+      c.fillStyle = halo; c.beginPath(); c.arc(sx, cy, 72, 0, 6.283); c.fill();
+      var popSc = 1 + 0.18 * Math.sin(slide * Math.PI);
+      c.save(); c.translate(sx, cy); c.scale(popSc, popSc); c.imageSmoothingEnabled = false; Sprites.draw(c, ci.name, ci.group, 0, 0, 4.5, { team: 0 }); c.restore();
       c.textAlign = 'left'; c.textBaseline = 'middle';
       c.font = '800 14px system-ui,sans-serif'; c.fillStyle = '#fde047'; c.fillText('★★★  3성 각성', lw / 2 - 70, cy - 18);
       c.font = '900 32px system-ui,sans-serif'; c.fillStyle = '#ffffff'; c.fillText(ci.name, lw / 2 - 70, cy + 12);
@@ -56,8 +61,15 @@
       c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + bw, by); c.lineTo(bx + bw - 18, by + bh2); c.lineTo(bx - 18, by + bh2); c.closePath();
       c.fillStyle = 'rgba(10,14,32,0.88)'; c.fill();
       c.lineWidth = 2; c.strokeStyle = ci.col; c.stroke();
+      if (slide < 0.99) {
+        var wx = bx + bw * slide;
+        c.save(); c.globalAlpha = (1 - slide) * 0.7; c.fillStyle = '#ffffff';
+        c.beginPath(); c.moveTo(wx - 14, by); c.lineTo(wx + 6, by); c.lineTo(wx - 12, by + bh2); c.lineTo(wx - 32, by + bh2); c.closePath(); c.fill();
+        c.restore();
+      }
       drawAnamorphic(c, bx + bw * 0.5, by, 280, 12, ci.col, 0.8 * fadeOut);
-      c.save(); c.translate(bx + 36, by + bh2 / 2); c.imageSmoothingEnabled = false; Sprites.draw(c, ci.name, ci.group, 0, 0, 2.4, { team: 0 }); c.restore();
+      var sbob = Math.sin((ci.t || 0) * 14) * 3;
+      c.save(); c.translate(bx + 36, by + bh2 / 2 + sbob); c.imageSmoothingEnabled = false; Sprites.draw(c, ci.name, ci.group, 0, 0, 2.4, { team: 0 }); c.restore();
       c.textAlign = 'left'; c.textBaseline = 'middle';
       c.font = '800 11px system-ui,sans-serif'; c.fillStyle = ci.col; c.fillText((ci.star >= 3 ? '★★★ ' : '★★ ') + ci.name, bx + 72, by + 18);
       c.font = '900 18px system-ui,sans-serif'; c.fillStyle = '#ffffff'; c.fillText('✨ ' + ci.skill, bx + 72, by + 39);
@@ -66,6 +78,7 @@
     c.restore(); resCv.style.display = '';
   }
 
+  var _iconRe = null, _resPts = null;
   function drawResultBanner(f, ctx, LW, LH) {
     var e = RES_T - f.bannerT, won = f.bannerWon;
     var ease = function (x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); };
@@ -153,7 +166,9 @@
 
     // 6. 부제
     var sa = ease((e - 0.35) / 0.32);
-    var sub = (f.sub ? f.sub : won ? '★ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요').replace(new RegExp(Icons.src, 'gu'), '★');
+    if (!_iconRe && Icons && Icons.src) _iconRe = new RegExp(Icons.src, 'gu');
+    var sub = (f.sub ? f.sub : won ? '★ 생존 ' + ((f.result && f.result.surv) || 0) + '명 · 완승!' : '다음 라운드에서 만회해요');
+    if (_iconRe) sub = sub.replace(_iconRe, '★');
     if (sa > 0.02) {
       ctx.globalAlpha = sa;
       ctx.font = '700 15px system-ui,sans-serif';
@@ -162,16 +177,24 @@
     }
 
     // 7. 세련된 파티클 (승리=빛나는 다이아/리본, 패배=불씨/비)
+    if (!_resPts) {
+      _resPts = [];
+      for (var pk = 0; pk < 44; pk++) _resPts.push([Math.abs((Math.sin(pk * 127.1) * 43758.5) % 1), Math.abs((Math.sin(pk * 311.7) * 12543.1) % 1), Math.abs((Math.sin(pk * 74.7) * 9871.3) % 1)]);
+    }
     var N = won ? 44 : 36;
     for (var k = 0; k < N; k++) {
-      var r1 = Math.abs((Math.sin(k * 127.1) * 43758.5) % 1), r2 = Math.abs((Math.sin(k * 311.7) * 12543.1) % 1), r3 = Math.abs((Math.sin(k * 74.7) * 9871.3) % 1);
+      var rp = _resPts[k], r1 = rp[0], r2 = rp[1], r3 = rp[2];
       if (won) {
         var py = ((e * (120 + r2 * 110) + r1 * LH * 2) % (LH + 40)) - 20;
         var px = r3 * LW + Math.sin(e * 3.5 + k) * 24;
         ctx.save(); ctx.translate(px, py); ctx.rotate(e * 3 + k);
         ctx.globalAlpha = 0.85 * Math.min(1, e * 2.5);
         ctx.fillStyle = ['#fde047', '#38bdf8', '#fb7185', '#4ade80', '#ffffff'][k % 5];
-        ctx.fillRect(-4, -2, 8, 4);
+        if (k % 2 === 0) {
+          ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(4, 0); ctx.lineTo(0, 5); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillRect(-5, -2, 10, 4);
+        }
         ctx.restore();
       } else {
         var qy = ((e * (110 + r2 * 90) + r1 * LH * 2) % (LH + 40)) - 20;
@@ -182,6 +205,17 @@
       }
     }
     ctx.restore();
+    if (!won && bandH > 4) {
+      ctx.save();
+      ctx.globalAlpha = (0.45 + 0.35 * Math.sin(e * 8)) * fa;
+      ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var ci2 = -4; ci2 <= 4; ci2++) {
+        var crx = cx + ci2 * 56, cry = cy + bandH * 0.4 + 4 + (ci2 % 2 ? 4 : -3);
+        if (ci2 === -4) ctx.moveTo(crx, cry); else ctx.lineTo(crx, cry);
+      }
+      ctx.stroke(); ctx.restore();
+    }
     drawDuel(f, ctx, LW, cy + 8, e, ease);
     ctx.globalAlpha = 1;
   }
@@ -215,7 +249,17 @@
     if (t > 0 && t < 1) {
       var loseX = d.meIsLoser ? meX + bw / 2 : oppX + bw / 2, fromX = d.meIsLoser ? (d.oppHp != null ? oppX + bw / 2 : LW / 2 + 260) : meX + bw / 2;
       var px = fromX + (loseX - fromX) * ease(t), pyy = y + bh / 2;
+      var trG = ctx.createLinearGradient(fromX, pyy, px, pyy);
+      trG.addColorStop(0, 'rgba(251,191,36,0)'); trG.addColorStop(1, 'rgba(251,191,36,0.75)');
+      ctx.strokeStyle = trG; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(fromX + (px - fromX) * 0.35, pyy); ctx.lineTo(px, pyy); ctx.stroke();
       ctx.globalAlpha = a; ctx.font = '900 40px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 18; ctx.fillText('⚔️', px, pyy); ctx.shadowBlur = 0;
+    }
+    if (e > 1.55 && e < 1.95) {
+      var swP = (e - 1.55) / 0.4, impX = d.meIsLoser ? meX + bw / 2 : oppX + bw / 2, impY = y + bh / 2;
+      ctx.save(); ctx.globalAlpha = a * (1 - swP) * 0.9;
+      ctx.strokeStyle = swP < 0.35 ? '#ffffff' : '#f43f5e'; ctx.lineWidth = 4 * (1 - swP) + 1;
+      ctx.beginPath(); ctx.arc(impX, impY, 10 + swP * 48, 0, 6.283); ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -272,7 +316,9 @@
     if (fight.intro > 0) { fight.intro -= dtReal; return; }
     if (fight.hitStop > 0) { fight.hitStop = Math.max(0, fight.hitStop - dtReal); return; }
     // 효과(파티클) 시간은 화면 시간으로, 전투는 고정 스텝으로
-    fight.acc += dtReal * speedMul;
+    if (fight.slowT > 0) fight.slowT = Math.max(0, fight.slowT - dtReal);
+    var sm = fight.slowT > 0 ? 0.35 : speedMul;
+    fight.acc += dtReal * sm;
     var guard = 0;
     while (fight.acc >= STEP && !fight.done && guard++ < 12) { stepCombat(STEP); fight.acc -= STEP; }
     if (fight.shake > 0) fight.shake -= dtReal;

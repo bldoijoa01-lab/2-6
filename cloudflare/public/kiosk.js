@@ -1752,7 +1752,16 @@ window.__KIOSK = 1;
     // ---------- 📊 등급컷 (학생들이 모은 과목별 1~4컷, 읽기 전용 · 기말 직후 교실에서 같이 보는 용) ----------
     function paintGrade() {
       var box = el('div', 'ks-gc'), head = el('div', 'ks-gch'), bar = el('div', 'ks-gcbar'), sl = el('div', 'ks-gcsl'), grid = el('div', 'ks-gcg');
-      var G = window.GradeCut, GCD = null, BD = null, exam = '', filt = load('ks_gc_f') || 'all', view = ({ raw: 1, review: 1 })[load('ks_gc_v')] ? load('ks_gc_v') : 'sum', asof = el('span', 'ks-gcas', '');
+      var G = window.GradeCut, GCD = null, BD = null, exam = '', filt = load('ks_gc_f') || 'all', view = ({ raw: 1, review: 1 })[load('ks_gc_v')] ? load('ks_gc_v') : 'sum';
+      var AUTO_STEPS = [30, 60, 180, 300, 0], AUTO_LABELS = { 30: '30초', 60: '1분', 180: '3분', 300: '5분', 0: '끔' };
+      var savedAuto = parseInt(load('ks_gc_auto'), 10);
+      var autoSec = AUTO_STEPS.indexOf(savedAuto) >= 0 ? savedAuto : 60;
+      var lastCutsSig = '', lastBdSig = '', lastCheck = 0, lastErr = false, updatedUntil = 0, loading = false, dead = false, nextAt = 0, hlTimer = 0;
+      var rctl = el('div', 'ks-gcrctl'), asof = el('span', 'ks-gcas', '');
+      var autoBtn = el('button', 'ks-chip', ''), refBtn = el('button', 'ks-chip ks-gcref', '↻ 새로고침');
+      autoBtn.type = refBtn.type = 'button';
+      autoBtn.title = '눌러서 자동 새로고침 간격 변경 (30초 · 1분 · 3분 · 5분 · 끔)';
+      rctl.appendChild(asof); rctl.appendChild(autoBtn); rctl.appendChild(refBtn);
       var X = parseInt(load('ks_gc_x') || '150', 10); if (!(X >= 0 && X <= 200)) X = 150;
       var ht = el('div', 'ks-gcht'), sub = el('div', 'ks-gcs', ''); ht.appendChild(el('h2', null, '📊 등급컷')); ht.appendChild(sub); head.appendChild(ht);
       var qr = el('div', 'ks-gcqr'), qi = el('img'); qi.alt = '등급컷 아카이브 QR'; qi.src = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 31 31%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffffff%22 d=%22M0 0h31v31H0z%22/%3E%3Cpath stroke=%22%23000000%22 d=%22M1 1.5h7m2 0h4m3 0h4m2 0h7M1 2.5h1m5 0h1m4 0h2m1 0h4m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h5m2 0h1m2 0h2m2 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h2m3 0h3m1 0h1m4 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h2m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m2 0h2m1 0h1M1 9.5h1m1 0h5m5 0h6m4 0h5M4 10.5h1m1 0h1m10 0h9m3 0h1M1 11.5h2m1 0h4m1 0h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h3M2 12.5h2m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m1 0h1M1 13.5h3m1 0h5m2 0h5m1 0h1m1 0h1m5 0h2M1 14.5h1m1 0h1m6 0h2m3 0h1m1 0h1m2 0h6m3 0h1M3 15.5h1m1 0h1m1 0h3m1 0h1m3 0h3m3 0h3m1 0h3M2 16.5h2m4 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h5m2 0h1M1 17.5h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m5 0h2M1 18.5h1m2 0h1m3 0h3m1 0h2m1 0h1m2 0h3m1 0h4m1 0h1m1 0h1M1 19.5h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1M1 20.5h1m1 0h2m3 0h3m1 0h2m3 0h1m1 0h1m3 0h2m3 0h1M1 21.5h1m3 0h3m1 0h3m1 0h2m3 0h1m2 0h5m1 0h3M9 22.5h6m2 0h1m2 0h2m3 0h5M1 23.5h7m2 0h3m1 0h4m2 0h2m1 0h1m1 0h3M1 24.5h1m5 0h1m1 0h2m2 0h1m1 0h2m4 0h1m3 0h1m2 0h2M1 25.5h1m1 0h3m1 0h1m1 0h5m4 0h1m2 0h5m1 0h3M1 26.5h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m6 0h4M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h1m1 0h2m2 0h7M1 28.5h1m5 0h1m3 0h1m2 0h1m2 0h1m1 0h4m3 0h1m1 0h1M1 29.5h7m1 0h1m2 0h1m5 0h2m5 0h1m1 0h1%22/%3E%3C/svg%3E"; qr.appendChild(qi);
@@ -1774,6 +1783,32 @@ window.__KIOSK = 1;
         var r = out.map(Math.round), d = 100 - r.reduce(function (a, b) { return a + b; }, 0), m = out.indexOf(Math.max.apply(null, out)); r[m] += d; return r;
       }
       var GCOL = ['#d43d63', '#ef8fa8', '#e8a93a', '#7f9fd0', '#aab2bf'];   // 등급컷 아카이브(--g1~g5)와 같은 색
+      function paintStatus() {
+        var parts = [];
+        if (Date.now() < updatedUntil) parts.push('✨ 방금 갱신됨');
+        var base = view !== 'raw' ? (BD && BD.cuts_updated ? '컷 기준 ' + fmtAt(BD.cuts_updated) : '') : (GCD && GCD.updated ? '업데이트 ' + fmtAt(GCD.updated) : '');
+        if (base) parts.push(base);
+        if (lastCheck) {
+          var kd = new Date(lastCheck + 9 * 3600e3);
+          parts.push('확인 ' + pad(kd.getUTCHours()) + ':' + pad(kd.getUTCMinutes()));
+        }
+        if (lastErr) parts.push('연결 지연');
+        asof.textContent = parts.join(' · ');
+      }
+      function paintAutoBtn() {
+        if (autoSec > 0) {
+          autoBtn.className = 'ks-chip on';
+          var rem = loading ? '…' : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)) + '초';
+          autoBtn.textContent = '🔄 자동 ' + AUTO_LABELS[autoSec] + ' · ' + rem;
+        } else {
+          autoBtn.className = 'ks-chip';
+          autoBtn.textContent = '⏸ 자동 끔';
+        }
+      }
+      function paintRefBtn() {
+        refBtn.textContent = loading ? '↻ 확인 중…' : '↻ 새로고침';
+        refBtn.disabled = loading;
+      }
       function paintBar() {
         clear(bar);
         function chip(txt, on, fn) { var b = el('button', 'ks-chip' + (on ? ' on' : ''), txt); b.type = 'button'; b.addEventListener('click', fn); bar.appendChild(b); }
@@ -1785,7 +1820,8 @@ window.__KIOSK = 1;
           if (exams.length > 1) exams.forEach(function (ex) { chip(ex, ex === exam, function () { exam = ex; try { store('ks_gc_e', ex); } catch (e) {} paintBar(); paintList(); }); });
           [['all', '전체'], ['common', '공통'], ['elec', '선택']].forEach(function (f) { chip(f[1], filt === f[0], function () { filt = f[0]; try { store('ks_gc_f', filt); } catch (e) {} paintBar(); paintList(); }); });
         }
-        bar.appendChild(asof);
+        bar.appendChild(rctl);
+        paintStatus(); paintAutoBtn(); paintRefBtn();
       }
       var sumNum = null, sumRng = null, setX = function () {};
       function paintSlider() {
@@ -1866,7 +1902,7 @@ window.__KIOSK = 1;
         }
         cuts.forEach(function (k) {
           var zone = el('div', 'ks-gcrlz'); zone.style.left = pctOf(k.sum_lo) + '%'; zone.style.width = Math.max(0.4, pctOf(k.sum_hi) - pctOf(k.sum_lo)) + '%'; zone.title = k.text; bar.appendChild(zone);
-          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, k.grade + '등급 컷')); ruler.appendChild(tk);
+          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, k.grade + '등급 예상 컷')); ruler.appendChild(tk);
         });
         var mark = el('div', 'ks-gcmk'), markn = el('span', null, ''); mark.appendChild(markn); bar.appendChild(mark);
         ruler.appendChild(bar);
@@ -1875,6 +1911,7 @@ window.__KIOSK = 1;
         bar.addEventListener('pointerdown', function (e) { drag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} at(e); });
         bar.addEventListener('pointermove', function (e) { if (drag) at(e); });
         bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
+        c.appendChild(el('div', 'ks-gcrl-cap', '📌 예상 등급컷 · 중간+기말 합계(200점) 추정 기준 (확정 아님)'));
         c.appendChild(ruler);
         c.appendChild(el('div', 'ks-gclegd', '빗금 = 경계 구간 (기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요'));
         sl.classList.add('in'); c.appendChild(sl);   // 슬라이더는 눈금자 아래(안정 컷 카드 위)로
@@ -1936,29 +1973,84 @@ window.__KIOSK = 1;
       }
       function paintAll() {
         sub.textContent = view === 'review' ? '이번 기말, 과목별로 어땠는지 한눈에 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : view === 'sum' ? '과목을 고르고 중간+기말 합계를 맞춰 보면 어디부터 몇 등급인지, 예상 등급 확률이 나와요 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : '오송고 2학년 · 학생들이 모은 정보 (학교 공식 자료 아님) · 1컷 상위 10% · 2컷 34% · 3컷 66% · 4컷 90%';
-        asof.textContent = view !== 'raw' ? (BD && BD.cuts_updated ? '컷 기준 ' + fmtAt(BD.cuts_updated) : '') : (GCD && GCD.updated ? '업데이트 ' + fmtAt(GCD.updated) : '');
         if (warnEl) { warnEl.remove(); warnEl = null; }
         if (view !== 'raw') { warnEl = assumeBox(); box.appendChild(warnEl); }
         paintBar(); paintSlider(); if (view === 'sum') paintSum(); else if (view === 'review') paintReview(); else paintList();
       }
       function fmtAt(t) { return t ? new Date(t).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; }
       function get(u) { return fetch(u, { headers: { authorization: 'Bearer ' + tok() }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-      function loadAll() {
-        var p1 = get('/api/cuts').then(function (j) {
-          if (!j || !j.subjects) throw new Error('bad'); var first = !GCD; GCD = j;
+      function loadAll(manual) {
+        if (loading || dead) return;
+        loading = true; paintAutoBtn(); paintRefBtn();
+        var q = manual ? '?fresh=1' : '', ok1 = false, ok2 = false, ch1 = false, ch2 = false, hadAny = !!(GCD || BD);
+        var p1 = get('/api/cuts' + q).then(function (j) {
+          if (!j || !j.subjects) throw new Error('bad');
+          ok1 = true;
+          var first = !GCD, sig = JSON.stringify(j);
+          if (sig !== lastCutsSig) { lastCutsSig = sig; ch1 = true; }
+          GCD = j;
           if (first) { var exams = []; j.subjects.forEach(function (s) { if (exams.indexOf(s.exam) < 0) exams.push(s.exam); }); var sv = load('ks_gc_e'); var has = function (x) { return j.subjects.some(function (s) { return s.exam === x && (s.c || []).some(function (v) { return String(v || '').trim(); }); }); }; exam = exams.indexOf(sv) >= 0 ? sv : (exams.filter(function (x) { return /기말/.test(x) && has(x); })[0] || exams.filter(has).pop() || exams[0] || ''); }
         }).catch(function () {});
-        var p2 = get('/api/boardcuts').then(function (j) { if (j && j.subjects) BD = j; }).catch(function () {});
+        var p2 = get('/api/boardcuts' + q).then(function (j) {
+          if (j && j.subjects) {
+            ok2 = true;
+            var sig2 = JSON.stringify(j);
+            if (sig2 !== lastBdSig) { lastBdSig = sig2; ch2 = true; }
+            BD = j;
+          }
+        }).catch(function () {});
         Promise.all([p1, p2]).then(function () {
+          if (dead) return;
+          if (!ok1 && !ok2) {
+            lastErr = true;
+            if (view !== 'raw' && !BD && !view1) { paintAll(); msg('합계 컷을 못 불러왔어요. 잠시 후 다시 눌러 보세요.'); }
+            else if (view === 'raw' && !GCD) { paintAll(); msg('등급컷을 못 불러왔어요. 잠시 후 다시 눌러 보세요.'); }
+            else paintStatus();
+            return;
+          }
+          lastCheck = Date.now(); lastErr = false;
           if (view !== 'raw' && !BD && !view1) { paintAll(); msg('합계 컷을 못 불러왔어요. 잠시 후 다시 눌러 보세요.'); return; }
           if (view === 'raw' && !GCD) { paintAll(); msg('등급컷을 못 불러왔어요. 잠시 후 다시 눌러 보세요.'); return; }
-          if (view === 'sum' && view1 && document.activeElement === sumRng) return;   // 슬라이더를 만지는 중엔 다시 그리지 않음
+          if (hadAny && !ch1 && !ch2) { paintStatus(); return; }
+          if (hadAny && (ch1 || ch2)) {
+            updatedUntil = Date.now() + 15000;
+            clearTimeout(hlTimer);
+            hlTimer = setTimeout(function () { if (!dead) paintStatus(); }, 15000);
+          }
+          if (view === 'sum' && view1 && document.activeElement === sumRng) { paintStatus(); return; }   // 슬라이더를 만지는 중엔 다시 그리지 않음
+          var sc = grid.scrollTop;
           paintAll();
+          grid.scrollTop = sc;
+        }).then(function () {
+          if (dead) return;
+          loading = false;
+          nextAt = autoSec > 0 ? Date.now() + autoSec * 1000 : 0;
+          paintAutoBtn(); paintRefBtn();
         });
       }
+      autoBtn.addEventListener('click', function () {
+        var idx = AUTO_STEPS.indexOf(autoSec);
+        autoSec = AUTO_STEPS[(idx + 1) % AUTO_STEPS.length];
+        store('ks_gc_auto', String(autoSec));
+        nextAt = autoSec > 0 ? Date.now() + autoSec * 1000 : 0;
+        paintAutoBtn();
+      });
+      refBtn.addEventListener('click', function () { loadAll(true); });
       if (!G) { msg('등급컷 계산 모듈을 못 불러왔어요. 새로고침해 보세요.'); return; }
-      paintAll(); msg('등급컷을 불러오는 중이에요…'); loadAll();
-      var iv = setInterval(loadAll, 300000); cleanups.push(function () { clearInterval(iv); });
+      paintAll(); msg('등급컷을 불러오는 중이에요…'); loadAll(false);
+      var iv = setInterval(function () {
+        if (dead) return;
+        if (autoSec > 0 && !document.hidden && !loading && nextAt && Date.now() >= nextAt) loadAll(false);
+        else paintAutoBtn();
+      }, 1000);
+      function onVis() {
+        if (!dead && !document.hidden && autoSec > 0 && !loading && nextAt && Date.now() >= nextAt) loadAll(false);
+      }
+      document.addEventListener('visibilitychange', onVis);
+      cleanups.push(function () {
+        dead = true; clearInterval(iv); clearTimeout(hlTimer);
+        document.removeEventListener('visibilitychange', onVis);
+      });
     }
 
     // ---------- 📊 실시간 1초 퀵 투표 ----------

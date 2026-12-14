@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>오송고 롤토체스 · 수강신청 체스</title>
+<link rel="preload" href="../three.min.js" as="script">
+<link rel="preload" href="./subjects.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="./style.css?v=0e8ec046">
 
 <link rel="stylesheet" href="./ui3d.css?v=433ec25e">
-<link rel="stylesheet" href="./pixelui.css?v=676a5ee1">
+<link rel="stylesheet" href="./pixelui.css?v=f09c4034">
 <link rel="stylesheet" href="./refine.css?v=7198a2cc">
 <link rel="stylesheet" href="./ref.css?v=c5067deb">
 </head>
@@ -111,7 +113,7 @@
         <button id="hmCreate" class="hm-b pri" type="button">🏠 방 만들기</button>
         <div class="hm-row"><button id="hmQuick" class="hm-b" type="button">⚡ 빠른 참가</button><button id="hmSolo" class="hm-b" type="button">🙋 혼자 연습</button></div>
         <div class="hm-join"><input id="hmCode" class="hm-in" inputmode="numeric" maxlength="4" placeholder="방 코드" autocomplete="off"><button id="hmJoin" class="hm-b" type="button">🔑 참가</button></div>
-        <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><button id="hmTest" class="hm-b sm" type="button">🧪 테스트</button><a class="hm-b sm" href="/">← 반 홈</a></div>
+        <div class="hm-row"><button id="hmPet" class="hm-b sm" type="button">🐾 리틀 레전드</button><button id="hmGuide" class="hm-b sm" type="button">❓ 방법</button><button id="hmTest" class="hm-b sm" type="button">🧪 테스트</button><button id="hmSpecTest" class="hm-b sm" type="button">📺 중계테스트</button><a class="hm-b sm" href="/">← 반 홈</a></div>
         <div id="hmMsg" class="hm-msg"></div>
       </div>
       <div class="hm-rwrap">
@@ -134,16 +136,16 @@
 
 <script src="./sprites.js?v=e46a40e9"></script>
 <script src="./pxicons.js?v=b69dc874"></script>
-<script src="./champmodels.js?v=864e85d9"></script>
+<script src="./champmodels.js?v=06a92956"></script>
 <script src="./icons.js?v=375b8a8e"></script>
 <script src="./scenes.js?v=529ec251"></script>
-<script src="./sfx.js?v=4a5d6677"></script>
+<script src="./sfx.js?v=04ba521d"></script>
 <script src="./teachers.js?v=56233181"></script>
 <script src="../three.min.js"></script>
-<script src="./renderer3d.js?v=c5e5b17e"></script>
-<script src="./lobby3d.js?v=673bb4ee"></script>
-<script src="./carousel3d.js?v=ed1d0a2c"></script>
-<script src="./app.js?v=b32dbf51"></script>
+<script src="./renderer3d.js?v=41391c2a"></script>
+<script src="./lobby3d.js?v=dd192306"></script>
+<script src="./carousel3d.js?v=dcb2705a"></script>
+<script src="./app.js?v=6f7f0d58"></script>
 <script>(function(){try{if(window.parent!==window&&/[?&]embed=1/.test(location.search)){document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href=\"/\"]");if(a){e.preventDefault();parent.postMessage("tft-exit",location.origin);}},true);}}catch(e){}})();</script>
 <script>addEventListener("load",function(){var b=document.getElementById("bootLoad");if(b){b.style.opacity=0;setTimeout(function(){b.remove()},350)}});setTimeout(function(){var b=document.getElementById("bootLoad");if(b)b.remove()},8000)</script>
 </body>

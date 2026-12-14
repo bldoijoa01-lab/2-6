@@ -46,6 +46,8 @@
     Q.lvl = Math.max(0, Math.min(3, l)); if (Q.lvl >= 3) Q.prep30 = true;
     Q.log.push([Q.lvl, why, Math.round(performance.now())]);
     try { var sz = Q.lvl >= 2 ? 512 : 1024; if (keyLight.shadow.mapSize.x !== sz) { keyLight.shadow.mapSize.set(sz, sz); if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; } } } catch (e) {}
+    try { if (typeof torchLights !== 'undefined') torchLights.forEach(function (tl) { tl.visible = Q.lvl < 2; }); } catch (e) {}
+    try { if (typeof MAPDRESS !== 'undefined' && MAPDRESS.setQualityLvl) MAPDRESS.setQualityLvl(Q.lvl); } catch (e) {}
     try { resize(); } catch (e) {}
   }
   window.__q3d = Q; window.__setQuality = function (l) { Q.mode = 'manual'; setQuality(l, 'manual'); };

@@ -22,13 +22,26 @@ a{color:#93c5fd}.room{display:block;width:100%;text-align:left;margin:6px 0;padd
   function api(b) { return fetch('/api/tft/room', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(b), cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   if (!tok) { sub.textContent = ''; app.innerHTML = '<div class="card">먼저 <a href="/">앱에서 로그인</a>한 뒤 이 링크를 다시 열어 주세요.</div>'; return; }
-  if (code.length !== 4) {   // 방 코드가 없으면 열려 있는 방 목록에서 고른다
-    sub.textContent = '구경할 방을 골라요';
-    api({ op: 'list' }).then(function (j) {
-      var l = (j && j.rooms || []).filter(function (x) { return x.status !== 'over'; });
-      app.innerHTML = l.length ? l.map(function (x) { return '<button class="room" data-c="' + x.code + '">♟️ ' + esc(x.title || '친구들의 방') + ' <span class="dim">방 ' + x.code + ' · ' + x.total + '명 · ' + (x.status === 'lobby' ? '대기 중' : '진행 중') + '</span></button>'; }).join('') : '<div class="card dim">지금 열려 있는 방이 없어요.</div>';
-      Array.prototype.forEach.call(app.querySelectorAll('.room'), function (b) { b.onclick = function () { location.search = '?c=' + b.dataset.c; }; });
-    }); return;
+  if (code.length !== 4) {   // 방 코드가 없으면 열려 있는 방 목록(멀티룸 대시보드)을 4초마다 갱신
+    function loadRooms() {
+      sub.textContent = '열려 있는 방 실시간 현황';
+      api({ op: 'list' }).then(function (j) {
+        var l = (j && j.rooms || []).filter(function (x) { return x.status !== 'over'; });
+        app.innerHTML = l.length ? l.map(function (x) {
+          var stTxt = x.status === 'lobby' ? '🟡 대기 ' + x.total + '/' + x.max + '명' : '🔴 ' + (x.round + 1) + 'R · ' + x.alive + '/' + x.total + '명 생존';
+          return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+            '<div style="min-width:0"><div style="font-weight:800;font-size:15px">♟️ ' + esc(x.title || '친구들의 방') + ' <span class="dim">#' + x.code + '</span></div>' +
+            '<div class="dim">' + stTxt + '</div></div>' +
+            '<div style="display:flex;gap:6px;flex-shrink:0">' +
+            '<button class="room" style="width:auto;margin:0;padding:8px 10px;font-size:13px" data-c="' + x.code + '">🔥 응원</button>' +
+            '<a class="room" style="width:auto;margin:0;padding:8px 10px;font-size:13px;text-decoration:none" href="/game/?spec=' + x.code + '">📺 중계</a>' +
+            '</div></div>';
+        }).join('') : '<div class="card dim">지금 열려 있는 방이 없어요.</div>';
+        Array.prototype.forEach.call(app.querySelectorAll('button[data-c]'), function (b) { b.onclick = function () { location.search = '?c=' + b.dataset.c; }; });
+      });
+    }
+    loadRooms(); setInterval(function () { if (!document.hidden) loadRooms(); }, 4000);
+    return;
   }
   var EMO = ['🔥', '👏', '😂', '😱', '💪', '❤️', '🎉', '😭'], st = null, mine = null, cool = 0, sig = '', msgT = 0, lastPick = null, resultMsg = '';
   app.innerHTML = '<div class="card"><div class="emo" id="emo"></div></div><div class="msg" id="msg"></div><div class="card" id="pk"><div class="dim">전투가 시작되면 여기서 승부를 예측할 수 있어요</div></div>';

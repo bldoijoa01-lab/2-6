@@ -274,11 +274,13 @@
   window.addEventListener('keydown', onGesture, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      stopLoop();
       if (masterGain && ctx) masterGain.gain.setValueAtTime(0, ctx.currentTime);
     } else {
       if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
       applyAudioMode();
       if (ctx) nextNoteTime = ctx.currentTime + 0.04;
+      if (mode !== 'off' && audioMode === 0 && ctx) startLoop();
     }
   });
 
@@ -312,6 +314,17 @@
     setSfxVol: function (v) { sfxVol = Math.max(0, Math.min(1, Number(v) || 0)); try { localStorage.setItem('tft_sfx_vol', String(sfxVol)); } catch (e) {} applyAudioMode(); },
     getHaptic: function () { return hapticOn; },
     setHaptic: function (on) { hapticOn = !!on; try { localStorage.setItem('tft_haptic', hapticOn ? '1' : '0'); } catch (e) {} },
+    duck: function (ms) {
+      if (!ctx || !bgmGain || audioMode !== 0) return;
+      try {
+        var nowD = ctx.currentTime, base = 0.13 * bgmVol, hold = Math.max(0.25, (ms || 700) / 1000);
+        bgmGain.gain.cancelScheduledValues(nowD);
+        bgmGain.gain.setValueAtTime(bgmGain.gain.value, nowD);
+        bgmGain.gain.linearRampToValueAtTime(base * 0.4, nowD + 0.08);
+        bgmGain.gain.setValueAtTime(base * 0.4, nowD + 0.08 + hold);
+        bgmGain.gain.linearRampToValueAtTime(base, nowD + 0.08 + hold + 0.25);
+      } catch (e) {}
+    },
     play: playSfx
   };
 })();

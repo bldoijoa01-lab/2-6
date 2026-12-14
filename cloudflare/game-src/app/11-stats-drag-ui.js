@@ -62,11 +62,12 @@
     var list = fight.units.slice().sort(function (a, b) { return (b[fld] || 0) - (a[fld] || 0); }).slice(0, 4);
     var mx = Math.max(1, list[0] ? (list[0][fld] || 0) : 1);
     el.hidden = false;
-    el.innerHTML = '<div class="ld-h"><button type="button" class="ld-mode" data-ld="mode">' + cfg[0] + '</button><button type="button" class="ld-tog" data-ld="tog">' + (liveDpsCollapsed ? '▾' : '▴') + '</button></div>' +
+    var ldHtml = '<div class="ld-h"><button type="button" class="ld-mode" data-ld="mode">' + cfg[0] + '</button><button type="button" class="ld-tog" data-ld="tog">' + (liveDpsCollapsed ? '▾' : '▴') + '</button></div>' +
       (liveDpsCollapsed ? '' : '<div class="ld-rows">' + list.map(function (u) {
         var v = Math.round(u[fld] || 0), pct = Math.min(100, Math.round(v / mx * 100));
         return '<div class="ld-r ' + (u.mine ? 'me' : 'foe') + (u.alive ? '' : ' dead') + '"><span class="ld-n">' + esc(u.name) + (u.star > 1 ? '★' + u.star : '') + '</span><span class="ld-b"><i style="width:' + pct + '%"></i></span><span class="ld-v">' + v + '</span></div>';
       }).join('') + '</div>');
+    if (el._lastHtml !== ldHtml) { el._lastHtml = ldHtml; el.innerHTML = ldHtml; }
   }
   (function () {
     var ld = document.getElementById('liveDps');
@@ -91,9 +92,9 @@
     renderLiveDps();
     var uiEl = document.getElementById('unitInfo'); if (!uiEl || !fight || fight.specNames) return;
     var u = fight.sel && fight.units.indexOf(fight.sel) >= 0 ? fight.sel : null;
-    if (!u) { fight.sel = null; uiEl.innerHTML = statsHtml(fight.units.map(function (x) { return { name: x.name, star: x.star, mine: !!x.mine, d: x.dmgDone, t: x.dmgTaken, h: x.healDone, alive: x.alive }; }), '📊 실시간 전투 통계') + '<div class="os-uinfo-empty" style="margin-top:6px">전투 중에도 유닛을 누르면 정보가 나와요.</div>'; return; }
+    if (!u) { fight.sel = null; var eh = statsHtml(fight.units.map(function (x) { return { name: x.name, star: x.star, mine: !!x.mine, d: x.dmgDone, t: x.dmgTaken, h: x.healDone, alive: x.alive }; }), '📊 실시간 전투 통계') + '<div class="os-uinfo-empty" style="margin-top:6px">전투 중에도 유닛을 누르면 정보가 나와요.</div>'; if (uiEl._lastHtml !== eh) { uiEl._lastHtml = eh; uiEl.innerHTML = eh; } return; }
     var ss = SUB_MAP[u.name] || {}, rl = roleOf(u.name), gm = GROUP_META[u.group] || {}, hpP = Math.max(0, Math.round(u.hp / u.maxHp * 100));
-    uiEl.innerHTML = '<div class="os-uinfo-card"><div class="os-uinfo-top"><b>' + (u.mine ? '🟦 ' : '🟥 ') + esc(u.name) + ' <span style="color:#fbbf24">' + '★'.repeat(u.star) + '</span></b><span>💰' + u.cost + '</span></div>' +
+    var fh = '<div class="os-uinfo-card"><div class="os-uinfo-top"><b>' + (u.mine ? '🟦 ' : '🟥 ') + esc(u.name) + ' <span style="color:#fbbf24">' + '★'.repeat(u.star) + '</span></b><span>💰' + u.cost + '</span></div>' +
       (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
       '<div class="os-hpbar"><i style="width:' + hpP + '%"></i><em>❤ ' + Math.max(0, Math.round(u.hp)) + ' / ' + u.maxHp + (u.shield > 0 ? ' · 🛡' + Math.round(u.shield) : '') + '</em></div>' +
       '<div class="os-uinfo-stats"><span>⚔️ 공격 ' + u.atk + '</span><span>⚡ 공속 ' + (Math.round(u.aspd * 100) / 100) + '</span><span>🎯 사거리 ' + u.range + '</span><span>🛡 방어 ' + Math.round(u.def) + '</span><span>💥 치명 ' + Math.round(u.crit * 100) + '%</span><span>🔷 마나 ' + Math.round(u.mana) + '/100</span></div>' +
@@ -101,6 +102,7 @@
       '<div style="font-size:12px;color:#2563eb">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[u.group] || '') + '</div>' +
       (u.items && u.items.length ? '<div class="os-eq">' + u.items.map(function (k) { return '<span class="os-eqb" title="' + ITEMS[k].desc + '">' + ITEMS[k].ico + ' ' + ITEMS[k].name + '</span>'; }).join('') + '</div>' : '') +
       '<button type="button" class="os-sell" id="btnStatBack">📊 통계 보기</button></div>';
+    if (uiEl._lastHtml !== fh) { uiEl._lastHtml = fh; uiEl.innerHTML = fh; }
     var bk = document.getElementById('btnStatBack'); if (bk) bk.addEventListener('click', function () { fight.sel = null; renderFightInfo(); });
   }
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!G || G.finished || G.peek || !window.Arena3D || !Arena3D.groundAt) return; var gp = Arena3D.groundAt(e); if (gp) petGo(gp.wx, gp.wz); });   // 우클릭 = 이동(롤체)
@@ -234,7 +236,9 @@
     if (!DRAG.moved && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) > 8) { if (fight && DRAG.kind === 'unit') { DRAG = null; return; } dragBegin(); }
     if (!DRAG.moved) return;
     if (e.cancelable) e.preventDefault();
-    dragGhost.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-62%) scale(1.15)';
+    var dx = e.clientX - (DRAG.lx != null ? DRAG.lx : e.clientX); DRAG.lx = e.clientX;
+    var tilt = Math.max(-12, Math.min(12, dx * 0.9));
+    dragGhost.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-62%) scale(1.15) rotate(' + tilt.toFixed(1) + 'deg)';
     hoverCell = DRAG.kind === 'item' ? null : targetAt(e);
     document.body.classList.toggle('drag-sell', DRAG.kind === 'unit' && dragOverSell(e.clientX, e.clientY));
   }, { passive: false });
@@ -319,25 +323,39 @@
     row.hidden = !list.length;
     row.innerHTML = list.map(function (k) { var a = AUGS.filter(function (x) { return x.k === k; })[0]; return a ? '<span class="ar t' + a.t + '" title="' + esc(a.name + ' — ' + a.desc) + '">' + a.ico + '</span>' : ''; }).join('');
   }
+  var _prevGold = null, _prevHp = null, _prevLv = null;
+  function bumpEl(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
   function renderAll() {
     syncSpeedBtn();
     renderLiveDps();
     renderAugRow();
     syncSel();
     document.getElementById('seedBadge').textContent = G.room ? '방 ' + G.room : '시드 #' + G.seed;
-    document.getElementById('hudHp').textContent = G.hp;
+    var hpEl = document.getElementById('hudHp'); hpEl.textContent = G.hp;
+    if (_prevHp !== null && G.hp !== _prevHp) bumpEl(hpEl, G.hp < _prevHp ? 'hud-hurt' : 'hud-heal');
+    _prevHp = G.hp;
     document.getElementById('hudSem').textContent = rdLabel(G.sem, G.round);
     document.getElementById('hudRound').textContent = (isPveRd(G.sem, G.round) ? (G.sem >= 1 ? '몬스터 보스' : '몬스터') : '대전') + ' (' + (gidx(G.sem, G.round) + 1) + '/' + TOTAL_RDS + ')';
-    document.getElementById('hudGold').textContent = G.gold;
+    var gdEl = document.getElementById('hudGold'); gdEl.textContent = G.gold;
+    if (_prevGold !== null && G.gold !== _prevGold) bumpEl(gdEl, G.gold > _prevGold ? 'hud-up' : 'hud-dn');
+    _prevGold = G.gold;
     document.getElementById('hudInt').textContent = '+' + interestOf();
     var ip = document.getElementById('intPips'); if (ip) { var iv = interestOf(), capv = G.interestCap || 5, hh = ''; for (var q = 0; q < capv; q++) hh += '<i' + (q < iv ? ' class="on"' : '') + '></i>'; ip.innerHTML = hh; }
     var stb = document.getElementById('statBox'); if (stb) { var svv = G.streak || 0; stb.innerHTML = '<div><span>전적</span><b>' + (G.wins || 0) + '승 ' + (G.losses || 0) + '패</b></div><div><span>연속</span><b class="' + (svv > 0 ? 'w' : svv < 0 ? 'l' : '') + '">' + (svv > 0 ? '🔥 ' + svv + '연승' : svv < 0 ? '💧 ' + (-svv) + '연패' : '-') + '</b></div><div><span>체력</span><b>❤ ' + G.hp + '</b></div><div><span>이자</span><b>💰 +' + interestOf() + ' / ' + Math.min(8, G.interestCap || 5) + '</b></div>'; }
     var curInt = interestOf(), maxInt = Math.min(8, G.interestCap || 5), nextNeed = curInt < maxInt ? (curInt + 1) * 10 - G.gold : 0;
     var gp = document.querySelector('.sh-gold'); if (gp) { gp.classList.toggle('near-int', nextNeed > 0 && nextNeed <= 3); gp.title = '다음 라운드 수입: 기본 5 + 이자 ' + curInt + ' (10골드마다 +1, 최대 ' + (G.interestCap || 5) + ') + 연승/연패 ' + streakGold() + (nextNeed > 0 && nextNeed <= 3 ? ' · ' + nextNeed + '학점 더 모으면 이자 +' + (curInt + 1) + '!' : ''); }
     var sk = document.getElementById('hudStreak'); if (sk) { var sv = G.streak || 0; sk.hidden = Math.abs(sv) < 2; sk.className = 'sh-streak ' + (sv > 0 ? 'win' : 'lose'); sk.textContent = sv > 0 ? '🔥 ' + sv + '연승 +' + streakGold() : '💧 ' + (-sv) + '연패 +' + streakGold(); sk.title = '연승/연패 보너스: 2~3 +1 · 4 +2 · 5이상 +3 골드'; }
-    document.getElementById('hudPop').textContent = 'Lv' + lvOf() + ' · ' + G.board.length + '/' + popCap();
+    var curLv = lvOf();
+    document.getElementById('hudPop').textContent = 'Lv' + curLv + ' · ' + G.board.length + '/' + popCap();
     if (!G.pvp) { var bf = document.getElementById('btnFight'); bf.textContent = '⚔️ 전투 시작'; bf.disabled = !!fight || G.finished; }
-    var xl = document.getElementById('hudLv'); if (xl) { xl.textContent = 'Lv' + lvOf(); var need = XP_NEED[lvOf()] || 1; document.getElementById('xpFill').style.width = (lvOf() >= 9 ? 100 : Math.min(100, (G.xp || 0) / need * 100)) + '%'; document.getElementById('xpTxt').textContent = lvOf() >= 9 ? 'MAX' : (G.xp || 0) + '/' + need; }
+    var xl = document.getElementById('hudLv'); if (xl) { xl.textContent = 'Lv' + curLv; var need = XP_NEED[curLv] || 1; document.getElementById('xpFill').style.width = (curLv >= 9 ? 100 : Math.min(100, (G.xp || 0) / need * 100)) + '%'; document.getElementById('xpTxt').textContent = curLv >= 9 ? 'MAX' : (G.xp || 0) + '/' + need; }
+    if (_prevLv !== null && curLv > _prevLv) { bumpEl(xl, 'hud-lvup'); bumpEl(document.getElementById('hudPop'), 'hud-lvup'); }
+    _prevLv = curLv;
     var bx = document.getElementById('btnXp');
     if (bx) { bx.innerHTML = lvOf() >= 9 ? '📈 MAX' : '📈 경험치<br><small>4학점</small>'; bx.disabled = G.finished || lvOf() >= 9 || G.gold < 4; }
     var br = document.getElementById('btnReroll'); if (br) { br.disabled = G.finished || (G.gold < 2 && !(G.freeRolls > 0)); br.title = G.freeRolls > 0 ? '🎟️ 무료 새로고침 ' + G.freeRolls + '회 남음' : ''; }
@@ -354,8 +372,9 @@
     if (!syn.list.length) {
       sl.innerHTML = '<div class="os-uinfo-empty">필드에 과목을 배치하면 교과 시너지가 켜져요.</div>';
     } else {
-      syn.list.slice().sort(function (a, b) { return (b.tier > 0) - (a.tier > 0) || b.tier / b.tiers.length - a.tier / a.tiers.length || b.n - a.n; }).forEach(function (sy) {   // 롤체처럼 발동 중인 것부터
+      syn.list.slice().sort(function (a, b) { return (b.tier > 0) - (a.tier > 0) || b.tier / b.tiers.length - a.tier / a.tiers.length || b.n - a.n; }).forEach(function (sy, si) {   // 롤체처럼 발동 중인 것부터
         var d = document.createElement('div');
+        d.style.setProperty('--si', si);
         d.className = 'os-syn' + (sy.tier > 0 ? (sy.tier === sy.tiers.length ? ' max' : ' on') : '') + (synUp[sy.name] ? ' tier-up' : '');
         d.title = sy.desc + ((sy.mem || []).length ? ' — ' + (sy.mem || []).join(', ') : '');
         d.innerHTML = '<span class="os-syn-n"><i class="si">' + sy.ico + '</i> <span class="sn">' + sy.name + '</span></span><span class="os-syn-t"><b class="tn">' + sy.n + '</b><span class="tt">' + sy.tiers.filter(function (x) { return x < 90; }).map(function (x, i) { return i + 1 === sy.tier ? '<u>' + x + '</u>' : x; }).join(' › ') + '</span></span>' + ((sy.mem || []).length ? '<span class="os-syn-m">' + (sy.mem || []).join(' · ') + '</span>' : '');

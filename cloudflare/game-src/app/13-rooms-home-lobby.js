@@ -12,7 +12,11 @@
     s.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       WS.lastRx = Date.now();
-      if (m && m.push === 'sync') { if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll(); return; }
+      if (m && m.push === 'sync') {
+        if (G && G.pvp && !G.pvpOver && G.room === m.code && typeof pvpPoll === 'function') pvpPoll();
+        if (G && G.spec && G.room === m.code && typeof specPoll === 'function' && SPEC) { SPEC.reqAt = 0; specPoll(); }
+        return;
+      }
       if (!m || m.id == null) return;
       var p = WS.pend[m.id]; if (!p) return; delete WS.pend[m.id]; clearTimeout(p.t);
       var j = m.body || {}; j._st = m.status; p.res(j);
@@ -118,6 +122,7 @@
   }
   function homeLoop(now) {
     hm.raf = requestAnimationFrame(homeLoop);
+    if (document.hidden || document.getElementById('home').hidden) return;
     var hcv = document.getElementById('hmCv'), PSz = 3, lw = Math.ceil(innerWidth / PSz), lh = Math.ceil(innerHeight / PSz), dt = Math.min(0.05, (now - hm.last) / 1000); hm.last = now;
     if (hcv.width !== lw || hcv.height !== lh) { hcv.width = lw; hcv.height = lh; }
     var c = hcv.getContext('2d'); c.imageSmoothingEnabled = false;
@@ -134,6 +139,7 @@
   // ---- 방 목록 (탁구처럼 코드 없이 목록에서 바로 참가·구경) ----
   var hmRoomsTimer = null;
   function loadHomeRooms() {
+    if (document.hidden) return;
     var box = document.getElementById('hmRooms'); if (!box || document.getElementById('home').hidden) return;
     roomApi({ op: 'list' }).then(function (j) {
       if (document.getElementById('home').hidden) return;
@@ -181,6 +187,8 @@
     document.getElementById('hmSolo').addEventListener('click', function () { hideHome(); initNewGame(1000 + Math.floor(Math.random() * 9000)); startCarousel(); });
     var hmt = document.getElementById('hmTest');
     if (hmt) hmt.addEventListener('click', function () { initTestBar(); });
+    var hmst = document.getElementById('hmSpecTest');
+    if (hmst) hmst.addEventListener('click', function () { startSpecTest(); });
     document.getElementById('hmCont').addEventListener('click', function () {
       if (!hm.saved) return; G = hm.saved; G._rngFn = makeRng(G.rngState || G.seed); hm.saved = null; hideHome(); renderAll();
     });

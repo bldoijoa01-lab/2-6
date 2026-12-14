@@ -1808,7 +1808,9 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 /* 📊 칠판 등급컷 */
 .ks-gc{display:flex; flex-direction:column; height:100%; padding:.4em .6em; gap:.6em; min-height:0}
 .ks-gch h2{margin:0; font-size:1.7em} .ks-gcs{color:var(--k-sub); font-size:.95em; margin-top:.2em}
-.ks-gcbar{display:flex; flex-wrap:wrap; gap:.5em; align-items:center} .ks-gcas{margin-left:auto; color:var(--k-sub); font-size:.9em}
+.ks-gcbar{display:flex; flex-wrap:wrap; gap:.5em; align-items:center} .ks-gcrctl{margin-left:auto; display:flex; align-items:center; gap:.45em; flex-wrap:wrap} .ks-gcas{color:var(--k-sub); font-size:.9em; font-variant-numeric:tabular-nums} .ks-gcref:disabled{opacity:.55; cursor:default}
+.ks-gcrl-cap{display:inline-flex; align-items:center; align-self:flex-start; font-size:.82em; font-weight:800; color:#FFD27A; background:rgba(240,186,92,.14); border:1px solid rgba(240,186,92,.4); padding:.15em .65em; border-radius:999px}
+.ks-root.ks-light .ks-gcrl-cap{color:#B45309; background:rgba(217,119,6,.1); border-color:rgba(217,119,6,.32)}
 .ks-gcg{flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(21em,1fr)); gap:.9em; align-content:start; padding:.2em .2em 1em}
 .ks-gcard{background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1.1em; padding:.9em 1.1em; display:flex; flex-direction:column; gap:.6em}
 .ks-gcn{font-size:1.45em; font-weight:800; display:flex; gap:.4em; align-items:center; flex-wrap:wrap} .ks-gcm{color:var(--k-sub); font-size:.95em; margin-top:.1em}
@@ -1912,8 +1914,16 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 /* 📊 학생 앱 등급컷: 합계·확률 / 총평 */
 #panel-grade .seg.gs-seg-b{max-width:100%; overflow-x:auto; scrollbar-width:none} #panel-grade .seg.gs-seg-b .seg-b{padding:7px 13px; white-space:nowrap}
 .gs-tabs{top:auto; position:static; padding-bottom:10px; flex-wrap:wrap; overflow:visible} .gs-lock{opacity:.55}
+.gs-my{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px; border-radius:12px; font-size:12.5px; font-weight:700; line-height:1.4; background:var(--gray-t); color:var(--sub)}
+.gs-my.ok{background:var(--green-t); color:var(--green)}
+.gs-my.part{background:var(--blue-t); color:var(--blue)}
+.gs-mybtn{border:0; background:var(--card); color:var(--ink); font:inherit; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.gs-mypills{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.gs-mypill{border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:5px}
+.gs-mypill i{width:7px; height:7px; border-radius:50%; display:inline-block}
 .gs-card{margin:0 0 12px} .gs-card .card-b{gap:10px} .gs-name{font-size:22px; font-weight:800}
 .gs-head{display:flex; flex-direction:column; align-items:flex-end; line-height:1.1} .gs-head small{color:var(--sub); font-size:12px} .gs-big{font-size:38px; font-weight:900} .gs-pct{color:var(--sub); font-weight:700}
+.gs-cap{display:inline-flex; align-items:center; align-self:flex-start; font-size:12px; font-weight:800; color:var(--amber); background:var(--amber-t); padding:3px 10px; border-radius:999px; margin-bottom:2px}
 .gs-ruler{position:relative; padding-top:34px; margin:4px 6px 0} .gs-bar{position:relative; height:46px; border-radius:10px; touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none}
 .gs-seg{position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; overflow:hidden} .gs-seg:first-child{border-radius:10px 0 0 10px} .gs-seg:nth-child(5){border-radius:0 10px 10px 0}
 .gs-seg b{font-size:12px; color:#fff; background:rgba(15,18,30,.6); padding:1px 6px; border-radius:6px; white-space:nowrap; position:relative; z-index:1}
