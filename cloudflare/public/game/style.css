@@ -341,7 +341,7 @@ body.spec .bc-lobby[hidden]{display:none}
 .bc-lb-f .dot{display:inline-block; width:10px; height:10px; border-radius:50%; background:#34d399; margin-right:6px; animation:bcBl 1.2s infinite}
 @keyframes bcBl{50%{opacity:.25}}
 .bc-lb-tip{font-size:clamp(12px,1.6vw,16px); color:#a5b4fc; min-height:1.4em}
-body.spec .bc-sum{display:block; position:fixed; left:12px; top:120px; width:min(380px,calc(100vw - 300px)); z-index:9; background:rgba(15,13,32,.95); border:2px solid #f5c542; border-radius:12px; padding:10px 12px; font-size:14px; font-weight:700; color:#fff; animation:bcIn .4s ease-out; cursor:pointer}
+body.spec .bc-sum{display:block; position:fixed; left:12px; top:150px; width:min(380px,calc(100vw - 300px)); z-index:9; background:rgba(15,13,32,.95); border:2px solid #f5c542; border-radius:12px; padding:10px 12px; font-size:14px; font-weight:700; color:#fff; animation:bcIn .4s ease-out; cursor:pointer}
 body.spec .bc-sum[hidden]{display:none}
 .bc-sm-h{font-size:16px; font-weight:900; color:#fbbf24; display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px}
 .bc-sm-h small{font-size:10px; color:#9ca3d4; font-weight:700}

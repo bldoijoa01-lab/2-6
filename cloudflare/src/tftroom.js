@@ -181,12 +181,17 @@ export function tftRoomOp(rooms, me, b, now) {
     if (room.pub === false && !me.power && !room.players.some((x) => x.n === me.n)) return { status: 403, body: { error: 'forbidden' } };
     advance(room, now);
     const fight = room.phase === 'fight';
-    return { status: 200, body: { ok: true, spec: {
+    const spec = {
       code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
       max: room.max || 12, host: room.host, hostName: (room.players.find((x) => x.n === room.host) || {}).name || '', feed: (room.feed || []).filter((f) => now - f.t < 90000), done: Object.keys(room.res || {}).map(Number),
       players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, wins: p.wins | 0, ms: p.ms | 0, out: p.out | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
       last: room.last || [], standings: room.status === 'over' ? standings(room) : undefined,
-    } } };
+    };
+    // 변경이 없으면 본문 대신 짧은 응답(중계 폴링 부하 절감): now 를 뺀 내용의 해시가 같으면 same
+    const { now: _n, ...rest } = spec; let h = 5381; const js = JSON.stringify(rest); for (let k = 0; k < js.length; k++) h = ((h * 33) ^ js.charCodeAt(k)) >>> 0;
+    const sig = h.toString(36) + ':' + js.length;
+    if (b.sig && b.sig === sig) return { status: 200, body: { ok: true, same: true, now, sig } };
+    spec.sig = sig; return { status: 200, body: { ok: true, spec } };
   }
   room.updatedAt = now;
   let p = room.players.find((x) => x.n === me.n);
