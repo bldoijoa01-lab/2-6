@@ -1817,3 +1817,14 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-gcc{background:var(--k-row); border-radius:.8em; padding:.45em .2em; text-align:center; display:flex; flex-direction:column; gap:.1em}
 .ks-gcc small{color:var(--k-sub); font-weight:700; font-size:.85em} .ks-gcc b{font-size:1.9em; line-height:1.1; font-variant-numeric:tabular-nums}
 .ks-gcc.est b{opacity:.65} .ks-gcc.none b{opacity:.35} .ks-gcno{color:var(--k-sub); padding:.5em 0}
+
+/* 📊 칠판 등급컷: 합계 슬라이더·확률 */
+.ks-gcsl{background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1.1em; padding:.6em 1em .8em; display:flex; flex-direction:column; gap:.3em}
+.ks-gcsl[hidden]{display:none}
+.ks-gcsl-l{display:flex; align-items:baseline; gap:.8em} .ks-gcsl-l small{color:var(--k-sub); font-size:1em} .ks-gcsl-l b{font-size:3em; line-height:1; font-variant-numeric:tabular-nums; margin-left:auto}
+.ks-gcsl-r{display:flex; align-items:center; gap:.6em} .ks-gcrng{flex:1; height:2.4em; accent-color:#6366f1; touch-action:pan-y}
+.ks-gcnote{color:var(--k-sub); font-size:.9em; padding:.1em .3em}
+.ks-gchd{display:flex; justify-content:space-between; align-items:flex-start; gap:.6em} .ks-gcbg{text-align:right} .ks-gcbig{font-size:2em; line-height:1; display:block} .ks-gcpct{color:var(--k-sub); font-size:.95em; font-weight:700}
+.ks-gcstk{display:flex; height:1.9em; border-radius:.6em; overflow:hidden; background:var(--k-row)} .ks-gcseg{flex:0 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; transition:flex-grow .25s var(--k-ease)} .ks-gcseg span{font-size:.8em; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.ks-gcleg{display:flex; flex-wrap:wrap; gap:.2em .7em; font-size:.85em; color:var(--k-sub)} .ks-gcleg .on{color:var(--k-ink); font-weight:800}
+.ks-gccut{color:var(--k-sub); font-size:.8em}

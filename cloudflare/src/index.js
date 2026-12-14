@@ -21,6 +21,7 @@ async function findUser(env, n) {
   const ext = JSON.parse(await env.CLASS_KV.get('ext_users') || '[]');
   return ext.find((x) => x.n === n) || null;
 }
+const BOARD_URL = 'https://bldoijoa01-lab.github.io/gradecut/board.json'; // 전자칠판용 '중간+기말 합계 컷' (등급컷 아카이브가 만들어 둠)
 const CUTS_URL = 'https://bldoijoa01-lab.github.io/gradecut/cuts.json'; // 등급컷 아카이브 저장소가 원본 (여기서 직접 가져옴)
 
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1896,6 +1897,18 @@ export default {
         return json({ ok: true });
       }
       return json({ error: 'not_found' }, 404);
+    }
+    if (url.pathname === '/api/boardcuts' && request.method === 'GET') {   // 전자칠판 등급컷 탭: 합계 컷(board.json)을 우리 서버가 대신 전달 (학교망에서 github.io 직접 접속이 막혀도 되도록)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      if (!await verifyToken(env, auth, 'full')) return json({ error: 'unauthorized' }, 401);
+      let body = null;
+      try {
+        const r = await fetch(env.BOARD_URL || BOARD_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
+        if (r.ok) { body = await r.text(); JSON.parse(body); await env.CLASS_KV.put('boardcuts', body); }
+      } catch { body = null; }
+      if (!body) body = await env.CLASS_KV.get('boardcuts');
+      if (!body) return json({ error: 'unavailable' }, 503);
+      return new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/api/cuts' && request.method === 'GET') {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
