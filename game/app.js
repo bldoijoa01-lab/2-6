@@ -310,7 +310,20 @@
     return n > 1 ? k / (n - 1) : 0;
   }
   var arrive = null;   // 게임 시작(캐러셀 끝) 도착 연출: 맵에 포탈이 열리고 내 레전드가 걸어 나옴
-  function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
+  function startArrival() { depart = null; petW.x = -4.8; petW.z = 4.5; petW.tx = petW.tz = null; petW.orb = null; arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
+  var depart = null;   // 본인 판 → 캐러셀 출발 연출: 포탈이 열리고 내 레전드가 뛰어들어감
+  function spawnPortalWarp() {
+    var old = document.getElementById('portalWarp'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'portalWarp';
+    document.body.appendChild(w);
+    setTimeout(function () { if (w.parentNode) w.remove(); }, 520);
+  }
+  function startDepartToCarousel(cb) {
+    if (depart || car) { if (!car && cb) cb(); return; }
+    petW.tx = petW.tz = null; petW.orb = null;
+    depart = { t: 0, dur: 1.05, cb: cb || null, warp: false, sx: petW.x, sz: petW.z };
+    if (window.Sfx26) Sfx26.play('portal');
+  }
   // ---- 내 레전드(펫) 이동: 바닥을 누르면(우클릭/탭) 그곳으로 걸어가고, 지나가다 구슬에 닿으면 줍는다 (롤체 방식) ----
   window.__tftPet = function () { return petW; };
   var pickFx = [];
@@ -335,6 +348,25 @@
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산
     var out = { portal: null, pet: null };
     if (retFx) { retFx.t += dt || 0.016; if (retFx.t > 1.0) retFx = null; }
+    if (depart) {
+      depart.t += dt || 0.016; var dt0 = depart.t, D0 = depart.dur;
+      if (dt0 >= 0.78 && !depart.warp) { depart.warp = true; spawnPortalWarp(); }
+      if (dt0 >= D0) { var cb0 = depart.cb; depart = null; if (cb0) cb0(); }
+      else {
+        var op0 = dt0 < 0.25 ? dt0 / 0.25 : dt0 > D0 - 0.15 ? Math.max(0.2, (D0 - dt0) / 0.15) : 1;
+        out.portal = { gx: 3.5, gy: 6.4, p: op0, away: true };
+        var u0 = Math.max(0, Math.min(1, (dt0 - 0.12) / 0.7)), e0 = u0 * u0 * (3 - 2 * u0);
+        var px0 = (3.5 - 3.75) * 1.18, pz0 = (6.4 - 4) * 1.12;
+        out.pet = {
+          wx: depart.sx + (px0 - depart.sx) * e0,
+          wz: depart.sz + (pz0 - depart.sz) * e0,
+          scale: u0 > 0.65 ? Math.max(0.01, 1 - (u0 - 0.65) / 0.35) : 1,
+          hop: u0 > 0 && u0 < 1 ? Math.abs(Math.sin(u0 * Math.PI * 3)) * 0.35 : 0,
+          rotY: Math.atan2(px0 - depart.sx, pz0 - depart.sz)
+        };
+      }
+      return out;
+    }
     if (arrive) {
       arrive.t += dt || 0.016; var t = arrive.t, D = arrive.dur;
       if (t >= D) arrive = null;
@@ -1692,7 +1724,7 @@
     }
     startRoundEconomy();
     saveState(); renderAll();
-    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
   }
 
 
@@ -2929,12 +2961,13 @@
   function startCarousel() {
     if (!G || G.carDone || G.finished || car) return;
     var net = !!(G.pvp && G.room), ROT = 0.5, RING = 0.5, SPAWN = 1.12, SPEED = 0.62, CLAIM = 0.2;
-    var el = document.createElement('div'); el.className = 'os-car-ov';
+    var el = document.createElement('div'); el.className = 'os-car-ov in';
     el.innerHTML = '<canvas id="carCv"></canvas><div class="os-car-hud"><b>🎠 둥글게 둥글게!</b><span id="carMsg">' + (net ? '친구들이 모이는 중…' : '모두 같은 줄에 서서 기다려요 · 곧 동시에 출발!') + '</span><i id="carT">' + (net ? '' : 20) + '</i></div><div id="carBig" class="os-car-big"></div><div id="carHint" class="os-car-hint">📍 화면을 누르면 그곳으로 달려가요 (키보드는 WASD·방향키) · 먼저 닿는 사람이 가져가요!</div>';
     document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.remove('in'); });
     var small = innerWidth < 600, cvc = el.querySelector('canvas'), PSz = small ? 2 : 3;
     var rf = makeRng((G.seed || 1) * 17 + 3), names = ALL_SUBJECTS.map(function (x) { return x.name; });
-    var st = { raf: 0, el: el, net: net, cs: [], ps: [], t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, lw: 0, lh: 0, keys: {}, fx: [], off: null, snap: null, snapAt: 0, busy: false, sendT: 0, N: 8, phi: 0, ready: !net, goDone: false, rt: 0, lastBy: {} };
+    var st = { raf: 0, el: el, net: net, cs: [], ps: [], t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, overMax: 0, enterT: 0.9, enterP: 0, enterScale: 1, exitP: 0, exitDive: 0, exitSfx: false, warpSet: false, lw: 0, lh: 0, keys: {}, fx: [], off: null, snap: null, snapAt: 0, busy: false, sendT: 0, N: 8, phi: 0, ready: !net, goDone: false, rt: 0, lastBy: {} };
     function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * (small ? 0.56 : 0.48); st.rx = small ? Math.min(st.lw * 0.33, 80) : Math.min(st.lw * 0.33, 150); st.ry = small ? st.rx * 0.95 : st.rx * 0.48; st.sc = small ? 1.1 : 1.5; cvc.width = st.lw * 2; cvc.height = st.lh * 2; st.bgi = null; st.stg = null; }
     geom();
     // 무대 단위좌표(타원 반지름 = 1) ↔ 화면. 내 자리가 항상 화면 아래쪽에 오도록 무대를 돌려서 본다.
@@ -2973,6 +3006,11 @@
     }
     function step(dt) {
       st.t += dt;
+      if (st.ready && st.enterT > 0) {
+        st.enterT = Math.max(0, st.enterT - dt);
+        st.enterP = st.enterT > 0.65 ? (0.9 - st.enterT) / 0.25 : st.enterT < 0.25 ? st.enterT / 0.25 : 1;
+        st.enterScale = Math.min(1, (0.9 - st.enterT) / 0.45);
+      } else if (st.ready) { st.enterP = 0; st.enterScale = 1; }
       var sn = st.snap, sNow = nowS(), holdLeft;
       if (net) {
         st.sendT -= dt; if (st.sendT <= 0) { st.sendT = 0.1; netSend(); }
@@ -3016,12 +3054,20 @@
           if (p.stx != null) { var ddx = p.stx - ex, ddy = p.sty - ey, dd = Math.hypot(ddx, ddy); if (dd > 0.001) { var mm = Math.min(dd, SPEED * age); ex += ddx / dd * mm; ey += ddy / dd * mm; } }
           var f = Math.min(1, dt * 12); var o0 = U2S(p.x, p.y); p.x += (ex - p.x) * f; p.y += (ey - p.y) * f; var o1 = U2S(p.x, p.y); if (Math.abs(o1.x - o0.x) > 0.05) p.face = o1.x > o0.x ? 1 : -1; p.moving = Math.hypot(ex - p.x, ey - p.y) > 0.02;
         }
-        if (p.got) { p.x += (p.hx - p.x) * Math.min(1, dt * 2.5); p.y += (p.hy - p.y) * Math.min(1, dt * 2.5); }   // 고른 사람은 자기 자리로 돌아간다
+        if (p.got) { var spRet = p.me ? 5.5 : 2.5; p.x += (p.hx - p.x) * Math.min(1, dt * spRet); p.y += (p.hy - p.y) * Math.min(1, dt * spRet); }   // 고른 사람은 자기 자리(포탈)로 돌아간다
       });
       if (net && me.got == null && sn && sn.players) { var mq = sn.players.filter(function (q) { return q.n === G.me; })[0]; if (mq && mq.got >= 0 && st.cs[mq.got] && !st.cs[mq.got].by) claimed(st.cs[mq.got], me); }
       st.fx.forEach(function (f) { f.t += dt; }); st.fx = st.fx.filter(function (f) { return f.t < 0.5; });
       document.getElementById('carT').textContent = Math.max(0, Math.ceil(st.left));
-      if (st.over) { st.over -= dt; if (st.over <= 0) { carEnd(); return true; } }
+      if (st.over) {
+        if (!st.exitSfx) { st.exitSfx = true; if (window.Sfx26) Sfx26.play('portal'); }
+        st.overMax = Math.max(st.overMax || 0, st.over);
+        var ep = st.overMax > 0 ? 1 - Math.max(0, st.over) / st.overMax : 1;
+        st.exitP = ep < 0.2 ? ep / 0.2 : 1;
+        st.exitDive = ep > 0.52 ? Math.min(1, (ep - 0.52) / 0.48) : 0;
+        if (ep > 0.78 && !st.warpSet) { st.warpSet = true; st.el.classList.add('warp'); }
+        st.over -= dt; if (st.over <= 0) { carEnd(); return true; }
+      }
       else if (!net && st.left <= 0) { if (!me.got) { var rest = st.cs.filter(function (c) { return !c.by; })[0]; if (rest) claimed(rest, me); } st.over = st.over || 1.2; }
       else if (!net && !st.cs.some(function (c) { return !c.by; })) { if (!me.got) { st.over = st.over || 0.9; } }
     }
@@ -3486,7 +3532,7 @@
       G.ready = false; G.fres = null; G.fightRound = -1;
       if (r.round > 0) roundSummary(r);
       startRoundEconomy(); saveState(); renderAll();
-      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();
@@ -4160,7 +4206,7 @@
       pb.textContent = '🔍 도트(' + pxMode + 'x)';
     });
     tbtn('🧬 증강', function () { openAugModal(Math.floor(Math.random() * AUG_ROUNDS.length), false); });
-    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🎠 캐러셀', function () { if (!fight) { G.carDone = false; startDepartToCarousel(startCarousel); } });
     tbtn('🧑‍🏫 비밀모드', function () {
       G.secret = !G.secret; rollShopSlots(); renderAll();
       gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);

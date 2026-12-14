@@ -108,7 +108,7 @@
     }
     startRoundEconomy();
     saveState(); renderAll();
-    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+    if (G.sem >= 1 && G.round === 3) { G.carDone = false; G.carRd = gidx(G.sem, G.round); startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
   }
 
 

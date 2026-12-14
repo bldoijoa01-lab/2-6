@@ -455,6 +455,11 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .it-rec { display: inline-block; padding: 2px 5px; font-size: 10px; background: rgba(15,23,42,.85); border: 1px solid var(--hi); color: var(--muted); }
 .it-rec.has { border-color: #fbbf24; color: #fef08a; background: rgba(120,53,15,.7); }
 .sh-gold.near-int { box-shadow: inset 0 0 0 2px #fbbf24, 0 0 0 2px var(--ink), 0 0 10px rgba(251,191,36,.55) !important; }
+.os-car-ov { transition: opacity .35s ease-out; }
+.os-car-ov.in { opacity: 0; }
+.os-car-ov.warp::before { content: ""; position: fixed; inset: 0; z-index: 95; pointer-events: none; background: radial-gradient(circle at 50% 62%, rgba(255,255,255,.92) 0%, rgba(168,85,247,.72) 45%, rgba(11,4,24,.9) 100%); animation: carWarp .42s ease-in forwards; }
+#portalWarp { position: fixed; inset: 0; z-index: 95; pointer-events: none; background: radial-gradient(circle at 50% 62%, rgba(255,255,255,.88) 0%, rgba(168,85,247,.7) 45%, rgba(11,4,24,.92) 100%); animation: carWarp .46s ease-in-out forwards; }
+@keyframes carWarp { 0% { opacity: 0; } 55% { opacity: .88; } 100% { opacity: 0; } }
 
 /* 대기실 개선: 코드 탭하면 복사, 9명 이상이면 목록을 촘촘하게 */
 .os-lobby3d .os-bigcode{pointer-events:auto;cursor:pointer}

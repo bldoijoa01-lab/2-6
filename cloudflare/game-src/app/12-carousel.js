@@ -38,12 +38,13 @@
   function startCarousel() {
     if (!G || G.carDone || G.finished || car) return;
     var net = !!(G.pvp && G.room), ROT = 0.5, RING = 0.5, SPAWN = 1.12, SPEED = 0.62, CLAIM = 0.2;
-    var el = document.createElement('div'); el.className = 'os-car-ov';
+    var el = document.createElement('div'); el.className = 'os-car-ov in';
     el.innerHTML = '<canvas id="carCv"></canvas><div class="os-car-hud"><b>🎠 둥글게 둥글게!</b><span id="carMsg">' + (net ? '친구들이 모이는 중…' : '모두 같은 줄에 서서 기다려요 · 곧 동시에 출발!') + '</span><i id="carT">' + (net ? '' : 20) + '</i></div><div id="carBig" class="os-car-big"></div><div id="carHint" class="os-car-hint">📍 화면을 누르면 그곳으로 달려가요 (키보드는 WASD·방향키) · 먼저 닿는 사람이 가져가요!</div>';
     document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.remove('in'); });
     var small = innerWidth < 600, cvc = el.querySelector('canvas'), PSz = small ? 2 : 3;
     var rf = makeRng((G.seed || 1) * 17 + 3), names = ALL_SUBJECTS.map(function (x) { return x.name; });
-    var st = { raf: 0, el: el, net: net, cs: [], ps: [], t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, lw: 0, lh: 0, keys: {}, fx: [], off: null, snap: null, snapAt: 0, busy: false, sendT: 0, N: 8, phi: 0, ready: !net, goDone: false, rt: 0, lastBy: {} };
+    var st = { raf: 0, el: el, net: net, cs: [], ps: [], t: 0, last: performance.now(), left: 20, hold: 3.0, shown: -1, goT: 0, over: 0, overMax: 0, enterT: 0.9, enterP: 0, enterScale: 1, exitP: 0, exitDive: 0, exitSfx: false, warpSet: false, lw: 0, lh: 0, keys: {}, fx: [], off: null, snap: null, snapAt: 0, busy: false, sendT: 0, N: 8, phi: 0, ready: !net, goDone: false, rt: 0, lastBy: {} };
     function geom() { st.lw = Math.ceil(innerWidth / PSz); st.lh = Math.ceil(innerHeight / PSz); st.cx = st.lw / 2; st.cy = st.lh * (small ? 0.56 : 0.48); st.rx = small ? Math.min(st.lw * 0.33, 80) : Math.min(st.lw * 0.33, 150); st.ry = small ? st.rx * 0.95 : st.rx * 0.48; st.sc = small ? 1.1 : 1.5; cvc.width = st.lw * 2; cvc.height = st.lh * 2; st.bgi = null; st.stg = null; }
     geom();
     // 무대 단위좌표(타원 반지름 = 1) ↔ 화면. 내 자리가 항상 화면 아래쪽에 오도록 무대를 돌려서 본다.
@@ -82,6 +83,11 @@
     }
     function step(dt) {
       st.t += dt;
+      if (st.ready && st.enterT > 0) {
+        st.enterT = Math.max(0, st.enterT - dt);
+        st.enterP = st.enterT > 0.65 ? (0.9 - st.enterT) / 0.25 : st.enterT < 0.25 ? st.enterT / 0.25 : 1;
+        st.enterScale = Math.min(1, (0.9 - st.enterT) / 0.45);
+      } else if (st.ready) { st.enterP = 0; st.enterScale = 1; }
       var sn = st.snap, sNow = nowS(), holdLeft;
       if (net) {
         st.sendT -= dt; if (st.sendT <= 0) { st.sendT = 0.1; netSend(); }
@@ -125,12 +131,20 @@
           if (p.stx != null) { var ddx = p.stx - ex, ddy = p.sty - ey, dd = Math.hypot(ddx, ddy); if (dd > 0.001) { var mm = Math.min(dd, SPEED * age); ex += ddx / dd * mm; ey += ddy / dd * mm; } }
           var f = Math.min(1, dt * 12); var o0 = U2S(p.x, p.y); p.x += (ex - p.x) * f; p.y += (ey - p.y) * f; var o1 = U2S(p.x, p.y); if (Math.abs(o1.x - o0.x) > 0.05) p.face = o1.x > o0.x ? 1 : -1; p.moving = Math.hypot(ex - p.x, ey - p.y) > 0.02;
         }
-        if (p.got) { p.x += (p.hx - p.x) * Math.min(1, dt * 2.5); p.y += (p.hy - p.y) * Math.min(1, dt * 2.5); }   // 고른 사람은 자기 자리로 돌아간다
+        if (p.got) { var spRet = p.me ? 5.5 : 2.5; p.x += (p.hx - p.x) * Math.min(1, dt * spRet); p.y += (p.hy - p.y) * Math.min(1, dt * spRet); }   // 고른 사람은 자기 자리(포탈)로 돌아간다
       });
       if (net && me.got == null && sn && sn.players) { var mq = sn.players.filter(function (q) { return q.n === G.me; })[0]; if (mq && mq.got >= 0 && st.cs[mq.got] && !st.cs[mq.got].by) claimed(st.cs[mq.got], me); }
       st.fx.forEach(function (f) { f.t += dt; }); st.fx = st.fx.filter(function (f) { return f.t < 0.5; });
       document.getElementById('carT').textContent = Math.max(0, Math.ceil(st.left));
-      if (st.over) { st.over -= dt; if (st.over <= 0) { carEnd(); return true; } }
+      if (st.over) {
+        if (!st.exitSfx) { st.exitSfx = true; if (window.Sfx26) Sfx26.play('portal'); }
+        st.overMax = Math.max(st.overMax || 0, st.over);
+        var ep = st.overMax > 0 ? 1 - Math.max(0, st.over) / st.overMax : 1;
+        st.exitP = ep < 0.2 ? ep / 0.2 : 1;
+        st.exitDive = ep > 0.52 ? Math.min(1, (ep - 0.52) / 0.48) : 0;
+        if (ep > 0.78 && !st.warpSet) { st.warpSet = true; st.el.classList.add('warp'); }
+        st.over -= dt; if (st.over <= 0) { carEnd(); return true; }
+      }
       else if (!net && st.left <= 0) { if (!me.got) { var rest = st.cs.filter(function (c) { return !c.by; })[0]; if (rest) claimed(rest, me); } st.over = st.over || 1.2; }
       else if (!net && !st.cs.some(function (c) { return !c.by; })) { if (!me.got) { st.over = st.over || 0.9; } }
     }

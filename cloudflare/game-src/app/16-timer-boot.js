@@ -104,7 +104,7 @@
       pb.textContent = '🔍 도트(' + pxMode + 'x)';
     });
     tbtn('🧬 증강', function () { openAugModal(Math.floor(Math.random() * AUG_ROUNDS.length), false); });
-    tbtn('🎠 캐러셀', function () { if (!fight) startCarousel(); });
+    tbtn('🎠 캐러셀', function () { if (!fight) { G.carDone = false; startDepartToCarousel(startCarousel); } });
     tbtn('🧑‍🏫 비밀모드', function () {
       G.secret = !G.secret; rollShopSlots(); renderAll();
       gToast('<b>' + (G.secret ? '🧑‍🏫 비밀모드 ON' : '📚 일반모드 ON') + '</b>', '', 2500);

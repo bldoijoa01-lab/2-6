@@ -56,7 +56,7 @@
       G.ready = false; G.fres = null; G.fightRound = -1;
       if (r.round > 0) roundSummary(r);
       startRoundEconomy(); saveState(); renderAll();
-      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();

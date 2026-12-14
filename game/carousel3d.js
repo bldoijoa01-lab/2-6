@@ -46,6 +46,31 @@
       // 캐릭터 풀
       var pool = {}, itemTex = {}, fxs = [];
       var _pG = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      // 3D 포탈 (도착·출발 공용): 보라 소용돌이 + 어두운 코어 + 바닥 빛무리
+      var carPortal = new THREE.Group(), carPortalTex = null, carPortalDisc, carPortalR1, carPortalR2;
+      (function () {
+        carPortal.visible = false; sc.add(carPortal);
+        var pcv = document.createElement('canvas'); pcv.width = pcv.height = 128; var pg = pcv.getContext('2d');
+        var prg = pg.createRadialGradient(64, 64, 4, 64, 64, 62);
+        prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.35, 'rgba(255,255,255,.55)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
+        pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
+        for (var arm = 0; arm < 4; arm++) {
+          pg.beginPath();
+          for (var i = 0; i <= 40; i++) { var t = i / 40, a = arm * Math.PI / 2 + t * 5.2, r = 6 + t * 54; var x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r; i ? pg.lineTo(x, y) : pg.moveTo(x, y); }
+          pg.strokeStyle = 'rgba(255,255,255,.9)'; pg.lineWidth = 7; pg.stroke();
+        }
+        carPortalTex = new THREE.CanvasTexture(pcv);
+        carPortalDisc = new THREE.Mesh(new THREE.CircleGeometry(1.45, 32), new THREE.MeshBasicMaterial({ map: carPortalTex, color: 0xc77dff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        carPortalDisc.position.set(0, 1.55, 0.04); carPortal.add(carPortalDisc);
+        var pCore = new THREE.Mesh(new THREE.CircleGeometry(1.36, 28), new THREE.MeshBasicMaterial({ color: 0x0b0418, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide }));
+        pCore.position.y = 1.55; carPortal.add(pCore);
+        var pGlow = new THREE.Mesh(new THREE.CircleGeometry(2.1, 28), new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.32, depthWrite: false }));
+        pGlow.rotation.x = -Math.PI / 2; pGlow.position.y = 0.05; carPortal.add(pGlow);
+        carPortalR1 = new THREE.Mesh(new THREE.RingGeometry(1.32, 1.44, 24), new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+        carPortalR1.position.set(0, 1.55, 0.06); carPortal.add(carPortalR1);
+        carPortalR2 = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.06, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide }));
+        carPortalR2.position.set(0, 1.55, 0.08); carPortal.add(carPortalR2);
+      })();
       function toW(ux, uy, phi) { var c = Math.cos(phi), s = Math.sin(phi); return { x: (ux * c - uy * s) * R3, z: (ux * s + uy * c) * R3 }; }
       function itemSprite(k) {
         var t = itemTex[k]; if (!t) { var ic = opt.itemIc(k); if (!ic) return null; var tx = new THREE.CanvasTexture(ic); tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.NearestFilter; t = itemTex[k] = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }); }
@@ -103,7 +128,27 @@
               else { r.mv *= m0; r.ang += angDiff(0, r.ang) * a0; }
               r.lx = w.x; r.lz = w.z;
               var hop = Math.abs(Math.sin(T * 14 + i)) * 0.14 * r.mv, b = r.ch.userData.body;
-              r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02 + hop, w.z); r.ch.rotation.y = r.ang;
+              var scU = 1.5, extraY = 0;
+              if (p.me) {
+                if (st.enterScale != null && st.enterScale < 1) {
+                  scU *= Math.max(0.05, st.enterScale);
+                  extraY += Math.sin(st.enterScale * Math.PI) * 0.45;
+                }
+                if (st.exitDive > 0) {
+                  scU *= Math.max(0.03, 1 - st.exitDive);
+                  extraY += Math.sin(st.exitDive * Math.PI) * 0.4;
+                  if (st.exitDive > 0.1 && !r.exitBurst) {
+                    r.exitBurst = true;
+                    for (var ei = 0; ei < 14; ei++) {
+                      var em = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xc77dff, 0xffffff, 0x38bdf8][ei % 3], transparent: true }));
+                      var ea = ei / 14 * 6.2832 + Math.random() * 0.3, esp = 1.6 + Math.random() * 1.8;
+                      em.position.set(w.x, TOP + 0.8, w.z); sc.add(em);
+                      fxs.push({ m: em, vx: Math.cos(ea) * esp, vy: 1.6 + Math.random() * 2.0, vz: Math.sin(ea) * esp, l: 0.55 });
+                    }
+                  }
+                } else { r.exitBurst = false; }
+              }
+              r.g.scale.setScalar(scU); r.g.position.set(w.x, TOP + 0.02 + hop + extraY, w.z); r.ch.rotation.y = r.ang;
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
               if (!st.goDone) {
                 r.cageT = 0; r.cageSpark = false;
@@ -131,6 +176,18 @@
             });
           }
           Object.keys(pool).forEach(function (k) { if (!seen[k]) pool[k].g.visible = false; });
+          var portalOpen = Math.max(st.enterP || 0, st.exitP || 0);
+          if (st.ready && st.me && portalOpen > 0.01) {
+            var pw = toW(st.me.hx, st.me.hy, phi);
+            carPortal.visible = true;
+            carPortal.position.set(pw.x, TOP + 0.04, pw.z);
+            carPortal.scale.setScalar(Math.max(0.05, portalOpen) * 1.35);
+            carPortalDisc.rotation.z -= dt * 3.8;
+            carPortalR1.rotation.z += dt * 2.5;
+            carPortalR2.rotation.z -= dt * 3.1;
+          } else {
+            carPortal.visible = false;
+          }
           // 이펙트: 새 fx 를 입자로
           st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], transparent: true })), a = Math.random() * 6.28, sp = 1 + Math.random() * 2; m.position.set(w.x, TOP + 0.8, w.z); sc.add(m); fxs.push({ m: m, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, l: 1 }); } });
           for (var q = fxs.length - 1; q >= 0; q--) {
@@ -157,6 +214,7 @@
             });
             Object.keys(mats).forEach(function (k) { mats[k].dispose(); });
             Object.keys(itemTex).forEach(function (k) { var t = itemTex[k]; if (t) { if (t.map) t.map.dispose(); t.dispose(); } });
+            if (carPortalTex) carPortalTex.dispose();
             _pG.dispose(); BX.dispose();
             fxs.length = 0; pool = {};
           } catch (e) {}

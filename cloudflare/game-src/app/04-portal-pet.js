@@ -6,7 +6,20 @@
     return n > 1 ? k / (n - 1) : 0;
   }
   var arrive = null;   // 게임 시작(캐러셀 끝) 도착 연출: 맵에 포탈이 열리고 내 레전드가 걸어 나옴
-  function startArrival() { arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
+  function startArrival() { depart = null; petW.x = -4.8; petW.z = 4.5; petW.tx = petW.tz = null; petW.orb = null; arrive = { t: 0, dur: 1.5 }; if (window.Sfx26) Sfx26.play('portal'); }
+  var depart = null;   // 본인 판 → 캐러셀 출발 연출: 포탈이 열리고 내 레전드가 뛰어들어감
+  function spawnPortalWarp() {
+    var old = document.getElementById('portalWarp'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'portalWarp';
+    document.body.appendChild(w);
+    setTimeout(function () { if (w.parentNode) w.remove(); }, 520);
+  }
+  function startDepartToCarousel(cb) {
+    if (depart || car) { if (!car && cb) cb(); return; }
+    petW.tx = petW.tz = null; petW.orb = null;
+    depart = { t: 0, dur: 1.05, cb: cb || null, warp: false, sx: petW.x, sz: petW.z };
+    if (window.Sfx26) Sfx26.play('portal');
+  }
   // ---- 내 레전드(펫) 이동: 바닥을 누르면(우클릭/탭) 그곳으로 걸어가고, 지나가다 구슬에 닿으면 줍는다 (롤체 방식) ----
   window.__tftPet = function () { return petW; };
   var pickFx = [];
@@ -31,6 +44,25 @@
   function portalState(dt) {   // 3D 맵 포탈 + 내 레전드 동선 계산
     var out = { portal: null, pet: null };
     if (retFx) { retFx.t += dt || 0.016; if (retFx.t > 1.0) retFx = null; }
+    if (depart) {
+      depart.t += dt || 0.016; var dt0 = depart.t, D0 = depart.dur;
+      if (dt0 >= 0.78 && !depart.warp) { depart.warp = true; spawnPortalWarp(); }
+      if (dt0 >= D0) { var cb0 = depart.cb; depart = null; if (cb0) cb0(); }
+      else {
+        var op0 = dt0 < 0.25 ? dt0 / 0.25 : dt0 > D0 - 0.15 ? Math.max(0.2, (D0 - dt0) / 0.15) : 1;
+        out.portal = { gx: 3.5, gy: 6.4, p: op0, away: true };
+        var u0 = Math.max(0, Math.min(1, (dt0 - 0.12) / 0.7)), e0 = u0 * u0 * (3 - 2 * u0);
+        var px0 = (3.5 - 3.75) * 1.18, pz0 = (6.4 - 4) * 1.12;
+        out.pet = {
+          wx: depart.sx + (px0 - depart.sx) * e0,
+          wz: depart.sz + (pz0 - depart.sz) * e0,
+          scale: u0 > 0.65 ? Math.max(0.01, 1 - (u0 - 0.65) / 0.35) : 1,
+          hop: u0 > 0 && u0 < 1 ? Math.abs(Math.sin(u0 * Math.PI * 3)) * 0.35 : 0,
+          rotY: Math.atan2(px0 - depart.sx, pz0 - depart.sz)
+        };
+      }
+      return out;
+    }
     if (arrive) {
       arrive.t += dt || 0.016; var t = arrive.t, D = arrive.dur;
       if (t >= D) arrive = null;
