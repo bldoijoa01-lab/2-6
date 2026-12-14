@@ -145,6 +145,7 @@
     var g = document.createElement('div'); g.id = 'dragGhost';
     if (DRAG.kind === 'item') g.innerHTML = '<span class="dg-ico">' + ITEMS[G.items[DRAG.data]].ico + '</span>';
     else if (DRAG.kind === 'magnet') g.innerHTML = '<span class="dg-ico">🧲</span>';
+    else if (DRAG.kind === 'reforge') g.innerHTML = '<span class="dg-ico">🔧</span>';
     else {
       var nm = DRAG.kind === 'card' ? G.shop[DRAG.data].name : DRAG.unit.name, sg = SUB_MAP[nm] ? SUB_MAP[nm].group : '교양';
       g.innerHTML = '<img alt="" src="' + Sprites.url(nm, sg) + '">' + (DRAG.unit ? '<b>' + '★'.repeat(DRAG.unit.star || 1) + '</b>' : '');
@@ -185,6 +186,29 @@
         saveState(); renderAll();
       } else if (mu && (!mu.items || !mu.items.length)) {
         gToast('<b>🧲 장착된 아이템이 없어요</b>', '', 2500);
+      }
+    } else if (d.kind === 'reforge') {
+      function rerollKey(k) {
+        var it0 = ITEMS[k]; if (!it0) return k;
+        var pool = it0.combo ? COMBO_ITEMS : BASE_ITEMS;
+        var cands = pool.filter(function (x) { return x !== k; });
+        return cands.length ? cands[Math.floor(Math.random() * cands.length)] : k;
+      }
+      var elR = document.elementFromPoint(d.x, d.y), itElR = elR && elR.closest ? elR.closest('.os-it') : null;
+      if (itElR && itElR.dataset.idx !== undefined && G.reforgers > 0) {
+        var rIdx = Number(itElR.dataset.idx), oldK = G.items[rIdx], newK = rerollKey(oldK);
+        if (oldK && newK !== oldK) { G.reforgers--; G.items[rIdx] = newK; if (window.Sfx26) Sfx26.play('merge2'); gToast('<b>🔧 재조합 완료!</b> ' + ITEMS[newK].ico + ' ' + ITEMS[newK].name, 'syn', 2600); saveState(); renderAll(); }
+      } else {
+        var ru = t && unitAt(t);
+        if (ru && ru.items && ru.items.length && G.reforgers > 0) {
+          G.reforgers--;
+          ru.items = ru.items.map(rerollKey);
+          if (window.Sfx26) Sfx26.play('merge2');
+          gToast('<b>🔧 재조합 완료!</b> ' + ru.items.map(function (x) { return ITEMS[x] ? ITEMS[x].ico : ''; }).join(' '), 'syn', 2600);
+          saveState(); renderAll();
+        } else if (ru && (!ru.items || !ru.items.length)) {
+          gToast('<b>🔧 장착된 아이템이 없어요</b>', '', 2500);
+        }
       }
     } else if (d.kind === 'card') {
       if (t) buyAndPlace(d.data, t); else renderAll();
@@ -359,6 +383,10 @@
     mg.addEventListener('pointerdown', function (e) { if (G.magnets > 0 && !fight) dragBind('magnet', 0, e); });
     mg.addEventListener('click', function () { if (dragSuppress) return; showSideTip('🧲 자석 제거기 ×' + (G.magnets || 0), '자석 제거기를 유닛에 끌어다 놓거나, 유닛을 클릭한 뒤 아이템 옆 ✕ 버튼을 누르면 장착된 아이템을 회수해요.', '몬스터 구슬·캐러셀·승리 보상으로 획득'); });
     itEl.appendChild(mg);
+    var rf = document.createElement('div'); rf.className = 'os-mag'; rf.title = '유닛이나 가방 아이템에 끌어다 놓으면 다른 아이템으로 재조합해요'; rf.innerHTML = '<span>🔧</span> 재조합기 <b>×' + (G.reforgers || 0) + '</b>';
+    rf.addEventListener('pointerdown', function (e) { if (G.reforgers > 0 && !fight) dragBind('reforge', 0, e); });
+    rf.addEventListener('click', function () { if (dragSuppress) return; showSideTip('🔧 재조합기 ×' + (G.reforgers || 0), '유닛이나 가방의 아이템에 끌어다 놓으면 같은 등급의 다른 랜덤 아이템으로 바꿔줘요.', '몬스터 구슬·전투 보상으로 획득'); });
+    itEl.appendChild(rf);
     if (!G.items.length) {
       itEl.insertAdjacentHTML('beforeend', '<div class="os-uinfo-empty">전투에서 이기면 아이템을 얻어요. (초반 3라운드·중간/기말)</div>');
     } else {

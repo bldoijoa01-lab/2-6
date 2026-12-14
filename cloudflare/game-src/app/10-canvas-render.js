@@ -383,20 +383,29 @@
         previewFoes = _pvCache;
       }
       var pfx = portalState(dt); petStep(dt);
-      var synAuraObj = null;
+      var synAuraObj = null, synLinks = [];
       if (!fight && !G.peek) {
-        var sk = (synHoverNames ? 'H:' + Object.keys(synHoverNames).join(',') : G.board.map(function (u) { return u.name + u.star; }).join(',')) + '|' + (G.augList ? G.augList.join(',') : '');
+        var sk = (synHoverNames ? 'H:' + Object.keys(synHoverNames).join(',') : G.board.map(function (u) { return u.name + u.star + '@' + u.r + ',' + u.c; }).join(',')) + '|' + (G.augList ? G.augList.join(',') : '');
         if (sk !== _saKey) {
           _saKey = sk;
           var m = {};
           if (synHoverNames) { Object.keys(synHoverNames).forEach(function (nm) { m[nm] = '#fde047'; }); }
           else { try { calcSynergies(G.board).list.forEach(function (sy) { if (sy.tier > 0 && GROUP_META[sy.key]) sy.mem.forEach(function (nm) { if (!m[nm]) m[nm] = GROUP_META[sy.key].col; }); }); } catch (e) {} }
           _saCache = m;
+          // 수능 트리오(국·수·영) 활성 시 3D 연결선
+          var trio = ['국어', '수학', '영어'].map(function (g) { return G.board.find(function (u) { var s0 = SUB_MAP[u.name]; return s0 && (s0.sub === g || s0.group === g || s0.grp === g); }); }).filter(Boolean);
+          if (trio.length === 3) {
+            _saLinks = [
+              { r1: trio[0].r, c1: trio[0].c, r2: trio[1].r, c2: trio[1].c, col: '#fde047' },
+              { r1: trio[1].r, c1: trio[1].c, r2: trio[2].r, c2: trio[2].c, col: '#fde047' }
+            ];
+          } else _saLinks = [];
         }
         synAuraObj = _saCache;
+        synLinks = _saLinks || [];
       }
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: synAuraObj, petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: synAuraObj, synLinks: synLinks, hexBuffs: (!fight && !G.peek) ? (G.hexBuffs || []) : [], petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
@@ -628,7 +637,12 @@
         '<div class="os-uinfo-top"><b>' + su.name + ' <span style="color:#fbbf24">' + '★'.repeat(su.star) + '</span></b><span>💰' + st.cost + '</span></div>' +
         (rl ? '<div class="os-role">' + rl.ico + ' <b>' + rl.txt + '</b></div>' : '') +
         '<div class="os-chips">' + chips + '</div>' + extra +
-        '<div class="os-uinfo-stats"><span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span><span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span></div>' +
+        '<div class="os-uinfo-stats">' +
+        '<span>❤️ 체력 ' + st.hp + '</span><span>⚔️ 공격 ' + st.atk + '</span>' +
+        '<span>⚡ 공속 ' + st.aspd + '</span><span>🎯 사거리 ' + st.range + '칸</span>' +
+        '<span title="받는 피해 = 100 / (100 + 방어력)">🛡 방어 ' + Math.round(st.def || 20) + ' (-' + Math.round(100 - 10000 / (100 + (st.def || 20))) + '%)</span>' +
+        '<span title="기본 치명타 피해 150%">💥 치명 ' + Math.round((st.crit || 0.2) * 100) + '%</span>' +
+        '</div>' +
         '<div style="font-size:12px;color:#7dd3fc">스킬: <b>' + (gm.skill || '집중') + '</b> — ' + (SKILL_DESC[ss.group] || '') + '</div>' +
         (su.items && su.items.length ? '<div class="os-eq">' + su.items.map(function (k, qi) { return '<button type="button" class="os-eqb" data-i="' + qi + '" title="' + ITEMS[k].desc + ' (눌러서 빼기)">🧲 ' + ITEMS[k].ico + ' ' + ITEMS[k].name + ' ✕</button>'; }).join('') + '</div>' : '') +
         (isPeekU ? '<div class="os-uinfo-empty">👀 ' + esc(G.peek.name) + ' 님의 챔피언</div></div>' : isPrev ? '<div class="os-uinfo-empty">👀 미리보기 — 눌러서 사면 내 것이 돼요</div></div>' : '<button id="btnSell" class="os-sell" type="button">💰 판매 (+' + sellValue(su) + '학점)</button></div>');

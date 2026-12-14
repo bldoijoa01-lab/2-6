@@ -50,7 +50,7 @@
   function initTestBar() {
     hideHome();
     initNewGame(7777);
-    G.gold = 99; G.magnets = 3;
+    G.gold = 99; G.magnets = 3; G.reforgers = 2;
     G.items = ['pencil', 'pen', 'eraser', 'ruler'];
     G.board = [
       { id: G.nextId++, name: '공통국어', star: 1, items: [], r: 1, c: 2 },

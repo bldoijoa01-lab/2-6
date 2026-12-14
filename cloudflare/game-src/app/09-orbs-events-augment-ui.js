@@ -6,11 +6,12 @@
       if (i === 0) { o.k = 'item'; o.v = rollItemKey(); }
       else if (r < 0.48) { o.k = 'gold'; o.v = 1 + randInt(3); }
       else if (r < 0.7) { o.k = 'item'; o.v = rollItemKey(); }
-      else if (r < 0.84) { o.k = 'mag'; o.v = 1; }
+      else if (r < 0.80) { o.k = 'mag'; o.v = 1; }
+      else if (r < 0.89) { o.k = 'reforge'; o.v = 1; }
       else { o.k = 'xp'; o.v = 2; }
       orbs.push(o);
     }
-    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: 'mag', v: 1 }); }   // 스테이지 보스: 유물 구슬
+    if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: rng() < 0.5 ? 'mag' : 'reforge', v: 1 }); }   // 스테이지 보스: 유물 구슬
     G.orbs = orbs;
     gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
   }
@@ -22,6 +23,7 @@
     if (o.k === 'gold') { G.gold += o.v; msg = '💰 학점 +' + o.v; }
     else if (o.k === 'xp') { addXp(o.v); msg = '📈 경험치 +' + o.v; }
     else if (o.k === 'mag') { G.magnets = (G.magnets || 0) + 1; msg = '🧲 자석 제거기 +1'; }
+    else if (o.k === 'reforge') { G.reforgers = (G.reforgers || 0) + 1; msg = '🔧 재조합기 +1'; }
     else if (G.items.length >= 10) { G.gold += 2; msg = '🎒 가방이 가득 차서 💰 +2'; }
     else { G.items.push(o.v); msg = (ITEMS[o.v] ? ITEMS[o.v].ico + ' ' + ITEMS[o.v].name : '아이템') + ' 획득!'; }
     gToast('<b>' + msg + '</b>', 'syn', 2200);

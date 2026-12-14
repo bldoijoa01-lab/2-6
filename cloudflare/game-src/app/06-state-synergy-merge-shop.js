@@ -17,6 +17,8 @@
       if (!Number.isFinite(obj.hp) || obj.hp <= 0 || !Number.isFinite(obj.gold)) return null;
       if (!Array.isArray(obj.bench) || !Array.isArray(obj.board) || !Array.isArray(obj.shop) || !Array.isArray(obj.items)) return null;
       if (obj.magnets == null) obj.magnets = 1;
+      if (obj.reforgers == null) obj.reforgers = 1;
+      if (!Array.isArray(obj.hexBuffs)) obj.hexBuffs = [];
       if (!Array.isArray(obj.augList)) obj.augList = [];
       if (!Array.isArray(obj.augDone)) obj.augDone = [];
       if (!Array.isArray(obj.orbs)) obj.orbs = [];
@@ -41,6 +43,13 @@
       hp: 100,
       gold: 10,
       magnets: 2,
+      reforgers: 1,
+      hexBuffs: (function () {
+        var kinds = ['aspd', 'mana', 'shield'];
+        var r1 = seed % 2, c1 = (seed >> 2) % 7;
+        var r2 = 2 + ((seed >> 4) % 2), c2 = ((seed >> 6) + 3) % 7;
+        return [{ r: r1, c: c1, k: kinds[seed % 3] }, { r: r2, c: c2, k: kinds[(seed + 1) % 3] }];
+      })(),
       sem: 0,      // 0..5
       round: 0,    // 0..2
       streak: 0,   // +win, -loss
@@ -180,7 +189,10 @@
     if (G.gold < cost) return;
     if (remainOf(sl.name) <= 0) { renderAll(); return; }   // 품절
     var emptyBench = G.bench.indexOf(null), benchOnly = !!fight;
-    if (emptyBench < 0 && !canAutoMerge(sl.name, benchOnly)) return;
+    if (emptyBench < 0 && !canAutoMerge(sl.name, benchOnly)) {
+      gToast('<b>⚠️ 대기석이 가득 찼어요!</b><br><small>유닛을 팔거나 필드에 배치해 칸을 비워주세요</small>', 'ev', 2600);
+      return;
+    }
     G.gold -= cost;
     sl.bought = true;
     if (window.Sfx26) Sfx26.play('buy');

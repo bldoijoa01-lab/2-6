@@ -682,6 +682,22 @@
       while (pool.length < auraList.length) { var g = new THREE.RingGeometry(0.46, 0.62, 28); g.rotateX(-Math.PI / 2); var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 4; var g2 = new THREE.RingGeometry(0.62, 0.7, 28); g2.rotateX(-Math.PI / 2); var o2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x0c1030, transparent: true, opacity: 0.8, depthWrite: false })); m.add(o2); scene.add(m); pool.push(m); }
       pool.forEach(function (m, i) { var a = auraList[i]; if (!a) { m.visible = false; return; } m.visible = true; m.position.set(a.x, 0.07, a.z); m.material.color.set(a.col); var k = 1 + 0.08 * Math.sin(tt + i); m.scale.set(k, 1, k); });
     })();
+    (state.hexBuffs || []).forEach(function (hb) {
+      var hwp = cellToWorld(4 + hb.r, hb.c);
+      var hcol = hb.k === 'aspd' ? '#facc15' : hb.k === 'mana' ? '#38bdf8' : '#34d399';
+      var rm = takeRing(hcol, 0.65 + 0.2 * Math.sin(clockTime * 3.5));
+      if (rm) { rm.scale.setScalar(0.56); rm.position.set(hwp.x, 0.09, hwp.z); }
+    });
+    (state.synLinks || []).forEach(function (lk) {
+      var w1 = cellToWorld(4 + lk.r1, lk.c1), w2 = cellToWorld(4 + lk.r2, lk.c2);
+      var bm = takeBeam(lk.col || '#fde047', 0.55);
+      if (bm) {
+        var pa = bm.geometry.attributes.position;
+        pa.array[0] = w1.x; pa.array[1] = 0.22; pa.array[2] = w1.z;
+        pa.array[3] = w2.x; pa.array[4] = 0.22; pa.array[5] = w2.z;
+        pa.needsUpdate = true;
+      }
+    });
     syncUnits(unitsToSync, _wasPrep && isPrepNow);
     _wasPrep = isPrepNow;
     syncPets(petsToSync, dt || 0.016);
@@ -764,6 +780,17 @@
     // 2D Projected Floating Unit HUD
     if (uctx) {
       uctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (!fight && !G.peek && state.hexBuffs && state.hexBuffs.length) {
+        state.hexBuffs.forEach(function (hb) {
+          var hwp = cellToWorld(4 + hb.r, hb.c), hp2 = project2D(hwp.x, 0.15, hwp.z);
+          if (!hp2) return;
+          uctx.font = '700 10px Galmuri11, system-ui, sans-serif'; uctx.textAlign = 'center';
+          uctx.fillStyle = hb.k === 'aspd' ? '#fde047' : hb.k === 'mana' ? '#7dd3fc' : '#6ee7b7';
+          uctx.strokeStyle = 'rgba(0,0,0,0.85)'; uctx.lineWidth = 3;
+          var hlbl = hb.k === 'aspd' ? '⚡공속+' : hb.k === 'mana' ? '🔷마나+' : '🛡보호막';
+          uctx.strokeText(hlbl, hp2.x, hp2.y + 18); uctx.fillText(hlbl, hp2.x, hp2.y + 18);
+        });
+      }
       hudUnits.forEach(function (entry) {
         var u = entry.u;
         var p = project2D(entry.wx, 1.38, entry.wz);

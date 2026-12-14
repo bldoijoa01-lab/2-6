@@ -290,7 +290,9 @@
     return r < 0.04 && G.sem >= 2 ? 'watch' : r < 0.1 && G.sem >= 1 ? 'sharpener' : r < 0.13 && G.sem >= 2 ? ARTIFACTS[randInt(ARTIFACTS.length)] : BASE_ITEMS[randInt(BASE_ITEMS.length)];
   }
   function dropItem() {
-    if (Math.random() < 0.18) { G.magnets = (G.magnets || 0) + 1; gToast('<b>🧲 자석 제거기 +1</b>', 'syn', 2200); return; }
+    var r0 = Math.random();
+    if (r0 < 0.16) { G.magnets = (G.magnets || 0) + 1; gToast('<b>🧲 자석 제거기 +1</b>', 'syn', 2200); return; }
+    if (r0 < 0.28) { G.reforgers = (G.reforgers || 0) + 1; gToast('<b>🔧 재조합기 +1</b>', 'syn', 2200); return; }
     if (G.items.length >= 10) { G.gold += 2; return; }
     G.items.push(rollItemKey());
   }

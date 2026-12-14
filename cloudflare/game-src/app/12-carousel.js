@@ -17,8 +17,12 @@
     G.carDone = true;
     var t = G.carRd > 0 ? Math.min(5, G.sem || 0) : 0, star = t >= 5 ? 3 : t >= 1 ? 2 : 1;
     var u = { id: G.nextId++, name: c.name, star: star, items: [] }, e = G.bench.indexOf(null);
-    for (var k = 0; k < (star === 3 ? 9 : star === 2 ? 3 : 1); k++) poolTake(c.name);
-    if (e >= 0) G.bench[e] = u;
+    if (e >= 0) {
+      for (var k = 0; k < (star === 3 ? 9 : star === 2 ? 3 : 1); k++) poolTake(c.name);
+      G.bench[e] = u;
+    } else {
+      gToast('<b>⚠️ 대기석이 가득 차서 ' + esc(c.name) + '을(를) 받지 못했어요!</b><br><small>캐러셀 전에 대기석 1칸 이상 비워두세요 (아이템·학점은 지급)</small>', 'ev', 5500);
+    }
     G.items.push(c.item);
     var nb = 1 + (t >= 3 ? 1 : 0) + (t >= 5 ? 1 : 0);
     for (var bi = 0; bi < nb; bi++) G.items.push(BASE_ITEMS[Math.floor(hsh((G.seed || 1) * 7 + (G.carRd || 0) * 13 + 5 + bi * 17) * BASE_ITEMS.length)]);
