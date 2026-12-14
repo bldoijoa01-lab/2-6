@@ -1164,11 +1164,34 @@ function secure(res) {
   } catch { return res; }
 }
 
+
+// 하루 1번(한국시간 새벽 3시대) 핵심 데이터를 7일간 보관되는 백업 키로 복사
+async function dailyBackup(env) {
+  const kst = new Date(Date.now() + 9 * 3600e3), iso = kst.toISOString().slice(0, 10);
+  if (kst.getUTCHours() !== 3 || await env.CLASS_KV.get('backup:' + iso)) return;
+  const d = await env.CLASS_KV.get('data');
+  if (d) await env.CLASS_KV.put('backup:' + iso, d, { expirationTtl: 7 * 86400 });
+}
+// 관리자 작업 기록(최근 100건)
+async function audit(env, who, what) {
+  try { const a = JSON.parse(await env.CLASS_KV.get('audit') || '[]'); a.push({ t: Date.now(), who, what }); await env.CLASS_KV.put('audit', JSON.stringify(a.slice(-100))); } catch (e) {}
+}
+
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
+  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); try { await dailyBackup(env); } catch (e) {} })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
   async fetch(request, env, ctx) { return secure(await this.handle(request, env, ctx)); },
-  async handle(request, env) {
+  async handle(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/health') return json({ ok: true, t: Date.now() });   // 상태 확인용
+    if (url.pathname === '/api/clienterr' && request.method === 'POST') {   // 화면에서 난 오류를 모아서 점검할 수 있게 (최근 30건, IP당 제한)
+      const ip = request.headers.get('cf-connecting-ip') || 'x';
+      if (await limited(env, 'rl:err:' + ip, 20)) return json({ ok: false }, 429);
+      const b = await request.json().catch(() => null); if (!b) return json({ ok: false }, 400);
+      const e = JSON.parse(await env.CLASS_KV.get('clienterr') || '[]');
+      e.push({ t: Date.now(), m: String(b.m || '').slice(0, 300), u: String(b.u || '').slice(0, 120), k: b.k ? 1 : 0 });
+      await env.CLASS_KV.put('clienterr', JSON.stringify(e.slice(-30)));
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/signup' && request.method === 'POST') {   // 다른 반 친구 자유 회원가입 (반·이름·비밀번호)
       const ip = request.headers.get('cf-connecting-ip') || 'x';
       if (await limited(env, 'rl:signup:' + ip, 6)) return json({ error: 'too_many' }, 429);
@@ -1858,6 +1881,7 @@ export default {
       const me = roster.find((x) => x.n === tok.w);
       if (!me || !me.admin) return json({ error: 'forbidden' }, 403);
       const sub = url.pathname.slice('/api/admin/'.length);
+      if (request.method === 'POST') ctx.waitUntil(audit(env, me.name, sub));
       if (sub === 'prep' && request.method === 'POST') return savePrep(env, await request.json().catch(() => ({})), me.name);
       if (sub === 'daily' && request.method === 'POST') return saveDaily(env, await request.json().catch(() => ({})), me.name);
       if (sub === 'setting' && request.method === 'POST') {   // 알림 필수 켜기/끄기

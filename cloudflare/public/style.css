@@ -1961,3 +1961,16 @@ button,.tab,.jump-b,.seg-b,.ks-chip,.ks-btn,.ks-dbtn{touch-action:manipulation; 
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:1px}
 body.kiosk{overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important} }
+
+/* --- 사용성 보강 --- */
+html.bigtext{font-size:118%}
+#nightveil{position:fixed;inset:0;z-index:2147482000;background:rgba(0,0,10,.28);pointer-events:none}
+body:not(.kiosk) .btn,body:not(.kiosk) .chip{min-height:40px}
+.ellip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card,.modal-card,.note-sm,.item-t{overflow-wrap:anywhere;word-break:keep-all}
+img{max-width:100%}
+.skel{background:linear-gradient(90deg,rgba(128,128,150,.12),rgba(128,128,150,.24),rgba(128,128,150,.12));background-size:200% 100%;animation:skel 1.2s linear infinite;border-radius:10px;min-height:14px}
+@keyframes skel{to{background-position:-200% 0}}
+.empty-state{padding:28px 16px;text-align:center;opacity:.65;font-weight:700}
+@media (prefers-contrast:more){:focus-visible{outline-width:3px}}
+@media (max-width:359px){.modal-card{padding:10px;border-radius:20px}body{font-size:14px}}

@@ -1,5 +1,5 @@
 // 2-6 알림장 서비스 워커: 푸시 알림 + 인터넷이 끊겼을 때 첫 화면 보여 주기 (데이터는 캐시하지 않음 — 항상 서버에서 최신으로)
-var SHELL = 'class26-shell-v1';
+var SHELL = 'class26-shell-v2', ASSETS = 'class26-shell-v2';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(Promise.all([
@@ -10,8 +10,17 @@ self.addEventListener('activate', function (e) {
 // 페이지 이동(주소 입력·새로고침)만 처리: 인터넷이 되면 항상 서버 것을 쓰고(+ 사본 갱신), 안 되면 마지막으로 받은 첫 화면을 보여 줌. API·스크립트 요청은 손대지 않음.
 self.addEventListener('fetch', function (e) {
   var r = e.request;
-  if (r.method !== 'GET' || r.mode !== 'navigate') return;
+  if (r.method !== 'GET') return;
   var u = new URL(r.url);
+  if (r.mode !== 'navigate') {   // 정적 파일(글꼴·이미지·CSS·JS): 저장본을 바로 보여 주고 뒤에서 새로 받아 둠 (?v= 가 바뀌면 새 주소라 항상 최신)
+    if (u.origin === self.location.origin && /\.(woff2|png|jpg|jpeg|svg|webp|css|js)$/.test(u.pathname) && u.pathname.indexOf('/api/') !== 0 && u.pathname !== '/sw.js') {
+      e.respondWith(caches.open(ASSETS).then(function (c) { return c.match(r).then(function (hit) {
+        var net = fetch(r).then(function (res) { if (res && res.ok && res.type === 'basic') c.put(r, res.clone()); return res; }).catch(function () { return hit; });
+        return hit || net;
+      }); }));
+    }
+    return;
+  }
   if (u.origin !== self.location.origin || u.pathname.indexOf('/api/') === 0) return;
   e.respondWith(fetch(r).then(function (res) {
     if (res && res.ok && res.type === 'basic') { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put('/', copy); }).catch(function () {}); }
