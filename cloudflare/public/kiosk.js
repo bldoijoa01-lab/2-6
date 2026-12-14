@@ -1755,6 +1755,13 @@
         bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
         c.appendChild(ruler);
         c.appendChild(el('div', 'ks-gclegd', '빗금 = 경계 구간 (기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요'));
+        var sf = el('div', 'ks-gcsf');   // 등급별 안정 컷 한눈에 (누르면 그 점수로 이동)
+        cuts.forEach(function (k) {
+          var bx = el('button', 'ks-gcsb'); bx.type = 'button'; bx.style.setProperty('--gc', GCOL[k.grade - 1]);
+          bx.appendChild(el('small', null, k.grade + '등급')); bx.appendChild(el('b', null, k.safe + '점↑')); bx.appendChild(el('span', null, '안정권'));
+          bx.appendChild(el('em', null, '경계 ' + k.edge + '~' + k.safe + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
+        });
+        c.appendChild(sf);
         var rows = [], pl = el('div', 'ks-gcpl');
         for (var gi = 0; gi < 5; gi++) { var row = el('div', 'ks-gcpr'), fill = el('i'), val = el('b'); fill.style.background = GCOL[gi]; var tr = el('div', 'ks-gcptr'); tr.appendChild(fill); row.appendChild(el('span', null, (gi + 1) + '등급')); row.appendChild(tr); row.appendChild(val); pl.appendChild(row); rows.push({ row: row, fill: fill, val: val }); }
         c.appendChild(pl); grid.appendChild(c);
