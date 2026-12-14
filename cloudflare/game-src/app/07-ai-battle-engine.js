@@ -240,7 +240,7 @@
     pop(u, (ex ? '🌟 ' : '✨ ') + meta.skill + (ex ? ' EX' : ''), ex ? '#fde047' : col, true);
     if (window.Fx2D && fight) { var qs = fxPt(u.x, u.y); Fx2D.skillCast(qs.x, qs.y, col, u.star); }
     if (u.star >= 2 && u.mine) {
-      if (u.star >= 3) pop(u, '★3 필살기!', '#fde047', true);
+      if (u.star >= 3) { pop(u, '★3 필살기!', '#fde047', true); fight.hitStop = Math.max(fight.hitStop || 0, 0.04); screenFlash(col, true); }
       fight.shake = Math.max(fight.shake, u.star >= 3 ? 0.35 : 0.18);
       triggerCutIn({ kind: 'skill', name: u.name, group: u.group, skill: meta.skill, col: col, star: u.star });
     }
@@ -253,7 +253,7 @@
     } else if (u.group === '수학') {   // 정답 처리: 가장 약한 적 저격, 체력 낮으면 처형 (EX: 관통 2명 추가 + 처형 28%)
       var weak = null, wr = 2; enemies.forEach(function (e) { var r = e.hp / e.maxHp; if (r < wr) { wr = r; weak = e; } });
       if (!weak) return; beam(u, weak, col); damageUnit(u, weak, dmg * 1.3, 'skill');
-      if (weak.alive && weak.hp < weak.maxHp * (ex ? 0.28 : 0.22)) { weak.hp = 0; weak.alive = false; weak.dieT = 0.55; pop(weak, '✔ 정답!', '#fde047', true); sparks(weak.x, weak.y, '#fde047', 14, 4); }
+      if (weak.alive && weak.hp < weak.maxHp * (ex ? 0.28 : 0.22)) { weak.hp = 0; weak.alive = false; weak.dieT = 0.55; pop(weak, '✔ 정답!', '#fde047', true); sparks(weak.x, weak.y, '#fde047', 14, 4); fight.hitStop = Math.max(fight.hitStop || 0, 0.045); screenFlash('#fde047', true); }
       if (ex) enemies.filter(function (e) { return e.alive && e !== weak; }).slice(0, 2).forEach(function (e) { beam(weak, e, col); damageUnit(u, e, dmg * 0.7, 'skill'); });
     } else if (u.group === '영어') {   // 원어민 속독: 공속 급증 + 즉시 3연사 (EX: 4연사)
       u.buffAsp = 4; if (tgt) for (var k = 0; k < (ex ? 4 : 3); k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, sx: u.x, sy: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08, isSkill: true });
@@ -304,7 +304,7 @@
     }
     // 추가시간: 24초부터 매초 공격력·공속이 폭증 → 36초부터는 양쪽 모두 최대체력 비례 피해(서든데스)로 반드시 끝낸다
     if (fight.t >= FT_OT1) {
-      if (!fight.ot) { fight.ot = 1; fight.otT = 0; otLabel('🔥 추가시간! 공격력·공속 폭증'); pop2(fight, '🔥 추가시간!'); }
+      if (!fight.ot) { fight.ot = 1; fight.otT = 0; otLabel('🔥 추가시간! 공격력·공속 폭증'); pop2(fight, '🔥 추가시간!'); if (window.Sfx26 && Sfx26.setOvertime) Sfx26.setOvertime(true); }
       fight.otT += dt;
       if (fight.otT >= 1) { fight.otT -= 1; fight.units.forEach(function (u) { if (u.alive) { u.atk = Math.round(u.atk * 1.2); u.aspd *= 1.1; } }); }
     }

@@ -13,6 +13,7 @@
     }
     if (G.sem >= 1 && G.round === 5) { var bp = pos[0] || { gx: 3.5, gy: 2 }; orbs.push({ gx: bp.gx, gy: bp.gy + 0.8, k: 'item', v: ARTIFACTS[randInt(ARTIFACTS.length)], big: true }); orbs.push({ gx: bp.gx + 0.9, gy: bp.gy + 0.6, k: rng() < 0.5 ? 'mag' : 'reforge', v: 1 }); }   // 스테이지 보스: 유물 구슬
     G.orbs = orbs;
+    if (window.Sfx26) Sfx26.play('orbDrop');
     gToast('<b>✨ 구슬이 떨어졌어요!</b><br><small>빛나는 구슬을 눌러서 주워요 (전투 시작 전에 자동으로 모여요)</small>', 'ev', 6000);
   }
   function collectOrb(i, silent) {
@@ -183,7 +184,7 @@
         var tr = AUG_TIER[ag.t];
         var b = document.createElement('button'); b.type = 'button'; b.className = 'os-augc ' + tr.c;
         b.innerHTML = '<em>' + tr.n + '</em><i class="aug-orb"><big>' + ag.ico + '</big></i><b>' + ag.name + '</b><small>' + ag.desc + '</small>';
-        b.addEventListener('click', function () { ag.fn(); augChosen(ag); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
+        b.addEventListener('click', function () { ag.fn(); augChosen(ag); if (window.Sfx26) Sfx26.play('augPick'); m.hidden = true; m.dataset.aug = ''; m.classList.remove('aug-open'); if (real) saveState(); renderAll(); gToast('<b>' + ag.ico + ' ' + ag.name + '</b> 획득!', 'syn', 2200); });
         box.appendChild(b);
       });
       m.dataset.aug = pick[0].k;

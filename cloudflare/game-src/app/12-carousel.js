@@ -32,6 +32,7 @@
   }
   function carEnd() {
     if (!car) return;
+    if (window.Sfx26) Sfx26.setMode('prep', false);
     cancelAnimationFrame(car.raf); if (car.c3) { window.removeEventListener('resize', car.c3.resize); setTimeout(car.c3.dispose, 560); } window.removeEventListener('keydown', car.kd); window.removeEventListener('keyup', car.ku);
     var cel = car.el; cel.classList.add('out'); setTimeout(function () { cel.remove(); }, 520);
     var mine = (car.me && car.me.got) || car.cs.filter(function (c) { return !c.by; })[0] || car.cs[0] || carCands(1)[0];
@@ -246,6 +247,7 @@
     st.kd = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 1; }; st.ku = function (e) { st.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = 0; };
     window.addEventListener('keydown', st.kd); window.addEventListener('keyup', st.ku);
     car = st; st.raf = requestAnimationFrame(loop);
+    if (window.Sfx26) Sfx26.setMode('carousel', false);
   }
 
   function showModal(title, sub, html, btns) {

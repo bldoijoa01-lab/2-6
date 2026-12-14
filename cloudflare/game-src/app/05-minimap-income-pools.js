@@ -68,7 +68,7 @@
     var total = base + intr + stk;
     el.innerHTML = rows.map(function (r, i) { return '<div class="inc-r" style="animation-delay:' + (i * 0.35) + 's"><span>' + r[0] + '</span><b>💰 +' + r[1] + '</b></div>'; }).join('') + '<div class="inc-t" style="animation-delay:' + (rows.length * 0.35) + 's">합계 💰 +' + total + '</div>';
     document.body.appendChild(el);
-    if (window.Sfx26) Sfx26.play('income');
+    if (window.Sfx26) Sfx26.play(intr > 0 ? 'interest' : 'income');
     setTimeout(function () { el.remove(); }, 3200 + rows.length * 350);
   }
   function streakGold() { var sv = G.streak || 0, n = Math.abs(sv); if (sv < 0) return n >= 5 ? 4 : n === 4 ? 3 : n === 3 ? 2 : n === 2 ? 1 : 0; return n >= 5 ? 3 : n === 4 ? 2 : n >= 2 ? 1 : 0; }   // 연패는 조금 더 후하게 (역전 기회)
