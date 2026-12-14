@@ -17,5 +17,13 @@ export function applyOfficial(data) {
       rules: ['시험 당일 지정된 시간(08:30~08:40)에 4층 시험실로 전원 이동 (표찰을 보고 찾아가요)', '앞번호 1~13번 → 4층 406호(표찰 1-6, 원래 1-7교실) · 뒷번호 14~31번 → 4층 402호(표찰 2-6, 원래 2-7교실)', '기존 교실 번호가 아니라 교실 문에 새로 붙은 표찰을 보고 이동', '학년 간 혼합학급: 시험실마다 1학년과 우리 반이 함께 시험을 봐요', '늦으면 2층 도서관(고사 본부)에서 점검 후 입실'] };
   }
   if (Array.isArray(d.special)) d.special = d.special.map((s) => { let lb = s.label || ''; Object.keys(NEW_TIME).forEach((k) => { lb = lb.replace(k, NEW_TIME[k]); }); return { ...s, label: lb }; });
+  // 12월 청소배정표(2026-12) — 학급 공지 이미지 기준. KV 의 옛 배정표 대신 이 값을 씀
+  d.clean = { title: '2학년 6반 12월 청소배정표', from: '2026-12-01', until: '2026-12-31', zones: [
+    { zone: '복도(2)', rows: [{ task: '쓸기(1)', who: ['박상범'] }, { task: '닦기(1)', who: ['김서연'] }] },
+    { zone: '교실(6)', rows: [{ task: '쓸기(3)', who: ['김관우', '성시윤', '안채빈'] }, { task: '닦기(2)', who: ['김가빈', '신재경'] }, { task: '칠판 주변 정리(1)', who: ['송은준'] }] },
+    { zone: '2층 컴퓨터실(2)', note: '김영현 선생님', rows: [{ task: '', who: ['강다연', '김경하'], handover: '최호연' }] },
+    { zone: '4층 소강의실B(2)', note: '이선희 선생님', rows: [{ task: '', who: ['김태연', '박윤서'], handover: '한호승' }] },
+    { zone: '4층 2학년 자기주도학습실(2)', note: '이선희 선생님', rows: [{ task: '', who: ['오은혁', '박준선'], handover: '유예준' }] }
+  ] };
   return d;
 }
