@@ -3249,6 +3249,7 @@
     if (j && j._st === 401) return '로그인이 필요해요. 반 홈에서 로그인한 뒤 다시 열어 주세요.';
     if (j && j.error === 'no_room') return '그 방을 찾을 수 없어요. 코드를 확인해 주세요.';
     if (j && j.error === 'full') return '방이 가득 찼어요.';
+    if (j && j.error === 'kicked') return '이 방에서 강퇴되어 다시 들어갈 수 없어요.';
     if (j && j.error === 'slow') return '너무 빠르게 눌렀어요. 잠깐 뒤에 다시!';
     if (j && j.error === 'too_many') return '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.';
     if (j && j.error === 'bad_pw') return '비밀번호가 맞지 않아요.';
@@ -3368,6 +3369,12 @@
       l3emo.appendChild(b);
     });
     var pl = sh.body.querySelector('#rmPl'), msg = sh.body.querySelector('#rmMsg');
+    pl.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.l3-kick'); if (!b) return;
+      var n = Number(b.getAttribute('data-n')), who = (room.players.filter(function (x) { return x.n === n; })[0] || {}).name || '이 친구';
+      if (!confirm(who + ' 님을 강퇴할까요? (이 방에 다시 못 들어와요)')) return;
+      roomApi({ op: 'kick', code: code, n: n }).then(function (j) { if (j && j.room) { paint(j.room); say('🚫 ' + who + ' 님을 강퇴했어요'); } else say(errText(j)); });
+    });
     var link = location.origin + '/game/?room=' + code;
     function say(t) { msg.textContent = t; clearTimeout(say.t); say.t = setTimeout(function () { if (msg.textContent === t) msg.textContent = ''; }, 3500); }
     function copyInvite() {
@@ -3394,23 +3401,25 @@
       sh.sub.textContent = r.players.length + ' / ' + (r.max || 12) + '명 · ' + (isHost ? (r.players.length >= (r.max || 12) ? '모두 모였어요! 시작하세요' : '친구를 기다리는 중') : '방장이 시작하길 기다리는 중');
       pl.classList.toggle('dense', r.players.length > 8);
       var LC = ['#fbbf24', '#38bdf8', '#f472b6', '#4ade80', '#a78bfa', '#fb7185', '#fb923c', '#2dd4bf'], mx = r.max || 12, shown = Math.min(mx, Math.max(8, r.players.length));
-      pl.innerHTML = r.players.map(function (p) { return '<div class="l3-pr' + (p.n === me ? ' me' : '') + '"><i style="background:' + LC[Math.abs(p.n) % 8] + '"></i><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<em>👑</em>' : '') + '</div>'; }).join('') + Array(Math.max(0, shown - r.players.length) + 1).join('<div class="l3-pr empty"><i></i><b>대기 중…</b></div>') + (mx > shown ? '<div class="l3-more">+' + (mx - shown) + '자리 더</div>' : '');
+      pl.innerHTML = r.players.map(function (p) { return '<div class="l3-pr' + (p.n === me ? ' me' : '') + '"><i style="background:' + LC[Math.abs(p.n) % 8] + '"></i><b>' + esc(p.name) + '</b>' + (p.n === r.host ? '<em>👑</em>' : (isHost && p.n !== me ? '<button type="button" class="l3-kick" data-n="' + p.n + '" title="강퇴">✖</button>' : '')) + '</div>'; }).join('') + Array(Math.max(0, shown - r.players.length) + 1).join('<div class="l3-pr empty"><i></i><b>대기 중…</b></div>') + (mx > shown ? '<div class="l3-more">+' + (mx - shown) + '자리 더</div>' : '');
       sh.title.textContent = '🏠 ' + (r.title || '방'); sh.bar.style.width = Math.min(100, r.players.length / mx * 100) + '%';
       var full = r.players.length >= (r.max || 12);
       go.style.display = isHost ? '' : 'none'; go.disabled = !full; go.textContent = full ? '▶ 게임 시작' : '⏳ ' + r.players.length + '/' + (r.max || 12) + ' 모이면 시작';
       if (isHost && !full && r.players.length >= 2) { early.style.display = ''; early.textContent = '지금 ' + r.players.length + '명으로 시작'; } else early.style.display = 'none';
       if (r.status === 'playing') begin(r);
     }
-    paint(room);
+    paint(room); say('🎮 방향키/WASD 또는 땅을 탭해서 걸어다녀 보세요');
     lobbyTimer = setInterval(function () {
       if (lobbyEl && lobbyEl.__wr) lobbyEl.__wr();
-      roomApi({ op: 'get', code: code }).then(function (j) {
+      var mp = wr.me && wr.me(), pb = { op: 'move', code: code }; if (mp) { pb.x = mp.x; pb.z = mp.z; }
+      roomApi(pb).then(function (j) {
         if (started) return;
+        if (j && j.error === 'kicked') { closeLobby(); document.title = '수강신청 체스'; showHome(); homeMsg('방장이 강퇴해서 나왔어요.'); return; }
         if (j && j.error === 'net') { say('📡 연결이 불안정해요… 다시 연결하는 중'); return; }
-        if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }); }
+        if (j && j.room) { if (j.room.players.some(function (p) { return p.n === me; })) paint(j.room); else roomApi({ op: 'join', code: code }).then(function (j2) { if (j2 && j2.error === 'kicked') { wr.destroy && wr.destroy(); closeLobby(); document.title = '수강신청 체스'; showHome(); homeMsg('방장이 강퇴해서 나왔어요.'); } }); }
         else if (j && j.error === 'no_room') { showHome(); homeMsg('방이 사라졌어요.'); }
       });
-    }, 2000);
+    }, 1000);
   }
 
   // ---- 실시간 대전 (서버는 타이머·상대·체력만 관리, 전투는 각자 같은 시드로 계산) ----

@@ -463,3 +463,7 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .os-lobby3d .os-plist.dense .l3-pr{padding:3px 8px;font-size:11px}
 .os-lobby3d .os-lmsg{max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 .os-lobby3d .os-lmsg:empty{display:none}
+
+.l3-kick{pointer-events:auto;border:0;background:#e0475b;color:#fff;font-size:10px;line-height:1;padding:3px 5px;cursor:pointer;box-shadow:0 0 0 2px #0b0b1c;font-family:inherit}
+.l3-kick:active{transform:translateY(1px)}
+.os-lobby3d .l3-hint{left:50%;top:44px;transform:translateX(-50%);font-size:11px;color:#fff;background:rgba(14,10,40,.6);padding:2px 8px;white-space:nowrap}
