@@ -59,7 +59,24 @@
     var b = document.getElementById('bcLive'); if (b && SPEC.fail >= 3) { b.className = 'bc-live off'; b.textContent = '📡 재연결 중'; }
   }
   function specPlayer(n) { var P = SPEC.rs ? SPEC.rs.players : []; for (var i = 0; i < P.length; i++) if (P[i].n === n) return P[i]; return null; }
+  function bcWipe() {
+    var el = document.getElementById('bcWipe');
+    if (!el) { el = document.createElement('div'); el.id = 'bcWipe'; el.className = 'bc-wipe'; document.body.appendChild(el); }
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  }
+  function nearStar3(p) {
+    if (!p) return null;
+    var cnt = {};
+    (p.board || []).concat(p.bench || []).forEach(function (u) {
+      if (!u || !u.name) return;
+      cnt[u.name] = (cnt[u.name] || 0) + (u.star >= 3 ? 9 : u.star === 2 ? 3 : 1);
+    });
+    var keys = Object.keys(cnt);
+    for (var i = 0; i < keys.length; i++) if (cnt[keys[i]] >= 7 && cnt[keys[i]] <= 8) return { name: keys[i], cnt: cnt[keys[i]] };
+    return null;
+  }
   function specAutoFocus(r) {   // 포커스가 없거나 탈락했으면 전투가 있는 첫 플레이어 + 자동 중계 감독
+    if (BC && BC.pinUntil && Date.now() < BC.pinUntil) return;
     var f = specPlayer(SPEC.focus);
     var P = r.players.filter(function (p) { return p.alive; });
     var real = P.filter(function (p) { return r.pairs[p.n] > 0 && !r.ghost[p.n]; });
@@ -87,6 +104,7 @@
       var sc = Math.min(p.hp, op ? op.hp : 999) + (op ? 0 : 20); if (sc < bestS) { bestS = sc; best = p.n; }
     });
     if (!best) return false;
+    bcWipe();
     SPEC.focus = best; SPEC.shownRound = r.round; document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === best); });
     return specStartFight(best);
   }
@@ -157,6 +175,7 @@
     if (mv && mv.dmgDone > 0) {
       extra = ' · ⚔️ MVP ' + mv.name + ' ' + Math.round(mv.dmgDone);
       var M = SPEC.mvp || (SPEC.mvp = {}), cur = M[r.round]; if (!cur || mv.dmgDone > cur.d) M[r.round] = { d: mv.dmgDone, unit: mv.name, star: mv.star, who: fight.specNames[mv.team] };
+      if (window.Arena3D && Arena3D.spotlight) Arena3D.spotlight(mv.x, mv.y, 2.2);
     }
     var hs = (surv === 1 ? 3 : 0) + (mv ? Math.min(2, mv.dmgDone / 400) : 0) + (fight.oppN ? 1 : 0), HL = SPEC.hl || (SPEC.hl = {});
     if (!fight.replay && (!HL[r.round] || hs > HL[r.round].s)) HL[r.round] = { s: hs, n: SPEC.focus };
@@ -188,7 +207,9 @@
     });
   }
   function specFocus(n) {
-    if (!SPEC || !SPEC.rs) return; SPEC.focus = n;
+    if (!SPEC || !SPEC.rs) return;
+    if (SPEC.focus !== n) bcWipe();
+    SPEC.focus = n;
     document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === n); });
     if (fight) { fight = null; hideResultOverlay(); }
     if (SPEC.rs.phase === 'fight') { if (!specStartFight(n)) specShowBoard(); } else specShowBoard();
@@ -203,8 +224,15 @@
     BC = { auto: true, lines: [], prev: null, names: {}, dirRound: -1, tip: 0 };
     BC.lobby = bcEl('bcLobby', 'bc-lobby'); BC.lobby.hidden = true;
     BC.score = bcEl('bcScore', 'bc-score');
-    BC.score.addEventListener('click', function (ev) { var e = ev.target.closest && ev.target.closest('.bc-sc-r'); if (!e) return; BC.auto = false; BC.btn.classList.remove('on'); BC.btn.textContent = '🎬 자동 중계 OFF'; specFocus(Number(e.dataset.n)); });
+    BC.score.addEventListener('click', function (ev) {
+      var e = ev.target.closest && ev.target.closest('.bc-sc-r'); if (!e) return;
+      if (BC.auto) { BC.pinUntil = Date.now() + 30000; BC.btn.textContent = '📌 30s 고정 (자동 복귀)'; }
+      specFocus(Number(e.dataset.n));
+    });
     BC.augs = bcEl('bcAugs', 'bc-augs'); BC.augs.hidden = true;
+    BC.car = bcEl('bcCar', 'bc-car'); BC.car.hidden = true;
+    BC.pip = bcEl('bcPip', 'bc-pip'); BC.pip.hidden = true;
+    BC.pip.addEventListener('click', function (ev) { var c = ev.target.closest && ev.target.closest('.bc-pip-c'); if (c) specFocus(Number(c.dataset.n)); });
     BC.vs = bcEl('bcVs', 'bc-vs'); BC.vs.hidden = true; BC.cap = bcEl('bcCap', 'bc-cap');
     BC.sum = bcEl('bcSum', 'bc-sum'); BC.sum.hidden = true; BC.sum.addEventListener('click', function () { BC.sum.hidden = true; });
     BC.live = bcEl('bcLive', 'bc-live'); BC.live.textContent = '🔴 LIVE';
@@ -272,7 +300,8 @@
       var op = r.phase === 'fight' ? r.pairs[p.n] : undefined, st = !p.alive ? '☠️' : r.status === 'over' ? '' : r.phase === 'fight' ? ((r.done || []).indexOf(p.n) >= 0 ? '✅' : '⚔️') : (p.ready ? '✅' : '🛒');
       var pct = Math.max(0, Math.min(100, p.hp)), col = pct > 60 ? '#34d399' : pct > 30 ? '#fbbf24' : '#ef4444';
       var eco = 'Lv' + (p.lv || 3) + ' 💰' + (p.gold | 0);
-      hh += '<div class="bc-sc-r' + (p.alive ? '' : ' dead') + (p.n === SPEC.focus ? ' foc' : '') + '" data-n="' + p.n + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(p.name) + '</span><span class="stt">' + st + '</span>' +
+      var n3 = p.alive ? nearStar3(p) : null;
+      hh += '<div class="bc-sc-r' + (p.alive ? '' : ' dead') + (p.n === SPEC.focus ? ' foc' : '') + '" data-n="' + p.n + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(p.name) + (n3 ? '<em class="bc-n3">🔥3성임박</em>' : '') + '</span><span class="stt">' + st + '</span>' +
         '<div class="hp"><i style="width:' + pct + '%;background:' + col + '"></i><em>' + Math.max(0, p.hp) + '</em></div>' +
         '<div class="sub"><span>' + eco + (p.streak >= 2 ? ' 🔥' + p.streak : p.streak <= -2 ? ' 💧' + (-p.streak) : '') + '</span><span>' + (op === undefined ? '' : op ? (r.ghost[p.n] ? '👻 ' : 'vs ') + esc((specPlayer(op) || {}).name || '?') : '👾 몬스터') + '</span><span class="sy">' + bcSynIcons(p.board) + '</span></div></div>';
     });
@@ -283,6 +312,40 @@
       var augHtml = (fp && fp.augs && fp.augs.length && typeof AUG_MAP !== 'undefined') ? fp.augs.map(function (ak) { var a = AUG_MAP[ak]; return a ? '<span>' + a.ico + ' ' + esc(a.name) + '</span>' : ''; }).filter(Boolean).join('') : '';
       if (BC.augs._html !== augHtml) { BC.augs._html = augHtml; BC.augs.innerHTML = augHtml; }
       BC.augs.hidden = !augHtml;
+    }
+    if (BC.car) {
+      if (r.car && !r.car.done && r.car.players && r.car.players.length) {
+        var ch = '<div class="bc-car-h">🎠 둥글게 둥글게 진행 중!</div>' + r.car.players.map(function (cp) {
+          return '<span class="' + (cp.got >= 0 ? 'got' : '') + '">' + esc(cp.name) + (cp.got >= 0 ? ' ✅' : ' 🏃') + '</span>';
+        }).join('');
+        if (BC.car._html !== ch) { BC.car._html = ch; BC.car.innerHTML = ch; }
+        BC.car.hidden = false;
+      } else BC.car.hidden = true;
+    }
+    if (BC.pip) {
+      if (r.status === 'playing' && r.phase === 'fight') {
+        var seenP = {}, ph = '';
+        r.players.forEach(function (p) {
+          var o = r.pairs[p.n] || 0;
+          if (!p.alive || !o || r.ghost[p.n] || seenP[p.n] || seenP[o]) return;
+          seenP[p.n] = seenP[o] = 1;
+          if (p.n === SPEC.focus || o === SPEC.focus) return;
+          var dn = (r.done || []).indexOf(p.n) >= 0;
+          ph += '<button type="button" class="bc-pip-c' + (dn ? ' dn' : '') + '" data-n="' + p.n + '">' + esc(p.name) + ' vs ' + esc((specPlayer(o) || {}).name || '?') + ' <em>' + (dn ? '✅' : '⚔️') + '</em></button>';
+        });
+        if (BC.pip._html !== ph) { BC.pip._html = ph; BC.pip.innerHTML = ph; }
+        BC.pip.hidden = !ph;
+      } else BC.pip.hidden = true;
+    }
+    var al2 = r.players.filter(function (x) { return x.alive; });
+    if (r.status === 'playing' && al2.length === 2 && !BC.finalShown) {
+      BC.finalShown = true;
+      var fel = document.getElementById('bcFinal');
+      if (!fel) { fel = document.createElement('div'); fel.id = 'bcFinal'; fel.className = 'bc-final'; document.body.appendChild(fel); }
+      fel.innerHTML = '<div class="bf-t">🏁 GRAND FINAL · 결승전!</div><div class="bf-vs"><span>' + esc(al2[0].name) + ' <small>❤' + al2[0].hp + '</small></span><b>VS</b><span>' + esc(al2[1].name) + ' <small>❤' + al2[1].hp + '</small></span></div>';
+      fel.hidden = false;
+      clearTimeout(BC.finT); BC.finT = setTimeout(function () { fel.hidden = true; }, 3800);
+      if (window.Sfx26) try { Sfx26.play('merge3'); } catch (e) {}
     }
     // ---- 해설 (변화 감지) ----
     var pv = BC.prev, lastSig = JSON.stringify(r.last || []), feedMax = 0; (r.feed || []).forEach(function (f) { if (f.id > feedMax) feedMax = f.id; });
@@ -373,13 +436,21 @@
 
   function specUi() {
     if (!SPEC || !SPEC.rs) return; var r = SPEC.rs, pill = document.getElementById('pillTimer'), left = Math.max(0, Math.ceil((SPEC.endLocal - Date.now()) / 1000));
+    if (BC && BC.pinUntil && Date.now() >= BC.pinUntil) { BC.pinUntil = 0; if (BC.auto) BC.btn.textContent = '🎬 자동 중계 ON'; }
+    var pinned = !!(BC && BC.pinUntil && Date.now() < BC.pinUntil);
     var hd = SPEC.hlDue;
-    if (hd && BC && BC.auto && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() >= hd.at) {   // 방금 끝난 라운드의 하이라이트 전투를 한 번 더 보여 준다
+    if (hd && BC && BC.auto && !pinned && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() >= hd.at) {   // 방금 끝난 라운드의 하이라이트 전투를 한 번 더 보여 준다
       SPEC.hlDue = null; var sn = SPEC.hist && SPEC.hist[hd.round], hl = SPEC.hl[hd.round];
       if (sn && hl && SPEC.endLocal - Date.now() > 24000) { SPEC.liveFocus = SPEC.focus; SPEC.focus = hl.n; if (!specStartFight(hl.n, sn)) SPEC.focus = SPEC.liveFocus; else { SPEC.rotAt = Date.now() + 40000; bcSay('⏪ <b>하이라이트</b> 다시보기'); } }
     }
-    if (BC && BC.auto && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() - (SPEC.rotAt || 0) > 9000) {   // 준비 시간엔 살아있는 친구들의 판을 차례로 비춘다
-      SPEC.rotAt = Date.now(); var al = r.players.filter(function (p) { return p.alive; }), ix = -1; al.forEach(function (p, i) { if (p.n === SPEC.focus) ix = i; });
+    if (BC && BC.auto && !pinned && r.status === 'playing' && r.phase === 'prep' && !fight && Date.now() - (SPEC.rotAt || 0) > 9000) {   // 준비 시간엔 화제성(3성임박·골드·연승) 순으로 판을 순회한다
+      SPEC.rotAt = Date.now();
+      var al = r.players.filter(function (p) { return p.alive; }).sort(function (a, b) {
+        var sa = (nearStar3(a) ? 100 : 0) + (a.gold | 0) + Math.abs(a.streak | 0) * 8;
+        var sb = (nearStar3(b) ? 100 : 0) + (b.gold | 0) + Math.abs(b.streak | 0) * 8;
+        return sb - sa;
+      }), ix = -1;
+      al.forEach(function (p, i) { if (p.n === SPEC.focus) ix = i; });
       if (al.length > 1) { SPEC.focus = al[(ix + 1) % al.length].n; document.querySelectorAll('#pvpRank .os-rk-i').forEach(function (e) { e.classList.toggle('peeking', Number(e.dataset.n) === SPEC.focus); }); specShowBoard(); }
     }
     bcTick(); pill.hidden = r.status !== 'playing'; document.getElementById('timerPh').textContent = r.phase === 'prep' ? '🛒' : '⚔️'; document.getElementById('hudTimer').textContent = left;

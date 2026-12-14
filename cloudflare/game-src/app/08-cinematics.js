@@ -279,7 +279,9 @@
     if (fight.intro > 0) { fight.intro -= dtReal; return; }
     if (fight.hitStop > 0) { fight.hitStop = Math.max(0, fight.hitStop - dtReal); return; }
     // 효과(파티클) 시간은 화면 시간으로, 전투는 고정 스텝으로
-    fight.acc += dtReal * speedMul;
+    if (fight.slowT > 0) fight.slowT = Math.max(0, fight.slowT - dtReal);
+    var sm = fight.slowT > 0 ? 0.35 : speedMul;
+    fight.acc += dtReal * sm;
     var guard = 0;
     while (fight.acc >= STEP && !fight.done && guard++ < 12) { stepCombat(STEP); fight.acc -= STEP; }
     if (fight.shake > 0) fight.shake -= dtReal;

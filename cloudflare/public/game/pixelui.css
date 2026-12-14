@@ -493,3 +493,16 @@ body.drag-sell .os-shop-wrap::after { content: attr(data-sell-label); position: 
 .bc-score.many .bc-sc-r{padding:4px 6px;font-size:11px}
 .bc-augs{position:fixed;left:12px;bottom:14px;z-index:48;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;max-width:44vw}
 .bc-augs span{background:rgba(15,23,42,.88);border:1px solid #38bdf8;border-radius:8px;padding:3px 8px;color:#e0f2fe;font-size:11px;font-weight:800}
+.bc-n3{display:inline-block;margin-left:4px;padding:1px 4px;background:#dc2626;color:#fff;border-radius:4px;font-size:9px;font-style:normal;font-weight:900}
+.bc-wipe{position:fixed;inset:0;z-index:85;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(56,189,248,.22),transparent);transform:translateX(-100%)}
+.bc-wipe.on{animation:bcWipe .28s ease-out}
+@keyframes bcWipe{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.bc-car{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:52;background:rgba(15,23,42,.92);border:2px solid #c084fc;border-radius:12px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:90vw;color:#fff;font-size:12px}
+.bc-car-h{font-weight:900;color:#e879f9;margin-right:6px}
+.bc-car span{background:#1e293b;padding:2px 7px;border-radius:6px}.bc-car span.got{background:#14532d;color:#bbf7d0}
+.bc-pip{position:fixed;right:12px;bottom:14px;z-index:52;display:flex;flex-direction:column;gap:5px;max-width:220px}
+.bc-pip-c{background:rgba(15,23,42,.9);border:1px solid #475569;border-radius:8px;padding:5px 9px;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;text-align:left}
+.bc-pip-c:hover{border-color:#fbbf24}.bc-pip-c.dn{opacity:.65}
+.bc-final{position:fixed;left:50%;top:28%;transform:translateX(-50%);z-index:92;background:linear-gradient(135deg,rgba(15,23,42,.96),rgba(88,28,135,.95));border:3px solid #fbbf24;border-radius:16px;padding:18px 34px;text-align:center;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.7);pointer-events:none}
+.bc-final .bf-t{font-size:24px;font-weight:900;color:#fde047;margin-bottom:8px}
+.bc-final .bf-vs{display:flex;align-items:center;gap:16px;font-size:20px;font-weight:800}.bc-final .bf-vs b{color:#fb7185;font-size:24px}

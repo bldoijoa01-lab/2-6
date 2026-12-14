@@ -296,7 +296,12 @@
   var _camFit = { w: 1, h: 1, bx: 0, by: 0, top: 46, fh: 200, baseK: 1, mul: 1 };
   var _redMot = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var camTilt = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, drag: false, lx: 0, ly: 0 };
-  var _lastPeekKey = '';
+  var _lastPeekKey = '', _spot = { t: 0, yaw: 0 };
+  function triggerSpotlight(gx, gy, dur) {
+    if (_redMot) return;
+    _spot.t = dur || 2.0;
+    _spot.yaw = Math.max(-0.12, Math.min(0.12, ((gx || 3.75) - 3.75) * 0.035));
+  }
   function applyCamTilt() {
     camera.position.set(Math.sin(camTilt.yaw) * 9.7, 9.4 + camTilt.pitch * 6.5, 0.9 + Math.cos(camTilt.yaw) * 9.7);
     camera.lookAt(0, 0, 0.9);
@@ -416,7 +421,11 @@
       applyCamZoom(_camFit.mul);
     }
     _lastPeekKey = pkKey;
-    var zTarget = (!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0;
+    if (_spot.t > 0) {
+      _spot.t = Math.max(0, _spot.t - zDt);
+      camTilt.tyaw = _spot.t > 0 ? _spot.yaw : 0;
+    }
+    var zTarget = _spot.t > 0 ? 1.12 : ((!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0);
     if (Math.abs(_camFit.mul - zTarget) > 0.0002) {
       var zAlpha = 1 - Math.exp(-zDt * 4.5);
       _camFit.mul += (zTarget - _camFit.mul) * zAlpha;
@@ -1125,6 +1134,7 @@
     buildChamp: buildChampMesh,
     mergeFx: triggerMergeFx,
     petReact: triggerPetReact,
-    duelBolts: triggerDuelBolts
+    duelBolts: triggerDuelBolts,
+    spotlight: triggerSpotlight
   };
 })();

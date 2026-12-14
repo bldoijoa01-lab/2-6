@@ -319,6 +319,7 @@
     }
     var t0 = [], t1 = [];
     fight.units.forEach(function (u) { if (u.alive) (u.team === 0 ? t0 : t1).push(u); });
+    if (G && G.spec && !fight.slowDone && t0.length === 1 && t1.length === 1 && (t0[0].hp < t0[0].maxHp * 0.45 || t1[0].hp < t1[0].maxHp * 0.45)) { fight.slowT = 1.2; fight.slowDone = true; }
     if (!fight.specNames) { var mt = fight.myTeam === 0 ? t0 : t1, et = fight.myTeam === 0 ? t1 : t0; if (mt.length <= 1 && et.length >= 3 && mt.length > 0) fight.lowPoint = true; }   // 역전승 판정용
     if (!t0.length || !t1.length || fight.t > FT_END) { finishFight(t0, t1); return; }
     fight.units.forEach(function (u) {
