@@ -1885,9 +1885,8 @@ window.__KIOSK = 1;
           bx.appendChild(el('em', null, '경계 ' + k.edge + '~' + k.safe + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
         });
         c.appendChild(sf);
-        var rows = [], pl = el('div', 'ks-gcpl');
-        for (var gi = 0; gi < 5; gi++) { var row = el('div', 'ks-gcpr'), fill = el('i'), val = el('b'); fill.style.background = GCOL[gi]; var tr = el('div', 'ks-gcptr'); tr.appendChild(fill); row.appendChild(el('span', null, (gi + 1) + '등급')); row.appendChild(tr); row.appendChild(val); pl.appendChild(row); rows.push({ row: row, fill: fill, val: val }); }
-        c.appendChild(pl); grid.appendChild(c);
+        var rows = [];   // 등급별 확률 막대는 뺌 (위쪽 '내 합계로 보면 N등급' 큰 글씨로만 표시)
+        grid.appendChild(c);
         view1 = { sj: sj, big: big, pct: pct, mark: mark, markn: markn, rows: rows }; paintProbs();
       }
       function paintReview() {   // 총평: 기말 난이도·만점자·합계 컷을 과목별 카드와 한 줄 요약으로
