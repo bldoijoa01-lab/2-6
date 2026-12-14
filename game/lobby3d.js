@@ -164,6 +164,7 @@
     function frame() {
       if (dead) return; raf = requestAnimationFrame(frame);
       if (!cv.isConnected) { destroy(); return; }
+      if (document.hidden) return;
       var t = Date.now(), tt = t / 1000;
       if (t - _lt < 26) return; _lt = t;   // 대기실은 ~38fps 로 충분(배터리·발열 절약)
       frame.pt = frame.pt || t; var dtSec = Math.min(0.1, (t - frame.pt) / 1000);

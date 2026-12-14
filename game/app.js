@@ -4476,4 +4476,25 @@
     rafId = requestAnimationFrame(loop);
     if (window.ChampModels && ChampModels.prewarm) setTimeout(function () { ChampModels.prewarm(); }, 1200);   // 챔피언 모델·스프라이트 캐시를 유휴 시간에 미리 채움 (perf)
   });
+
+  var _errShown = 0;
+  function showErrGuard(msg) {
+    var now = Date.now();
+    if (now - _errShown < 8000) return;
+    _errShown = now;
+    var el = document.getElementById('errGuard');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'errGuard'; el.className = 'os-err-guard';
+      document.body.appendChild(el);
+    }
+    var txt = String(msg || '알 수 없는 오류').slice(0, 90);
+    el.innerHTML = '<span>⚠️ ' + esc(txt) + '</span><button type="button" class="eg-rel">🔄 새로고침</button><button type="button" class="eg-x">✕</button>';
+    el.querySelector('.eg-rel').addEventListener('click', function () { location.reload(); });
+    el.querySelector('.eg-x').addEventListener('click', function () { el.remove(); });
+  }
+  window.addEventListener('error', function (e) { showErrGuard(e && e.message); });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    showErrGuard(r && r.message ? r.message : String(r || '비동기 오류'));
+  });
 })();

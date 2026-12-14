@@ -13,7 +13,7 @@
       sc.background = sky; sc.fog = new THREE.Fog(sky, 40, 90);
       var cam = new THREE.PerspectiveCamera(34, 1, 0.1, 200), lw = 0, lh = 0;
       sc.add(new THREE.HemisphereLight(0xffffff, 0x9ad0a0, 0.78));
-      var key = new THREE.DirectionalLight(0xfff6e0, 0.7); key.position.set(-6, 14, 8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+      var key = new THREE.DirectionalLight(0xfff6e0, 0.7); key.position.set(-6, 14, 8); key.castShadow = true; var smz = (host.clientWidth || innerWidth) < 800 ? 512 : 1024; key.shadow.mapSize.set(smz, smz);
       key.shadow.camera.left = -12; key.shadow.camera.right = 12; key.shadow.camera.top = 12; key.shadow.camera.bottom = -12; key.shadow.camera.far = 40; key.shadow.bias = -0.0006; sc.add(key);
       var mats = {}; function M(c) { return mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c })); }
       var BX = new THREE.BoxGeometry(1, 1, 1);
@@ -107,6 +107,7 @@
           var c = Math.cos(-phi), s = Math.sin(-phi), X = h.x / R3, Z = h.z / R3; return { x: X * c - Z * s, y: X * s + Z * c };
         },
         frame: function (st, now) {
+          if (document.hidden) return [];
           var dt = lastNow ? Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000)) : 1 / 60;
           lastNow = now;
           var step60 = dt * 60;
