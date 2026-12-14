@@ -25,6 +25,7 @@ async function findUser(env, n) {
 }
 const BOARD_URL = 'https://bldoijoa01-lab.github.io/gradecut/board.json'; // 전자칠판용 '중간+기말 합계 컷' (등급컷 아카이브가 만들어 둠)
 const CUTS_URL = 'https://bldoijoa01-lab.github.io/gradecut/cuts.json'; // 등급컷 아카이브 저장소가 원본 (여기서 직접 가져옴)
+let lastBoardCutsBody = null, lastCutsBody = null;
 
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function hmac(secret, msg) {
@@ -2013,10 +2014,22 @@ export default {
     if (url.pathname === '/api/boardcuts' && request.method === 'GET') {   // 전자칠판 등급컷 탭: 합계 컷(board.json)을 우리 서버가 대신 전달 (학교망에서 github.io 직접 접속이 막혀도 되도록)
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       if (!await verifyToken(env, auth, 'full')) return json({ error: 'unauthorized' }, 401);
+      const fresh = url.searchParams.get('fresh') === '1';
+      const base = env.BOARD_URL || BOARD_URL;
+      const target = fresh ? base + (base.includes('?') ? '&' : '?') + '_t=' + Date.now() : base;
+      const fetchOpts = fresh ? { cache: 'no-store', cf: { cacheTtl: 0 } } : { cf: { cacheTtl: 30, cacheEverything: true } };
       let body = null;
       try {
-        const r = await fetch(env.BOARD_URL || BOARD_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
-        if (r.ok) { body = await r.text(); JSON.parse(body); await env.CLASS_KV.put('boardcuts', body); }
+        const r = await fetch(target, fetchOpts);
+        if (r.ok) {
+          body = await r.text();
+          JSON.parse(body);
+          if (body !== lastBoardCutsBody) {
+            const prev = lastBoardCutsBody !== null ? lastBoardCutsBody : await env.CLASS_KV.get('boardcuts');
+            if (body !== prev) await env.CLASS_KV.put('boardcuts', body);
+            lastBoardCutsBody = body;
+          }
+        }
       } catch { body = null; }
       if (!body) body = await env.CLASS_KV.get('boardcuts');
       if (!body) return json({ error: 'unavailable' }, 503);
@@ -2025,10 +2038,22 @@ export default {
     if (url.pathname === '/api/cuts' && request.method === 'GET') {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       if (!await verifyToken(env, auth, 'full')) return json({ error: 'unauthorized' }, 401);
+      const fresh = url.searchParams.get('fresh') === '1';
+      const base = env.CUTS_URL || CUTS_URL;
+      const target = fresh ? base + (base.includes('?') ? '&' : '?') + '_t=' + Date.now() : base;
+      const fetchOpts = fresh ? { cache: 'no-store', cf: { cacheTtl: 0 } } : { cf: { cacheTtl: 30, cacheEverything: true } };
       let body = null;
       try {
-        const r = await fetch(env.CUTS_URL || CUTS_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
-        if (r.ok) { body = await r.text(); JSON.parse(body); await env.CLASS_KV.put('cuts', body); }
+        const r = await fetch(target, fetchOpts);
+        if (r.ok) {
+          body = await r.text();
+          JSON.parse(body);
+          if (body !== lastCutsBody) {
+            const prev = lastCutsBody !== null ? lastCutsBody : await env.CLASS_KV.get('cuts');
+            if (body !== prev) await env.CLASS_KV.put('cuts', body);
+            lastCutsBody = body;
+          }
+        }
       } catch { body = null; }
       if (!body) body = await env.CLASS_KV.get('cuts'); // 원본에 못 닿으면 마지막으로 가져온 사본
       if (!body) return json({ error: 'unavailable' }, 503);

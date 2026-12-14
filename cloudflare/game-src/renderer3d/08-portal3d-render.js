@@ -855,7 +855,6 @@
         if (cp >= 1) {
           me.clumps.forEach(function (cl) {
             dynamicGroup.remove(cl.m);
-            if (cl.m.geometry) cl.m.geometry.dispose();
             if (cl.m.material) cl.m.material.dispose();
           });
           me.clumps = [];
@@ -1001,6 +1000,8 @@
   }
 
   var mergeEffects = [];
+  var _mCoreGeo = SH(new THREE.BoxGeometry(0.34, 0.42, 0.34)), _mShardGeo = SH(new THREE.BoxGeometry(0.13, 0.13, 0.13));
+  var _mPillarGeo = SH(new THREE.BoxGeometry(0.75, 4.2, 0.75)), _mRingGeo = SH(new THREE.RingGeometry(0.45, 0.65, 8)), _mSparkGeo = SH(new THREE.BoxGeometry(0.12, 0.12, 0.12));
   function triggerMergeFx(loc, r, c, idx, star, name, sources) {
     var wp = loc === 'board' ? cellToWorld(4 + (r || 0), c || 0) : benchToWorld(idx || 0);
     var col = star >= 3 ? 0xfbbf24 : 0x38bdf8;
@@ -1014,7 +1015,7 @@
             ? { x: ((s.slot != null ? s.slot : 2) - 2) * 1.4, z: 6.4 }
             : benchToWorld(s.idx || 0);
         var core = new THREE.Mesh(
-          new THREE.BoxGeometry(0.34, 0.42, 0.34),
+          _mCoreGeo,
           new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 })
         );
         core.position.set(sp0.x, 0.45, sp0.z);
@@ -1023,7 +1024,7 @@
         for (var j = 0; j < 5; j++) {
           var a0 = (j / 5) * Math.PI * 2;
           var shard = new THREE.Mesh(
-            new THREE.BoxGeometry(0.13, 0.13, 0.13),
+            _mShardGeo,
             new THREE.MeshBasicMaterial({ color: j % 2 ? 0xffffff : col, transparent: true, opacity: 0.9 })
           );
           shard.position.set(sp0.x, 0.45, sp0.z);
@@ -1036,14 +1037,14 @@
       });
     }
     var pillar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 4.2, 0.75),
+      _mPillarGeo,
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false })
     );
     pillar.position.set(wp.x, 2.1, wp.z);
     pillar.visible = !hasSrc;
     dynamicGroup.add(pillar);
     var ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.45, 0.65, 8),
+      _mRingGeo,
       new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
     );
     ring.rotation.x = -Math.PI / 2;
@@ -1055,7 +1056,7 @@
       var a = (i / 24) * Math.PI * 2 + Math.random() * 0.3;
       var spd = 1.8 + Math.random() * 2.5;
       var sm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.12, 0.12),
+        _mSparkGeo,
         new THREE.MeshBasicMaterial({ color: i % 2 ? col : 0xffffff })
       );
       sm.position.set(wp.x, 0.6, wp.z);

@@ -6,7 +6,7 @@
       if (!window.THREE || !window.Arena3D || !Arena3D.buildChamp) return null;
       var cv = document.createElement('canvas'), rd;
       cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated';
-      try { rd = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false }); } catch (e) { return null; }
+      try { rd = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, powerPreference: 'high-performance' }); } catch (e) { return null; }
       rd.setPixelRatio(1); rd.shadowMap.enabled = true; rd.shadowMap.type = THREE.PCFShadowMap; rd.outputEncoding = THREE.sRGBEncoding;
       host.insertBefore(cv, host.firstChild);
       var sc = new THREE.Scene(), land = opt.land, sky = new THREE.Color(opt.sky || '#7ec8f5');
@@ -57,8 +57,21 @@
       var ambMat = new THREE.PointsMaterial({ color: ambCols[sem] || 0xffc2d4, size: 0.28, transparent: true, opacity: 0.85 });
       sc.add(new THREE.Points(ambGeo, ambMat));
       // 캐릭터 풀
-      var pool = {}, itemTex = {}, fxs = [];
+      var pool = {}, itemTex = {}, fxs = [], _fxFree = [], _fxTotal = 0;
       var _pG = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+      function spawnCarFx(x, y, z, vx, vy, vz, col, l) {
+        var m = _fxFree.pop();
+        if (!m) {
+          if (_fxTotal >= 48) return;
+          _fxTotal++;
+          m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+          sc.add(m);
+        } else {
+          m.material.color.setHex(col); m.material.opacity = 1; m.visible = true;
+        }
+        m.position.set(x, y, z);
+        fxs.push({ m: m, vx: vx, vy: vy, vz: vz, l: l });
+      }
       // 3D 포탈 (도착·출발 공용): 보라 소용돌이 + 어두운 코어 + 바닥 빛무리
       var carPortal = new THREE.Group(), carPortalTex = null, carPortalDisc, carPortalR1, carPortalR2;
       (function () {
@@ -166,10 +179,8 @@
                   if (st.exitDive > 0.1 && !r.exitBurst) {
                     r.exitBurst = true;
                     for (var ei = 0; ei < 14; ei++) {
-                      var em = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xc77dff, 0xffffff, 0x38bdf8][ei % 3], transparent: true }));
                       var ea = ei / 14 * 6.2832 + Math.random() * 0.3, esp = 1.6 + Math.random() * 1.8;
-                      em.position.set(w.x, TOP + 0.8, w.z); sc.add(em);
-                      fxs.push({ m: em, vx: Math.cos(ea) * esp, vy: 1.6 + Math.random() * 2.0, vz: Math.sin(ea) * esp, l: 0.55 });
+                      spawnCarFx(w.x, TOP + 0.8, w.z, Math.cos(ea) * esp, 1.6 + Math.random() * 2.0, Math.sin(ea) * esp, [0xc77dff, 0xffffff, 0x38bdf8][ei % 3], 0.55);
                     }
                   }
                 } else { r.exitBurst = false; }
@@ -183,11 +194,8 @@
                 if (!r.cageSpark) {
                   r.cageSpark = true;
                   for (var si = 0; si < 8; si++) {
-                    var sm = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffe14d, 0xffffff, 0x9ad0ff][si % 3], transparent: true }));
                     var sa = si / 8 * 6.2832 + Math.random() * 0.3, ssp = 1.4 + Math.random() * 1.4;
-                    sm.position.set(w.x + Math.cos(sa) * 0.7, TOP + 0.45, w.z + Math.sin(sa) * 0.7);
-                    sc.add(sm);
-                    fxs.push({ m: sm, vx: Math.cos(sa) * ssp, vy: 1.4 + Math.random() * 1.6, vz: Math.sin(sa) * ssp, l: 0.45 });
+                    spawnCarFx(w.x + Math.cos(sa) * 0.7, TOP + 0.45, w.z + Math.sin(sa) * 0.7, Math.cos(sa) * ssp, 1.4 + Math.random() * 1.6, Math.sin(sa) * ssp, [0xffe14d, 0xffffff, 0x9ad0ff][si % 3], 0.45);
                   }
                 }
                 r.cageT = Math.min(0.25, r.cageT + dt);
@@ -215,7 +223,7 @@
             carPortal.visible = false;
           }
           // 이펙트: 새 fx 를 입자로
-          st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var m = new THREE.Mesh(_pG, new THREE.MeshBasicMaterial({ color: [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], transparent: true })), a = Math.random() * 6.28, sp = 1 + Math.random() * 2; m.position.set(w.x, TOP + 0.8, w.z); sc.add(m); fxs.push({ m: m, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, l: 1 }); } });
+          st.fx.forEach(function (f) { if (f.s3 || !f.u) return; f.s3 = 1; var w = toW(f.u.x, f.u.y, phi); for (var i = 0; i < 18; i++) { var a = Math.random() * 6.28, sp = 1 + Math.random() * 2; spawnCarFx(w.x, TOP + 0.8, w.z, Math.cos(a) * sp, 2 + Math.random() * 2.5, Math.sin(a) * sp, [0xffffff, 0xffe14d, 0x9ad0ff][i % 3], 1); } });
           for (var q = fxs.length - 1; q >= 0; q--) {
             var e = fxs[q];
             e.l -= 1.5 * dt;
@@ -224,7 +232,7 @@
             e.m.position.y += e.vy * dt;
             e.m.position.z += e.vz * dt;
             e.m.material.opacity = Math.max(0, Math.min(1, e.l));
-            if (e.l <= 0) { sc.remove(e.m); e.m.material.dispose(); fxs.splice(q, 1); }
+            if (e.l <= 0) { e.m.visible = false; _fxFree.push(e.m); fxs.splice(q, 1); }
           }
           rd.render(sc, cam);
           return LB;
