@@ -1,5 +1,5 @@
   // ---- 실시간 대전 (서버는 타이머·상대·체력만 관리, 전투는 각자 같은 시드로 계산) ----
-  var pvp = { timer: null, ui: null, busy: false };
+  var pvp = { timer: null, ui: null, busy: false, lastAt: 0 };
   function pvpStart() {
     pvpStop(); G.pvp = true;
     pvp.timer = setInterval(pvpPoll, 1200); pvp.ui = setInterval(pvpUi, 250); roomApi({ op: 'legend', code: G.room, l: myLegend() }); pvpPoll();
@@ -13,6 +13,9 @@
   }
   function pvpPoll() {
     if (!G || !G.pvp || G.pvpOver || pvp.busy) return;
+    var now = Date.now();
+    if (document.hidden && now - (pvp.lastAt || 0) < 3500) return;
+    pvp.lastAt = now;
     pvp.busy = true;
     roomApi(pvpBody()).then(function (j) {
       pvp.busy = false;
@@ -56,7 +59,7 @@
       G.ready = false; G.fres = null; G.fightRound = -1;
       if (r.round > 0) roundSummary(r);
       startRoundEconomy(); saveState(); renderAll();
-      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startCarousel(); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
+      if (r.carR === r.round && r.round > 0) { G.carDone = false; G.carRd = r.round; startDepartToCarousel(startCarousel); } else maybeAugment();   // 스테이지 중간 둥글게 둥글게
     }
     if (r.phase === 'fight' && !fight && G.fightRound !== r.round && !G.fres) {
       G.fightRound = r.round; closeAugForced();
@@ -204,10 +207,46 @@
     var syncMuteBtn = function () {
       var md = Sfx26.mode ? Sfx26.mode() : (Sfx26.isMuted() ? 2 : 0);
       btnMute.textContent = md === 2 ? '🔇' : md === 1 ? '🔈' : '🔊';
-      btnMute.title = md === 2 ? '전체 음소거 (누르면 켜기)' : md === 1 ? '효과음만 켜짐 (배경음 끔)' : '배경음+효과음 켜짐';
+      btnMute.title = (md === 2 ? '전체 음소거 (누르면 켜기)' : md === 1 ? '효과음만 켜짐 (배경음 끔)' : '배경음+효과음 켜짐') + ' (우클릭/길게: 볼륨·진동)';
     };
     syncMuteBtn();
+    var volSkipClick = false, volHoldT = 0;
+    function toggleVolPop() {
+      var old = document.getElementById('volPop');
+      if (old) { old.remove(); return; }
+      var vs = Sfx26.getVols ? Sfx26.getVols() : { bgm: 1, sfx: 1 };
+      var hap = Sfx26.getHaptic ? Sfx26.getHaptic() : true;
+      var pop = document.createElement('div');
+      pop.id = 'volPop'; pop.className = 'os-vol-pop';
+      pop.innerHTML =
+        '<label>🎵 BGM <input id="volBgm" type="range" min="0" max="100" value="' + Math.round(vs.bgm * 100) + '"></label>' +
+        '<label>🔊 효과음 <input id="volSfx" type="range" min="0" max="100" value="' + Math.round(vs.sfx * 100) + '"></label>' +
+        '<label class="vhap"><input id="volHap" type="checkbox"' + (hap ? ' checked' : '') + '> 📳 진동(햅틱)</label>';
+      document.body.appendChild(pop);
+      var rc = btnMute.getBoundingClientRect();
+      pop.style.top = Math.round(rc.bottom + 6) + 'px';
+      pop.style.right = Math.max(8, Math.round(window.innerWidth - rc.right)) + 'px';
+      pop.querySelector('#volBgm').addEventListener('input', function () { if (Sfx26.setBgmVol) Sfx26.setBgmVol(this.value / 100); });
+      pop.querySelector('#volSfx').addEventListener('input', function () { if (Sfx26.setSfxVol) Sfx26.setSfxVol(this.value / 100); });
+      pop.querySelector('#volHap').addEventListener('change', function () { if (Sfx26.setHaptic) Sfx26.setHaptic(this.checked); });
+      setTimeout(function () {
+        document.addEventListener('pointerdown', function onOut(ev) {
+          if (!pop.isConnected) { document.removeEventListener('pointerdown', onOut); return; }
+          if (!pop.contains(ev.target) && ev.target !== btnMute) { pop.remove(); document.removeEventListener('pointerdown', onOut); }
+        });
+      }, 0);
+    }
+    btnMute.addEventListener('contextmenu', function (e) { e.preventDefault(); toggleVolPop(); });
+    btnMute.addEventListener('pointerdown', function (e) {
+      if (e.button === 2) return;
+      volSkipClick = false;
+      clearTimeout(volHoldT);
+      volHoldT = setTimeout(function () { volSkipClick = true; toggleVolPop(); }, 450);
+    });
+    btnMute.addEventListener('pointerup', function () { clearTimeout(volHoldT); });
+    btnMute.addEventListener('pointercancel', function () { clearTimeout(volHoldT); });
     btnMute.addEventListener('click', function () {
+      if (volSkipClick) { volSkipClick = false; return; }
       var m = Sfx26.toggle();
       syncMuteBtn();
       if (!m) Sfx26.play('buy');

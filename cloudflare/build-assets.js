@@ -15,8 +15,11 @@ const outArg = argv.find((a) => a.startsWith('--out=')), OUT = outArg ? path.res
 let esb = null;
 if (MIN) { try { esb = require('esbuild'); } catch (e) { console.warn('[build-assets] --min: esbuild 가 없어 원본 그대로 내장합니다 (cd cloudflare && npm i -D esbuild 후 다시).'); } }
 function minify(file, code) {
-  if (!esb || /\.min\.js$/.test(file)) return code;   // three.min.js 등 이미 압축된 것은 그대로
   const ext = path.extname(file);
+  if (ext === '.json') {
+    try { return JSON.stringify(JSON.parse(code)); } catch (e) { return code; }
+  }
+  if (!esb || /\.min\.js$/.test(file)) return code;   // three.min.js 등 이미 압축된 것은 그대로
   if (ext !== '.js' && ext !== '.css') return code;
   try { return esb.transformSync(code, { loader: ext === '.css' ? 'css' : 'js', minify: true, target: 'es2018', legalComments: 'none' }).code; }
   catch (e) { console.warn('[build-assets] 압축 실패, 원본 사용:', file, String(e.message).split('\n')[0]); return code; }

@@ -23,7 +23,9 @@ async function findUser(env, n) {
   const ext = JSON.parse(await env.CLASS_KV.get('ext_users') || '[]');
   return ext.find((x) => x.n === n) || null;
 }
+const BOARD_URL = 'https://bldoijoa01-lab.github.io/gradecut/board.json'; // 전자칠판용 '중간+기말 합계 컷' (등급컷 아카이브가 만들어 둠)
 const CUTS_URL = 'https://bldoijoa01-lab.github.io/gradecut/cuts.json'; // 등급컷 아카이브 저장소가 원본 (여기서 직접 가져옴)
+let lastBoardCutsBody = null, lastCutsBody = null;
 
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function hmac(secret, msg) {
@@ -331,8 +333,19 @@ export class Board {
     if (!m || m.ping) { try { ws.send('{"pong":1}'); } catch (e) {} return; }
     let me; try { me = ws.deserializeAttachment(); } catch (e) {}
     if (!me) return;
-    let r; try { r = await this.tftRun(me, m.body || {}); } catch (e) { r = { status: 500, body: { error: 'server' } }; }
+    const body = m.body || {}, code = String(body.code || '').replace(/\D/g, '').slice(0, 4);
+    if (code && me.code !== code) { me.code = code; try { ws.serializeAttachment(me); } catch (e) {} }
+    let r; try { r = await this.tftRun(me, body); } catch (e) { r = { status: 500, body: { error: 'server' } }; }
     try { ws.send(JSON.stringify({ id: m.id, status: r.status, body: r.body })); } catch (e) {}
+    if (code && r.status === 200 && /^(start|join|leave|ready|fres|emote|feat|kick)$/.test(body.op || '')) {
+      const pushMsg = JSON.stringify({ push: 'sync', code });
+      try {
+        for (const s of this.state.getWebSockets()) {
+          if (s === ws) continue;
+          try { const a = s.deserializeAttachment(); if (a && a.code === code) s.send(pushMsg); } catch (e) {}
+        }
+      } catch (e) {}
+    }
   }
   async webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   async webSocketError() {}
@@ -1998,13 +2011,49 @@ export default {
       }
       return json({ error: 'not_found' }, 404);
     }
+    if (url.pathname === '/api/boardcuts' && request.method === 'GET') {   // 전자칠판 등급컷 탭: 합계 컷(board.json)을 우리 서버가 대신 전달 (학교망에서 github.io 직접 접속이 막혀도 되도록)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      if (!await verifyToken(env, auth, 'full')) return json({ error: 'unauthorized' }, 401);
+      const fresh = url.searchParams.get('fresh') === '1';
+      const base = env.BOARD_URL || BOARD_URL;
+      const target = fresh ? base + (base.includes('?') ? '&' : '?') + '_t=' + Date.now() : base;
+      const fetchOpts = fresh ? { cache: 'no-store', cf: { cacheTtl: 0 } } : { cf: { cacheTtl: 30, cacheEverything: true } };
+      let body = null;
+      try {
+        const r = await fetch(target, fetchOpts);
+        if (r.ok) {
+          body = await r.text();
+          JSON.parse(body);
+          if (body !== lastBoardCutsBody) {
+            const prev = lastBoardCutsBody !== null ? lastBoardCutsBody : await env.CLASS_KV.get('boardcuts');
+            if (body !== prev) await env.CLASS_KV.put('boardcuts', body);
+            lastBoardCutsBody = body;
+          }
+        }
+      } catch { body = null; }
+      if (!body) body = await env.CLASS_KV.get('boardcuts');
+      if (!body) return json({ error: 'unavailable' }, 503);
+      return new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     if (url.pathname === '/api/cuts' && request.method === 'GET') {
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
       if (!await verifyToken(env, auth, 'full')) return json({ error: 'unauthorized' }, 401);
+      const fresh = url.searchParams.get('fresh') === '1';
+      const base = env.CUTS_URL || CUTS_URL;
+      const target = fresh ? base + (base.includes('?') ? '&' : '?') + '_t=' + Date.now() : base;
+      const fetchOpts = fresh ? { cache: 'no-store', cf: { cacheTtl: 0 } } : { cf: { cacheTtl: 30, cacheEverything: true } };
       let body = null;
       try {
-        const r = await fetch(env.CUTS_URL || CUTS_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
-        if (r.ok) { body = await r.text(); JSON.parse(body); await env.CLASS_KV.put('cuts', body); }
+        const r = await fetch(target, fetchOpts);
+        if (r.ok) {
+          body = await r.text();
+          JSON.parse(body);
+          if (body !== lastCutsBody) {
+            const prev = lastCutsBody !== null ? lastCutsBody : await env.CLASS_KV.get('cuts');
+            if (body !== prev) await env.CLASS_KV.put('cuts', body);
+            lastCutsBody = body;
+          }
+        }
       } catch { body = null; }
       if (!body) body = await env.CLASS_KV.get('cuts'); // 원본에 못 닿으면 마지막으로 가져온 사본
       if (!body) return json({ error: 'unavailable' }, 503);
@@ -2044,9 +2093,11 @@ export default {
     }
     const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
+    const isImmut = url.pathname === '/three.min.js' || (url.searchParams.has('v') && a.type.indexOf('text/html') !== 0);
+    const cc = url.pathname === '/game/subjects.json' ? 'public, max-age=300, stale-while-revalidate=3600' : (isImmut ? 'public, max-age=31536000, immutable' : 'no-cache');
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
-    if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });
-    if (a.type.indexOf('text/html') === 0) return new Response(a.body.replace('<head>', '<head><script>window.BUILD=' + JSON.stringify(BUILD) + '</script>'), { headers: { 'content-type': a.type, 'cache-control': 'no-cache', etag: et } });
-    return new Response(a.body, { headers: { 'content-type': a.type, 'cache-control': 'no-cache', etag: et } });
+    if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': cc, vary: 'Accept-Encoding' } });
+    if (a.type.indexOf('text/html') === 0) return new Response(a.body.replace('<head>', '<head><script>window.BUILD=' + JSON.stringify(BUILD) + '</script>'), { headers: { 'content-type': a.type, 'cache-control': 'no-cache', etag: et, vary: 'Accept-Encoding' } });
+    return new Response(a.body, { headers: { 'content-type': a.type, 'cache-control': cc, etag: et, vary: 'Accept-Encoding' } });
   },
 };

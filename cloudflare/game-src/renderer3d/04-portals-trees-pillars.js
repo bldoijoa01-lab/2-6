@@ -33,7 +33,7 @@
 
   dcMark('trees');
   // ── 히어로 복셀 나무 10그루 (아레나 좌/우/뒤를 감싸는 2톤 잎사귀 + 빛나는 꽃/열매) ──
-  var foliageHiMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.8, flatShading: true });
+  var foliageHiMat = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].foliage });
   foliageHiMat.color.offsetHSL(0, 0.08, 0.14);
   var glowPillarMat = new THREE.MeshBasicMaterial({ color: SEM_THEMES[0].torch });
   [
@@ -45,7 +45,7 @@
   ].forEach(function (tp, tidx) {
     var tx = tp[0], tz = tp[1], ts = tp[2];
     var tg = new THREE.Group(); tg.position.set(tx, -0.2, tz);
-    function tb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; tg.add(tag(m)); }
+    function tb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = mat !== glowPillarMat; tg.add(tag(m)); }
     tb(0.65 * ts, 0.22 * ts, 0.65 * ts, 0, 0.11 * ts, 0, trunkM2);
     tb(0.38 * ts, 1.45 * ts, 0.38 * ts, 0, 0.82 * ts, 0, trunkM2);
     tb(1.85 * ts, 0.62 * ts, 1.85 * ts, 0, 1.65 * ts, 0, foliageMat);
@@ -66,7 +66,7 @@
   var crystalCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   [[-6.1, -5.1], [6.1, -5.1], [-6.35, 0.2], [6.35, 0.2], [-6.1, 4.5], [6.1, 4.5]].forEach(function (pp, pidx) {
     var pg = new THREE.Group(); pg.position.set(pp[0], -0.1, pp[1]);
-    function pb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; pg.add(tag(m)); return m; }
+    function pb(w, h, d, x, y, z, mat) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = mat !== glowPillarMat; pg.add(tag(m)); return m; }
     pb(0.95, 0.22, 0.95, 0, 0.11, 0, stoneMat);
     pb(0.74, 0.2, 0.74, 0, 0.32, 0, trimGoldMat);
     pb(0.56, 2.35, 0.56, 0, 1.58, 0, stoneMat);
@@ -109,7 +109,7 @@
 
   dcMark('vines');
   // 갑판 가장자리에서 늘어진 이끼/덩굴
-  var mossMat = new THREE.MeshStandardMaterial({ color: SEM_THEMES[0].foliage, roughness: 0.9, flatShading: true });
+  var mossMat = new THREE.MeshLambertMaterial({ color: SEM_THEMES[0].foliage });
   var mossPts = [];
   for (var q = 0; q < 70; q++) {
     var side = q % 4, t = rnd(), mxp, mzp;

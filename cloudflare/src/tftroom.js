@@ -7,7 +7,7 @@ const isPve = (r) => { const s = stageOf(r); return s.sem === 0 || s.k === 5; };
 const PREP_FIRST = 30000, PREP = 40000, FIGHT = 60000, GRACE = 2500, FGRACE = 5000, IDLE = 28000;
 
 function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const prepMs = (r) => (r < 3 ? PREP_FIRST : PREP);
+const prepMs = (r, room) => { const ps = room && room.prepSec; if (ps) return (r < 3 ? Math.max(15, ps - 10) : ps) * 1000; return r < 3 ? PREP_FIRST : PREP; };
 
 function cleanBench(b) {
   if (!Array.isArray(b)) return [];
@@ -59,7 +59,7 @@ function alive(room) { return room.players.filter((p) => p.alive); }
 function idle(p, now) { return now - p.seen > IDLE; }
 
 function startPrep(room, now) {
-  room.phase = 'prep'; room.phaseEnd = now + prepMs(room.round); room.pairs = {}; room.ghost = {}; room.res = {};
+  room.phase = 'prep'; room.phaseEnd = now + prepMs(room.round, room); room.pairs = {}; room.ghost = {}; room.res = {};
   room.players.forEach((p) => { p.ready = false; });
 }
 function startFight(room, now) {
@@ -126,10 +126,10 @@ function standings(room) {
 }
 function view(room, me, now) {
   const mine = room.players.find((p) => p.n === me.n), v = {
-    code: room.code, title: room.title || '', max: room.max || 12, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
+    code: room.code, title: room.title || '', max: room.max || 12, prepSec: room.prepSec || 40, pub: room.pub !== false, secret: !!room.secret, seed: room.seed, host: room.host, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now,
     players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, lg: p.legend | 0, st: p.streak | 0, em: p.emote && now - p.emote.t < 4500 ? p.emote.k : -1, x: p.px, z: p.pz })),
     visitors: room.players.filter((x) => x.n !== me.n && x.peek && x.peek.n === me.n && now - x.peek.t < 4000).map((x) => ({ n: x.n, name: x.name, lg: x.legend | 0 })),
-    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.last || [], taken: room.taken || {},
+    fw: room.phase === 'fight' ? room.players.filter((p) => p.alive && !room.res[p.n]).length : 0, carR: room.car ? room.car.rd : -1, feed: room.status === 'lobby' ? undefined : (room.feed || []).filter((f) => now - f.t < 90000), me: mine ? { n: mine.n, hp: mine.hp, alive: mine.alive } : null, last: room.status === 'lobby' ? undefined : (room.last || []), taken: room.status === 'lobby' ? undefined : (room.taken || {}),
   };
   if (room.phase === 'fight' && mine && room.pairs[me.n] !== undefined) {
     v.myBoard = room.boards[me.n] || [];
@@ -166,11 +166,11 @@ export function tftRoomOp(rooms, me, b, now) {
     let code = '';
     for (let i = 0; i < 20 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); if (!rooms.has(c)) code = c; }
     if (!code) return { status: 503, body: { error: 'busy' } };
-    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), pub: b.pub !== false, secret };
+    const room = { code, seed: Number(code), host: me.n, status: 'lobby', round: 0, phase: 'lobby', phaseEnd: 0, players: [{ n: me.n, name: nm, hp: 100, alive: true, ready: false, board: null, seen: now, out: 0, streak: 0 }], pairs: {}, ghost: {}, res: {}, boards: {}, last: [], outSeq: 0, updatedAt: now, title: String(b.title || '').replace(/[<>]/g, '').trim().slice(0, 14), max: Math.max(2, Math.min(20, Number(b.max) | 0 || 8)), prepSec: Math.max(15, Math.min(60, Number(b.prepSec) | 0 || 40)), pub: b.pub !== false, secret };
     if (b.rid) room.rid = String(b.rid).slice(0, 24);
     rooms.set(code, room); return ok(room);
   }
-  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
+  const listRoom = (r) => ({ code: r.code, title: r.title || '', status: r.status, round: r.round, phase: r.phase, total: r.players.length, max: r.max || 12, prepSec: r.prepSec || 40, secret: !!r.secret, alive: alive(r).length, host: (r.players.find((x) => x.n === r.host) || {}).name || '', names: r.players.slice(0, 8).map((x) => x.name), pub: r.pub !== false, mine: r.players.some((x) => x.n === me.n) });
   if (b.op === 'endall') {   // 관리자·교사·칠판 전용: 모든 방 강제 종료
     if (!me.power) return { status: 403, body: { error: 'forbidden' } };
     return { status: 200, body: { ok: true, ended: endAllRooms(rooms, now) } };

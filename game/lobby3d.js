@@ -19,7 +19,12 @@
     return new THREE.CanvasTexture(c);
   }
   var COLS = [0xfbbf24, 0x38bdf8, 0xf472b6, 0x4ade80, 0xa78bfa, 0xfb7185, 0xfb923c, 0x2dd4bf];
-  function box(g, w, h, d, x, y, z, col, cast) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); g.add(m); return m; }
+  var _uBox = null, _lMats = {};
+  function box(g, w, h, d, x, y, z, col, cast) {
+    if (!_uBox) _uBox = new THREE.BoxGeometry(1, 1, 1);
+    var mat = _lMats[col] || (_lMats[col] = new THREE.MeshLambertMaterial({ color: col }));
+    var m = new THREE.Mesh(_uBox, mat); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m;
+  }
   var SKIN = [0xffd2a8, 0xf2b98a, 0xc98b5e, 0xffe0c4];
   function buildPet(n) {
     var g = new THREE.Group(), q = Math.abs(n), col = COLS[q % COLS.length], hat = COLS[(q * 3 + 2) % COLS.length], skin = SKIN[q % SKIN.length], s = 1.5;
@@ -80,8 +85,8 @@
     box(loco, 2.6, 1.1, 1.3, 0, 0.85, 0, 0x2f6fd8); box(loco, 1.3, 0.7, 1.3, 0.8, 1.7, 0, 0x2a2f46); box(loco, 0.5, 1.0, 0.5, -0.9, 1.7, 0, 0xe8484d); box(loco, 0.7, 0.2, 0.7, -0.9, 2.28, 0, 0x22252f); box(loco, 2.7, 0.2, 1.5, 0, 0.3, 0, 0x2a2f46);
     box(loco, 1.1, 0.5, 0.06, 0.8, 1.72, 0.66, 0xbfe6ff); box(loco, 0.5, 0.5, 0.5, -1.6, 0.6, 0, 0xffd23a);
     var wheels = []; [-0.9, 0.2, 1.0].forEach(function (x) { [-0.7, 0.7].forEach(function (z) { wheels.push(box(loco, 0.6, 0.6, 0.16, x, 0.3, z, 0x15171f)); }); });
-    var wag = [], nW = 9; for (i = 0; i < nW; i++) { var wg = new THREE.Group(); wg.position.x = -5.4 + i * 3.3 - 0.0; box(wg, 2.8, 0.2, 1.3, 0, 0.3, 0, 0x2a2f46); var wb = box(wg, 2.6, 0.9, 1.2, 0, 0.9, 0, 0x6b6f80); box(wg, 2.7, 0.12, 1.3, 0, 1.4, 0, 0x2a2f46); [-1, 1].forEach(function (xx) { box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, 0.66, 0x15171f); box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, -0.66, 0x15171f); }); train.add(wg); wag.push(wb); }
-    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material.transparent = true; sm.userData.dyn = 1; smoke.push(sm); }
+    var wag = [], nW = 9; for (i = 0; i < nW; i++) { var wg = new THREE.Group(); wg.position.x = -5.4 + i * 3.3 - 0.0; box(wg, 2.8, 0.2, 1.3, 0, 0.3, 0, 0x2a2f46); var wb = box(wg, 2.6, 0.9, 1.2, 0, 0.9, 0, 0x6b6f80); wb.material = wb.material.clone(); box(wg, 2.7, 0.12, 1.3, 0, 1.4, 0, 0x2a2f46); [-1, 1].forEach(function (xx) { box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, 0.66, 0x15171f); box(wg, 0.5, 0.5, 0.14, xx * 0.8, 0.28, -0.66, 0x15171f); }); train.add(wg); wag.push(wb); }
+    var smoke = []; for (i = 0; i < 6; i++) { var sm = box(scene, 0.5, 0.5, 0.5, 0, 0, 0, 0xffffff); sm.material = sm.material.clone(); sm.material.transparent = true; sm.userData.dyn = 1; smoke.push(sm); }
     // 역 간판
     box(scene, 0.2, 2.2, 0.2, -6.2, 1.1, -3.6, 0x7a5230); box(scene, 0.2, 2.2, 0.2, -3.4, 1.1, -3.6, 0x7a5230); box(scene, 3.4, 0.9, 0.2, -4.8, 2.4, -3.6, 0xffd23a); box(scene, 3.0, 0.6, 0.22, -4.8, 2.4, -3.6, 0x2a2f46);
     // 상자·석탄·바위
@@ -132,8 +137,24 @@
       scene.remove(o); coins.splice(coins.indexOf(o), 1); score++; if (opt.onScore) opt.onScore(score);
     }
     // 내 캐릭터 직접 조종: 방향키·WASD, 땅을 탭하면 그 자리로 걸어간다
-    var mine = { on: false, x: 0, z: 0, tx: null, tz: null, ry: 0 }, keys = {}, groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp0 = new THREE.Vector3();
-    function kd(e) { var k = e.key.toLowerCase(); if ('wasd'.indexOf(k) >= 0 && k.length === 1 || k.indexOf('arrow') === 0) { keys[k] = e.type === 'keydown'; mine.tx = null; if (e.type === 'keydown') e.preventDefault(); } }
+    var mine = { on: false, x: 0, z: 0, y: 0, vy: 0, tx: null, tz: null, ry: 0 }, keys = {}, groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp0 = new THREE.Vector3();
+    function kd(e) {
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+      var k = e.key.toLowerCase();
+      if ('wasd'.indexOf(k) >= 0 && k.length === 1 || k.indexOf('arrow') === 0) { keys[k] = e.type === 'keydown'; mine.tx = null; if (e.type === 'keydown') e.preventDefault(); }
+      else if (e.type === 'keydown' && (e.code === 'Space' || k === ' ')) {
+        if (mine.y <= 0.01) {
+          if (!mine.on) { var q0 = pos(opt.me, Date.now()); mine.on = true; mine.x = q0.x; mine.z = q0.z; }
+          mine.vy = 7.2;
+        }
+        e.preventDefault();
+      } else if (e.type === 'keydown' && k >= '1' && k <= '6' && k.length === 1) {
+        var ei = Number(k) - 1;
+        emote(opt.me, ei, false);
+        if (opt.onEmote) opt.onEmote(ei);
+      }
+    }
     addEventListener('keydown', kd); addEventListener('keyup', kd);
     function walkTo(ev) {
       var rc = cv.getBoundingClientRect(); mouse.set((ev.clientX - rc.left) / rc.width * 2 - 1, -((ev.clientY - rc.top) / rc.height) * 2 + 1); ray.setFromCamera(mouse, cam);
@@ -148,19 +169,35 @@
     function frame() {
       if (dead) return; raf = requestAnimationFrame(frame);
       if (!cv.isConnected) { destroy(); return; }
+      if (document.hidden) return;
       var t = Date.now(), tt = t / 1000;
       if (t - _lt < 26) return; _lt = t;   // 대기실은 ~38fps 로 충분(배터리·발열 절약)
-      frame.pt = frame.pt || t; var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
+      frame.pt = frame.pt || t; var dtSec = Math.min(0.1, (t - frame.pt) / 1000);
+      if (mine.y > 0 || mine.vy > 0) {
+        mine.y += mine.vy * dtSec; mine.vy -= 20 * dtSec;
+        if (mine.y < 0) { mine.y = 0; mine.vy = 0; }
+      }
+      var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
       list.forEach(function (p) {
         var g = pl[p.n]; if (!g) return; var moving = 1, sw0 = 0.7;
         if (p.n === opt.me && (mine.on || keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright)) {
           if (!mine.on) { var q0 = pos(p.n, t); mine.on = true; mine.x = q0.x; mine.z = q0.z; }
-          var dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), sp = 6.5 * Math.min(0.1, (t - (frame.pt || t)) / 1000);
+          var dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), sp = 6.5 * dtSec;
           if (dx || dz) { var L = Math.hypot(dx, dz); mine.x += dx / L * sp; mine.z += dz / L * sp; mine.ry = Math.atan2(dx, dz); }
           else if (mine.tx != null) { var ex = mine.tx - mine.x, ez = mine.tz - mine.z, d = Math.hypot(ex, ez); if (d < sp + 0.05) { mine.x = mine.tx; mine.z = mine.tz; mine.tx = null; } else { mine.x += ex / d * sp; mine.z += ez / d * sp; mine.ry = Math.atan2(ex, ez); } }
           else sw0 = 0;
+          for (var oi = 0; oi < list.length; oi++) {
+            var other = list[oi];
+            if (other.n === opt.me || !pl[other.n]) continue;
+            var og = pl[other.n], bdx = mine.x - og.position.x, bdz = mine.z - og.position.z, bd = Math.hypot(bdx, bdz);
+            if (bd > 0.01 && bd < 0.95) {
+              var bpush = (0.95 - bd) * 0.35;
+              mine.x += (bdx / bd) * bpush; mine.z += (bdz / bd) * bpush;
+              if (mine.y <= 0.01) mine.vy = 3.2;
+            }
+          }
           mine.x = Math.max(-18, Math.min(18, mine.x)); mine.z = Math.max(-3, Math.min(13, mine.z));
-          g.position.set(mine.x, 0, mine.z); g.rotation.y = mine.ry; if (!sw0) moving = 0;
+          g.position.set(mine.x, mine.y, mine.z); g.rotation.y = mine.ry; if (!sw0) moving = 0;
         } else if (p.x != null && p.z != null) {   // 다른 친구가 직접 움직이는 중: 받은 위치로 부드럽게 따라간다
           var fx = p.x - g.position.x, fz = p.z - g.position.z, fd = Math.hypot(fx, fz), k2 = Math.min(1, 0.18);
           if (!g.userData.init) { g.position.set(p.x, 0, p.z); g.userData.init = 1; fd = 0; }

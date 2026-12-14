@@ -261,11 +261,13 @@
     }
     return geo;
   }
+  var _sharedVertMat = null;
   function mesh(name, foe, star) {
     var geo = geoFor(name, foe, star);
-    var mt = new THREE.MeshLambertMaterial({ vertexColors: true }), m2 = new THREE.Mesh(geo, mt);
+    if (!_sharedVertMat) { _sharedVertMat = new THREE.MeshLambertMaterial({ vertexColors: true }); _sharedVertMat.userData = { shared: 1 }; }
+    var m2 = new THREE.Mesh(geo, _sharedVertMat);
     m2.castShadow = true; m2.position.y = 0.04;
-    var grp = new THREE.Group(); grp.add(m2); grp.userData.mats = [mt]; return grp;
+    var grp = new THREE.Group(); grp.add(m2); grp.userData.mats = [_sharedVertMat]; return grp;
   }
   /* 유휴 시간에 모델·스프라이트를 미리 만들어 캐시(MC/GCACHE/sc)를 채운다 → 상점에 새 챔피언이 처음 뜰 때·전투 시작 때 생성 비용이 프레임에 얹히지 않음.
      한 번에 약 3ms 이내만 쓰고 쉬며, 탭이 가려져 있으면 건너뛴다. 3D 지오메트리는 1성(일반/적군)만 — 2·3성은 실제로 쓸 때 만든다. */
@@ -274,10 +276,11 @@
     if (warmed) return; warmed = true;
     var names = Object.keys(SPEC), i = 0, ric = window.requestIdleCallback;
     function step(dl) {
+      if (document.hidden) { next(); return; }
       var t0 = performance.now(), budget = dl && dl.timeRemaining ? Math.min(6, Math.max(2, dl.timeRemaining())) : 3;
       while (i < names.length && performance.now() - t0 < budget) {
         var n = names[i++];
-        try { sprite(n, 0, false); sprite(n, 1, false); sprite(n, 0, true); sprite(n, 1, true); geoFor(n, false, 1); geoFor(n, true, 1); } catch (e) {}
+        try { sprite(n, 0, false); sprite(n, 1, false); geoFor(n, false, 1); geoFor(n, true, 1); } catch (e) {}
       }
       if (i < names.length) next(); else if (done) done(i);
     }

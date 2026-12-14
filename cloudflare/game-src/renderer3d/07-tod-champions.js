@@ -40,8 +40,10 @@
     if (si === curSem) return;
     curSem = si; tod.applied = -1; tod.skyAt = -1;
     var lp = SEM_THEMES[si];
+    var oldSky = skyMat.map;
     skyMat.map = makeSkyTex(lp);
     skyMat.needsUpdate = true;
+    if (oldSky && oldSky.dispose) oldSky.dispose();
     seaMat.color.setHex(lp.sea).multiplyScalar(0.78);
     scene.fog.color.setHex(lp.fog);
     hemi.color.setHex(lp.hemiSky);
@@ -54,17 +56,17 @@
     grassTopMat.color.setHex(lp.tileA);
     foliageMat.color.setHex(lp.foliage); recolorTrees(lp.foliage);
     torchMat.color.setHex(lp.torch);
-    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.9); if (si > 0) deckMat.color.setHex([0, 0xe0c27c, 0xeef6fc, 0xf0dca4, 0x4a3a40, 0x3a3a8a][si]); dirtMat.color.setHex(lp.cliff).lerp(new THREE.Color(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage, si);
-    if (window.__hillMats) { window.__hillMats[0].color.setHex(lp.foliage).lerp(new THREE.Color(0x86d86a), si ? 0.12 : 0.5); if (si > 0) window.__hillMats[0].color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); window.__hillMats[1].color.copy(window.__hillMats[0].color).offsetHSL(0, 0, 0.05); }
+    var _tc3 = new THREE.Color(), _mineT = new THREE.Color(0x9fd0ff), _foeT = new THREE.Color(0xff9a8a);
+    window.__plazaEdgeMat.color.setHex(lp.cliff).lerp(_tc3.setHex(0x9a6b43), 0.4); deckMat.color.setHex(lp.foliage).lerp(_tc3.setHex(0x7ccf5f), 0.9); if (si > 0) deckMat.color.setHex([0, 0xe0c27c, 0xeef6fc, 0xf0dca4, 0x4a3a40, 0x3a3a8a][si]); dirtMat.color.setHex(lp.cliff).lerp(_tc3.setHex(0x8a5a36), 0.55); tileSideMat.color.setHex(lp.cliff); insetA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0.0); insetB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03); if (window.__recolorGrass) window.__recolorGrass(lp.foliage, si);
+    if (window.__hillMats) { window.__hillMats[0].color.setHex(lp.foliage).lerp(_tc3.setHex(0x86d86a), si ? 0.12 : 0.5); if (si > 0) window.__hillMats[0].color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); window.__hillMats[1].color.copy(window.__hillMats[0].color).offsetHSL(0, 0, 0.05); }
     if (window.__bioApply) window.__bioApply(si);
     var PW = [0x62c8f0, 0x5fd6c8, 0xcfeaff, 0x35cfe0, 0xff7a2a, 0x8f7aff], PS = [0xe8d9a8, 0xf0d9a0, 0xffffff, 0xf6e6b8, 0x3a2f38, 0x5a54b0];
     (window.__ponds || []).forEach(function (pd) { pd.w.material.color.setHex(PW[si]); pd.sand.material.color.setHex(PS[si]); });
     var RP = [[0xb4bbc6, 0xc8cfd9, 0xe0e5ec, 0x74d067], [0xd9a066, 0xe5b87e, 0xf2d3a0, 0xa6d45a], [0xb8d4ea, 0xd4e6f4, 0xffffff, 0x9fe0d0], [0xd8c9a8, 0xe8dcc0, 0xf6eed8, 0x5fd68a], [0x4a3b44, 0x5d4a55, 0x7a6470, 0xff6a2a], [0x6a6fc0, 0x8a8fe0, 0xb9bdff, 0xb48cff]][si];
     rkBase.color.setHex(RP[0]); rkMid.color.setHex(RP[1]); rkTop.color.setHex(RP[2]); rkMoss.color.setHex(RP[3]);
-    rkI.forEach(function (im, li) { var c = new THREE.Color(RP[li]); for (var q = 0; q < NR_; q++) im.setColorAt(q, c); im.instanceColor.needsUpdate = true; });
-    var mineT = new THREE.Color(0x9fd0ff), foeT = new THREE.Color(0xff9a8a);
-    tileMatA.color.lerp(mineT, 0.22); tileMatB.color.lerp(mineT, 0.22); insetA.color.lerp(mineT, 0.22); insetB.color.lerp(mineT, 0.22);
-    tileFoeA.color.copy(tileMatA.color).lerp(foeT, 0.0).setHex(lp.tileA).offsetHSL(0, 0.04, -0.13).lerp(foeT, 0.4); tileFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, -0.06).lerp(foeT, 0.4); insetFoeA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0).lerp(foeT, 0.4); insetFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03).lerp(foeT, 0.4); groundMat.color.setHex(lp.foliage).lerp(new THREE.Color(0x7ccf5f), 0.3); if (si > 0) groundMat.color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
+    rkI.forEach(function (im, li) { _tc3.setHex(RP[li]); for (var q = 0; q < NR_; q++) im.setColorAt(q, _tc3); im.instanceColor.needsUpdate = true; });
+    tileMatA.color.lerp(_mineT, 0.22); tileMatB.color.lerp(_mineT, 0.22); insetA.color.lerp(_mineT, 0.22); insetB.color.lerp(_mineT, 0.22);
+    tileFoeA.color.copy(tileMatA.color).setHex(lp.tileA).offsetHSL(0, 0.04, -0.13).lerp(_foeT, 0.4); tileFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, -0.06).lerp(_foeT, 0.4); insetFoeA.color.setHex(lp.tileA).offsetHSL(0, 0.04, 0).lerp(_foeT, 0.4); insetFoeB.color.setHex(lp.tileB).offsetHSL(0, 0.04, 0.03).lerp(_foeT, 0.4); groundMat.color.setHex(lp.foliage).lerp(_tc3.setHex(0x7ccf5f), 0.3); if (si > 0) groundMat.color.setHex([0, 0xd9b873, 0xdbe9f4, 0xe8d398, 0x5a3c3a, 0x4a4498][si]); mossMat.color.setHex(lp.foliage); pebMat.color.setHex(lp.cliff).offsetHSL(0, 0, 0.18); trunkMat.color.setHex(0x5b3b24);
     torchLights.forEach(function (tl) { tl.color.setHex(lp.torch); });
   }
 
@@ -276,16 +278,18 @@
     g.position.y = 0.04;
     return g;
   }
+  var _starRingGeo = SH(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4)); _starRingGeo.rotateX(-Math.PI / 2);
+  var _starRingMat2 = SH(new THREE.MeshBasicMaterial({ color: 0x93c5fd, side: THREE.DoubleSide }));
+  var _starRingMat3 = SH(new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide }));
   function buildChampSprite(name, star, foe, group, isBoss) {
     var g = new THREE.Group();
     var sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.02; g.add(sh);
     var si = _SUBMAP[name] || {};
     var mdl = group === '잡몹' || si.teacher ? buildCube(name, group, foe, isBoss, si) : (window.ChampModels && ChampModels.has(name) ? ChampModels.mesh(name, foe, star) : buildThing(name, group, foe));
     g.add(mdl); g.userData.body = mdl;
-    if (star >= 2) {   // 별 받침: 도트 사각 링
-      var rc = star >= 3 ? 0xfbbf24 : 0x93c5fd;
-      var ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+    if (star >= 2) {   // 별 받침: 도트 사각 링 (공유 지오메트리·재질)
+      var ring = new THREE.Mesh(_starRingGeo, star >= 3 ? _starRingMat3 : _starRingMat2);
+      ring.position.y = 0.04; g.add(ring);
     }
     g.userData.bill = true;
     var sc = star >= 3 ? 1.24 : star === 2 ? 1.1 : 0.98;
@@ -302,8 +306,8 @@
     var g = new THREE.Group();
     var cols = [0xfbbf24, 0x38bdf8, 0xf472b6, 0x4ade80, 0xa78bfa, 0xfb7185];
     var col = cols[(legendIdx | 0) % cols.length];
-    var mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, flatShading: true });
-    var bel = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7, flatShading: true });
+    var mat = new THREE.MeshLambertMaterial({ color: col });
+    var bel = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
     var eyeMat = new THREE.MeshBasicMaterial({ color: foe ? 0xf43f5e : 0x0f172a });
     function v(w, h, d, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); }
     v(0.44, 0.34, 0.42, 0, 0.26, 0, mat);
@@ -342,42 +346,90 @@
     if (t < 0.45) return 0.06 - ((t - 0.25) / 0.20) * 0.26;
     return -0.20 * Math.pow(1 - (t - 0.45) / 0.55, 2);
   }
+  var _evoMeshPool = [], _evoMeshTotal = 0, _evoRingPool = [], _evoRingTotal = 0;
+  var _evoRingGeo = SH(new THREE.RingGeometry(0.3, 0.38, 4, 1, Math.PI / 4)); _evoRingGeo.rotateX(-Math.PI / 2);
+  var _tringAllyGeo = SH(new THREE.RingGeometry(0.36, 0.56, 20)); _tringAllyGeo.rotateX(-Math.PI / 2);
+  var _tringFoeGeo = SH(new THREE.RingGeometry(0.36, 0.56, 4)); _tringFoeGeo.rotateX(-Math.PI / 2);
+  var _tringAllyMat = SH(new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  var _tringFoeMat = SH(new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  function allocEvoPart(col) {
+    var m = _evoMeshPool.pop();
+    if (!m) {
+      if (_evoMeshTotal >= 96) return null;
+      _evoMeshTotal++;
+      m = new THREE.Mesh(_pGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+      dynamicGroup.add(m);
+    } else {
+      m.material.color.setHex(col);
+      m.material.opacity = 1;
+      m.visible = true;
+    }
+    m.rotation.set(0, 0, 0);
+    return m;
+  }
+  function allocEvoRing(col) {
+    var m = _evoRingPool.pop();
+    if (!m) {
+      if (_evoRingTotal >= 12) return null;
+      _evoRingTotal++;
+      m = new THREE.Mesh(_evoRingGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide }));
+      dynamicGroup.add(m);
+    } else {
+      m.material.color.setHex(col);
+      m.material.opacity = 1;
+      m.visible = true;
+    }
+    return m;
+  }
   function spawnDeathDebris(x, y, z, group, foe) {
     var cols = [GROUP_COLS[group] || 0x94a3b8, 0xffffff, foe ? 0xf43f5e : 0x334155];
     for (var i = 0; i < 6; i++) {
-      var m = new THREE.Mesh(_pGeo, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true }));
+      var m = allocEvoPart(cols[i % cols.length]); if (!m) break;
       var a = (i / 6) * Math.PI * 2 + Math.random() * 0.5, sp = 1.2 + Math.random() * 1.6;
       m.scale.setScalar(1.4 + Math.random() * 0.8);
-      m.position.set(x, y, z); dynamicGroup.add(m);
+      m.position.set(x, y, z);
       evoParts.push({ m: m, vx: Math.cos(a) * sp, vy: 2.0 + Math.random() * 1.6, vz: Math.sin(a) * sp, life: 1, grav: 8.5, decay: 1.45, bounce: true });
     }
   }
   function spawnBurnEmber(x, y, z) {
     var cols = [0xf97316, 0xfb923c, 0xfde047];
-    var m = new THREE.Mesh(_pGeo, new THREE.MeshBasicMaterial({ color: cols[Math.floor(Math.random() * cols.length)], transparent: true }));
+    var m = allocEvoPart(cols[Math.floor(Math.random() * cols.length)]); if (!m) return;
     m.scale.setScalar(0.8 + Math.random() * 0.6);
     m.position.set(x + (Math.random() - 0.5) * 0.45, y + 0.2 + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.45);
-    dynamicGroup.add(m);
     evoParts.push({ m: m, vx: (Math.random() - 0.5) * 0.35, vy: 1.0 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.35, life: 1, grav: -1.0, decay: 1.8 });
   }
   function spawnEvo(x, y, z, star) {
     var cols = star >= 3 ? [0xffd23a, 0xfff3a0, 0xffffff, 0xff9ad0] : [0xbfe3ff, 0xffffff, 0x9ad0ff, 0xd0b8ff];
-    for (var i = 0; i < 26; i++) {
-      var m = new THREE.Mesh(_pGeo, new THREE.MeshBasicMaterial({ color: cols[i % cols.length], transparent: true }));
+    for (var i = 0; i < 24; i++) {
+      var m = allocEvoPart(cols[i % cols.length]); if (!m) break;
       var a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.2;
-      m.position.set(x, y + 0.3, z); dynamicGroup.add(m);
+      m.scale.setScalar(1); m.position.set(x, y + 0.3, z);
       evoParts.push({ m: m, vx: Math.cos(a) * sp, vy: 1.4 + Math.random() * 1.8, vz: Math.sin(a) * sp, life: 1 });
     }
-    var rg = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: star >= 3 ? 0xffd23a : 0x9ad0ff, transparent: true, side: THREE.DoubleSide }));
-    rg.rotation.x = -Math.PI / 2; rg.position.set(x, y + 0.06, z); dynamicGroup.add(rg); evoRings.push({ m: rg, life: 1 });
+    var rg = allocEvoRing(star >= 3 ? 0xffd23a : 0x9ad0ff);
+    if (rg) { rg.scale.setScalar(1); rg.position.set(x, y + 0.06, z); evoRings.push({ m: rg, life: 1 }); }
   }
+  var _seenUnits = new Set();
   function glow(rec, v) {
+    if (v <= 0 && !rec._glowing) return;
     var ms = rec.mesh.userData.body && rec.mesh.userData.body.userData.mats;
-    if (!ms) return; for (var i = 0; i < ms.length; i++) if (ms[i].emissive) ms[i].emissive.setRGB(v, v, v);
+    if (!ms) return;
+    for (var i = 0; i < ms.length; i++) {
+      if (ms[i].userData && ms[i].userData.shared) {
+        ms[i] = ms[i].clone();
+        ms[i].userData = {};
+        if (rec.mesh.userData.body.children && rec.mesh.userData.body.children[0]) {
+          rec.mesh.userData.body.children[0].material = ms[i];
+        }
+      }
+      if (ms[i].emissive) ms[i].emissive.setRGB(v, v, v);
+    }
+    rec._glowing = v > 0;
   }
   var _wasPrep = false, _isDragging = false;
   function syncUnits(activeList, isPrepSpawn) {
-    var seen = new Set(), nowT = performance.now() / 1000, dt = Math.min(0.1, nowT - (_lastSync || nowT)); _lastSync = nowT;
+    _seenUnits.clear();
+    var seen = _seenUnits, nowT = performance.now() / 1000, dt = Math.min(0.1, nowT - (_lastSync || nowT)); _lastSync = nowT;
     for (var pi = evoParts.length - 1; pi >= 0; pi--) {
       var ep = evoParts[pi]; ep.life -= dt * (ep.decay || 1.3); ep.vy -= (ep.grav != null ? ep.grav : 5) * dt;
       ep.m.position.x += ep.vx * dt; ep.m.position.y += ep.vy * dt; ep.m.position.z += ep.vz * dt;
@@ -385,13 +437,13 @@
         ep.m.position.y = 0.06; ep.vy *= -0.35; ep.vx *= 0.65; ep.vz *= 0.65;
       }
       ep.m.material.opacity = Math.max(0, ep.life); ep.m.rotation.x += dt * 6; ep.m.rotation.y += dt * 5;
-      if (ep.life <= 0) { dynamicGroup.remove(ep.m); ep.m.material.dispose(); evoParts.splice(pi, 1); }
+      if (ep.life <= 0) { ep.m.visible = false; _evoMeshPool.push(ep.m); evoParts.splice(pi, 1); }
     }
     for (var ri = evoRings.length - 1; ri >= 0; ri--) {
       var er = evoRings[ri]; er.life -= dt * 1.4; var rs = 1 + (1 - er.life) * 4; er.m.scale.set(rs, rs, rs); er.m.material.opacity = Math.max(0, er.life);
-      if (er.life <= 0) { dynamicGroup.remove(er.m); er.m.material.dispose(); er.m.geometry.dispose(); evoRings.splice(ri, 1); }
+      if (er.life <= 0) { er.m.visible = false; _evoRingPool.push(er.m); evoRings.splice(ri, 1); }
     }
-    unitHitMeshes = [];
+    unitHitMeshes.length = 0;
     activeList.forEach(function (item) {
       seen.add(item.key);
       var rec = unitPool.get(item.key), evolved = false;
@@ -399,12 +451,12 @@
         if (rec) { dynamicGroup.remove(rec.mesh); disposeObj(rec.mesh); evolved = rec.name === item.name && item.star > rec.star; }
         var mesh = buildChampMesh(item.name, item.star, item.foe, item.group, item.isBoss);
         var hm = []; mesh.traverse(function (ch) { if (ch.isMesh) hm.push(ch); });
-        if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강
-          var tring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.56, item.foe ? 4 : 28), new THREE.MeshBasicMaterial({ color: item.foe ? 0xff4d6d : 0x4da3ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
-          tring.rotation.x = -Math.PI / 2; tring.position.y = 0.04; mesh.add(tring);
+        if (String(item.key).indexOf('f_') === 0) {   // 전투 중 팀 구분 링: 우리 팀 파랑 / 상대 빨강 (공유 지오메트리·재질)
+          var tring = new THREE.Mesh(item.foe ? _tringFoeGeo : _tringAllyGeo, item.foe ? _tringFoeMat : _tringAllyMat);
+          tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -441,6 +493,15 @@
           var b = (sp - 0.62) / 0.38;
           var sq = Math.cos(b * Math.PI * 1.5) * (1 - b);
           sy *= (1 - 0.32 * sq); sx *= (1 + 0.24 * sq);
+        }
+      }
+      if (rec.dropT > 0 && !dead) {
+        rec.dropT = Math.max(0, rec.dropT - dt);
+        var dp0 = 1 - rec.dropT / 0.28;
+        wy += (1 - dp0) * (1 - dp0) * 1.1;
+        if (dp0 > 0.55) {
+          var sq0 = Math.sin(((dp0 - 0.55) / 0.45) * Math.PI);
+          sy *= 1 - 0.22 * sq0; sx *= 1 + 0.16 * sq0;
         }
       }
       if (!dead && item.stun > 0) {
