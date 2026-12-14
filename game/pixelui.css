@@ -527,3 +527,69 @@ body.bc-big .bc-vs{transform-origin:top center}
 .os-spec-tbar{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:96;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;background:rgba(15,23,42,.92);border:2px solid #38bdf8;border-radius:10px;padding:6px 8px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.6)}
 .os-spec-tbar button{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer}
 .os-spec-tbar button:hover{border-color:#fbbf24;color:#fde047}
+
+/* Anim Batch 4 (#76-#100): HUD, Shop, Synergy, Bench, Items, Modals, Broadcast & Reduced Motion */
+@keyframes hudUp{0%{transform:scale(1);color:#fff}35%{transform:scale(1.32);color:#fde047}100%{transform:scale(1)}}
+@keyframes hudDn{0%{transform:scale(1)}35%{transform:scale(.84);color:#fb923c}100%{transform:scale(1)}}
+@keyframes hudHurt{0%{transform:scale(1)}25%{transform:translateX(-3px) scale(1.22);color:#f43f5e}50%{transform:translateX(3px) scale(1.18);color:#f43f5e}100%{transform:scale(1)}}
+@keyframes hudHeal{0%{transform:scale(1)}40%{transform:scale(1.28);color:#4ade80}100%{transform:scale(1)}}
+@keyframes hudLvUp{0%{transform:scale(1)}40%{transform:scale(1.35);color:#38bdf8;text-shadow:0 0 10px #38bdf8}100%{transform:scale(1)}}
+.hud-up{display:inline-block;animation:hudUp .38s ease-out}
+.hud-dn{display:inline-block;animation:hudDn .32s ease-out}
+.hud-hurt{display:inline-block;animation:hudHurt .42s ease-out}
+.hud-heal{display:inline-block;animation:hudHeal .42s ease-out}
+.hud-lvup{display:inline-block;animation:hudLvUp .55s ease-out}
+#xpFill{transition:width .35s cubic-bezier(.22,1,.36,1)}
+@keyframes pipGlow{0%,100%{box-shadow:0 0 3px #fbbf24}50%{box-shadow:0 0 9px #fde047}}
+#intPips i.on{animation:pipGlow 1.8s ease-in-out infinite}
+@keyframes nearIntPulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}50%{box-shadow:0 0 10px 1px rgba(251,191,36,.45)}}
+.sh-gold.near-int{animation:nearIntPulse 1.5s ease-in-out infinite}
+@keyframes streakSway{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.sh-streak.win,.sh-streak.lose{animation:streakSway 2s ease-in-out infinite}
+
+.os-card{transition:transform .16s cubic-bezier(.22,1,.36,1),box-shadow .16s ease,border-color .16s ease}
+.os-card:hover:not(.bought){transform:translateY(-4px) scale(1.02)}
+.os-card:active:not(.bought){transform:translateY(1px) scale(.97)}
+@keyframes mergeGlow{0%,100%{box-shadow:0 0 8px rgba(56,189,248,.45)}50%{box-shadow:0 0 18px rgba(56,189,248,.9)}}
+@keyframes merge3Glow{0%,100%{box-shadow:0 0 10px rgba(251,191,36,.55)}50%{box-shadow:0 0 22px rgba(253,224,71,.95)}}
+.os-card.merge{animation:mergeGlow 1.4s ease-in-out infinite}
+.os-card.merge3{animation:merge3Glow 1.1s ease-in-out infinite}
+@keyframes flagBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.os-card-flag.mg,.os-card-flag.mg3{animation:flagBounce 1.1s ease-in-out infinite}
+@keyframes cardRollIn{0%{opacity:0;transform:translateY(12px) scale(.92) rotateX(18deg)}100%{opacity:1;transform:translateY(0) scale(1) rotateX(0)}}
+.os-card.roll-in{animation:cardRollIn .28s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--ri,0) * 45ms)}
+
+.os-syn{transition:transform .15s ease,background-color .15s ease,border-color .15s ease}
+.os-syn:hover{transform:translateX(3px)}
+@keyframes synTierUp{0%{transform:scale(1);box-shadow:0 0 0 rgba(253,224,71,0)}35%{transform:scale(1.06);box-shadow:0 0 16px rgba(253,224,71,.85)}100%{transform:scale(1)}}
+.os-syn.tier-up{animation:synTierUp .65s ease-out}
+@keyframes synMaxGlow{0%,100%{box-shadow:0 0 6px rgba(251,191,36,.35)}50%{box-shadow:0 0 14px rgba(251,191,36,.75)}}
+.os-syn.max{animation:synMaxGlow 2.2s ease-in-out infinite}
+
+.os-slot{transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease}
+.os-slot.filled:hover{transform:translateY(-3px)}
+@keyframes slotSelPulse{0%,100%{box-shadow:0 0 6px rgba(251,191,36,.5)}50%{box-shadow:0 0 14px rgba(253,224,71,.95)}}
+.os-slot.sel{animation:slotSelPulse 1.3s ease-in-out infinite}
+
+.os-it{transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease}
+.os-it:hover{transform:translateY(-2px) scale(1.02)}
+.os-it.can-comb{animation:mergeGlow 1.2s ease-in-out infinite}
+@keyframes artShimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18) drop-shadow(0 0 6px rgba(192,92,255,.7))}}
+.os-it.art{animation:artShimmer 2.2s ease-in-out infinite}
+
+.os-abtn,#btnReroll,#btnXp,#btnFight,.os-sell{transition:transform .12s ease,filter .12s ease}
+.os-abtn:active:not(:disabled),#btnReroll:active:not(:disabled),#btnXp:active:not(:disabled),#btnFight:active:not(:disabled),.os-sell:active:not(:disabled){transform:scale(.95)}
+
+@keyframes tipIn{0%{opacity:0;transform:translateY(8px) scale(.96)}100%{opacity:1;transform:translateY(0) scale(1)}}
+#sideTip,#unitSideTip,.os-toast{animation:tipIn .2s cubic-bezier(.22,1,.36,1)}
+.ld-b i,.st-b i,.os-hpbar i,.bd-r i em{transition:width .25s ease-out}
+
+@keyframes bcPopIn{0%{opacity:0;transform:translateX(-50%) scale(.9)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+.bc-final,.bc-bracket,.bc-car{animation:bcPopIn .28s cubic-bezier(.22,1,.36,1)}
+.bc-pip-c{transition:transform .14s ease,border-color .14s ease}
+.bc-pip-c:hover{transform:translateX(-3px)}
+
+@media (prefers-reduced-motion: reduce){
+  .hud-up,.hud-dn,.hud-hurt,.hud-heal,.hud-lvup,#intPips i.on,.sh-gold.near-int,.sh-streak.win,.sh-streak.lose,.os-card.merge,.os-card.merge3,.os-card-flag.mg,.os-card-flag.mg3,.os-card.roll-in,.os-syn.tier-up,.os-syn.max,.os-slot.sel,.os-it.can-comb,.os-it.art,#sideTip,#unitSideTip,.os-toast,.bc-final,.bc-bracket,.bc-car{animation:none!important}
+  #xpFill,.os-card,.os-syn,.os-slot,.os-it,.os-abtn,#btnReroll,#btnXp,#btnFight,.os-sell,.ld-b i,.st-b i,.os-hpbar i,.bd-r i em,.bc-pip-c{transition:none!important}
+}
