@@ -1858,3 +1858,17 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-gcone{gap:.55em; padding:.7em 1.3em .8em} .ks-gcohd{align-items:center} .ks-gcbig.xl{font-size:3em} .ks-gcn.big{font-size:1.9em}
 .ks-gcrl{padding-top:2.8em} .ks-gcrlbar{height:4.2em} .ks-gcax{height:2.6em} .ks-gcsb b{font-size:1.8em} .ks-gcpl{gap:.25em} .ks-gcpr{font-size:1em} .ks-gcptr{height:.9em}
 .ks-gcsl.in{flex-direction:row; align-items:center; gap:1em; padding:.35em .9em; background:var(--k-row)} .ks-gcsl.in .ks-gcsl-l{flex-direction:column; align-items:flex-start; gap:0; min-width:11em} .ks-gcsl.in .ks-gcsl-l small{font-size:.8em} .ks-gcsl.in .ks-gcsl-l b{font-size:2.2em; margin-left:0} .ks-gcsl.in .ks-gcsl-r{flex:1}
+
+/* 📝 등급컷 총평 */
+.ks-gcrv{display:flex; flex-direction:column; gap:.7em}
+.ks-gcrvh{display:grid; grid-template-columns:repeat(3,1fr); gap:.8em} .ks-gcrvt{background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1.1em; padding:.7em 1.1em; display:flex; flex-direction:column; gap:.1em; border-left:.4em solid var(--k-line-strong)}
+.ks-gcrvt.e{border-left-color:#e8a93a} .ks-gcrvt.h{border-left-color:#7f9fd0} .ks-gcrvt small{color:var(--k-sub); font-weight:700} .ks-gcrvt b{font-size:2em; line-height:1.15} .ks-gcrvt span{color:var(--k-sub); font-size:.95em}
+.ks-gcrvg{display:grid; grid-template-columns:repeat(3,1fr); gap:.8em} .ks-gcrvc{background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1.1em; padding:.7em 1em .8em; display:flex; flex-direction:column; gap:.45em; min-width:0}
+.ks-gcrvhd{display:flex; justify-content:space-between; align-items:flex-start; gap:.5em} .ks-gcrvtag{font-size:.85em; font-weight:800; padding:.2em .7em; border-radius:999px; white-space:nowrap} .ks-gcrvtag.e{background:rgba(232,169,58,.2); color:#e8a93a} .ks-gcrvtag.h{background:rgba(127,159,208,.2); color:#7f9fd0}
+.ks-gcrvz{display:flex; align-items:center; gap:.5em} .ks-gcrvz small{color:var(--k-sub); font-size:.75em} .ks-gcrvzt{position:relative; flex:1; height:.7em; border-radius:.4em; background:linear-gradient(90deg,#7f9fd0,#aab2bf 50%,#e8a93a)} .ks-gcrvzt i{position:absolute; top:-.3em; width:.35em; height:1.3em; margin-left:-.18em; border-radius:.2em; background:var(--k-ink); box-shadow:0 0 4px rgba(0,0,0,.6)}
+.ks-gcrvd{color:var(--k-sub); font-size:.85em; margin-top:-.25em} .ks-gcrvcs{display:grid; grid-template-columns:repeat(3,1fr); gap:.4em} .ks-gcrvcut{background:var(--k-row); border-top:.25em solid var(--gc); border-radius:.6em; padding:.2em .5em; display:flex; justify-content:space-between; align-items:baseline} .ks-gcrvcut small{color:var(--gc); font-weight:900} .ks-gcrvcut b{font-size:1.25em; font-variant-numeric:tabular-nums}
+.ks-gcrvw{color:var(--k-sub); font-size:.8em; line-height:1.4; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden} .ks-gcrvf{color:var(--k-sub); font-size:.85em; padding:0 .3em}
+
+.ks-gcwarn{border:1px solid rgba(232,169,58,.55); background:rgba(232,169,58,.1); border-radius:1em; padding:.55em .9em .7em; display:flex; flex-direction:column; gap:.35em}
+.ks-gcwt{color:#e8a93a; font-size:1.05em} .ks-gcwr{display:grid; grid-template-columns:repeat(3,1fr); gap:.9em} .ks-gcwc{display:flex; flex-direction:column; gap:.1em; min-width:0} .ks-gcwc b{font-size:.95em} .ks-gcwc span{color:var(--k-sub); font-size:.8em; line-height:1.4}
+.ks-gcone{gap:.4em} .ks-gcrl{padding-top:2.5em} .ks-gcax{height:2.2em} .ks-gcsb{padding:.3em .6em .4em}
