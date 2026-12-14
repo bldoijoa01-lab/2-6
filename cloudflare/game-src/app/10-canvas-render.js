@@ -348,7 +348,7 @@
 
   // 화면의 실제 픽셀 해상도로 그린다: 논리 좌표(1000x690) -> AK배, 도트 한 칸 = 정수 픽셀(PD)
   var AK = 1, PD = 3, LW = 1000, LH = 690;
-  var _stripPlaced = false, _pvKey = '', _pvCache = [], _saKey = '', _saCache = null;
+  var _stripPlaced = false, _pvKey = '', _pvCache = [], _saKey = '', _saCache = null, _saLinks = [];
   function fitArena() {
     if (window.Arena3D) {
       if (cv.width !== innerWidth || cv.height !== innerHeight || !_stripPlaced) { cv.width = innerWidth; cv.height = innerHeight; placeStrip(); _stripPlaced = true; }

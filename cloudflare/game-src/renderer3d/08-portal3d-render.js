@@ -60,6 +60,11 @@
         var mesh = buildPetMesh(p.lg, p.foe);
         dynamicGroup.add(mesh);
         rec = { mesh: mesh, lg: p.lg };
+        if (p.label) {   // 이름표
+          var lc = document.createElement('canvas'); lc.width = 256; lc.height = 64; var lx = lc.getContext('2d');
+          lx.font = '700 28px Galmuri11,sans-serif'; var lw = Math.min(246, lx.measureText(p.label).width + 24); lx.fillStyle = 'rgba(14,10,40,.8)'; lx.fillRect(128 - lw / 2, 10, lw, 44); lx.fillStyle = '#fff'; lx.textAlign = 'center'; lx.textBaseline = 'middle'; lx.fillText(p.label, 128, 33, 230);
+          var lt = new THREE.CanvasTexture(lc), ls = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt, depthTest: false, transparent: true })); ls.scale.set(2.1, 0.525, 1); ls.position.y = 1.2; ls.renderOrder = 8; mesh.add(ls);
+        }
         petPool.set(p.key, rec);
       }
       var wx = p.wx, wy = 0.1 + Math.sin(clockTime * 3.8) * 0.08 + (p.hop || 0), wz = p.wz;
@@ -747,6 +752,14 @@
         if (pt) { var k = 1 + 0.18 * Math.sin(performance.now() / 110); pm.visible = true; pm.position.set(pt.wx, 0.06, pt.wz); pm.scale.set(k, 1, k); pm.material.color.setHex(pt.orb ? 0x7cf0ff : 0xffe066); } else pm.visible = false;
       })();
       var mpf = state.myPetFx; petsToSync.push({ key: 'me', lg: state.myLegend, wx: mpf ? mpf.wx : -4.8, wz: mpf ? mpf.wz : 4.5, rotY: mpf ? mpf.rotY : 0.7, scale: mpf ? mpf.scale : 1, hop: mpf ? mpf.hop : 0 });
+      if (!G.spec && !G.peek && G.rs && G.rs.players && G.rs.status === 'playing' && G.rs.phase === 'prep') {   // 같은 방 친구들의 레전드가 내 판에도 놀러 와서 돌아다닌다
+        var tf = performance.now(), nf = 0;
+        G.rs.players.forEach(function (fp) {
+          if (fp.n === G.me || !fp.alive || nf >= 8) return; nf++;
+          var q = (Math.abs(fp.n) % 97) * 1.7, fx = function (t) { return 1.2 + Math.sin(t / 4300 + q) * Math.cos(t / 9100 + q * 0.6) * 5.2; }, fz = function (t) { return 4.9 + Math.sin(t / 3700 + q * 1.3 + 1) * 1.15; };
+          petsToSync.push({ key: 'fr_' + fp.n, lg: fp.lg | 0, wx: fx(tf), wz: fz(tf), rotY: Math.atan2(fx(tf + 150) - fx(tf), fz(tf + 150) - fz(tf)), hop: Math.abs(Math.sin(tf / 90 + q)) * 0.12, label: fp.name });
+        });
+      }
       ((G.rs && G.rs.visitors) || []).forEach(function (vv, vi) {
         petsToSync.push({ key: 'vis_' + vi, lg: vv.lg | 0, wx: 4.9, wz: 3.4 - vi * 1.1, rotY: -0.7 });
       });
