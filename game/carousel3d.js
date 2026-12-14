@@ -151,7 +151,7 @@
               seen[key] = 1; if (cc.by) { r.g.visible = false; return; }
               var a = cc.i / st.N * 6.2832 + st.rt * cfg.ROT - Math.PI / 2, w = toW(Math.cos(a) * cfg.RING, Math.sin(a) * cfg.RING, phi);
               r.g.visible = true; r.g.scale.setScalar(1.5); r.g.position.set(w.x, TOP + 0.02, w.z); r.ch.position.y = 0.26 + Math.abs(Math.sin(T * 3 + cc.i)) * 0.12; r.ch.rotation.y = Math.sin(T * 1.5 + cc.i) * 0.3;
-              if (r.ic) r.ic.position.set(0, 2.0 + Math.sin(T * 3 + cc.i) * 0.1, 0);
+              if (r.ic) { r.ic.position.set(0, 2.0 + Math.sin(T * 3 + cc.i) * 0.1, 0); if (r.ic.material) r.ic.material.rotation = Math.sin(T * 2.2 + cc.i) * 0.14; }
               var sp = proj(w.x, TOP - 0.1, w.z + 0.8); LB.push({ t: cc.name, x: sp.x, y: sp.y + 8, c: '#2b2347', o: '#fff' });
             });
             st.ps.forEach(function (p, i) {
@@ -189,8 +189,9 @@
               if (b) { b.rotation.z = Math.sin(T * 14 + i) * 0.1 * r.mv; b.scale.y = 1 + Math.sin(T * 2.6 + i) * 0.025 * (1 - r.mv); }
               if (!st.goDone) {
                 r.cageT = 0; r.cageSpark = false;
-                r.cage.visible = true; r.cage.position.y = 0; r.cage.scale.set(1, 1, 1);
+                r.cage.visible = true; r.cage.position.y = Math.abs(Math.sin(T * 10 + i)) * 0.03; r.cage.rotation.y = Math.sin(T * 22 + i) * 0.035; r.cage.scale.set(1, 1, 1);
               } else {
+                r.cage.rotation.y = 0;
                 if (!r.cageSpark) {
                   r.cageSpark = true;
                   for (var si = 0; si < 8; si++) {
@@ -215,10 +216,10 @@
             var pw = toW(st.me.hx, st.me.hy, phi);
             carPortal.visible = true;
             carPortal.position.set(pw.x, TOP + 0.04, pw.z);
-            carPortal.scale.setScalar(Math.max(0.05, portalOpen) * 1.35);
+            carPortal.scale.setScalar(Math.max(0.05, portalOpen) * 1.35 * (1 + 0.04 * Math.sin(T * 8)));
             carPortalDisc.rotation.z -= dt * 3.8;
-            carPortalR1.rotation.z += dt * 2.5;
-            carPortalR2.rotation.z -= dt * 3.1;
+            carPortalR1.rotation.z += dt * 2.5; carPortalR1.scale.setScalar(1 + 0.06 * Math.sin(T * 6));
+            carPortalR2.rotation.z -= dt * 3.1; carPortalR2.scale.setScalar(1 + 0.06 * Math.cos(T * 6));
           } else {
             carPortal.visible = false;
           }

@@ -1766,8 +1766,8 @@
     portalGrp.visible = true; portalGrp.position.set(w.x, 0.05, w.z); var ps = 0.78 * Math.max(0.01, sc); portalGrp.scale.set(ps, ps, ps);
     var col = pt.away ? 0x5b3df0 : 0x9b30e8; portalDisc.material.color.setHex(col); portalGlow.material.color.setHex(col);
     portalDisc.rotation.z = -t * 2.4; portalGlow.material.opacity = 0.22 + 0.08 * Math.sin(t * 6);
-    portalRing.forEach(function (b, i) { b.rotation.z += 0.02; b.position.z = Math.sin(t * 3 + i) * 0.04; });
-    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph; b.position.set(Math.cos(a) * d.r * 1.3, 1.7 + Math.sin(a * 1.3) * d.r * 1.3, 0.1 + Math.sin(a * 2) * 0.15); });
+    portalRing.forEach(function (b, i) { b.rotation.z += (i % 2 ? 0.025 : -0.025); b.position.z = Math.sin(t * 3 + i) * 0.04 + Math.sin(t * 4 + i * 0.5) * 0.02; });
+    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph, rad = d.r * (1.3 - 0.35 * ((a * 0.4) % 1)); b.position.set(Math.cos(a) * rad, 1.7 + Math.sin(a * 1.3) * rad, 0.1 + Math.sin(a * 2) * 0.15); b.rotation.y = a * 2; });
   }
 
   var petAnim = { kind: null, t: 0, dur: 0, tx: 0, tz: 0 };
@@ -1807,7 +1807,7 @@
         petPool.set(p.key, rec);
       }
       var wx = p.wx, wy = 0.1 + Math.sin(clockTime * 3.8) * 0.08 + (p.hop || 0), wz = p.wz;
-      var rotX = 0, rotY = p.rotY || 0, rotZ = 0, sx = 1, sy = 1, sz = 1;
+      var rotX = (p.hop || 0) > 0.02 ? (p.hop * 0.6) : 0, rotY = p.rotY || 0, rotZ = 0, sx = 1, sy = 1 + Math.sin(clockTime * 3.8) * 0.035, sz = 1;
       if (p.key === 'me' && petAnim.kind) {
         var pt = petAnim.t, pd = petAnim.dur;
         if (petAnim.kind === 'win') {
@@ -1817,6 +1817,8 @@
           rotZ = Math.sin(pt * 14) * 0.15;
           sy = 0.88 + bounce * 0.28;
           sx = sz = 1.08 - bounce * 0.12;
+          var wsp = takeSp('#fde047', 0.85);
+          if (wsp) { var wa = pt * 7; wsp.position.set(wx + Math.cos(wa) * 0.55, wy + 0.5 + (pt % 0.6), wz + Math.sin(wa) * 0.55); wsp.scale.setScalar(0.65); }
         } else if (petAnim.kind === 'lose') {
           var slump = Math.min(1, pt / 0.15, Math.max(0, (pd - pt) / 0.18));
           wy = 0.1 - slump * 0.07;
@@ -1825,6 +1827,8 @@
           wx += Math.sin(pt * 40) * 0.06 * slump;
           rotZ = Math.sin(pt * 36) * 0.12 * slump;
           rotX = 0.32 * slump;
+          var lsp = takeSp('#60a5fa', 0.65 * slump);
+          if (lsp) { lsp.position.set(wx + Math.sin(pt * 12) * 0.35, wy + 0.9 - (pt % 0.4) * 0.5, wz); lsp.scale.setScalar(0.45); }
         } else if (petAnim.kind === 'orb') {
           var prog = Math.min(1, pt / pd);
           var moveP = prog < 0.45 ? (prog / 0.45) : prog < 0.58 ? 1 : 1 - (prog - 0.58) / 0.42;
@@ -2363,10 +2367,15 @@
         var py = 0.62 + arcH;
         var pe = takeProj(p.col);
         if (pe) {
+          var pPulse = p.isSkill ? (1.65 + 0.25 * Math.sin(clockTime * 18)) : 1;
           pe.pm.position.set(wp.x, py, wp.z);
-          pe.pm.scale.setScalar(p.isSkill ? 1.65 : 1);
+          pe.pm.scale.setScalar(pPulse);
           pe.pg.position.set(wp.x, py, wp.z);
-          pe.pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
+          pe.pg.scale.setScalar(p.isSkill ? (1.5 + 0.3 * Math.sin(clockTime * 18)) : 0.85);
+          if (p.isSkill) {
+            var psp = takeSp(p.col || '#ffffff', 0.55);
+            if (psp) { psp.position.set(wp.x, py + 0.05, wp.z); psp.scale.setScalar(0.55); }
+          }
         }
       });
 
@@ -2379,6 +2388,8 @@
         if (e.k === 'ring') {
           var rm = takeRing(e.col || '#fbbf24', a * 0.8);
           if (rm) { rm.scale.setScalar(Math.max(0.06, e.r * 1.05)); rm.position.set(wp.x, 0.14, wp.z); }
+          var rm2 = takeRing('#ffffff', a * 0.45);
+          if (rm2) { rm2.scale.setScalar(Math.max(0.04, e.r * 0.72)); rm2.position.set(wp.x, 0.16, wp.z); }
         } else if (e.k === 'beam') {
           var gx2 = fight.flip ? 7.5 - e.x2 : e.x2;
           var gy2 = fight.flip ? 8 - e.y2 : e.y2;
@@ -2389,6 +2400,43 @@
             pa.array[0] = wp.x; pa.array[1] = 0.65; pa.array[2] = wp.z;
             pa.array[3] = wp2.x; pa.array[4] = 0.65; pa.array[5] = wp2.z;
             pa.needsUpdate = true;
+          }
+          var bm2 = takeBeam('#ffffff', a * 0.6);
+          if (bm2) {
+            var pa2 = bm2.geometry.attributes.position;
+            pa2.array[0] = wp.x; pa2.array[1] = 0.72; pa2.array[2] = wp.z;
+            pa2.array[3] = wp2.x; pa2.array[4] = 0.72; pa2.array[5] = wp2.z;
+            pa2.needsUpdate = true;
+          }
+        } else if (e.k === 'nova') {
+          var nrm = takeRing(e.col || '#f97316', a * 0.85);
+          if (nrm) { nrm.scale.setScalar(Math.max(0.15, (e.r || 1.7) * (1.2 - a * 0.7))); nrm.position.set(wp.x, 0.18, wp.z); }
+          for (var nvi = 0; nvi < 6; nvi++) {
+            var nva = nvi * 1.047 + (1 - a) * 1.8, nvr = (1 - a) * (e.r || 1.7) * 0.85;
+            var nvs = takeSp(nvi % 2 ? '#ffffff' : (e.col || '#f97316'), a * 0.9);
+            if (nvs) { nvs.position.set(wp.x + Math.cos(nva) * nvr, 0.35 + a * 0.5, wp.z + Math.sin(nva) * nvr); nvs.scale.setScalar(0.5 + a * 0.5); }
+          }
+        } else if (e.k === 'wind') {
+          for (var wi = 0; wi < 4; wi++) {
+            var wa2 = (1 - a) * 10 + wi * 1.571, wr = 0.35 + (1 - a) * 0.55;
+            var wsp2 = takeSp(wi % 2 ? '#e0f2fe' : (e.col || '#38bdf8'), a * 0.85);
+            if (wsp2) { wsp2.position.set(wp.x + Math.cos(wa2) * wr, 0.35 + (1 - a) * 0.85, wp.z + Math.sin(wa2) * wr); wsp2.scale.setScalar(0.6 * a + 0.3); }
+          }
+        } else if (e.k === 'wave') {
+          var gx2w = fight.flip ? 7.5 - e.tx : e.tx, gy2w = fight.flip ? 8 - e.ty : e.ty;
+          var wp2w = gridToWorld(gx2w, gy2w);
+          for (var wvi = 0; wvi < 3; wvi++) {
+            var wt = Math.max(0, Math.min(1, (1 - a) * 1.2 - wvi * 0.15));
+            var wvr = takeRing(e.col || '#c7d2fe', a * 0.75);
+            if (wvr) { wvr.position.set(wp.x + (wp2w.x - wp.x) * wt, 0.55, wp.z + (wp2w.z - wp.z) * wt); wvr.scale.setScalar(0.28 + wt * 0.45); }
+          }
+        } else if (e.k === 'heal') {
+          var hrm = takeRing(e.col || '#bef264', a * 0.75);
+          if (hrm) { hrm.scale.setScalar(0.45 + (1 - a) * 0.65); hrm.position.set(wp.x, 0.15, wp.z); }
+          for (var hi = 0; hi < 4; hi++) {
+            var ha = (1 - a) * 7 + hi * 1.571;
+            var hsp = takeSp(hi % 2 ? '#bef264' : '#ffffff', a * 0.9);
+            if (hsp) { hsp.position.set(wp.x + Math.cos(ha) * 0.42, 0.25 + (1 - a) * 1.4, wp.z + Math.sin(ha) * 0.42); hsp.scale.setScalar(0.55 * a + 0.25); }
           }
         } else if (e.k === 'dash') {
           var dm = takeDash(e.col || '#fb923c', a * 0.55);
@@ -2525,8 +2573,9 @@
       var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1;
       og.g.position.set(wp.x, 0, wp.z); og.g.scale.set(sc * urg, sc * urg, sc * urg);
       og.glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08);
-      og.beam.scale.set(big ? 1.5 : 1, big ? 1.6 : 1, big ? 1.5 : 1);
+      og.beam.scale.set(big ? 1.5 : 1, (big ? 1.6 : 1) * (1 + 0.12 * Math.sin(clockTime * 3.5 + oi)), big ? 1.5 : 1);
       og.core.position.y = bob; og.core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0);
+      og.core.scale.setScalar(1 + 0.1 * Math.sin(clockTime * 4.2 + oi));
       og.inner.position.y = bob; og.inner.rotation.y = -clockTime * 3;
       og.r1.position.y = bob; og.r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4);
       og.r2.position.y = bob; og.r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3);
@@ -2556,8 +2605,10 @@
       var hcol = hb.k === 'aspd' ? '#facc15' : hb.k === 'mana' ? '#38bdf8' : '#34d399';
       var rm = takeRing(hcol, 0.65 + 0.2 * Math.sin(clockTime * 3.5));
       if (rm) { rm.scale.setScalar(0.56); rm.position.set(hwp.x, 0.09, hwp.z); }
+      var rmIn = takeRing('#ffffff', 0.4 + 0.15 * Math.cos(clockTime * 4.2));
+      if (rmIn) { rmIn.scale.setScalar(0.36); rmIn.position.set(hwp.x, 0.10, hwp.z); }
     });
-    (state.synLinks || []).forEach(function (lk) {
+    (state.synLinks || []).forEach(function (lk, li) {
       var w1 = cellToWorld(4 + lk.r1, lk.c1), w2 = cellToWorld(4 + lk.r2, lk.c2);
       var bm = takeBeam(lk.col || '#fde047', 0.55);
       if (bm) {
@@ -2566,6 +2617,9 @@
         pa.array[3] = w2.x; pa.array[4] = 0.22; pa.array[5] = w2.z;
         pa.needsUpdate = true;
       }
+      var lkt = (clockTime * 0.9 + li * 0.27) % 1;
+      var lksp = takeSp(lk.col || '#fde047', 0.8);
+      if (lksp) { lksp.position.set(w1.x + (w2.x - w1.x) * lkt, 0.26, w1.z + (w2.z - w1.z) * lkt); lksp.scale.setScalar(0.45); }
     });
     if (state.rangeRing) {
       var rwp = cellToWorld(4 + state.rangeRing.r, state.rangeRing.c);
@@ -2604,6 +2658,8 @@
       var by0 = 0.7 + (0.55 - 0.7) * dp + Math.sin(dp * Math.PI) * 1.45;
       db.m.position.set(bx0, by0, bz0);
       db.m.scale.setScalar(1.0 - dp * 0.25);
+      var dbsp = takeSp('#fde047', 0.65 * (1 - dp * 0.4));
+      if (dbsp) { dbsp.position.set(bx0, by0, bz0); dbsp.scale.setScalar(0.55); }
       if (dp >= 1) {
         dynamicGroup.remove(db.m);
         duelBolts.splice(dbi, 1);
@@ -2663,8 +2719,15 @@
       });
     }
 
+    var _shkX = 0, _shkY = 0;
+    if (fight && fight.shake > 0.005 && !_redMot) {
+      _shkX = Math.sin(clockTime * 55) * fight.shake * 0.45;
+      _shkY = Math.cos(clockTime * 47) * fight.shake * 0.28;
+      camera.position.x += _shkX; camera.position.y += _shkY;
+    }
     if (pixRT) { renderer.setRenderTarget(pixRT); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pixScene, pixCam); }
     else renderer.render(scene, camera);
+    if (_shkX || _shkY) { camera.position.x -= _shkX; camera.position.y -= _shkY; }
 
     // 2D Projected Floating Unit HUD
     if (uctx) {
