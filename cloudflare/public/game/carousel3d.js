@@ -43,6 +43,19 @@
       for (var di = 0; di < 70; di++) { var da = Math.random() * 6.28, dr = (5.4 + Math.random() * 2.4) * K; if (di % 3 === 0) box(Math.cos(da) * dr, TOP + 0.12, Math.sin(da) * dr, 0.34, 0.24, 0.3, 0xaab0bc, isl); else { box(Math.cos(da) * dr, TOP + 0.2, Math.sin(da) * dr, 0.1, 0.36, 0.1, 0x3f9a45, isl, false); box(Math.cos(da) * dr + 0.12, TOP + 0.15, Math.sin(da) * dr, 0.1, 0.26, 0.1, 0x6fcf6a, isl, false); } }
       // 구름
       var clouds = []; for (var ci = 0; ci < 6; ci++) { var cg = new THREE.Group(); for (var cj = 0; cj < 4; cj++) box(cj * 1.1 - 1.6, (cj % 2) * 0.35, 0, 1.4, 0.8, 1.2, 0xffffff, cg, false); cg.position.set(-30 + ci * 12, 9 + (ci % 3) * 2, -22 - (ci % 2) * 6); sc.add(cg); clouds.push(cg); }
+      // 학기 테마 파티클
+      var sem = (opt.sem | 0) % 6;
+      var ambCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];
+      var ambCount = 28, ambPos = new Float32Array(ambCount * 3);
+      for (var ai = 0; ai < ambCount; ai++) {
+        ambPos[ai * 3] = (Math.random() - 0.5) * 30;
+        ambPos[ai * 3 + 1] = TOP + 0.5 + Math.random() * 9.5;
+        ambPos[ai * 3 + 2] = (Math.random() - 0.5) * 30;
+      }
+      var ambGeo = new THREE.BufferGeometry();
+      ambGeo.setAttribute('position', new THREE.BufferAttribute(ambPos, 3));
+      var ambMat = new THREE.PointsMaterial({ color: ambCols[sem] || 0xffc2d4, size: 0.28, transparent: true, opacity: 0.85 });
+      sc.add(new THREE.Points(ambGeo, ambMat));
       // 캐릭터 풀
       var pool = {}, itemTex = {}, fxs = [];
       var _pG = new THREE.BoxGeometry(0.12, 0.12, 0.12);
@@ -101,6 +114,18 @@
           foam.forEach(function (f) { f.position.x += 0.24 * dt; if (f.position.x > 26) f.position.x = -26; f.scale.x = 0.9 + Math.sin(T * 1.4 + f.userData.ph) * 0.4; });
           flames.forEach(function (f, i) { var fl = Math.sin(T * 9 + f[0].userData.ph) > 0 ? 1 : 0; f[0].scale.y = 0.5 + fl * 0.18; f[1].scale.y = 0.34 + fl * 0.12; });
           clouds.forEach(function (c, i) { c.position.x += 0.6 * dt; if (c.position.x > 40) c.position.x = -40; });
+          var ap = ambGeo.attributes.position;
+          var avy = sem === 4 ? 0.9 : sem === 1 ? -0.3 : sem === 5 ? -0.22 : sem === 2 ? -0.55 : -0.42;
+          var avx = sem === 1 ? 0.95 : 0;
+          for (var ai2 = 0; ai2 < ambCount; ai2++) {
+            var ay = ap.getY(ai2) + avy * dt;
+            if (avy > 0 && ay > TOP + 10.5) ay = TOP + 0.5;
+            else if (avy < 0 && ay < TOP + 0.2) ay = TOP + 10.2;
+            var ax = ap.getX(ai2) + avx * dt + Math.sin(T * (sem === 2 ? 1.8 : 1.1) + ai2) * (sem === 2 ? 0.015 : 0.008);
+            if (ax > 15) ax = -15; else if (ax < -15) ax = 15;
+            ap.setY(ai2, ay); ap.setX(ai2, ax);
+          }
+          ap.needsUpdate = true;
           var seen = {};
           if (st.ready) {
             st.cs.forEach(function (cc) {

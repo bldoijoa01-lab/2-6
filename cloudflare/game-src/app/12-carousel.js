@@ -162,7 +162,7 @@
       LB.forEach(function (l) { var x = Math.round(l.x * PSz), y = Math.round(l.y * PSz); if (l.o) { t.lineWidth = 4; t.strokeStyle = l.o; t.strokeText(l.t, x, y); } t.fillStyle = l.c; t.fillText(l.t, x, y); });
     }
     var SE0 = SEAS[Math.min(5, G.sem || 0)] || SEAS[0];
-    st.c3 = window.Car3D ? Car3D.create(el, { land: SE0.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], sea: SE0.sea ? SE0.sea[0] : '#2a6fb0', sky: SE0.sky ? SE0.sky[0] : '#7ec8f5', ROT: ROT, RING: RING, itemIc: itemIc,
+    st.c3 = window.Car3D ? Car3D.create(el, { sem: G.sem || 0, land: SE0.land || ['#f6dca0', '#e8c47e', '#6b4a2a'], sea: SE0.sea ? SE0.sea[0] : '#2a6fb0', sky: SE0.sky ? SE0.sky[0] : '#7ec8f5', ROT: ROT, RING: RING, itemIc: itemIc,
       group: function (n) { return (SUB_MAP[n] || { group: '교양' }).group; }, costCol: function (n) { return parseInt((COST_COLS[subjectCost(SUB_MAP[n] || { type: '' })] || '#ffe14d').slice(1), 16); } }) : null;
     if (st.c3) { el.style.background = 'transparent'; window.addEventListener('resize', st.c3.resize); }
     function draw3(now) {

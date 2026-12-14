@@ -404,8 +404,17 @@
         synAuraObj = _saCache;
         synLinks = _saLinks || [];
       }
+      var rangeRing = null;
+      if (!fight && !G.peek) {
+        if (DRAG && DRAG.moved && DRAG.kind === 'unit' && DRAG.unit && hoverCell && hoverCell.loc === 'board') {
+          rangeRing = { r: hoverCell.r, c: hoverCell.c, range: (unitStats(DRAG.unit.name, DRAG.unit.star).range || 1) };
+        } else if (selUnit && selUnit.loc === 'board' && G.board[selUnit.idx]) {
+          var rsu = G.board[selUnit.idx];
+          rangeRing = { r: rsu.r, c: rsu.c, range: (unitStats(rsu.name, rsu.star).range || 1) };
+        }
+      }
       window.Arena3D.render(dt, {
-        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: synAuraObj, synLinks: synLinks, hexBuffs: (!fight && !G.peek) ? (G.hexBuffs || []) : [], petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
+        portal3d: pfx.portal, pickFx: pickFx, prepLeft: (!fight && G.prepLeftNow != null) ? G.prepLeftNow : null, synAura: synAuraObj, synLinks: synLinks, hexBuffs: (!fight && !G.peek) ? (G.hexBuffs || []) : [], rangeRing: rangeRing, petTarget: (!fight && !arrive && petW.tx != null) ? { wx: petW.tx, wz: petW.tz, orb: !!petW.orb } : null, myPetFx: pfx.pet || { wx: petW.x, wz: petW.z, scale: 1, hop: petW.hop, rotY: petW.rot }, todOn: todOn(), tod: todTarget(),
         G: G, fight: fight, selUnit: selUnit, mapIdx: currentMapIdx(),
         interest: interestOf(), myLegend: myLegend(), oppExtra: fight && fight.oppN ? G.oppExtra : null,
         previewFoes: previewFoes, SUB_MAP: SUB_MAP, ITEMS: ITEMS,
