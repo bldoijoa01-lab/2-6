@@ -160,7 +160,7 @@
     var prevIdx = TAB_ORDER.indexOf(curTab);
     var nextIdx = TAB_ORDER.indexOf(name);
     var dir = prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx ? (nextIdx > prevIdx ? 'right' : 'left') : '';
-    curTab = name;
+    curTab = name; document.body.setAttribute('data-tab', name);
     var activeBtn = null;
     tabs.forEach(function (t) {
       var tName = t.getAttribute('data-tab');
