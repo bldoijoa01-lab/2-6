@@ -3,6 +3,8 @@
 // Secret: SESSION_SECRET
 import ASSETS, { BUILD } from './assets.js';
 import MEALS_MANUAL from './meals_manual.js';
+import OG_CHEER from './og_cheer.js';
+import { applyOfficial } from './official.js';
 import FONT from './pretendard.woff2';
 import GAL from './galmuri.woff2';
 import GALB from './galmuri-bold.woff2';   // 게임(수강신청 체스) 도트 폰트 Galmuri11 (OFL) 서브셋
@@ -98,17 +100,47 @@ async function savePrep(env, b, who) {
 
 // 선생님 교실 알림 서버 확인 간격: 낮(07~22시 KST)엔 2.5초(공지가 거의 바로 뜨게), 밤엔 8초
 const extGap = (t) => { const h = new Date(t + 9 * 3600e3).getUTCHours(); return h >= 7 && h < 22 ? 2500 : 8000; };
+// ---- 선생님 교실 알림 서버 '자동 재로그인': 연결할 때 체크한 경우에만, 아이디·비밀번호를 SESSION_SECRET 으로 암호화(AES-GCM)해서 보관하고 세션이 끊기면 스스로 다시 로그인 ----
+const b64e = (u8) => btoa(String.fromCharCode(...u8)), b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function credKey(env) { return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(env.SESSION_SECRET || '') + ':ca-cred')), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+async function credSeal(env, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await credKey(env), new TextEncoder().encode(JSON.stringify(obj)))); return b64e(iv) + '.' + b64e(ct); }
+async function credOpen(env, sealed) { try { const [iv, ct] = String(sealed).split('.'); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(iv) }, await credKey(env), b64d(ct)))); } catch { return null; } }
+async function extLogin(base, username, password) { const lr = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) }); if (!lr.ok) return null; return (lr.headers.get('set-cookie') || '').split(';')[0].trim() || null; }
+async function extRelogin(env, ext) {   // 성공하면 새 쿠키를 ext 에 넣고 true. 1분에 한 번만 시도(비밀번호가 바뀐 계정을 계속 두드리지 않게)
+  if (!ext || !ext.cred) return false; const now = Date.now(); if (ext.reloginAt && now - ext.reloginAt < 60000) return false; ext.reloginAt = now;
+  try { const c = await credOpen(env, ext.cred); if (!c) { ext.error = '자동 재로그인 정보를 읽지 못했어요 (다시 연결해 주세요)'; return false; } const ck = await extLogin(ext.base, c.u, c.p); if (ck) { ext.cookie = ck; ext.error = ''; ext.reloginOk = Date.now(); return true; } ext.error = '자동 재로그인 실패 (선생님 비밀번호가 바뀌었는지 확인해 주세요)'; } catch { ext.error = '자동 재로그인 중 연결 오류'; }
+  return false;
+}
+// 선생님 서버 게시 공지 → 우리 형식. 시간 값이 초/밀리초/날짜 글자 어느 쪽이어도 읽고, 못 띄운 공지는 이유와 함께 diag 로 남김(알림 탭에 표시)
+const tsNorm = (x) => { if (x == null || x === '') return 0; const n = typeof x === 'number' ? x : (String(x).trim() !== '' && !isNaN(Number(x)) ? Number(x) : NaN); if (!isNaN(n)) return n < 1e11 ? n * 1000 : n; const d = Date.parse(x); return isNaN(d) ? 0 : d; };
+function extMapPosts(v, now) {
+  v = v || {}; const keys = Object.keys(v); let raw = Array.isArray(v.posts) ? v.posts.slice() : [];
+  const extra = keys.filter((k) => k !== 'posts' && k !== 'messages' && Array.isArray(v[k]) && v[k].some((x) => x && typeof x === 'object' && x.title));   // 'posts' 말고 다른 이름으로 온 공지(투표·안내 등)도 놓치지 않음
+  extra.forEach((k) => { raw = raw.concat(v[k].filter((x) => x && typeof x === 'object' && x.title)); });
+  const posts = [], dropped = [];
+  raw.forEach((p, i) => {
+    if (!p || typeof p !== 'object') return; const title = String(p.title || '공지'), ex = tsNorm(p.expires);
+    if (p.cancelled || p.deleted || p.hidden || p.active === false) { dropped.push({ title: title.slice(0, 20), why: '삭제·숨김 상태' }); return; }
+    if (ex && ex <= now) { dropped.push({ title: title.slice(0, 20), why: '게시 기간이 지남' }); return; }
+    const id = p.id != null ? p.id : 'x' + i;
+    posts.push({ id: 'ext-p-' + id, ext: true, rawId: id, title, body: p.body || p.content || p.text || '', author: p.author || p.teacher_name || '선생님', urgent: !!p.urgent, sound: p.sound !== false, expires: ex || (now + 3600e3), link: p.link || '', photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '', created: tsNorm(p.created) || now });
+  });
+  return { posts, diag: { keys, raw: raw.length, shown: posts.length, dropped, extra, at: now } };
+}
 // 오송고 급식(NEIS 오픈API). 하루치를 KV에 캐시해서 외부 호출을 최소화
 async function getMeals(env, iso) {
-  if (MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));   // 학교 식단표를 직접 옮겨 둔 날은 그걸 우선
+  // 학교 급식 서버(NEIS)에 그날 급식이 올라와 있으면 그걸 쓰고, 아직 없을 때만 직접 옮겨 둔 식단표(meals_manual.js)를 씀
   const ymd = iso.replace(/-/g, ''), key = 'meal:' + ymd, c = await env.CLASS_KV.get(key);
-  if (c) return JSON.parse(c);
   let meals = [];
-  try {
-    const r = await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=M10&SD_SCHUL_CODE=8000283&MLSV_YMD=${ymd}`);
-    if (r.ok) meals = parseMeals(await r.json());
-  } catch { /* 급식 서버 장애면 빈 값 (1시간 뒤 재시도) */ }
-  await env.CLASS_KV.put(key, JSON.stringify(meals), { expirationTtl: meals.length ? 172800 : 3600 });
+  if (c) meals = JSON.parse(c);
+  else {
+    try {
+      const r = await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=M10&SD_SCHUL_CODE=8000283&MLSV_YMD=${ymd}`);
+      if (r.ok) meals = parseMeals(await r.json());
+    } catch { /* 급식 서버 장애면 빈 값 (1시간 뒤 재시도) */ }
+    await env.CLASS_KV.put(key, JSON.stringify(meals), { expirationTtl: meals.length ? 172800 : 3600 });
+  }
+  if (!meals.length && MEALS_MANUAL[iso]) return MEALS_MANUAL[iso].map((m) => ({ ...m, dishes: m.dishes.slice() }));
   return meals;
 }
 // 오늘의 알림장 묶음: 직접 쓴 알림장이 있으면 그것, 없으면 자동 작성. 조식은 기숙사생에게만
@@ -145,7 +177,7 @@ async function pushOne(env, ctx, n, me, rec, kind, iso) {
 // force=true: 관리자 수동 발송(시각·중복 무시) / false: 30분마다 도는 Cron — 각자 정한 시각이 된 사람에게만, 하루 한 번
 async function dailyPush(env, kind, force) {
   const nowMs = Date.now(), iso = env.TODAY_OVERRIDE || kstISO(nowMs), kst = new Date(nowMs + 9 * 3600e3), nowMin = kst.getUTCHours() * 60 + kst.getUTCMinutes();
-  const ctx = { data: JSON.parse(await env.CLASS_KV.get('data') || '{}'), dorm: JSON.parse(await env.CLASS_KV.get('dorm') || '{}') };
+  const ctx = { data: applyOfficial(JSON.parse(await env.CLASS_KV.get('data') || '{}')), dorm: JSON.parse(await env.CLASS_KV.get('dorm') || '{}') };
   const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), out = { sent: 0, gone: 0, failed: 0, skipped: 0, subs: 0 };
   for (const k of (await env.CLASS_KV.list({ prefix: 'push:' })).keys) {
     const n = parseInt(k.name.slice(5), 10), me = roster.find((x) => x.n === n && isStu(x)); if (!me) continue;
@@ -207,7 +239,7 @@ async function saveDaily(env, b, who) {
 }
 
 async function personalized(env, me) {
-  const d = JSON.parse(await env.CLASS_KV.get('data') || '{}');
+  const d = applyOfficial(JSON.parse(await env.CLASS_KV.get('data') || '{}'));
   const iso0 = env.TODAY_OVERRIDE || kstISO();
   if (me.role === 'other') {   // 다른 반 친구 계정: 미니게임 · 급식 · 공통 학사일정만 제공 (2-6 반 전용 정보 차단)
     return {
@@ -434,7 +466,8 @@ export class Board {
         if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= extGap(now0)) {
           this.extLastFetch = now0;
           try {
-            const er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            let er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
+            if ((er.status === 401 || er.status === 403) && ca0.ext.cred && await extRelogin(this.env, ca0.ext)) { await this.state.storage.put('ca', ca0); er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } }); }   // 세션이 끊기면 저장된 계정으로 자동 재로그인
             { const nc = (er.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca0.ext.cookie.split('=')[0] && nc !== ca0.ext.cookie) { ca0.ext.cookie = nc; await this.state.storage.put('ca', ca0); } }   // 선생님 서버가 세션을 갱신해 주면 그대로 이어받아 만료를 늦춤
             if (er.ok) {
               const ev = await er.json();
@@ -443,14 +476,8 @@ export class Board {
                 id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
                 body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
               }));
-              this.extPosts = (ev.posts || []).filter((p) => !p.expires || p.expires > now0).map((p) => ({
-                id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
-                author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
-                expires: p.expires || (now0 + 3600e3), link: p.link || '',
-                photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
-                created: p.created || now0
-              }));
-            } else ca0.ext.error = er.status === 401 || er.status === 403 ? '로그인이 만료됐어요 (다시 연결해 주세요)' : '선생님 서버 응답 오류 (' + er.status + ')';
+              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = mp.diag; }
+            } else ca0.ext.error = er.status === 401 || er.status === 403 ? (ca0.ext.cred ? (/자동/.test(ca0.ext.error || '') ? ca0.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '로그인이 만료됐어요 (다시 연결해 주세요)') : '선생님 서버 응답 오류 (' + er.status + ')';
           } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
         const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
@@ -560,9 +587,10 @@ export class Board {
         if (!force && now - (this.extLastFetch || 0) < extGap(now)) return;
         this.extLastFetch = now;
         try {
-          const r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          let r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
+          if ((r.status === 401 || r.status === 403) && ca.ext.cred && await extRelogin(this.env, ca.ext)) { await this.state.storage.put('ca', ca); r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } }); }
           { const nc = (r.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca.ext.cookie.split('=')[0] && nc !== ca.ext.cookie) { ca.ext.cookie = nc; await this.state.storage.put('ca', ca); } }
-          if (r.status === 401) { ca.ext.error = '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
+          if (r.status === 401) { ca.ext.error = ca.ext.cred ? (/자동/.test(ca.ext.error || '') ? ca.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
           if (!r.ok) { ca.ext.error = '연결 오류 (' + r.status + ')'; return; }
           const v = await r.json();
           ca.ext.error = ''; ca.ext.lastSync = now;
@@ -570,13 +598,7 @@ export class Board {
             id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
             body: m.body, created: m.created || now, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
           }));
-          this.extPosts = (v.posts || []).filter((p) => !p.expires || p.expires > now).map((p) => ({
-            id: 'ext-p-' + p.id, ext: true, rawId: p.id, title: p.title || '공지', body: p.body || '',
-            author: p.author || '선생님', urgent: !!p.urgent, sound: p.sound !== false,
-            expires: p.expires || (now + 3600e3), link: p.link || '',
-            photo_url: p.photo_url ? '/api/ca/ext-photo?path=' + encodeURIComponent(p.photo_url) : '',
-            created: p.created || now
-          }));
+          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = mp.diag; }
         } catch { ca.ext.error = '외부 서버 연결 지연'; }
       };
       const caView = () => ({
@@ -585,7 +607,7 @@ export class Board {
         ext: ca.ext ? {
           connected: true, username: ca.ext.username, userName: ca.ext.userName,
           classId: ca.ext.classId, className: ca.ext.className, classes: ca.ext.classes || [],
-          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || ''
+          lastSync: ca.ext.lastSync || 0, error: ca.ext.error || '', diag: ca.ext.diag || null, autoLogin: !!ca.ext.cred, reloginOk: ca.ext.reloginOk || 0
         } : { connected: false }
       });
       prune();
@@ -648,7 +670,8 @@ export class Board {
       }
       if (b.op === 'ca_ext') {
         if (!isTeacher) return out({ error: 'forbidden' }, 403);
-        const base = 'https://classroom-alert-school-7b83d2.classroom-alert-cloud.workers.dev';
+        const base = this.env.CA_EXT_BASE || 'https://classroom-alert-school-7b83d2.classroom-alert-cloud.workers.dev';   // CA_EXT_BASE 는 시험용(로컬 가짜 서버)
+        if (b.action === 'forget') { if (ca.ext) { delete ca.ext.cred; await this.state.storage.put('ca', ca); } return out(caView()); }   // 저장된 비밀번호만 지움(연동은 유지)
         if (b.action === 'disconnect') {
           ca.ext = null; this.extCalls = []; this.extPosts = [];
           await this.state.storage.put('ca', ca); return out(caView());
@@ -674,7 +697,7 @@ export class Board {
             const mj = await mr.json().catch(() => null);
             if (!mr.ok || !mj || !mj.classes) return out({ error: '학급 목록을 불러오지 못했어요' }, 502);
             const defCls = mj.classes.find((c) => c.id === mj.user.homeroom) || mj.classes.find((c) => /2학년\s*6반/.test(c.name)) || mj.classes[0];
-            ca.ext = { base, cookie, username, userName: mj.user.name || username, classId: defCls ? defCls.id : 0, className: defCls ? defCls.name : '', classes: mj.classes, lastSync: 0, error: '' };
+            ca.ext = { base, cookie, username, userName: mj.user.name || username, classId: defCls ? defCls.id : 0, className: defCls ? defCls.name : '', classes: mj.classes, lastSync: 0, error: '', ...(b.remember ? { cred: await credSeal(this.env, { u: username, p: password }) } : {}) };
             this.extCalls = []; this.extPosts = [];
             await extSync(true); await this.state.storage.put('ca', ca);
             return out(caView());
@@ -1282,7 +1305,7 @@ export default {
       if (!me0 || !(me0.role === 'board' || me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
       const today = env.TODAY_OVERRIDE || kstISO();
       if (request.method === 'POST') {
-        const b = await request.json().catch(() => ({})), st = roster.find((x) => isStu(x) && x.name === b.name);
+        const b = await request.json().catch(() => ({})), st = roster.find((x) => isStu(x) && x.name === b.name) || (/^chk:\d{1,2}$/.test(String(b.name)) ? { name: String(b.name) } : null);   // 'chk:번호' = 시험 전 점검 체크리스트 항목
         if (!st) return json({ error: 'bad' }, 400);
         const key = 'cleanlog:' + today;
         let log;
@@ -1307,6 +1330,7 @@ export default {
         const dj = await dr.json();
         if (dj && dj.log) { if (Object.keys(dj.log).length) logs[today] = dj.log; else delete logs[today]; }
       }
+      if (me0.role !== 'board') Object.keys(logs).forEach((d) => { const l = {}; Object.keys(logs[d]).forEach((n) => { if (!n.startsWith('chk:')) l[n] = logs[d][n]; }); if (Object.keys(l).length) logs[d] = l; else delete logs[d]; });   // 점검 체크리스트 기록은 칠판에서만 사용(교사 청소 기록에 섞이지 않게)
       return json({ today, logs });
     }
     if (url.pathname === '/api/out' && (request.method === 'GET' || request.method === 'POST')) {   // 자습 중 교실 이탈 기록: 전자칠판·교사·관리자
@@ -1449,14 +1473,18 @@ export default {
       let list = JSON.parse(await env.CLASS_KV.get('cheer') || '[]');
       if (request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
-        const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+        const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30);
         if (!text || !from) return json({ error: 'bad' }, 400);
+        if (/https?:\/\/|www\.|\.(com|net|kr|io)\b/i.test(text)) return json({ error: 'link' }, 400);   // 로그인 없이 쓰는 곳이라 링크는 막음
+        if (list.some((x) => x.text === text && Date.now() - x.at < 600000)) return json({ error: 'dup' }, 409);
         const ipb = new TextEncoder().encode((request.headers.get('cf-connecting-ip') || 'x') + 'cheer'), ip = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', ipb))).slice(0, 6).map((x) => x.toString(16).padStart(2, '0')).join('');
         if (list.filter((x) => x.ip === ip && Date.now() - x.at < 600000).length >= 5) return json({ error: 'slow' }, 429);
         list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: -1, ip, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: false });
         if (list.length > 150) list = list.slice(-150);
         await env.CLASS_KV.put('cheer', JSON.stringify(list));
       }
+      const qid = url.searchParams.get('id') || '', qfrom = (url.searchParams.get('from') || '').trim().toLowerCase();   // 편지 링크용: 글 하나(id) 또는 보낸 사람 이름(일부)으로 골라 보기
+      if (qid) list = list.filter((x) => x.id === qid); else if (qfrom) list = list.filter((x) => String(x.from || '').toLowerCase().includes(qfrom));
       return json({ ok: true, list: list.map((x) => ({ id: x.id, text: x.text, from: x.from, at: x.at, hue: x.hue, teacher: !!x.teacher })) });
     }
     if (url.pathname === '/api/cheer' && (request.method === 'GET' || request.method === 'POST')) {   // 💌 기말고사 응원 한마디: 로그인한 누구나 쓰기·보기, 본인 글 또는 교사·관리자·칠판은 삭제
@@ -1470,8 +1498,9 @@ export default {
         const b = await request.json().catch(() => ({})), mgr = !!(me0.role === 'teacher' || me0.role === 'board' || me0.admin);
         if (b.op === 'del') { const t = list.find((x) => x.id === String(b.id)); if (t && (mgr || t.n === me0.n)) list = list.filter((x) => x.id !== t.id); else if (t) return json({ error: 'forbidden' }, 403); }
         else {
-          const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 140), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 12) || me0.name;
+          const text = String(b.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000), from = String(b.from || '').replace(/\s+/g, ' ').trim().slice(0, 30) || me0.name;
           if (!text) return json({ error: 'bad' }, 400);
+          if (list.some((x) => x.n === me0.n && x.text === text && Date.now() - x.at < 600000)) return json({ error: 'dup' }, 409);   // 같은 글을 10분 안에 또 올리는 것 막기
           const mine = list.filter((x) => x.n === me0.n && Date.now() - x.at < 600000).length;
           if (mine >= 5 && !mgr) return json({ error: 'slow' }, 429);   // 10분에 5개까지(도배 방지)
           list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text, from, n: me0.n, at: Date.now(), hue: Math.floor(Math.random() * 360), teacher: !!(me0.role === 'teacher') });
@@ -1499,6 +1528,74 @@ export default {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       await env.CLASS_KV.put('annimg:' + id, m[1], { expirationTtl: 15 * 86400 });   // 게시 공지는 최대 14일 게시되므로 그보다 길게 보관
       return json({ ok: true, id });
+    }
+    if (url.pathname === '/api/seats' && (request.method === 'GET' || request.method === 'POST')) {   // 🪑 칠판 자리 배치를 서버에도 저장(칠판 기기를 초기화해도 복구)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0 || !(me0.role === 'board' || me0.role === 'teacher' || me0.admin)) return json({ error: 'forbidden' }, 403);
+      if (request.method === 'POST') {
+        const b = await request.json().catch(() => ({})), sx = b.seats;
+        if (!Array.isArray(sx) || sx.length !== 3 || !sx.every((c) => Array.isArray(c) && c.length <= 8 && c.every((r) => Array.isArray(r) && r.length === 2 && r.every((n) => n === null || (typeof n === 'string' && n.length <= 12))))) return json({ error: 'bad' }, 400);
+        const rec = { seats: sx, at: Date.now(), by: me0.name }; await env.CLASS_KV.put('seats', JSON.stringify(rec)); return json({ ok: true, ...rec });
+      }
+      return json({ ok: true, ...(JSON.parse(await env.CLASS_KV.get('seats') || 'null') || {}) });
+    }
+    if (url.pathname === '/api/export' && request.method === 'GET') {   // 💾 관리자 백업: 응원·랭킹·디데이·자리·청소 기록·시험 데이터를 한 번에 JSON 으로 (명단·비밀번호는 제외)
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0 || !me0.admin) return json({ error: 'forbidden' }, 403);
+      const g = async (k) => JSON.parse((await env.CLASS_KV.get(k)) || 'null');
+      const today = env.TODAY_OVERRIDE || kstISO(), logs = {};
+      for (let i = 0; i < 30; i++) { const iso = addDaysISO(today, -i), l = await g('cleanlog:' + iso); if (l && Object.keys(l).length) logs[iso] = l; }
+      const out = { exportedAt: new Date().toISOString(), data: await g('data'), cheer: await g('cheer'), dday: await g('dday'), seats: await g('seats'), rank: { circle: await g('rank:circle'), seq: await g('rank:seq'), brick: await g('rank:brick'), swipe: await g('rank:swipe') }, cleanlog: logs };
+      return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="class26-backup-' + today + '.json"', 'cache-control': 'no-store' } });
+    }
+    // ---- 🗂 학급 정보(한마디·생일·1인 1역) · 🖼 학급 앨범 · 📊 우리 반 기록 ----
+    if (url.pathname === '/api/classinfo' || url.pathname === '/api/album' || url.pathname === '/api/summary') {
+      const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+      const tok = await verifyToken(env, auth, 'full');
+      if (!tok) return json({ error: 'unauthorized' }, 401);
+      const roster = JSON.parse(await env.CLASS_KV.get('roster') || '[]'), me0 = roster.find((x) => x.n === tok.w);
+      if (!me0) return json({ error: 'unauthorized' }, 401);
+      const mgr = !!(me0.role === 'teacher' || me0.admin), g = async (k) => JSON.parse((await env.CLASS_KV.get(k)) || 'null');
+      const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+      if (url.pathname === '/api/classinfo') {
+        if (request.method === 'POST') {
+          if (!mgr) return json({ error: 'forbidden' }, 403);
+          const b = await request.json().catch(() => ({})), cur = (await g('classinfo')) || {};
+          if (b.quote !== undefined) cur.quote = clean(b.quote, 120);
+          if (Array.isArray(b.birthdays)) cur.birthdays = b.birthdays.slice(0, 40).map((x) => ({ name: clean(x && x.name, 12), md: /^\d{1,2}-\d{1,2}$/.test(String(x && x.md)) ? String(x.md).split('-').map((n) => n.padStart(2, '0')).join('-') : '' })).filter((x) => x.name && x.md);
+          if (Array.isArray(b.roles)) cur.roles = b.roles.slice(0, 30).map((x) => ({ role: clean(x && x.role, 16), who: (Array.isArray(x && x.who) ? x.who : []).slice(0, 6).map((n) => clean(n, 8)).filter(Boolean) })).filter((x) => x.role);
+          cur.at = Date.now(); await env.CLASS_KV.put('classinfo', JSON.stringify(cur)); return json({ ok: true, ...cur });
+        }
+        return json({ ok: true, ...((await g('classinfo')) || {}) });
+      }
+      if (url.pathname === '/api/album') {
+        const list = (await g('albumlist')) || [];
+        if (request.method === 'GET') {
+          const img = url.searchParams.get('img');
+          if (img) { if (!/^[a-z0-9]{6,24}$/.test(img)) return json({ error: 'bad' }, 400); const v = await env.CLASS_KV.get('album:' + img); if (!v) return json({ error: 'not_found' }, 404); return new Response(Uint8Array.from(atob(v), (c) => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } }); }
+          return json({ ok: true, list });
+        }
+        if (!mgr) return json({ error: 'forbidden' }, 403);
+        const b = await request.json().catch(() => ({}));
+        if (b.op === 'del') { const id = String(b.id || ''); if (list.some((x) => x.id === id)) { await env.CLASS_KV.delete('album:' + id); const nl = list.filter((x) => x.id !== id); await env.CLASS_KV.put('albumlist', JSON.stringify(nl)); return json({ ok: true, list: nl }); } return json({ ok: true, list }); }
+        const m = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(b.data || ''));
+        if (!m || m[1].length > 900000) return json({ error: 'bad' }, 400);
+        if (list.length >= 60) return json({ error: 'full' }, 400);
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        await env.CLASS_KV.put('album:' + id, m[1]); list.unshift({ id, cap: clean(b.cap, 40), at: Date.now(), by: me0.name }); await env.CLASS_KV.put('albumlist', JSON.stringify(list));
+        return json({ ok: true, id, list });
+      }
+      // 📊 우리 반 기록: 지금까지 서버에 남아 있는 것만 모아서 보여 줌
+      const today = env.TODAY_OVERRIDE || kstISO(), cl = { days: 0, check: 0 };
+      for (let i = 0; i < 90; i++) { const l = await g('cleanlog:' + addDaysISO(today, -i)); if (l) { const names = Object.keys(l).filter((n) => !n.startsWith('chk:')); if (names.length) { cl.days++; cl.check += names.length; } } }
+      const rk = async (k) => ((await g('rank:' + k)) || [])[0] || null, cheer = (await g('cheer')) || [], album = (await g('albumlist')) || [], ci = (await g('classinfo')) || {};
+      return json({ ok: true, today, cheer: { count: cheer.length, teacher: cheer.filter((x) => x.teacher).length }, clean: cl, rank: { circle: await rk('circle'), seq: await rk('seq'), brick: await rk('brick'), swipe: await rk('swipe') }, album: album.length, birthdays: (ci.birthdays || []).length, students: roster.filter((x) => isStu(x)).length });
     }
     if (url.pathname === '/api/stt' && request.method === 'POST') {   // 받아쓰기(고정밀): 전자칠판이 보낸 짧은 음성 조각 → 글자 (Workers AI Whisper). 소리는 저장하지 않음
       const auth = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
@@ -1933,8 +2030,19 @@ export default {
     }
     if (url.pathname === '/api/version') return new Response(JSON.stringify({ v: BUILD }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });   // 새 버전 배포 확인용
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
-    if (url.pathname === '/game') return Response.redirect(url.origin + url.pathname + '/' + url.search, 302);
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
+    if (url.pathname === '/game') return Response.redirect(url.origin + '/game/' + url.search, 302);
+    if (url.pathname === '/cheer-og.jpg') {   // 카톡·메신저 링크 미리보기 이미지
+      const bin = Uint8Array.from(atob(OG_CHEER), (c) => c.charCodeAt(0));
+      return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+    }
+    if (url.pathname === '/cheer' && ASSETS['/cheer.html']) {   // 링크 미리보기(OG)는 글자만 읽는 크롤러도 보도록 서버에서 head에 넣어 줌
+      const letter = url.searchParams.has('from') || url.searchParams.has('id');
+      const ttl = letter ? '💌 선생님이 편지를 보내셨어요' : '💌 2학년 6반 기말고사 응원', desc = letter ? '2학년 6반 친구들에게 · 눌러서 편지를 읽어 보세요' : '시험 보는 우리 반에게 응원 한마디를 남겨요', img = url.origin + '/cheer-og.jpg';
+      const meta = `<meta property="og:url" content="${url.origin}${url.pathname}${url.search.replace(/&/g, '&amp;')}"><meta property="og:locale" content="ko_KR"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:secure_url" content="${img}"><meta property="og:type" content="website"><meta property="og:site_name" content="2-6 알림장"><meta property="og:title" content="${ttl}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${ttl}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${img}"><meta name="description" content="${desc}">`;
+      const body = ASSETS['/cheer.html'].body.replace('<title>2-6 기말고사 응원</title>', `<title>${ttl}</title>`).replace(/(<meta charset="?utf-8"?>)/i, '$1' + meta);   // charset 다음에 넣어야 앞쪽 1KB 안에서 인코딩을 먼저 읽는 크롤러도 안전
+      return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const et = '"' + BUILD + '"';   // 배포 버전이 같으면 304로 즉시 응답 (매번 수백 KB를 다시 받지 않음)
     if (request.headers.get('if-none-match') === et) return new Response(null, { status: 304, headers: { etag: et, 'cache-control': 'no-cache' } });
