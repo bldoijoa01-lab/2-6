@@ -131,7 +131,17 @@
       var o = hit[0].object; while (o && coins.indexOf(o) < 0) o = o.parent; if (!o) return;
       scene.remove(o); coins.splice(coins.indexOf(o), 1); score++; if (opt.onScore) opt.onScore(score);
     }
-    cv.addEventListener('pointerdown', pick);
+    // 내 캐릭터 직접 조종: 방향키·WASD, 땅을 탭하면 그 자리로 걸어간다
+    var mine = { on: false, x: 0, z: 0, tx: null, tz: null, ry: 0 }, keys = {}, groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp0 = new THREE.Vector3();
+    function kd(e) { var k = e.key.toLowerCase(); if ('wasd'.indexOf(k) >= 0 && k.length === 1 || k.indexOf('arrow') === 0) { keys[k] = e.type === 'keydown'; mine.tx = null; if (e.type === 'keydown') e.preventDefault(); } }
+    addEventListener('keydown', kd); addEventListener('keyup', kd);
+    function walkTo(ev) {
+      var rc = cv.getBoundingClientRect(); mouse.set((ev.clientX - rc.left) / rc.width * 2 - 1, -((ev.clientY - rc.top) / rc.height) * 2 + 1); ray.setFromCamera(mouse, cam);
+      if (!ray.ray.intersectPlane(groundPlane, gp0)) return;
+      if (!mine.on) { var q0 = pos(opt.me, Date.now()); mine.on = true; mine.x = q0.x; mine.z = q0.z; }
+      mine.tx = Math.max(-18, Math.min(18, gp0.x)); mine.tz = Math.max(-3, Math.min(13, gp0.z));
+    }
+    cv.addEventListener('pointerdown', function (ev) { var n0 = score; pick(ev); if (score === n0) walkTo(ev); });
     function resize() { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.fov = cam.aspect < 1 ? 62 : 48; cam.updateProjectionMatrix(); }
     addEventListener('resize', resize); resize();
     var _lt = 0;
@@ -140,11 +150,24 @@
       if (!cv.isConnected) { destroy(); return; }
       var t = Date.now(), tt = t / 1000;
       if (t - _lt < 26) return; _lt = t;   // 대기실은 ~38fps 로 충분(배터리·발열 절약)
-      var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
+      frame.pt = frame.pt || t; var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
       list.forEach(function (p) {
-        var g = pl[p.n]; if (!g) return; var q = pos(p.n, t), q2 = pos(p.n, t + 150), moving = Math.hypot(q2.x - q.x, q2.z - q.z);
-        g.position.set(q.x, 0, q.z); g.rotation.y = Math.atan2(q2.x - q.x, q2.z - q.z);
-        var sw = Math.sin(tt * 9 + p.n) * 0.7, u = g.userData; u.body.position.y = Math.abs(sw) * 0.06; u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8;
+        var g = pl[p.n]; if (!g) return; var moving = 1, sw0 = 0.7;
+        if (p.n === opt.me && (mine.on || keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright)) {
+          if (!mine.on) { var q0 = pos(p.n, t); mine.on = true; mine.x = q0.x; mine.z = q0.z; }
+          var dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), sp = 6.5 * Math.min(0.1, (t - (frame.pt || t)) / 1000);
+          if (dx || dz) { var L = Math.hypot(dx, dz); mine.x += dx / L * sp; mine.z += dz / L * sp; mine.ry = Math.atan2(dx, dz); }
+          else if (mine.tx != null) { var ex = mine.tx - mine.x, ez = mine.tz - mine.z, d = Math.hypot(ex, ez); if (d < sp + 0.05) { mine.x = mine.tx; mine.z = mine.tz; mine.tx = null; } else { mine.x += ex / d * sp; mine.z += ez / d * sp; mine.ry = Math.atan2(ex, ez); } }
+          else sw0 = 0;
+          mine.x = Math.max(-18, Math.min(18, mine.x)); mine.z = Math.max(-3, Math.min(13, mine.z));
+          g.position.set(mine.x, 0, mine.z); g.rotation.y = mine.ry; if (!sw0) moving = 0;
+        } else if (p.x != null && p.z != null) {   // 다른 친구가 직접 움직이는 중: 받은 위치로 부드럽게 따라간다
+          var fx = p.x - g.position.x, fz = p.z - g.position.z, fd = Math.hypot(fx, fz), k2 = Math.min(1, 0.18);
+          if (!g.userData.init) { g.position.set(p.x, 0, p.z); g.userData.init = 1; fd = 0; }
+          if (fd > 0.08) { g.position.x += fx * k2; g.position.z += fz * k2; g.rotation.y = Math.atan2(fx, fz); } else sw0 = 0;
+          if (fd > 14) g.position.set(p.x, 0, p.z);
+        } else { var q = pos(p.n, t), q2 = pos(p.n, t + 150); g.position.set(q.x, 0, q.z); g.rotation.y = Math.atan2(q2.x - q.x, q2.z - q.z); }
+        var sw = Math.sin(tt * 9 + p.n) * sw0, u = g.userData; u.body.position.y = Math.abs(sw) * 0.06; u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8;
         var b = bub[p.n], em = g.userData.em; if (b && t - b.t < 3200) { em.visible = true; em.position.y = 3.9 + Math.sin(tt * 4) * 0.08; } else em.visible = false;
       });
       smoke.forEach(function (sm, k) { var ph = ((tt * 0.5 + k / smoke.length) % 1); sm.position.set(-9 - 0.9 + ph * 1.6, 2.5 + ph * 3.2, -7); var z = 0.3 + ph * 0.9; sm.scale.set(z, z, z); sm.material.opacity = 0.85 * (1 - ph); });
@@ -153,11 +176,11 @@
       clouds.forEach(function (c) { c.position.x += 0.012; if (c.position.x > 56) c.position.x = -56; });
       if (coins.length < 5 && t - lastCoin > 700) { lastCoin = t; spawnCoin(t); }
       coins.slice().forEach(function (c) { c.position.y = Math.max(0.7, c.position.y - 0.09); c.rotation.y += 0.08; if (t - c.userData.born > 7000) { scene.remove(c); coins.splice(coins.indexOf(c), 1); } });
-      renderer.render(scene, cam);
+      frame.pt = t; renderer.render(scene, cam);
     }
-    function destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); try { renderer.dispose(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }
+    function destroy() { dead = true; removeEventListener('keydown', kd); removeEventListener('keyup', kd); cancelAnimationFrame(raf); removeEventListener('resize', resize); try { renderer.dispose(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }
     raf = requestAnimationFrame(frame);
-    window.__l3info = function () { return renderer.info.render; }; return { set: set, emote: emote, destroy: destroy, coins: function () { return score; } };
+    window.__l3info = function () { return renderer.info.render; }; return { me: function () { return mine.on ? { x: mine.x, z: mine.z } : null; }, set: set, emote: emote, destroy: destroy, coins: function () { return score; } };
   }
   window.Lobby3D = { create: create };
 })();
