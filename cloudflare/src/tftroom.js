@@ -177,11 +177,30 @@ export function tftRoomOp(rooms, me, b, now) {
   }
   const code = String(b.code || '').replace(/\D/g, '').slice(0, 4), room = code.length === 4 ? rooms.get(code) : null;
   if (!room) return { status: 404, body: { error: 'no_room' } };
+  const canView = room.pub !== false || me.power || room.players.some((x) => x.n === me.n);
+  if (b.op === 'react') {   // 구경하는 친구들의 이모지 응원: 큰 화면에 떠오름 (1초에 1번, 최근 40개만 보관)
+    if (!canView) return { status: 403, body: { error: 'forbidden' } };
+    const EMO = ['🔥', '👏', '😂', '😱', '💪', '❤️', '🎉', '😭'], e = String(b.e || ''); if (!EMO.includes(e)) return { status: 200, body: { ok: false, error: 'bad_emoji' } };
+    room.rl = room.rl || {}; if (now - (room.rl[me.n] || 0) < 900) return { status: 200, body: { ok: false, error: 'slow' } };
+    room.rl[me.n] = now; room.reacts = room.reacts || []; room.reacts.push({ id: (room.rseq = (room.rseq | 0) + 1), e, nm: String(me.name || me.n).slice(0, 4), t: now }); if (room.reacts.length > 40) room.reacts.shift();
+    return { status: 200, body: { ok: true } };
+  }
+  if (b.op === 'pick') {   // 승부 예측: 전투 시작 후 20초 안에 이길 것 같은 쪽을 고른다 (한 라운드에 한 번 바꿀 수 있음)
+    if (!canView) return { status: 403, body: { error: 'forbidden' } };
+    advance(room, now); const t = Number(b.n) | 0;
+    if (room.status !== 'playing' || room.phase !== 'fight') return { status: 200, body: { ok: false, error: 'closed' } };
+    if (now - (room.phaseEnd - FIGHT) > 20000) return { status: 200, body: { ok: false, error: 'late' } };
+    const q = room.players.find((x) => x.n === t), o = room.pairs[t]; if (!q || !q.alive || !o || room.ghost[t]) return { status: 200, body: { ok: false, error: 'bad_target' } };
+    if (!room.picks || room.picks.round !== room.round) room.picks = { round: room.round, v: {} };
+    room.picks.v[me.n] = t; return { status: 200, body: { ok: true, my: t } };
+  }
   if (b.op === 'spec') {   // 관전(중계): 방 멤버가 아니어도 읽기 전용으로 상태·판·대진을 본다 (비공개방은 선생님·관리자·칠판만)
     if (room.pub === false && !me.power && !room.players.some((x) => x.n === me.n)) return { status: 403, body: { error: 'forbidden' } };
     advance(room, now);
     const fight = room.phase === 'fight';
+    const pk = room.picks, tally = {}; if (pk) for (const k of Object.keys(pk.v)) tally[pk.v[k]] = (tally[pk.v[k]] || 0) + 1;
     const spec = {
+      reacts: (room.reacts || []).filter((x) => now - x.t < 9000).map((x) => ({ id: x.id, e: x.e, nm: x.nm })), picks: pk ? { round: pk.round, c: tally, tot: Object.keys(pk.v).length } : null,
       code: room.code, title: room.title || '', secret: !!room.secret, seed: room.seed, status: room.status, round: room.round, phase: room.phase, phaseEnd: room.phaseEnd, now, pairs: room.pairs || {}, ghost: room.ghost || {},
       max: room.max || 12, host: room.host, hostName: (room.players.find((x) => x.n === room.host) || {}).name || '', feed: (room.feed || []).filter((f) => now - f.t < 90000), done: Object.keys(room.res || {}).map(Number),
       players: room.players.map((p) => ({ n: p.n, name: p.name, hp: p.hp, alive: p.alive, ready: p.ready, streak: p.streak || 0, lg: p.legend | 0, wins: p.wins | 0, ms: p.ms | 0, out: p.out | 0, board: (fight && room.boards ? room.boards[p.n] : p.board) || [] })),
@@ -190,8 +209,9 @@ export function tftRoomOp(rooms, me, b, now) {
     // 변경이 없으면 본문 대신 짧은 응답(중계 폴링 부하 절감): now 를 뺀 내용의 해시가 같으면 same
     const { now: _n, ...rest } = spec; let h = 5381; const js = JSON.stringify(rest); for (let k = 0; k < js.length; k++) h = ((h * 33) ^ js.charCodeAt(k)) >>> 0;
     const sig = h.toString(36) + ':' + js.length;
-    if (b.sig && b.sig === sig) return { status: 200, body: { ok: true, same: true, now, sig } };
-    spec.sig = sig; return { status: 200, body: { ok: true, spec } };
+    const my = pk ? pk.v[me.n] | 0 : 0;
+    if (b.sig && b.sig === sig) return { status: 200, body: { ok: true, same: true, now, sig, my } };
+    spec.sig = sig; spec.my = my; return { status: 200, body: { ok: true, spec } };
   }
   room.updatedAt = now;
   let p = room.players.find((x) => x.n === me.n);
