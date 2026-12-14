@@ -372,11 +372,11 @@
         b.addEventListener('click', function () {
           if (dragSuppress) return;
           var now = Date.now();
-          if (_itClick.idx === idx && now - _itClick.t < 450) { _itClick = { idx: -1, t: 0 }; quickEquip(idx); return; }   // 더블클릭/더블탭: 자동 장착
+          if (_itClick.idx === idx && now - _itClick.t < 450) { _itClick = { idx: -1, t: 0 }; return; }   // 더블클릭/더블탭: 아무 일도 안 함 (자동 장착 없음)
           _itClick = { idx: idx, t: now };
           selItemIdx = selItemIdx === idx ? -1 : idx;   // 한 번 누르면 선택 → 유닛을 누르면 장착
           renderAll();
-          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 더블클릭하면 자동 장착 · 끌어다 놓아도 돼요' + itemRecipesHtml(ik));
+          if (selItemIdx === idx) showSideTip(it.ico + ' ' + esc(it.name), esc(it.desc), '유닛을 눌러 장착 · 끌어다 놓아도 돼요' + itemRecipesHtml(ik));
         });
         b.innerHTML = '<span>' + it.ico + '</span><span>' + it.name + '<br><small>' + it.desc + '</small></span>';
         // 아이템은 끌어서 장착/합성만 (탭으로는 아무 일도 안 일어나게)
