@@ -1828,3 +1828,7 @@ body.lite .ks-ca-ov,body.lite .ks-ca-card,body.lite .ks-ntc,body.lite .ks-ann,bo
 .ks-gcstk{display:flex; height:1.9em; border-radius:.6em; overflow:hidden; background:var(--k-row)} .ks-gcseg{flex:0 1 0%; min-width:0; display:flex; align-items:center; justify-content:center; transition:flex-grow .25s var(--k-ease)} .ks-gcseg span{font-size:.8em; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .ks-gcleg{display:flex; flex-wrap:wrap; gap:.2em .7em; font-size:.85em; color:var(--k-sub)} .ks-gcleg .on{color:var(--k-ink); font-weight:800}
 .ks-gccut{color:var(--k-sub); font-size:.8em}
+.ks-gch{display:flex; justify-content:space-between; align-items:center; gap:1em} .ks-gcht{min-width:0}
+.ks-gcqr{display:flex; align-items:center; gap:.7em; background:var(--k-card); border:1px solid var(--k-line-strong); border-radius:1em; padding:.4em .8em .4em .4em; flex:none} .ks-gcqr img{width:5.2em; height:5.2em; border-radius:.4em; background:#fff; image-rendering:pixelated}
+.ks-gcqt{display:flex; flex-direction:column; gap:.15em; max-width:17em} .ks-gcqt b{font-size:1.1em} .ks-gcqt small{color:var(--k-sub); font-size:.8em; line-height:1.3}
+.ks-gclock{opacity:.6; border-style:dashed}

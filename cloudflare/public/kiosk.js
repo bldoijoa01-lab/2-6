@@ -1666,7 +1666,9 @@
       var box = el('div', 'ks-gc'), head = el('div', 'ks-gch'), bar = el('div', 'ks-gcbar'), sl = el('div', 'ks-gcsl'), grid = el('div', 'ks-gcg');
       var G = window.GradeCut, GCD = null, BD = null, exam = '', filt = load('ks_gc_f') || 'all', view = load('ks_gc_v') === 'raw' ? 'raw' : 'sum', asof = el('span', 'ks-gcas', '');
       var X = parseInt(load('ks_gc_x') || '150', 10); if (!(X >= 0 && X <= 200)) X = 150;
-      head.appendChild(el('h2', null, '📊 등급컷')); var sub = el('div', 'ks-gcs', ''); head.appendChild(sub);
+      var ht = el('div', 'ks-gcht'), sub = el('div', 'ks-gcs', ''); ht.appendChild(el('h2', null, '📊 등급컷')); ht.appendChild(sub); head.appendChild(ht);
+      var qr = el('div', 'ks-gcqr'), qi = el('img'); qi.alt = '등급컷 아카이브 QR'; qi.src = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 31 31%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffffff%22 d=%22M0 0h31v31H0z%22/%3E%3Cpath stroke=%22%23000000%22 d=%22M1 1.5h7m2 0h4m3 0h4m2 0h7M1 2.5h1m5 0h1m4 0h2m1 0h4m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h5m2 0h1m2 0h2m2 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h2m3 0h3m1 0h1m4 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h2m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m2 0h2m1 0h1M1 9.5h1m1 0h5m5 0h6m4 0h5M4 10.5h1m1 0h1m10 0h9m3 0h1M1 11.5h2m1 0h4m1 0h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h3M2 12.5h2m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m1 0h1M1 13.5h3m1 0h5m2 0h5m1 0h1m1 0h1m5 0h2M1 14.5h1m1 0h1m6 0h2m3 0h1m1 0h1m2 0h6m3 0h1M3 15.5h1m1 0h1m1 0h3m1 0h1m3 0h3m3 0h3m1 0h3M2 16.5h2m4 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h5m2 0h1M1 17.5h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m5 0h2M1 18.5h1m2 0h1m3 0h3m1 0h2m1 0h1m2 0h3m1 0h4m1 0h1m1 0h1M1 19.5h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1M1 20.5h1m1 0h2m3 0h3m1 0h2m3 0h1m1 0h1m3 0h2m3 0h1M1 21.5h1m3 0h3m1 0h3m1 0h2m3 0h1m2 0h5m1 0h3M9 22.5h6m2 0h1m2 0h2m3 0h5M1 23.5h7m2 0h3m1 0h4m2 0h2m1 0h1m1 0h3M1 24.5h1m5 0h1m1 0h2m2 0h1m1 0h2m4 0h1m3 0h1m2 0h2M1 25.5h1m1 0h3m1 0h1m1 0h5m4 0h1m2 0h5m1 0h3M1 26.5h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m6 0h4M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h1m1 0h2m2 0h7M1 28.5h1m5 0h1m3 0h1m2 0h1m2 0h1m1 0h4m3 0h1m1 0h1M1 29.5h7m1 0h1m2 0h1m5 0h2m5 0h1m1 0h1%22/%3E%3C/svg%3E"; qr.appendChild(qi);
+      var qt = el('div', 'ks-gcqt'); qt.appendChild(el('b', null, '📮 정보 제보는 여기서!')); qt.appendChild(el('small', null, 'QR을 찍으면 등급컷 아카이브가 열려요. 성적표의 점수·석차, 컷·평균을 알려 주세요')); qr.appendChild(qt); head.appendChild(qr);
       box.appendChild(head); box.appendChild(bar); box.appendChild(sl); box.appendChild(grid); main.appendChild(box);
       function msg(t) { clear(grid); grid.appendChild(el('div', 'ks-empty', t)); }
       function cutBox(i, v) {
@@ -1719,7 +1721,12 @@
         clear(grid); probEls = [];
         if (!BD || !BD.subjects || !BD.subjects.length) { msg('합계 컷 자료를 아직 못 불러왔어요.'); return; }
         var note = el('div', 'ks-gcnote', '⚠️ ' + (BD.assumption || '') + ' 기말 컷은 아직 추정이라 실제와 다를 수 있어요. 확률은 컷의 불확실 범위를 정규분포로 본 대략치예요.'); note.style.gridColumn = '1 / -1'; grid.appendChild(note);
-        BD.subjects.slice().sort(function (a, b) { return (b.n || 0) - (a.n || 0); }).forEach(function (sj) {
+        var hasFin = function (sj) { return !!(sj.diff || sj.basis === 'actual'); };
+        BD.subjects.slice().sort(function (a, b) { return (hasFin(b) ? 1 : 0) - (hasFin(a) ? 1 : 0) || (b.n || 0) - (a.n || 0); }).forEach(function (sj) {
+          if (!hasFin(sj)) {   // 기말 관련 정보가 아직 없는 과목은 잠가 두고 제보를 유도
+            var lk = el('div', 'ks-gcard ks-gclock'), lt = el('div', 'ks-gcn', '🔒 ' + sj.subject);
+            lk.appendChild(lt); lk.appendChild(el('div', 'ks-gcm', (sj.n ? '응시 ' + sj.n + '명' : ''))); lk.appendChild(el('div', 'ks-gcno', '아직 기말 관련 정보가 없어요 · 오른쪽 위 QR로 제보해 주세요')); grid.appendChild(lk); return;
+          }
           var c = el('div', 'ks-gcard'), top = el('div', 'ks-gct'), nm = el('div', 'ks-gcn', sj.subject);
           var big = el('b', 'ks-gcbig', ''), pct = el('small', 'ks-gcpct', ''); var bg = el('div', 'ks-gcbg'); bg.appendChild(big); bg.appendChild(pct);
           top.appendChild(nm); top.appendChild(el('div', 'ks-gcm', (sj.n ? '응시 ' + sj.n + '명' : '') + (sj.basis === 'estimated' ? ' · 추정 컷' : ' · 실제 분포')));
