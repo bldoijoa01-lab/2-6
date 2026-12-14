@@ -18,7 +18,7 @@ export function applyOfficial(data) {
   }
   if (Array.isArray(d.special)) d.special = d.special.map((s) => { let lb = s.label || ''; Object.keys(NEW_TIME).forEach((k) => { lb = lb.replace(k, NEW_TIME[k]); }); return { ...s, label: lb }; });
   // 12월 청소배정표(2026-12) — 학급 공지 이미지 기준. KV 의 옛 배정표 대신 이 값을 씀
-  d.clean = { title: '2학년 6반 12월 청소배정표', from: '2026-12-01', until: '2026-12-31', zones: [
+  if (Object.keys(d).length) d.clean = { title: '2학년 6반 12월 청소배정표', from: '2026-12-01', until: '2026-12-31', zones: [
     { zone: '복도(2)', rows: [{ task: '쓸기(1)', who: ['박상범'] }, { task: '닦기(1)', who: ['김서연'] }] },
     { zone: '교실(6)', rows: [{ task: '쓸기(3)', who: ['김관우', '성시윤', '안채빈'] }, { task: '닦기(2)', who: ['김가빈', '신재경'] }, { task: '칠판 주변 정리(1)', who: ['송은준'] }] },
     { zone: '2층 컴퓨터실(2)', note: '김영현 선생님', rows: [{ task: '', who: ['강다연', '김경하'], handover: '최호연' }] },
