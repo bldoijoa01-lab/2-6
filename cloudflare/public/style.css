@@ -1985,3 +1985,8 @@ body:not([data-tab="home"]) .hero-title{margin:0 0 8px; font-size:clamp(24px,5.5
 .seg::-webkit-scrollbar{display:none}
 .seg-b{white-space:nowrap; flex:0 0 auto}
 @media (max-width:480px){.seg-b{padding:7px 14px}}
+
+/* 예상 컷 vs 안정 컷 설명 */
+.ks-gcexp{display:grid; gap:.35em; margin:.7em 0 .5em; padding:.7em .9em; border-radius:.9em; background:var(--k-row); border:1px solid var(--k-line,rgba(255,255,255,.12)); font-size:.9em; line-height:1.45; color:var(--k-sub,inherit)} .ks-gcexp b{color:var(--k-ink); margin-right:.3em}
+.gs-exp{display:grid; gap:6px; margin:10px 0; padding:10px 12px; border-radius:14px; background:var(--gray-t); font-size:13px; line-height:1.45; color:var(--sub)} .gs-exp b{color:var(--ink); margin-right:4px}
+.gs-mark span{white-space:nowrap}

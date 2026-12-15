@@ -2135,7 +2135,7 @@
     });
     var mark = h('div', { class: 'gs-mark' }), markn = h('span'); mark.appendChild(markn); bar.appendChild(mark); ruler.appendChild(bar);
     var ax = h('div', { class: 'gs-ax' }); [0, 50, 100, 150, 200].forEach(function (t) { var a = h('span', { text: String(t) }); a.style.left = pc(t) + '%'; ax.appendChild(a); }); ruler.appendChild(ax);
-    body.appendChild(h('div', { class: 'gs-cap', text: '📌 예상 등급컷 · 중간+기말 합계(200점) 추정 기준 (확정 아님)' }));
+    body.appendChild(h('div', { class: 'gs-cap', text: '📌 예상 컷 = 컷이 될 것 같은 점수 · 확정 아님' }));
     body.appendChild(ruler);
     body.appendChild(h('div', { class: 'note-sm', text: '빗금 = 경계 구간(기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요' }));
     var num = h('b', { class: 'gs-num', text: String(curX) }), rng = h('input', { class: 'gs-rng', type: 'range', min: '0', max: '200', step: '0.5', value: String(curX), 'aria-label': '중간+기말 합계 점수' });
@@ -2162,8 +2162,9 @@
     bar.addEventListener('pointermove', function (e) { if (drag) at(e); }); bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
     function stp(t, d) { var b = h('button', { class: 'gs-step', type: 'button', text: t }); b.addEventListener('click', function () { setX(curX + d); }); return b; }
     body.appendChild(h('div', { class: 'gs-sl' }, [h('small', { text: '중간 + 기말 합계 (수행 만점 가정 · 200점 만점)' }), num, rng, h('div', { class: 'gs-sl-r' }, [stp('−10', -10), stp('−1', -1), stp('+1', 1), stp('+10', 10)])]));
+    body.appendChild(h('div', { class: 'gs-exp' }, [h('div', {}, [h('b', { text: '📍 예상 컷' }), document.createTextNode(' 컷이 이쯤 될 것 같다는 예측값 · 딱 이 점수면 N등급일 확률은 반반')]), h('div', {}, [h('b', { text: '✅ 안정 컷' }), document.createTextNode(' 이 점수 이상이면 컷이 예상보다 높게 나와도 N등급 유지 · 거의 확실')])]));
     var sf = h('div', { class: 'gs-safe' });
-    cuts.forEach(function (k) { var b = h('button', { class: 'gs-sb', type: 'button' }, [h('small', { text: k.grade + '등급' }), h('b', { text: k.safe + '점↑' }), h('span', { text: '안정권 · 경계 ' + k.edge + '~' + k.safe })]); b.style.borderTopColor = GS_COL[k.grade - 1]; b.firstChild.style.color = GS_COL[k.grade - 1]; b.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(b); });
+    cuts.forEach(function (k) { var b = h('button', { class: 'gs-sb', type: 'button' }, [h('small', { text: k.grade + '등급' }), h('b', { text: k.safe + '점↑' }), h('span', { text: '안정 컷 · 예상 컷 ' + Math.round(k.sum) + '점' })]); b.style.borderTopColor = GS_COL[k.grade - 1]; b.firstChild.style.color = GS_COL[k.grade - 1]; b.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(b); });
     body.appendChild(sf); paint(); box.appendChild(gsAssume()); box.appendChild(gsQr());
   }
   function gsDrawReview(box, visible) {

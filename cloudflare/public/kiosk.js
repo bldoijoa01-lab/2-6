@@ -1918,7 +1918,7 @@ window.__KIOSK = 1;
         }
         cuts.forEach(function (k) {
           var zone = el('div', 'ks-gcrlz'); zone.style.left = pctOf(k.sum_lo) + '%'; zone.style.width = Math.max(0.4, pctOf(k.sum_hi) - pctOf(k.sum_lo)) + '%'; zone.title = k.text; bar.appendChild(zone);
-          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, k.grade + '등급 예상 컷')); ruler.appendChild(tk);
+          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, '예상 ' + k.grade + '컷')); ruler.appendChild(tk);
         });
         var mark = el('div', 'ks-gcmk'), markn = el('span', null, ''); mark.appendChild(markn); bar.appendChild(mark);
         ruler.appendChild(bar);
@@ -1927,15 +1927,19 @@ window.__KIOSK = 1;
         bar.addEventListener('pointerdown', function (e) { drag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} at(e); });
         bar.addEventListener('pointermove', function (e) { if (drag) at(e); });
         bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
-        c.appendChild(el('div', 'ks-gcrl-cap', '📌 예상 등급컷 · 중간+기말 합계(200점) 추정 기준 (확정 아님)'));
+        c.appendChild(el('div', 'ks-gcrl-cap', '📌 예상 컷 = 컷이 될 것 같은 점수 · 확정 아님'));
         c.appendChild(ruler);
         c.appendChild(el('div', 'ks-gclegd', '빗금 = 경계 구간 (기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요'));
         sl.classList.add('in'); c.appendChild(sl);   // 슬라이더는 눈금자 아래(안정 컷 카드 위)로
+        var ex = el('div', 'ks-gcexp');   // 예상 컷 vs 안정 컷: 헷갈리지 않게 한 번 설명
+        var ex1 = el('div'); ex1.appendChild(el('b', null, '📍 예상 컷')); ex1.appendChild(document.createTextNode(' 컷이 이쯤 될 것 같다는 예측값 · 딱 이 점수면 N등급일 확률은 반반')); ex.appendChild(ex1);
+        var ex2 = el('div'); ex2.appendChild(el('b', null, '✅ 안정 컷')); ex2.appendChild(document.createTextNode(' 이 점수 이상이면 컷이 예상보다 높게 나와도 N등급 유지 · 거의 확실')); ex.appendChild(ex2);
+        c.appendChild(ex);
         var sf = el('div', 'ks-gcsf');   // 등급별 안정 컷 한눈에 (누르면 그 점수로 이동)
         cuts.forEach(function (k) {
           var bx = el('button', 'ks-gcsb'); bx.type = 'button'; bx.style.setProperty('--gc', GCOL[k.grade - 1]);
-          bx.appendChild(el('small', null, k.grade + '등급')); bx.appendChild(el('b', null, k.safe + '점↑')); bx.appendChild(el('span', null, '안정권'));
-          bx.appendChild(el('em', null, '경계 ' + k.edge + '~' + k.safe + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
+          bx.appendChild(el('small', null, k.grade + '등급')); bx.appendChild(el('b', null, k.safe + '점↑')); bx.appendChild(el('span', null, '안정 컷'));
+          bx.appendChild(el('em', null, '예상 컷 ' + Math.round(k.sum) + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
         });
         c.appendChild(sf);
         var rows = [];   // 등급별 확률 막대는 뺌 (위쪽 '내 합계로 보면 N등급' 큰 글씨로만 표시)
