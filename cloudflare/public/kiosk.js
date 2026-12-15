@@ -201,7 +201,8 @@ window.__KIOSK = 1;
       if (ph !== lastPhase) {   // 시간대가 바뀔 때 자동 전환 (설정에서 끌 수 있음)
         var prev = lastPhase; lastPhase = ph;
         if (SC.auto) {
-          if (ph) { jView = ph === 'jo' ? 'jo' : ph === 'jongrye' ? 'jong' : jView; setMode(ph === 'jo' ? 'jongrye' : ph); if (SC.chime) chime(); }
+          if (ph && mode === 'grade') { /* 등급컷을 보는 중이면 조회·청소·종례 시간이 돼도 화면을 뺏지 않음 */ }
+          else if (ph) { jView = ph === 'jo' ? 'jo' : ph === 'jongrye' ? 'jong' : jView; setMode(ph === 'jo' ? 'jongrye' : ph); if (SC.chime) chime(); }
           else if (prev && (mode === 'clean' || mode === 'jongrye')) setMode('today');
         }
       }
