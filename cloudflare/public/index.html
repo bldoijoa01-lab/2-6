@@ -107,7 +107,7 @@
 })();
 </script>
 <link rel="preload" href="/fonts/pretendard-1.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261214o">
+<link rel="stylesheet" href="style.css?v=20261215h">
 </head>
 <body class="locked">
 <noscript><div style="padding:24px;font:16px sans-serif">이 화면은 자바스크립트가 필요해요. 브라우저 설정에서 자바스크립트를 켜 주세요.</div></noscript>
@@ -161,7 +161,7 @@
     <div class="seg ns-subseg" id="ns-seg" role="tablist">
       <button class="seg-b" type="button" data-sub="main" aria-pressed="true">총 내신</button>
       <button class="seg-b" type="button" data-sub="grade" aria-pressed="false">등급컷</button>
-    </div>
+          </div>
     <div id="ns-main"></div>
     <div id="panel-grade" hidden></div>
   </section>
@@ -185,11 +185,11 @@
     fns.forEach(function (f) { stub[f] = function () { var a = arguments; if (!loading) loading = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { loading = null; no(); }; document.head.appendChild(s); }); loading.then(function () { var real = window[name]; if (real && real !== stub) real[f].apply(real, a); }); }; });
     window[name] = stub;
   }
-  lazy('Kiosk26', 'kiosk.js?v=20261214z', ['start']);
-  lazy('Game26', 'game.js?v=20261205c', ['hub', 'show', 'circle', 'fortress', 'pingpong']);
+  lazy('Kiosk26', 'kiosk.js?v=20261215g', ['start']);
+  lazy('Game26', 'game.js?v=20261214a', ['hub', 'show', 'circle', 'fortress', 'pingpong']);
 })();
 </script>
 <script src="grade.js"></script>
-<script src="app.js?v=20261214o"></script>
+<script src="app.js?v=20261215d"></script>
 </body>
 </html>

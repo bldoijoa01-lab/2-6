@@ -110,6 +110,15 @@ window.__KIOSK = 1;
     atmo.appendChild(el('div', 'ks-ring'));
     head.appendChild(hl); head.appendChild(hr);
     root.appendChild(atmo); root.appendChild(head); root.appendChild(main); root.appendChild(dock);
+    // 2학년 마무리 사이트 QR — 어느 화면에서든 늘 오른쪽 아래에 떠 있음
+    (function () { var q = el('div', 'ks-qrfix'), qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; var qt = el('div', 'ks-qrt'); qt.appendChild(el('small', null, '2학년 마무리')); qt.appendChild(el('b', null, 'QR 찍어서 들어가기')); q.appendChild(qt); q.appendChild(qi); head.appendChild(q);
+      q.addEventListener('click', function () {   // 터치하면 멀리서도 찍을 수 있게 크게 띄움 (아무 데나 누르면 닫힘)
+        if (root.querySelector('.ks-qrbig')) return;
+        var ov = el('div', 'ks-modal ks-qrbig'), bi = el('img'); bi.src = '/finish-qr.svg'; bi.alt = 'QR';
+        ov.appendChild(bi); ov.appendChild(el('b', null, '2학년 마무리 사이트')); ov.appendChild(el('small', null, '카메라로 찍어서 들어가요 · 화면을 누르면 닫혀요'));
+        ov.addEventListener('click', function () { ov.remove(); }); root.appendChild(ov);
+        setTimeout(function () { if (ov.parentNode) ov.remove(); }, 120000);
+      }); })();
     document.body.classList.add('kiosk'); document.body.classList.remove('locked');
     var scale = parseFloat(load('ks_scale') || '1'); root.style.setProperty('--ks', scale);
     var lite = load('ks_lite') !== '0';   // 가벼운 화면(기본 켜짐): 블러·반짝이는 배경 효과를 꺼서 성능 낮은 전자칠판에서도 부드럽게
@@ -288,6 +297,7 @@ window.__KIOSK = 1;
       var c4 = card('다가오는 일정', 'calendar'); c4.classList.add('ks-d'); var up = (D.events || []).filter(function (e) { return !e.calOnly && Math.round((toUTC(e.end || e.date) - toUTC(iso)) / 86400000) >= 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 6);
       if (!up.length) c4.appendChild(el('div', 'ks-empty', '예정된 일정이 없어요'));
       up.forEach(function (e) { var d = Math.round((toUTC(e.date) - toUTC(iso)) / 86400000), r = el('div', 'ks-ev'); r.appendChild(el('span', 'ks-evt', e.title)); var badge = el('span', 'ks-dd' + (d <= 1 ? ' hot' : ''), d < 0 ? '진행 중' : d === 0 ? 'D-DAY' : 'D-' + d); r.appendChild(badge); r.classList.add('ks-tap'); r.addEventListener('click', function () { var ds = e.date + (e.end && e.end !== e.date ? ' ~ ' + e.end : ''); openFullText('📅 ' + e.title, ds + (d < 0 ? '\n진행 중' : d === 0 ? '\n오늘이에요!' : '\nD-' + d), e.noSchool ? '수업이 없는 날이에요' : ''); }); c4.appendChild(r); });
+         // 홈(오늘) 화면: 다가오는 일정 카드 아래에 QR
       todayEl.appendChild(c4);
       // 청소
       var C = D.clean; if (C && C.zones && !noSchool && dow >= 1 && dow <= 5 && (!C.until || iso <= C.until) && (!C.from || iso >= C.from)) {
@@ -2306,7 +2316,7 @@ window.__KIOSK = 1;
       }
       function paintExt(ext, n) {
         var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
-        if (ok) { var dg = ext.diag; if (dg && dg.dropped && dg.dropped.length) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 공지 ' + dg.raw + '개 중 ' + dg.dropped.length + '개를 못 띄웠어요 — ' + dg.dropped.map(function (d) { return d.title + '(' + d.why + ')'; }).join(', '); } else { extEl.className = 'ks-alext'; extEl.textContent = ''; } return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
+        if (ok) { var dg = ext.diag; if (dg && dg.dropped && dg.dropped.length) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 공지 ' + dg.raw + '개 중 ' + dg.dropped.length + '개를 못 띄웠어요 — ' + dg.dropped.map(function (d) { return d.title + '(' + d.why + ')'; }).join(', '); } else if (dg && dg.msgs && dg.msgs.raw && dg.msgs.noBody === dg.msgs.raw) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 호출 ' + dg.msgs.raw + '건이 왔지만 내용(body)이 없어 못 띄웠어요 — 서버가 보낸 항목: ' + dg.msgs.keys.join(', '); } else { extEl.className = 'ks-alext'; extEl.textContent = ''; } return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
         extEl.className = 'ks-alext bad'; extEl.textContent = t;
       }
       function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; alCount(items); if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintChips(); paintList(); detail(); }); }

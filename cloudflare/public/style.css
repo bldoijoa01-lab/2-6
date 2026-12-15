@@ -2025,3 +2025,12 @@ body:not([data-tab="home"]) .hero-title{margin:0 0 8px; font-size:clamp(24px,5.5
 .ks-dock{justify-content:flex-start}
 .ks-dock > :first-child{margin-left:auto}
 .ks-dock > :last-child{margin-right:auto}
+
+.ns-subseg[hidden]{display:none!important}
+
+.finish-banner{display:flex; align-items:center; gap:14px; padding:16px 18px; margin:0 0 14px; border-radius:20px; text-decoration:none; color:#fff; background:linear-gradient(135deg,#6B5CFF,#FF5C8A); box-shadow:0 10px 26px rgba(107,92,255,.32); -webkit-tap-highlight-color:transparent} .finish-banner:active{transform:scale(.985)} .fb-e{font-size:34px; line-height:1} .fb-t{flex:1; min-width:0} .fb-t small{display:block; font-weight:700; opacity:.9; font-size:12.5px} .fb-t b{display:block; font-size:19px; letter-spacing:-.3px} .fb-go{font-weight:800; font-size:13.5px; background:rgba(255,255,255,.22); padding:9px 13px; border-radius:999px; white-space:nowrap}
+#tab-exam{display:none!important}
+
+.ks-qrfix{flex:none; display:flex; align-items:center; gap:.7em; margin-left:1em} .ks-qrt{text-align:right; line-height:1.25} .ks-qrt small{display:block; font-size:.78em; font-weight:800; opacity:.75} .ks-qrt b{display:block; font-size:1.02em; font-weight:900} .ks-qrfix img{width:5.2em; height:5.2em; display:block; padding:.25em; background:#fff; border-radius:.5em}
+
+.ks-qrfix{cursor:pointer} .ks-qrbig{flex-direction:column; gap:.6em; z-index:80; text-align:center} .ks-qrbig img{width:min(72vh,60vw); height:min(72vh,60vw); background:#fff; padding:1.2em; border-radius:1.2em} .ks-qrbig b{font-size:2em; font-weight:900} .ks-qrbig small{font-size:1.05em; opacity:.75}

@@ -155,7 +155,7 @@
     if (dir) animateSwap(nsSub === 'grade' ? g : m, dir);
   }
   function selectTab(name) {
-    if (name === 'prep') { examView = 'prep'; name = 'exam'; applyExamView(); }   // 예전 주소(#prep)는 기말고사 탭의 시험 대비로
+    if (name === 'prep' || name === 'exam') name = 'home';   // 기말고사 끝 — 기말고사·시험 대비 탭은 치움(예전 주소는 홈으로)
     if (name === 'grade') { nsSub = 'grade'; name = 'naesin'; }   // 등급컷은 내신 탭 안의 하위 페이지
     var prevIdx = TAB_ORDER.indexOf(curTab);
     var nextIdx = TAB_ORDER.indexOf(name);
@@ -522,6 +522,14 @@
   function pvEmptyDesc() { return PREVIEW && PREVIEW.shared ? '학생이 선택과목을 고르면 여기서 볼 수 있어요. (미리보기: 읽기 전용)' : '학생이 앱을 한 번 열면 자동으로 공유돼요. (미리보기: 읽기 전용)'; }
   function goTab(name) { if (PREVIEW && name === 'me') return;   // 교사 미리보기에서는 '내 정보'로 보낼 수 없음(그 학생의 화면을 보는 중)
     if (name === 'exam' && examView !== 'main') { examView = 'main'; renderExamSeg(); } selectTab(name); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  var FINISH_URL = 'https://grade-two-finish-2026.gritty-ocean-9121.chatgpt.site/';
+  function finishBanner() {   // 홈 맨 위: 2학년 마무리 사이트로 바로 들어가는 큰 배너
+    var b = h('a', { class: 'finish-banner', href: FINISH_URL, target: '_blank', rel: 'noopener' }, [
+      h('span', { class: 'fb-e', text: '🎓' }),
+      h('span', { class: 'fb-t' }, [h('small', { text: '2학년 마무리 2026' }), h('b', { text: '여기서 바로 확인하기' })]),
+      h('span', { class: 'fb-go', text: '들어가기 →' })]);
+    return b;
+  }
   function renderHome() {
     var p = document.getElementById('panel-home'); clear(p);
     var me = DATA.me, mv = DATA.move;
@@ -538,6 +546,7 @@
     // 인사
     p.appendChild(h('div', { class: 'greet' }, [h('div', { class: 'greet-hi', text: me.name + '님, 안녕 👋' }),
       h('div', { class: 'greet-s', text: PREVIEW && PREVIEW.guest ? '둘러보기 모드 · 모든 내용은 샘플이에요' : me.role === 'other' ? ((me.cls ? me.cls + ' · ' : '') + '미니게임 & 급식·일정') : me.n + '번 · ' + DATA.className })]));
+    p.appendChild(finishBanner());   // 2학년 마무리 사이트 배너
     if (me.role === 'other') {
       if (window.Game26) {
         var gb0 = h('button', { class: 'btn', type: 'button', text: '🎮 미니게임 시작' });
@@ -577,11 +586,6 @@
     }
 
     var grid = [];
-    if (exam) {
-      var dd = diffDays(exam.date, TODAY), end = diffDays(exam.end || exam.date, TODAY);
-      var big = dd > 0 ? 'D-' + dd : (end >= 0 ? (dd === 0 ? 'D-DAY' : '진행 중') : '');
-      grid.push(stat('기말고사', big, fmt(exam.date) + (exam.end ? ' ~ ' + fmt(exam.end) : ''), function () { goTab('exam'); }, 'hot'));
-    }
     (DATA.ddays || []).forEach(function (x) {
       var n = diffDays(x.date, TODAY); if (n < 0) return;
       var d3 = new Date(toUTC(x.date));
@@ -589,21 +593,13 @@
     });
     var ns = nsStat();
     if (ns) grid.push(stat('내신 평균', nsFmt(ns.avg), '9등급제 ' + c9txt(ns.avg), function () { goTab('naesin'); }));
-    var moveTxt = me.n <= mv.frontCount ? mv.otherRoom + '로 이동' : mv.ownRoom + '로 이동';
-    var spTxt = DATA.special.length ? ' · 특별실 ' + DATA.special.length + '과목(' + DATA.special[0].label.split(' ')[0] + ' 시작)' : '';
-    grid.push(stat('기말고사 공지 확인', moveTxt, me.n + '번 · ' + (me.n <= mv.frontCount ? '앞번호 ' + mv.frontCount + '명 이동' : mv.ownRoom + ' 응시') + spTxt + ' →', function () { goTab('exam'); setTimeout(function () { jumpTo('sec-move'); }, 60); }, DATA.special.length || me.n <= mv.frontCount ? 'hot' : ''));
+    grid.push(stat('학기말 등급 확률', '계산하기', '중간·기말 점수로 목표 등급 확률 보기 →', function () { window.__gcCalc = true; goTab('grade'); }, 'hot'));
     grid.push(stat('예정 일정', upcoming.length + '개', others[0] ? '다음: ' + others[0].title : '예정 없음', function () { goTab('today'); }));
     (DATA.notices || []).forEach(function (n) {
       var nb = h('button', { class: 'nudge notice-b', type: 'button' }, [h('b', { text: '📢 ' + n.title }), h('small', { text: (n.text || '') + ' →' })]);
       nb.addEventListener('click', function () { goTab('today'); });
       p.appendChild(nb);
     });
-    if (PREVIEW && myElectives().length < 5) p.appendChild(h('div', { class: 'note-sm', text: pvEmpty() }));
-    else if (myElectives().length < 5) {
-      var nudge = h('button', { class: 'nudge', type: 'button' }, [h('b', { text: '📝 선택과목을 먼저 골라 주세요' }), h('small', { text: '고르면 등급컷과 기말 목표 계산기가 열려요 →' })]);
-      nudge.addEventListener('click', function () { goTab('me'); });
-      p.appendChild(nudge);
-    }
     var myEv = upcoming.filter(function (e) { return e.tracks && e.tracks.some(function (t) { return t.members.indexOf(me.name) >= 0; }); })[0];
     if (myEv) {
       var mt = myEv.tracks.filter(function (t) { return t.members.indexOf(me.name) >= 0; })[0], dd2 = diffDays(myEv.date, TODAY);
@@ -2230,6 +2226,7 @@
     });
     registerPill(seg, function () { return seg.querySelector('.seg-b[aria-pressed="true"]'); });
     p.appendChild(seg);
+    if (window.__gcCalc) { window.__gcCalc = false; var cb2 = seg.children[1]; if (cb2) setTimeout(function () { cb2.click(); }, 0); }   // 홈의 '학기말 등급 확률'에서 들어오면 기말 목표 계산기부터
     if (mineNames.length) {
       var allBtn = h('button', { class: 'linkbtn all-toggle', type: 'button', text: '내 선택과목만 보는 중 · 전체 과목 보기' });
       allBtn.addEventListener('click', function () { showAll = !showAll; allBtn.textContent = showAll ? '전체 과목 보는 중 · 내 과목만 보기' : '내 선택과목만 보는 중 · 전체 과목 보기'; drawList(); drawCalc(); drawGs(); });
