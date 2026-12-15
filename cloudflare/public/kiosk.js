@@ -101,6 +101,8 @@ window.__KIOSK = 1;
     atmo.appendChild(el('div', 'ks-ring'));
     head.appendChild(hl); head.appendChild(hr);
     root.appendChild(atmo); root.appendChild(head); root.appendChild(main); root.appendChild(dock);
+    // 2학년 마무리 사이트 QR — 어느 화면에서든 늘 오른쪽 아래에 떠 있음
+    (function () { var q = el('div', 'ks-qrfix'), qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; q.appendChild(qi); root.appendChild(q); })();
     document.body.classList.add('kiosk'); document.body.classList.remove('locked');
     var scale = parseFloat(load('ks_scale') || '1'); root.style.setProperty('--ks', scale);
     var lite = load('ks_lite') !== '0';   // 가벼운 화면(기본 켜짐): 블러·반짝이는 배경 효과를 꺼서 성능 낮은 전자칠판에서도 부드럽게
@@ -262,7 +264,7 @@ window.__KIOSK = 1;
       var c4 = card('다가오는 일정', 'calendar'); c4.classList.add('ks-d'); var up = (D.events || []).filter(function (e) { return !e.calOnly && Math.round((toUTC(e.end || e.date) - toUTC(iso)) / 86400000) >= 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 6);
       if (!up.length) c4.appendChild(el('div', 'ks-empty', '예정된 일정이 없어요'));
       up.forEach(function (e) { var d = Math.round((toUTC(e.date) - toUTC(iso)) / 86400000), r = el('div', 'ks-ev'); r.appendChild(el('span', 'ks-evt', e.title)); var badge = el('span', 'ks-dd' + (d <= 1 ? ' hot' : ''), d < 0 ? '진행 중' : d === 0 ? 'D-DAY' : 'D-' + d); r.appendChild(badge); r.classList.add('ks-tap'); r.addEventListener('click', function () { var ds = e.date + (e.end && e.end !== e.date ? ' ~ ' + e.end : ''); openFullText('📅 ' + e.title, ds + (d < 0 ? '\n진행 중' : d === 0 ? '\n오늘이에요!' : '\nD-' + d), e.noSchool ? '수업이 없는 날이에요' : ''); }); c4.appendChild(r); });
-      var qr = el('div', 'ks-qrs'); var qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; var qt = el('div', 'ks-qrt'); qt.appendChild(el('small', null, '카메라로 QR 찍기')); qt.appendChild(el('b', null, '2학년 마무리 사이트')); qt.appendChild(el('span', null, '우리 반 마무리 소식 · 바로 들어가기')); qr.appendChild(qi); qr.appendChild(qt); c4.appendChild(qr);   // 홈(오늘) 화면: 다가오는 일정 카드 아래에 QR
+         // 홈(오늘) 화면: 다가오는 일정 카드 아래에 QR
       todayEl.appendChild(c4);
       // 청소
       var C = D.clean; if (C && C.zones && !noSchool && dow >= 1 && dow <= 5 && (!C.until || iso <= C.until) && (!C.from || iso >= C.from)) {
