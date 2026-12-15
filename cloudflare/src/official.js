@@ -25,5 +25,7 @@ export function applyOfficial(data) {
     { zone: '4층 소강의실B(2)', note: '이선희 선생님', rows: [{ task: '', who: ['김태연', '박윤서'], handover: '한호승' }] },
     { zone: '4층 2학년 자기주도학습실(2)', note: '이선희 선생님', rows: [{ task: '', who: ['오은혁', '박준선'], handover: '유예준' }] }
   ] };
+  // 12/20(일) 마감: 세포와 물질대사 추가보고서 — 이미 앱에서 직접 올렸으면 중복으로 넣지 않음
+  if (Object.keys(d).length) { const ev = Array.isArray(d.events) ? d.events.slice() : []; if (!ev.some((e) => e && /세포와 물질대사/.test(e.title || ''))) ev.push({ date: '2026-12-20', title: '세포와 물질대사 추가보고서 제출 마감', note: '일요일까지', check: true }); d.events = ev; }
   return d;
 }

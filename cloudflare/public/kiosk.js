@@ -102,7 +102,14 @@ window.__KIOSK = 1;
     head.appendChild(hl); head.appendChild(hr);
     root.appendChild(atmo); root.appendChild(head); root.appendChild(main); root.appendChild(dock);
     // 2학년 마무리 사이트 QR — 어느 화면에서든 늘 오른쪽 아래에 떠 있음
-    (function () { var q = el('div', 'ks-qrfix'), qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; var qt = el('div', 'ks-qrt'); qt.appendChild(el('small', null, '2학년 마무리')); qt.appendChild(el('b', null, 'QR 찍어서 들어가기')); q.appendChild(qt); q.appendChild(qi); head.appendChild(q); })();
+    (function () { var q = el('div', 'ks-qrfix'), qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; var qt = el('div', 'ks-qrt'); qt.appendChild(el('small', null, '2학년 마무리')); qt.appendChild(el('b', null, 'QR 찍어서 들어가기')); q.appendChild(qt); q.appendChild(qi); head.appendChild(q);
+      q.addEventListener('click', function () {   // 터치하면 멀리서도 찍을 수 있게 크게 띄움 (아무 데나 누르면 닫힘)
+        if (root.querySelector('.ks-qrbig')) return;
+        var ov = el('div', 'ks-modal ks-qrbig'), bi = el('img'); bi.src = '/finish-qr.svg'; bi.alt = 'QR';
+        ov.appendChild(bi); ov.appendChild(el('b', null, '2학년 마무리 사이트')); ov.appendChild(el('small', null, '카메라로 찍어서 들어가요 · 화면을 누르면 닫혀요'));
+        ov.addEventListener('click', function () { ov.remove(); }); root.appendChild(ov);
+        setTimeout(function () { if (ov.parentNode) ov.remove(); }, 120000);
+      }); })();
     document.body.classList.add('kiosk'); document.body.classList.remove('locked');
     var scale = parseFloat(load('ks_scale') || '1'); root.style.setProperty('--ks', scale);
     var lite = load('ks_lite') !== '0';   // 가벼운 화면(기본 켜짐): 블러·반짝이는 배경 효과를 꺼서 성능 낮은 전자칠판에서도 부드럽게
