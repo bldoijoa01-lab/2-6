@@ -1997,3 +1997,26 @@ body:not([data-tab="home"]) .hero-title{margin:0 0 8px; font-size:clamp(24px,5.5
 /* 칠판: 일과·급식 카드는 내용이 짧아서 아래가 비므로 글자를 키워 멀리서도 읽기 쉽게 */
 .ks-today .ks-b,.ks-today .ks-c{font-size:1.2em}
 @media (max-height:820px){.ks-today .ks-b,.ks-today .ks-c{font-size:1.08em}}
+
+/* --- 안정 1컷 표시 (눈금자 위, 예상 컷과 구분되는 흰 알약 + 점선) --- */
+.ks-gcrl{padding-top:5.1em}
+.ks-gcrlt{top:2.5em}
+.ks-gcsafe1{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; background:#fff; color:#1b1330; border:2px solid #1b1330; border-radius:999px; padding:.12em .8em; font-weight:900; font-size:1.08em; box-shadow:0 4px 14px rgba(0,0,0,.4); z-index:3}
+.ks-gcsafe1l{position:absolute; top:-2.9em; bottom:0; width:0; border-left:3px dashed #fff; transform:translateX(-1.5px); z-index:2; pointer-events:none; filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.ks-root.ks-light .ks-gcsafe1l{border-left-color:#1b1330}
+.gs-ruler{padding-top:56px}
+.gs-tick{top:22px}
+.gs-safe1{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; background:#fff; color:#1b1330; border:1.5px solid #1b1330; border-radius:999px; padding:1px 9px; font-size:11px; font-weight:900; box-shadow:0 2px 8px rgba(0,0,0,.25); z-index:3}
+.gs-safe1l{position:absolute; top:-18px; bottom:0; width:0; border-left:2px dashed #1b1330; transform:translateX(-1px); z-index:2; pointer-events:none}
+:root[data-theme="dark"] .gs-safe1l{border-left-color:#fff}
+
+/* --- 칠판 등급컷 머리말: 넓은 화면에서 제목·설명·탭을 한 덩어리로 붙여 위쪽 낭비 줄이기 --- */
+@media (min-width:1100px){
+  .ks-gc{display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto minmax(0,1fr) auto; grid-template-areas:"t q" "b q" "s s" "g g" "w w"; column-gap:1em; row-gap:.45em}
+  .ks-gch{display:contents}
+  .ks-gcht{grid-area:t; display:flex; align-items:baseline; flex-wrap:wrap; column-gap:1em}
+  .ks-gcqr{grid-area:q; align-self:start}
+  .ks-gcbar{grid-area:b} .ks-gcsl{grid-area:s} .ks-gcsl:empty{display:none} .ks-gcg{grid-area:g} .ks-gcwarn{grid-area:w}
+  .ks-gcqr img{width:4em; height:4em}
+}
+.ks-gctabs{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:none} .ks-gctabs::-webkit-scrollbar{display:none} .ks-gctabs .ks-chip{flex:0 0 auto}

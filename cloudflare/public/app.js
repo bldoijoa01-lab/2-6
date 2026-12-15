@@ -2133,6 +2133,11 @@
       var z = h('div', { class: 'gs-zone' }); z.style.left = pc(k.sum_lo) + '%'; z.style.width = Math.max(0.5, pc(k.sum_hi) - pc(k.sum_lo)) + '%'; bar.appendChild(z);
       var t = h('div', { class: 'gs-tick' }, [h('b', { text: String(Math.round(k.sum)) }), h('small', { text: '예상' + k.grade + '컷' })]); t.style.left = pc(k.sum) + '%'; ruler.appendChild(t);
     });
+    var s1 = cuts[0];   // 안정 1컷을 눈금자 위에 따로 표시
+    if (s1 && s1.safe != null && isFinite(s1.safe)) {
+      var s1l = h('div', { class: 'gs-safe1l' }); s1l.style.left = pc(s1.safe) + '%'; bar.appendChild(s1l);
+      var s1p = h('div', { class: 'gs-safe1', text: '✅ 안정 1컷 ' + s1.safe + '점↑' }); s1p.style.left = Math.max(16, Math.min(84, pc(s1.safe))) + '%'; ruler.appendChild(s1p);
+    }
     var mark = h('div', { class: 'gs-mark' }), markn = h('span'); mark.appendChild(markn); bar.appendChild(mark); ruler.appendChild(bar);
     var ax = h('div', { class: 'gs-ax' }); [0, 50, 100, 150, 200].forEach(function (t) { var a = h('span', { text: String(t) }); a.style.left = pc(t) + '%'; ax.appendChild(a); }); ruler.appendChild(ax);
     body.appendChild(h('div', { class: 'gs-cap', text: '📌 예상 컷 = 컷이 될 것 같은 점수 · 확정 아님' }));

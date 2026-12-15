@@ -1920,6 +1920,11 @@ window.__KIOSK = 1;
           var zone = el('div', 'ks-gcrlz'); zone.style.left = pctOf(k.sum_lo) + '%'; zone.style.width = Math.max(0.4, pctOf(k.sum_hi) - pctOf(k.sum_lo)) + '%'; zone.title = k.text; bar.appendChild(zone);
           var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, '예상 ' + k.grade + '컷')); ruler.appendChild(tk);
         });
+        var s1 = cuts[0];   // 안정 1컷: 눈금자 위에 따로 크게 표시 (예상 1컷과 구분)
+        if (s1 && s1.safe != null && isFinite(s1.safe)) {
+          var s1l = el('div', 'ks-gcsafe1l'); s1l.style.left = pctOf(s1.safe) + '%'; bar.appendChild(s1l);
+          var s1p = el('div', 'ks-gcsafe1'); s1p.style.left = Math.max(9, Math.min(91, pctOf(s1.safe))) + '%'; s1p.textContent = '✅ 안정 1컷 ' + s1.safe + '점↑'; ruler.appendChild(s1p);
+        }
         var mark = el('div', 'ks-gcmk'), markn = el('span', null, ''); mark.appendChild(markn); bar.appendChild(mark);
         ruler.appendChild(bar);
         var ax = el('div', 'ks-gcax'); [0, 50, 100, 150, 200].forEach(function (t) { var a = el('span', null, String(t)); a.style.left = pctOf(t) + '%'; ax.appendChild(a); }); ruler.appendChild(ax);
