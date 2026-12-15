@@ -1990,3 +1990,10 @@ body:not([data-tab="home"]) .hero-title{margin:0 0 8px; font-size:clamp(24px,5.5
 .ks-gcexp{display:grid; gap:.35em; margin:.7em 0 .5em; padding:.7em .9em; border-radius:.9em; background:var(--k-row); border:1px solid var(--k-line,rgba(255,255,255,.12)); font-size:.9em; line-height:1.45; color:var(--k-sub,inherit)} .ks-gcexp b{color:var(--k-ink); margin-right:.3em}
 .gs-exp{display:grid; gap:6px; margin:10px 0; padding:10px 12px; border-radius:14px; background:var(--gray-t); font-size:13px; line-height:1.45; color:var(--sub)} .gs-exp b{color:var(--ink); margin-right:4px}
 .gs-mark span{white-space:nowrap}
+
+/* --- 칠판 오늘 화면: 오른쪽이 비던 문제 수정 (ks-extra가 4번째 열로 밀려나 있었음) --- */
+.ks-today:not(:has(.ks-e)){grid-template-areas:"a b c" "d b c" "x x x"}
+.ks-extra:empty{display:none}
+/* 칠판: 일과·급식 카드는 내용이 짧아서 아래가 비므로 글자를 키워 멀리서도 읽기 쉽게 */
+.ks-today .ks-b,.ks-today .ks-c{font-size:1.2em}
+@media (max-height:820px){.ks-today .ks-b,.ks-today .ks-c{font-size:1.08em}}
