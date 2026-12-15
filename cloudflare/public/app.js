@@ -571,6 +571,7 @@
     });
     var ns = nsStat();
     if (ns) grid.push(stat('내신 평균', nsFmt(ns.avg), '9등급제 ' + c9txt(ns.avg), function () { goTab('naesin'); }));
+    grid.push(stat('학기말 등급 확률', '계산하기', '중간·기말 점수로 목표 등급 확률 보기 →', function () { window.__gcCalc = true; goTab('grade'); }, 'hot'));
     grid.push(stat('예정 일정', upcoming.length + '개', others[0] ? '다음: ' + others[0].title : '예정 없음', function () { goTab('today'); }));
     (DATA.notices || []).forEach(function (n) {
       var nb = h('button', { class: 'nudge notice-b', type: 'button' }, [h('b', { text: '📢 ' + n.title }), h('small', { text: (n.text || '') + ' →' })]);
@@ -1975,6 +1976,7 @@
     });
     registerPill(seg, function () { return seg.querySelector('.seg-b[aria-pressed="true"]'); });
     p.appendChild(seg);
+    if (window.__gcCalc) { window.__gcCalc = false; var cb2 = seg.children[1]; if (cb2) setTimeout(function () { cb2.click(); }, 0); }   // 홈의 '학기말 등급 확률'에서 들어오면 기말 목표 계산기부터
     if (mineNames.length) {
       var allBtn = h('button', { class: 'linkbtn all-toggle', type: 'button', text: '내 선택과목만 보는 중 · 전체 과목 보기' });
       allBtn.addEventListener('click', function () { showAll = !showAll; allBtn.textContent = showAll ? '전체 과목 보는 중 · 내 과목만 보기' : '내 선택과목만 보는 중 · 전체 과목 보기'; drawList(); drawCalc(); });
