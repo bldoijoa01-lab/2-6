@@ -2020,3 +2020,8 @@ body:not([data-tab="home"]) .hero-title{margin:0 0 8px; font-size:clamp(24px,5.5
   .ks-gcqr img{width:4em; height:4em}
 }
 .ks-gctabs{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; flex:none} .ks-gctabs::-webkit-scrollbar{display:none} .ks-gctabs .ks-chip{flex:0 0 auto}
+
+/* 칠판 하단 메뉴: 화면이 좁아도 양끝 버튼이 잘려 못 누르는 일이 없게 (들어가면 가운데, 넘치면 옆으로 밀기) */
+.ks-dock{justify-content:flex-start}
+.ks-dock > :first-child{margin-left:auto}
+.ks-dock > :last-child{margin-right:auto}
