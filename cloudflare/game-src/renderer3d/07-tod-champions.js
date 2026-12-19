@@ -633,12 +633,12 @@
     // 비
     var NR = 150; amb.rd = []; for (var i = 0; i < NR; i++) amb.rd.push({ x: (rn() - 0.5) * 30, y: rn() * 9, z: (rn() - 0.5) * 26, v: 11 + rn() * 5 });
     var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 6), 3));
-    amb.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0, depthWrite: false }));
+    amb.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xe4f4ff, transparent: true, opacity: 0, depthWrite: false }));
     amb.rain.frustumCulled = false; amb.rain.visible = false; scene.add(amb.rain);
     // 반짝 입자
     var NG = 46; amb.gl = []; for (i = 0; i < NG; i++) amb.gl.push({ x: (rn() - 0.5) * 26, y: 0.4 + rn() * 3.2, z: (rn() - 0.5) * 22, ph: rn() * 6.28, sp: 0.5 + rn() });
     var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NG * 3), 3)); gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NG * 3), 3));
-    amb.glints = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    amb.glints = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.34, sizeAttenuation: true, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     amb.glints.frustumCulled = false; scene.add(amb.glints);
     // 바닥 장식 (판·벤치·레전드 구역 바깥만)
     var ND = 90, pos = [], tries = 0;
@@ -668,11 +668,11 @@
     amb.rainK += ((rainOn ? 1 : 0) - amb.rainK) * Math.min(1, dt * 0.8);
     var rv = amb.rainK > 0.02; amb.rain.visible = rv;
     if (rv) {
-      amb.rain.material.opacity = 0.55 * amb.rainK;
+      amb.rain.material.opacity = 0.9 * amb.rainK;
       var ra = amb.rain.geometry.attributes.position.array;
       amb.rd.forEach(function (d, i) {
         d.y -= d.v * dt; d.x += 1.6 * dt; if (d.y < -0.2) { d.y = 8 + Math.random(); d.x = (Math.random() - 0.5) * 30; d.z = (Math.random() - 0.5) * 26; }
-        var o = i * 6; ra[o] = d.x; ra[o + 1] = d.y; ra[o + 2] = d.z; ra[o + 3] = d.x - 0.1; ra[o + 4] = d.y + 0.55; ra[o + 5] = d.z;
+        var o = i * 6; ra[o] = d.x; ra[o + 1] = d.y; ra[o + 2] = d.z; ra[o + 3] = d.x - 0.22; ra[o + 4] = d.y + 1.1; ra[o + 5] = d.z;
       });
       amb.rain.geometry.attributes.position.needsUpdate = true;
     }
