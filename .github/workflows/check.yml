@@ -1,0 +1,21 @@
+name: Check (JS syntax + build)
+on:
+  pull_request:
+    paths: ['cloudflare/**']
+  push:
+    branches-ignore: [main]
+    paths: ['cloudflare/**']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: cloudflare } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: JS 문법 검사
+        run: |
+          set -e
+          for f in src/index.js public/app.js public/kiosk.js public/sw.js public/grade.js; do node --check "$f"; done
+      - name: 정적 파일 빌드 (assets.js 생성 가능한지)
+        run: npm ci && node build-assets.js --quiet

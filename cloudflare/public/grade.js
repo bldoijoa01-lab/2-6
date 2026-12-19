@@ -365,5 +365,14 @@
     return { gp: semProbs(M, m.n + fx + 4 * (perf - 50)), raw: perf + (m.n + fx) / 4, perf, m };
   }
   // 목표 등수 기준: 경우(난이도 dx, 퍼짐 k)마다 기말 r등이 몇 점인지 바꿔서 그 경우의 확률을 구해 평균.
-  window.GradeCut = { parse, badNum, scoreIssue, gradeInfo, rankOf, num, CAL, semInfo, semGp, binsOf };
+  // board.json(등급컷 아카이브)을 '학기말 원점수(수행 만점 가정, 100점 만점)' 기준으로 바꿔 줌: 각 컷의 sum/sum_lo/sum_hi/safe/edge 를 raw 계열 값으로 덮어써서
+  // 화면 코드가 그대로 원점수로 계산한다. 옛 board.json(raw 값 없음)은 원점수 = 50 + 합/4 로 환산. raw_subjects(인공지능 기초처럼 수행 70%인 과목)도 합침.
+  function boardRaw(j) {
+    if (!j || j.rawDone) return j;
+    const R = v => Math.round((50 + v / 4) * 10) / 10, pick = (a, b) => (a != null ? a : (b != null ? R(b) : null));
+    const conv = s => Object.assign({}, s, { cuts: (s.cuts || []).map(c => Object.assign({}, c, {
+      sum0: c.sum, sum: pick(c.raw, c.sum), sum_lo: pick(c.raw_lo, c.sum_lo), sum_hi: pick(c.raw_hi, c.sum_hi), safe: pick(c.safe_raw, c.safe), edge: pick(c.edge_raw, c.edge) })) });
+    return Object.assign({}, j, { subjects: (j.subjects || []).map(conv).concat((j.raw_subjects || []).map(conv)), rawDone: true });
+  }
+  window.GradeCut = { parse, badNum, scoreIssue, gradeInfo, rankOf, num, CAL, semInfo, semGp, binsOf, boardRaw };
 })();

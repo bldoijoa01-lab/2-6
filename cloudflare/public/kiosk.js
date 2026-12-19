@@ -52,7 +52,16 @@ window.__KIOSK = 1;
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function tok() { return load('tok26') || ''; }
-  function kst() { return new Date(Date.now() + 9 * 3600e3); }               // UTC getter로 읽으면 한국 시각
+  var CLK = 0;   // 칠판 기기 시계 오차(ms) — 서버 시각과 맞춰서 보정
+  function syncClock() {
+    var t0 = Date.now();
+    fetch('/api/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var t1 = Date.now(); if (!j || !j.t || t1 - t0 > 3000) return;   // 응답이 느리면 믿을 수 없으니 버림
+      CLK = j.t - (t0 + t1) / 2;
+    }).catch(function () {});
+  }
+  syncClock(); setInterval(syncClock, 30 * 60 * 1000);
+  function kst() { return new Date(Date.now() + CLK + 9 * 3600e3); }               // UTC getter로 읽으면 한국 시각
   function isoOf(d) { return d.toISOString().slice(0, 10); }
   function toUTC(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -101,6 +110,15 @@ window.__KIOSK = 1;
     atmo.appendChild(el('div', 'ks-ring'));
     head.appendChild(hl); head.appendChild(hr);
     root.appendChild(atmo); root.appendChild(head); root.appendChild(main); root.appendChild(dock);
+    // 2학년 마무리 사이트 QR — 어느 화면에서든 늘 오른쪽 아래에 떠 있음
+    (function () { var q = el('div', 'ks-qrfix'), qi = el('img'); qi.src = '/finish-qr.svg'; qi.alt = '2학년 마무리 QR'; var qt = el('div', 'ks-qrt'); qt.appendChild(el('small', null, '2학년 마무리')); qt.appendChild(el('b', null, 'QR 찍어서 들어가기')); q.appendChild(qt); q.appendChild(qi); head.appendChild(q);
+      q.addEventListener('click', function () {   // 터치하면 멀리서도 찍을 수 있게 크게 띄움 (아무 데나 누르면 닫힘)
+        if (root.querySelector('.ks-qrbig')) return;
+        var ov = el('div', 'ks-modal ks-qrbig'), bi = el('img'); bi.src = '/finish-qr.svg'; bi.alt = 'QR';
+        ov.appendChild(bi); ov.appendChild(el('b', null, '2학년 마무리 사이트')); ov.appendChild(el('small', null, '카메라로 찍어서 들어가요 · 화면을 누르면 닫혀요'));
+        ov.addEventListener('click', function () { ov.remove(); }); root.appendChild(ov);
+        setTimeout(function () { if (ov.parentNode) ov.remove(); }, 120000);
+      }); })();
     document.body.classList.add('kiosk'); document.body.classList.remove('locked');
     var scale = parseFloat(load('ks_scale') || '1'); root.style.setProperty('--ks', scale);
     var lite = load('ks_lite') !== '0';   // 가벼운 화면(기본 켜짐): 블러·반짝이는 배경 효과를 꺼서 성능 낮은 전자칠판에서도 부드럽게
@@ -144,12 +162,19 @@ window.__KIOSK = 1;
       else { o.cs = hmStr(ds.jong); o.js = hmStr(ds.jong + 15); o.ee = hmStr(ds.jong + 20); }
       return o;
     }
+    function cellName(P, dow) { var c = P && P.row && P.row.cells && P.row.cells[dow - 1]; return !c ? '' : c.k === 'block' ? c.b + ' 선택' : (c.t || ''); }
+    function lunchWin() {   // 점심시간: 오늘 일정에 적혀 있으면 그것, 없으면 시간표에서 교시 사이가 30분 이상 벌어진 구간(보통 4·5교시 사이)
+      var ds = daySched(); if (ds && ds.lunch) return ds.lunch;
+      var P = periods(); for (var i = 0; i + 1 < P.length; i++) if (P[i + 1].s - P[i].e >= 30) return { s: P[i].e, e: P[i + 1].s };
+      return null;
+    }
+    function leftTxt(sec) { var mn = Math.ceil(sec / 60); return mn >= 1 ? mn + '분' : '곧'; }
     function curPeriod() {
-      var k = kst(), dow = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), P = periods();
+      var k = kst(), dow = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes(), ns = m * 60 + k.getUTCSeconds(), P = periods();
       if (!P.length || dow < 1 || dow > 5) return { idx: -1, text: dow === 0 || dow === 6 ? '주말' : '' };
-      for (var i = 0; i < P.length; i++) if (m >= P[i].s && m < P[i].e) return { idx: i, text: P[i].n + '교시 수업 중' };
-      var dsl = daySched(); if (dsl && dsl.lunch && m >= dsl.lunch.s && m < dsl.lunch.e) return { idx: -1, text: '점심시간 · ~' + hmStr(dsl.lunch.e) };
-      for (var j = 0; j < P.length; j++) if (m < P[j].s) return { idx: -1, text: j === 0 ? '등교 전' : '쉬는 시간 · 다음 ' + P[j].n + '교시 ' + hmStr(P[j].s) };
+      for (var i = 0; i < P.length; i++) if (m >= P[i].s && m < P[i].e) { var nm = cellName(P[i], dow); return { idx: i, text: P[i].n + '교시' + (nm ? ' ' + nm : '') + ' · ' + leftTxt(P[i].e * 60 - ns) + (P[i].e * 60 - ns > 60 ? ' 남음' : '') }; }
+      var lw = lunchWin(); if (lw && m >= lw.s && m < lw.e) return { idx: -1, text: '점심시간 · ' + leftTxt(lw.e * 60 - ns) + ' 남음 (~' + hmStr(lw.e) + ')' };
+      for (var j = 0; j < P.length; j++) if (m < P[j].s) { var nx = cellName(P[j], dow); return { idx: -1, text: j === 0 ? '등교 전' : '쉬는 시간 · 다음 ' + P[j].n + '교시' + (nx ? ' ' + nx : '') + ' ' + hmStr(P[j].s) + ' (' + leftTxt(P[j].s * 60 - ns) + (P[j].s * 60 - ns > 60 ? ' 후' : '') + ')' }; }
       return { idx: -1, text: '수업 끝' };
     }
     function phase() {   // 평일(등교일)의 청소/종례 시간대인지
@@ -185,7 +210,8 @@ window.__KIOSK = 1;
       if (ph !== lastPhase) {   // 시간대가 바뀔 때 자동 전환 (설정에서 끌 수 있음)
         var prev = lastPhase; lastPhase = ph;
         if (SC.auto) {
-          if (ph) { jView = ph === 'jo' ? 'jo' : ph === 'jongrye' ? 'jong' : jView; setMode(ph === 'jo' ? 'jongrye' : ph); if (SC.chime) chime(); }
+          if (ph && mode === 'grade') { /* 등급컷을 보는 중이면 조회·청소·종례 시간이 돼도 화면을 뺏지 않음 */ }
+          else if (ph) { jView = ph === 'jo' ? 'jo' : ph === 'jongrye' ? 'jong' : jView; setMode(ph === 'jo' ? 'jongrye' : ph); if (SC.chime) chime(); }
           else if (prev && (mode === 'clean' || mode === 'jongrye')) setMode('today');
         }
       }
@@ -251,7 +277,7 @@ window.__KIOSK = 1;
         if (isNow) row.appendChild(el('span', 'ks-nowtag', '진행 중'));
         c2.appendChild(row);
       });
-      var dsx = daySched(); if (dsx && dsx.lunch && !noSchool && dow >= 1 && dow <= 5) { var lr = el('div', 'ks-tt lunch'); lr.appendChild(el('span', 'ks-tp', '점심')); lr.appendChild(el('span', 'ks-tm', hmStr(dsx.lunch.s) + '~' + hmStr(dsx.lunch.e))); lr.appendChild(el('span', 'ks-ts', '중식')); var rowsEl = c2.querySelectorAll('.ks-tt'), put = false; Array.prototype.forEach.call(rowsEl, function (re) { if (!put && +re.dataset.s > dsx.lunch.s) { c2.insertBefore(lr, re); put = true; } }); if (!put) c2.appendChild(lr); }
+      var dsx = daySched(), lwx = lunchWin(); if (lwx && !noSchool && dow >= 1 && dow <= 5) { var lr = el('div', 'ks-tt lunch'); lr.appendChild(el('span', 'ks-tp', '점심')); lr.appendChild(el('span', 'ks-tm', hmStr(lwx.s) + '~' + hmStr(lwx.e))); lr.appendChild(el('span', 'ks-ts', '중식')); var rowsEl = c2.querySelectorAll('.ks-tt'), put = false; Array.prototype.forEach.call(rowsEl, function (re) { if (!put && +re.dataset.s > lwx.s) { c2.insertBefore(lr, re); put = true; } }); if (!put) c2.appendChild(lr); }
       if (dsx && dsx.clean && !noSchool && dow >= 1 && dow <= 5) { var cr = el('div', 'ks-tt'); cr.appendChild(el('span', 'ks-tp', '청소')); cr.appendChild(el('span', 'ks-tm', hmStr(dsx.clean.s) + '~' + hmStr(dsx.clean.e))); cr.appendChild(el('span', 'ks-ts', '청소 · 하교')); c2.appendChild(cr); }
       if (dsx && !noSchool && dow >= 1 && dow <= 5) { var tag = el('div', 'ks-ttnote', '특별 일과 · ' + dsx.title.replace(/\(.*?\)/g, '').trim() + (dsx.jong != null ? ' · 종례 ' + hmStr(dsx.jong) + ' 이후' : '')); c2.appendChild(tag); }
       todayEl.appendChild(c2);
@@ -271,6 +297,7 @@ window.__KIOSK = 1;
       var c4 = card('다가오는 일정', 'calendar'); c4.classList.add('ks-d'); var up = (D.events || []).filter(function (e) { return !e.calOnly && Math.round((toUTC(e.end || e.date) - toUTC(iso)) / 86400000) >= 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 6);
       if (!up.length) c4.appendChild(el('div', 'ks-empty', '예정된 일정이 없어요'));
       up.forEach(function (e) { var d = Math.round((toUTC(e.date) - toUTC(iso)) / 86400000), r = el('div', 'ks-ev'); r.appendChild(el('span', 'ks-evt', e.title)); var badge = el('span', 'ks-dd' + (d <= 1 ? ' hot' : ''), d < 0 ? '진행 중' : d === 0 ? 'D-DAY' : 'D-' + d); r.appendChild(badge); r.classList.add('ks-tap'); r.addEventListener('click', function () { var ds = e.date + (e.end && e.end !== e.date ? ' ~ ' + e.end : ''); openFullText('📅 ' + e.title, ds + (d < 0 ? '\n진행 중' : d === 0 ? '\n오늘이에요!' : '\nD-' + d), e.noSchool ? '수업이 없는 날이에요' : ''); }); c4.appendChild(r); });
+         // 홈(오늘) 화면: 다가오는 일정 카드 아래에 QR
       todayEl.appendChild(c4);
       // 청소
       var C = D.clean; if (C && C.zones && !noSchool && dow >= 1 && dow <= 5 && (!C.until || iso <= C.until) && (!C.from || iso >= C.from)) {
@@ -1717,7 +1744,7 @@ window.__KIOSK = 1;
       clear(dock);
       MODES.forEach(function (m) {
         if (m[0] === 'cheer' && !cheerOn()) return;   // 응원 탭은 기말고사 기간에만
-        var b = el('button', 'ks-dbtn' + (mode === m[0] ? ' on' : '')); b.type = 'button';
+        var b = el('button', 'ks-dbtn' + (mode === m[0] ? ' on' : '')); b.type = 'button'; if (mode === m[0]) b.setAttribute('aria-current', 'page'); b.setAttribute('aria-label', m[2]);
         var ic = el('span', 'ks-de'); ic.appendChild(svgIcon(m[1]));
         b.appendChild(ic); b.appendChild(el('span', 'ks-dl', m[2])); if (m[0] === 'alert' && alUnread > 0) b.appendChild(el('span', 'ks-dbadge', alUnread > 9 ? '9+' : String(alUnread)));
         b.addEventListener('click', function () { setMode(m[0]); }); dock.appendChild(b);
@@ -1762,7 +1789,7 @@ window.__KIOSK = 1;
       autoBtn.type = refBtn.type = 'button';
       autoBtn.title = '눌러서 자동 새로고침 간격 변경 (30초 · 1분 · 3분 · 5분 · 끔)';
       rctl.appendChild(asof); rctl.appendChild(autoBtn); rctl.appendChild(refBtn);
-      var X = parseInt(load('ks_gc_x') || '150', 10); if (!(X >= 0 && X <= 200)) X = 150;
+      var X = parseFloat(load('ks_gc_xr') || '90'); if (!(X >= 40 && X <= 100)) X = 90;   // 학기말 원점수(수행 만점 가정) 40~100
       var ht = el('div', 'ks-gcht'), sub = el('div', 'ks-gcs', ''); ht.appendChild(el('h2', null, '📊 등급컷')); ht.appendChild(sub); head.appendChild(ht);
       var qr = el('div', 'ks-gcqr'), qi = el('img'); qi.alt = '등급컷 아카이브 QR'; qi.src = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 31 31%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23ffffff%22 d=%22M0 0h31v31H0z%22/%3E%3Cpath stroke=%22%23000000%22 d=%22M1 1.5h7m2 0h4m3 0h4m2 0h7M1 2.5h1m5 0h1m4 0h2m1 0h4m4 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h5m2 0h1m2 0h2m2 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h2m3 0h3m1 0h1m4 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h2m2 0h1m1 0h2m1 0h1m2 0h1m1 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h1m2 0h2m1 0h1M1 9.5h1m1 0h5m5 0h6m4 0h5M4 10.5h1m1 0h1m10 0h9m3 0h1M1 11.5h2m1 0h4m1 0h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h3M2 12.5h2m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m1 0h1M1 13.5h3m1 0h5m2 0h5m1 0h1m1 0h1m5 0h2M1 14.5h1m1 0h1m6 0h2m3 0h1m1 0h1m2 0h6m3 0h1M3 15.5h1m1 0h1m1 0h3m1 0h1m3 0h3m3 0h3m1 0h3M2 16.5h2m4 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h5m2 0h1M1 17.5h1m1 0h1m2 0h2m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m5 0h2M1 18.5h1m2 0h1m3 0h3m1 0h2m1 0h1m2 0h3m1 0h4m1 0h1m1 0h1M1 19.5h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1M1 20.5h1m1 0h2m3 0h3m1 0h2m3 0h1m1 0h1m3 0h2m3 0h1M1 21.5h1m3 0h3m1 0h3m1 0h2m3 0h1m2 0h5m1 0h3M9 22.5h6m2 0h1m2 0h2m3 0h5M1 23.5h7m2 0h3m1 0h4m2 0h2m1 0h1m1 0h3M1 24.5h1m5 0h1m1 0h2m2 0h1m1 0h2m4 0h1m3 0h1m2 0h2M1 25.5h1m1 0h3m1 0h1m1 0h5m4 0h1m2 0h5m1 0h3M1 26.5h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m6 0h4M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h1m1 0h2m2 0h7M1 28.5h1m5 0h1m3 0h1m2 0h1m2 0h1m1 0h4m3 0h1m1 0h1M1 29.5h7m1 0h1m2 0h1m5 0h2m5 0h1m1 0h1%22/%3E%3C/svg%3E"; qr.appendChild(qi);
       var qt = el('div', 'ks-gcqt'); qt.appendChild(el('b', null, '📮 정보 제보는 여기서!')); qt.appendChild(el('small', null, 'QR을 찍으면 등급컷 아카이브가 열려요. 성적표의 점수·석차, 컷·평균을 알려 주세요')); qr.appendChild(qt); head.appendChild(qr);
@@ -1778,7 +1805,7 @@ window.__KIOSK = 1;
       function phi(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
       function probs(sj, x) {   // [1~5등급 확률(%)]
         var cum = [0], i, prev = 0;
-        for (i = 0; i < 4; i++) { var c = sj.cuts[i], sd = Math.max((c.sum_hi - c.sum_lo) / 3, 2), p = phi((x - c.sum) / sd); p = Math.max(p, prev); cum.push(p); prev = p; }
+        for (i = 0; i < 4; i++) { var c = sj.cuts[i], sd = Math.max((c.sum_hi - c.sum_lo) / 3, 0.5), p = phi((x - c.sum) / sd); p = Math.max(p, prev); cum.push(p); prev = p; }
         cum.push(1); var out = []; for (i = 1; i <= 5; i++) out.push(Math.max(0, cum[i] - cum[i - 1]) * 100);
         var r = out.map(Math.round), d = 100 - r.reduce(function (a, b) { return a + b; }, 0), m = out.indexOf(Math.max.apply(null, out)); r[m] += d; return r;
       }
@@ -1812,7 +1839,7 @@ window.__KIOSK = 1;
       function paintBar() {
         clear(bar);
         function chip(txt, on, fn) { var b = el('button', 'ks-chip' + (on ? ' on' : ''), txt); b.type = 'button'; b.addEventListener('click', fn); bar.appendChild(b); }
-        chip('🎯 합계 점수 → 등급 확률', view === 'sum', function () { view = 'sum'; try { store('ks_gc_v', 'sum'); } catch (e) {} paintAll(); });
+        chip('🎯 학기말 점수 → 등급 확률', view === 'sum', function () { view = 'sum'; try { store('ks_gc_v', 'sum'); } catch (e) {} paintAll(); });
         chip('📝 총평', view === 'review', function () { view = 'review'; try { store('ks_gc_v', 'review'); } catch (e) {} paintAll(); });
         chip('📋 원점수 컷', view === 'raw', function () { view = 'raw'; try { store('ks_gc_v', 'raw'); } catch (e) {} paintAll(); });
         if (view === 'raw' && GCD) {
@@ -1826,12 +1853,12 @@ window.__KIOSK = 1;
       var sumNum = null, sumRng = null, setX = function () {};
       function paintSlider() {
         clear(sl); sl.hidden = view !== 'sum'; if (view !== 'sum') return;
-        var lab = el('div', 'ks-gcsl-l'); lab.appendChild(el('small', null, '중간 + 기말 합계 (수행 만점 가정 · 200점 만점)')); sumNum = el('b', null, String(X)); lab.appendChild(sumNum);
-        sumRng = el('input', 'ks-gcrng'); sumRng.type = 'range'; sumRng.min = 0; sumRng.max = 200; sumRng.step = 1; sumRng.value = X;
-        setX = function (v) { X = Math.max(0, Math.min(200, v)); sumRng.value = X; if (sumNum) sumNum.textContent = X; try { store('ks_gc_x', String(X)); } catch (e) {} paintProbs(); }; var set = setX;
-        sumRng.addEventListener('input', function () { set(parseInt(sumRng.value, 10) || 0); });
+        var lab = el('div', 'ks-gcsl-l'); lab.appendChild(el('small', null, '학기말 원점수 (수행 만점 가정 · 100점 만점)')); sumNum = el('b', null, String(X)); lab.appendChild(sumNum);
+        sumRng = el('input', 'ks-gcrng'); sumRng.type = 'range'; sumRng.min = 40; sumRng.max = 100; sumRng.step = 0.5; sumRng.value = X;
+        setX = function (v) { X = Math.max(40, Math.min(100, Math.round(v * 2) / 2)); sumRng.value = X; if (sumNum) sumNum.textContent = X; try { store('ks_gc_xr', String(X)); } catch (e) {} paintProbs(); }; var set = setX;
+        sumRng.addEventListener('input', function () { set(parseFloat(sumRng.value) || 40); });
         function step(t, d) { var b = el('button', 'ks-chip', t); b.type = 'button'; b.addEventListener('click', function () { set(X + d); }); return b; }
-        var row = el('div', 'ks-gcsl-r'); row.appendChild(step('−10', -10)); row.appendChild(step('−1', -1)); row.appendChild(sumRng); row.appendChild(step('+1', 1)); row.appendChild(step('+10', 10));
+        var row = el('div', 'ks-gcsl-r'); row.appendChild(step('−5', -5)); row.appendChild(step('−0.5', -0.5)); row.appendChild(sumRng); row.appendChild(step('+0.5', 0.5)); row.appendChild(step('+5', 5));
         sl.appendChild(lab); sl.appendChild(row);
       }
       var SEL = load('ks_gc_s') || '', view1 = null;   // 합계 화면: 과목 하나를 크게 (view1 = 지금 그려 둔 요소들)
@@ -1842,13 +1869,14 @@ window.__KIOSK = 1;
       }
       function rcOn(sj) { return !!(sj.noData && (sj.rc || []).some(function (v) { return String(v || '').trim(); })); }
       function isOpen(sj) { return hasFin(sj) || rcOn(sj); }
-      function hasFin(sj) { return !!(sj.diff || sj.basis === 'actual'); }
-      function pctOf(v) { return Math.max(0, Math.min(100, v / 2)); }
+      function hasFin(sj) { return !!(sj.diff || sj.basis === 'actual' || sj.basis === 'teacher_adjusted'); }
+      function r1(v) { return Math.round(v * 10) / 10; }
+      function pctOf(v) { return Math.max(0, Math.min(100, (v - 40) / 60 * 100)); }
       function paintProbs() {
         if (!view1) return;
         var v = view1, pr = probs(v.sj, X), best = pr.indexOf(Math.max.apply(null, pr));
         v.mark.style.left = pctOf(X) + '%'; v.markn.textContent = X;
-        v.mark.classList.toggle('flip', X > 170); v.mark.style.setProperty('--gc', GCOL[best]);
+        v.mark.classList.toggle('flip', X > 94); v.mark.style.setProperty('--gc', GCOL[best]);
         v.big.textContent = (best + 1) + '등급'; v.big.style.color = GCOL[best];
         v.pct.textContent = pr[best] + '%' + (pr[best] < 70 ? ' 정도' : '') + ' 가능성';
         v.rows.forEach(function (r, i) { r.fill.style.width = pr[i] + '%'; r.val.textContent = pr[i] + '%'; r.row.classList.toggle('on', i === best); });
@@ -1856,7 +1884,7 @@ window.__KIOSK = 1;
       function assumeBox() {   // 수행평가를 어떻게 가정했는지 학생들이 꼭 알도록
         var bx = el('div', 'ks-gcwarn'); bx.appendChild(el('b', 'ks-gcwt', '⚠️ 수행평가는 이렇게 가정했어요 — 꼭 읽어 주세요'));
         var row = el('div', 'ks-gcwr');
-        [['① 내 수행은 만점(50점)', '합계는 중간 100 + 기말 100 = 200점이고 수행은 안 들어 있어요. 수행에서 1점 깎였다면 합계 4점 깎인 것과 같아요. 학기말 = 50 + 합계÷4'],
+        [['① 내 수행은 만점(50점)', '학기말 원점수 = 수행 50 + (중간+기말)÷4 이고 수행은 만점으로 둔 점수예요. 수행에서 1점 깎였다면 학기말 점수도 1점 깎인 거예요'],
          ['② 다른 친구 수행도 모두 만점', '가장 빡빡한 기준이에요. 실제로 친구들 수행이 깎였다면 컷은 이보다 낮아질 수 있어요'],
          ['③ 기말 컷은 아직 추정', '기말 점수·석차 제보가 모이면 바뀌어요. 등급 확률은 대략치라서 참고용으로만 봐 주세요']].forEach(function (t) {
           var c = el('div', 'ks-gcwc'); c.appendChild(el('b', null, t[0])); c.appendChild(el('span', null, t[1])); row.appendChild(c); });
@@ -1877,7 +1905,7 @@ window.__KIOSK = 1;
         if (warnEl) warnEl.hidden = !!sj.noData;
         if (sj.noData) {   // 중간고사가 없는 과목: 수행을 합친 학기말 원점수 컷 (반영 비율이 과목마다 달라 제보로 채움)
           var nb = el('div', 'ks-gcnomid'); nb.appendChild(el('b', null, '📝 중간고사가 없는 과목이에요 — 수행평가를 합친 학기말 원점수 기준'));
-          nb.appendChild(el('span', null, '수행 반영 비율이 과목마다 달라서, 컷은 학생들 제보로 채우고 있어요. 합계(200점) 환산은 하지 않아요.')); c.appendChild(nb);
+          nb.appendChild(el('span', null, '수행 반영 비율이 과목마다 달라서, 컷은 학생들 제보로 채우고 있어요. 원점수 기준 컷만 보여요.')); c.appendChild(nb);
           if (!rcOn(sj)) { var lk0 = el('div', 'ks-gclockbig'); lk0.appendChild(el('b', null, '🔒 학기말 원점수 컷이 아직 없어요')); lk0.appendChild(el('span', null, '수행까지 합친 내 학기말 점수와 컷·석차를 아시면 오른쪽 위 QR로 제보해 주세요. 컷이 모이면 이 과목도 열려요!')); c.appendChild(lk0); grid.appendChild(c); return; }
           var cr = el('div', 'ks-gcr'); [0, 1, 2, 3].forEach(function (i) { cr.appendChild(cutBox(i, sj.rc[i])); }); c.appendChild(cr);
           var allc = [0, 1, 2, 3].every(function (i) { var q = G.parse(sj.rc[i]); return q; });
@@ -1887,39 +1915,48 @@ window.__KIOSK = 1;
             function calcN() { var v = parseFloat(rg.value), g = 5; for (var i = 3; i >= 0; i--) { if (v >= G.parse(sj.rc[i]).n) g = i + 1; } rv.textContent = v + '점'; rr.textContent = '→ ' + g + '등급'; rr.style.color = GCOL[g - 1]; }
             rg.addEventListener('input', calcN); calcN(); res.appendChild(el('small', null, '내 학기말 원점수(수행 합산)')); res.appendChild(rv); res.appendChild(rg); res.appendChild(rr); c.appendChild(res);
           } else c.appendChild(el('div', 'ks-gcno', '컷이 4개 다 모이면 점수를 넣어 등급을 볼 수 있어요'));
-          c.appendChild(el('div', 'ks-gclegd', '≈ 표시는 추정 컷이에요 · 원점수 기준이라 위의 합계(200점) 컷과는 달라요')); grid.appendChild(c); return;
+          c.appendChild(el('div', 'ks-gclegd', '≈ 표시는 추정 컷이에요 · 학기말 원점수 기준 컷이에요')); grid.appendChild(c); return;
         }
         if (!hasFin(sj)) {
           var lk = el('div', 'ks-gclockbig'); lk.appendChild(el('b', null, sj.noData ? '🔒 아직 중간·기말 정보가 모두 없어요' : '🔒 아직 기말 관련 정보가 없어요')); lk.appendChild(el('span', null, (sj.noData ? '중간 점수·컷도 아직 없어서 합계 컷을 계산할 수 없어요. ' : '') + '점수·석차·컷을 아시면 오른쪽 위 QR로 제보해 주세요. 정보가 모이면 이 과목도 열려요!')); c.appendChild(lk); grid.appendChild(c); return;
         }
-        var big = el('b', 'ks-gcbig xl', ''), pct = el('small', 'ks-gcpct', ''), bg = el('div', 'ks-gcbg'); bg.appendChild(el('small', null, '내 합계로 보면')); bg.appendChild(big); bg.appendChild(pct); hd.appendChild(bg);
-        // ----- 등급 눈금자: 0~200점 위에 5~1등급 구간을 색으로, 컷 근처 경계 구간은 빗금으로 -----
+        var big = el('b', 'ks-gcbig xl', ''), pct = el('small', 'ks-gcpct', ''), bg = el('div', 'ks-gcbg'); bg.appendChild(el('small', null, '내 학기말 점수로 보면')); bg.appendChild(big); bg.appendChild(pct); hd.appendChild(bg);
+        // ----- 등급 눈금자: 40~100점 위에 5~1등급 구간을 색으로, 컷 근처 경계 구간은 빗금으로 -----
         var ruler = el('div', 'ks-gcrl'), bar = el('div', 'ks-gcrlbar'), cuts = sj.cuts.slice().sort(function (a, b) { return a.grade - b.grade; });
-        var edges = [0].concat(cuts.slice().reverse().map(function (k) { return k.sum; }), [200]);   // 5등급 시작=0, 4등급 시작=4컷 …, 1등급 끝=200
+        var edges = [40].concat(cuts.slice().reverse().map(function (k) { return k.sum; }), [100]);   // 5등급 시작=0, 4등급 시작=4컷 …, 1등급 끝=200
         for (var g = 5; g >= 1; g--) {
           var i0 = 5 - g, lo = edges[i0], hi = edges[i0 + 1], seg = el('div', 'ks-gcrls'); seg.style.left = pctOf(lo) + '%'; seg.style.width = (pctOf(hi) - pctOf(lo)) + '%'; seg.style.background = GCOL[g - 1];
           seg.appendChild(el('b', null, g + '등급')); bar.appendChild(seg);
         }
         cuts.forEach(function (k) {
           var zone = el('div', 'ks-gcrlz'); zone.style.left = pctOf(k.sum_lo) + '%'; zone.style.width = Math.max(0.4, pctOf(k.sum_hi) - pctOf(k.sum_lo)) + '%'; zone.title = k.text; bar.appendChild(zone);
-          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, Math.round(k.sum) + '점')); tk.appendChild(el('small', null, k.grade + '등급 예상 컷')); ruler.appendChild(tk);
+          var tk = el('div', 'ks-gcrlt'); tk.style.left = pctOf(k.sum) + '%'; tk.appendChild(el('b', null, r1(k.sum) + '점')); tk.appendChild(el('small', null, '예상 ' + k.grade + '컷')); ruler.appendChild(tk);
         });
+        var s1 = cuts[0];   // 안정 1컷: 눈금자 위에 따로 크게 표시 (예상 1컷과 구분)
+        if (s1 && s1.safe != null && isFinite(s1.safe)) {
+          var s1l = el('div', 'ks-gcsafe1l'); s1l.style.left = pctOf(s1.safe) + '%'; bar.appendChild(s1l);
+          var s1p = el('div', 'ks-gcsafe1'); s1p.style.left = Math.max(9, Math.min(91, pctOf(s1.safe))) + '%'; s1p.textContent = '✅ 안정 1컷 ' + s1.safe + '점↑'; ruler.appendChild(s1p);
+        }
         var mark = el('div', 'ks-gcmk'), markn = el('span', null, ''); mark.appendChild(markn); bar.appendChild(mark);
         ruler.appendChild(bar);
-        var ax = el('div', 'ks-gcax'); [0, 50, 100, 150, 200].forEach(function (t) { var a = el('span', null, String(t)); a.style.left = pctOf(t) + '%'; ax.appendChild(a); }); ruler.appendChild(ax);
-        var drag = false; function at(e) { var r = bar.getBoundingClientRect(); setX(Math.round((e.clientX - r.left) / r.width * 200)); }
+        var ax = el('div', 'ks-gcax'); [40, 60, 80, 100].forEach(function (t) { var a = el('span', null, String(t)); a.style.left = pctOf(t) + '%'; ax.appendChild(a); }); ruler.appendChild(ax);
+        var drag = false; function at(e) { var r = bar.getBoundingClientRect(); setX(40 + (e.clientX - r.left) / r.width * 60); }
         bar.addEventListener('pointerdown', function (e) { drag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} at(e); });
         bar.addEventListener('pointermove', function (e) { if (drag) at(e); });
         bar.addEventListener('pointerup', function () { drag = false; }); bar.addEventListener('pointercancel', function () { drag = false; });
-        c.appendChild(el('div', 'ks-gcrl-cap', '📌 예상 등급컷 · 중간+기말 합계(200점) 추정 기준 (확정 아님)'));
+        c.appendChild(el('div', 'ks-gcrl-cap', '📌 예상 컷 = 컷이 될 것 같은 점수 · 확정 아님'));
         c.appendChild(ruler);
         c.appendChild(el('div', 'ks-gclegd', '빗금 = 경계 구간 (기말 컷에 따라 등급이 갈릴 수 있어요) · 눈금자를 눌러 끌어도 돼요'));
         sl.classList.add('in'); c.appendChild(sl);   // 슬라이더는 눈금자 아래(안정 컷 카드 위)로
+        var ex = el('div', 'ks-gcexp');   // 예상 컷 vs 안정 컷: 헷갈리지 않게 한 번 설명
+        var ex1 = el('div'); ex1.appendChild(el('b', null, '📍 예상 컷')); ex1.appendChild(document.createTextNode(' 컷이 이쯤 될 것 같다는 예측값 · 딱 이 점수면 N등급일 확률은 반반')); ex.appendChild(ex1);
+        var ex2 = el('div'); ex2.appendChild(el('b', null, '✅ 안정 컷')); ex2.appendChild(document.createTextNode(' 이 점수 이상이면 컷이 예상보다 높게 나와도 N등급 유지 · 거의 확실')); ex.appendChild(ex2);
+        c.appendChild(ex);
         var sf = el('div', 'ks-gcsf');   // 등급별 안정 컷 한눈에 (누르면 그 점수로 이동)
         cuts.forEach(function (k) {
           var bx = el('button', 'ks-gcsb'); bx.type = 'button'; bx.style.setProperty('--gc', GCOL[k.grade - 1]);
-          bx.appendChild(el('small', null, k.grade + '등급')); bx.appendChild(el('b', null, k.safe + '점↑')); bx.appendChild(el('span', null, '안정권'));
-          bx.appendChild(el('em', null, '경계 ' + k.edge + '~' + k.safe + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
+          bx.appendChild(el('small', null, k.grade + '등급')); bx.appendChild(el('b', null, k.safe + '점↑')); bx.appendChild(el('span', null, '안정 컷'));
+          bx.appendChild(el('em', null, '예상 컷 ' + r1(k.sum) + '점')); bx.addEventListener('click', function () { setX(k.safe); }); sf.appendChild(bx);
         });
         c.appendChild(sf);
         var rows = [];   // 등급별 확률 막대는 뺌 (위쪽 '내 합계로 보면 N등급' 큰 글씨로만 표시)
@@ -1929,15 +1966,15 @@ window.__KIOSK = 1;
       function paintReview() {   // 총평: 기말 난이도·만점자·합계 컷을 과목별 카드와 한 줄 요약으로
         clear(grid); view1 = null; grid.classList.add('one');
         if (!BD || !BD.subjects || !BD.subjects.length) { msg('총평 자료를 아직 못 불러왔어요.'); return; }
-        var every = allSubs(), open = every.filter(hasFin), shut = every.filter(function (x) { return !hasFin(x); });
+        var every = allSubs(), open = every.filter(function (x) { return hasFin(x) && x.basis !== 'teacher_adjusted'; }), shut = every.filter(function (x) { return !hasFin(x); });
         function dxOf(x) { return x.diff ? x.diff.dx : 0; }
         function lab(dx) { var a = Math.abs(dx); return (a >= 10 ? '훨씬 ' : a >= 5 ? '꽤 ' : '조금 ') + (dx >= 0 ? '쉬웠어요' : '어려웠어요'); }
         function c1(x) { return x.cuts[0].sum; }
         var low = open.slice().sort(function (a, b) { return c1(a) - c1(b); })[0], high = open.slice().sort(function (a, b) { return c1(b) - c1(a); })[0];
         var wrap = el('div', 'ks-gcrv'), hero = el('div', 'ks-gcrvh');
         function tile(ic, t, big, sm, cls) { var d = el('div', 'ks-gcrvt ' + (cls || '')); d.appendChild(el('small', null, ic + ' ' + t)); d.appendChild(el('b', null, big)); d.appendChild(el('span', null, sm)); hero.appendChild(d); }
-        tile('📉', '1등급 컷이 가장 낮은 과목', low.subject, '합계 ' + Math.round(c1(low)) + '점↑ (안정권 ' + low.cuts[0].safe + '점↑)', 'e');
-        tile('📈', '1등급 컷이 가장 높은 과목', high.subject, '합계 ' + Math.round(c1(high)) + '점↑ (안정권 ' + high.cuts[0].safe + '점↑)', 'h');
+        tile('📉', '1등급 컷이 가장 낮은 과목', low.subject, '학기말 ' + r1(c1(low)) + '점↑ (안정권 ' + low.cuts[0].safe + '점↑)', 'e');
+        tile('📈', '1등급 컷이 가장 높은 과목', high.subject, '학기말 ' + r1(c1(high)) + '점↑ (안정권 ' + high.cuts[0].safe + '점↑)', 'h');
         tile('📚', '정보가 모인 과목', open.length + ' / ' + every.length + '과목', '나머지 ' + shut.length + '과목은 기말 또는 중간 정보 없음', '');
         wrap.appendChild(hero);
         var cg = el('div', 'ks-gcrvg');
@@ -1972,7 +2009,7 @@ window.__KIOSK = 1;
         });
       }
       function paintAll() {
-        sub.textContent = view === 'review' ? '이번 기말, 과목별로 어땠는지 한눈에 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : view === 'sum' ? '과목을 고르고 중간+기말 합계를 맞춰 보면 어디부터 몇 등급인지, 예상 등급 확률이 나와요 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : '오송고 2학년 · 학생들이 모은 정보 (학교 공식 자료 아님) · 1컷 상위 10% · 2컷 34% · 3컷 66% · 4컷 90%';
+        sub.textContent = view === 'review' ? '이번 기말, 과목별로 어땠는지 한눈에 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : view === 'sum' ? '과목을 고르고 학기말 원점수를 맞춰 보면 어디부터 몇 등급인지, 예상 등급 확률이 나와요 · 학생들이 모은 추정 정보 (학교 공식 자료 아님)' : '오송고 2학년 · 학생들이 모은 정보 (학교 공식 자료 아님) · 1컷 상위 10% · 2컷 34% · 3컷 66% · 4컷 90%';
         if (warnEl) { warnEl.remove(); warnEl = null; }
         if (view !== 'raw') { warnEl = assumeBox(); box.appendChild(warnEl); }
         paintBar(); paintSlider(); if (view === 'sum') paintSum(); else if (view === 'review') paintReview(); else paintList();
@@ -1996,7 +2033,7 @@ window.__KIOSK = 1;
             ok2 = true;
             var sig2 = JSON.stringify(j);
             if (sig2 !== lastBdSig) { lastBdSig = sig2; ch2 = true; }
-            BD = j;
+            BD = G && G.boardRaw ? G.boardRaw(j) : j;
           }
         }).catch(function () {});
         Promise.all([p1, p2]).then(function () {
@@ -2280,7 +2317,7 @@ window.__KIOSK = 1;
       }
       function paintExt(ext, n) {
         var ok = ext && ext.connected && !ext.error, t = !ext || !ext.connected ? '⚪ 선생님 교실 알림 연동: 연결 안 됨 (폰 앱 교실 알림 카드에서 연결해야 선생님이 올린 공지가 와요)' : ext.error ? '🔴 교실 알림 연동 오류: ' + ext.error : '🟢 선생님 교실 알림 연동 중 · ' + (ext.className || '') + ' · 마지막 확인 ' + (ext.lastSync ? hm(ext.lastSync) : '-') + ' · 게시 중 외부 공지 ' + n + '개';
-        if (ok) { var dg = ext.diag; if (dg && dg.dropped && dg.dropped.length) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 공지 ' + dg.raw + '개 중 ' + dg.dropped.length + '개를 못 띄웠어요 — ' + dg.dropped.map(function (d) { return d.title + '(' + d.why + ')'; }).join(', '); } else { extEl.className = 'ks-alext'; extEl.textContent = ''; } return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
+        if (ok) { var dg = ext.diag; if (dg && dg.dropped && dg.dropped.length) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 공지 ' + dg.raw + '개 중 ' + dg.dropped.length + '개를 못 띄웠어요 — ' + dg.dropped.map(function (d) { return d.title + '(' + d.why + ')'; }).join(', '); } else if (dg && dg.msgs && dg.msgs.raw && dg.msgs.noBody === dg.msgs.raw) { extEl.className = 'ks-alext bad'; extEl.textContent = '⚠ 선생님 서버 호출 ' + dg.msgs.raw + '건이 왔지만 내용(body)이 없어 못 띄웠어요 — 서버가 보낸 항목: ' + dg.msgs.keys.join(', '); } else { extEl.className = 'ks-alext'; extEl.textContent = ''; } return; }   // 정상 연동일 땐 따로 표시하지 않음 (연결 안 됨·오류일 때만 안내)
         extEl.className = 'ks-alext bad'; extEl.textContent = t;
       }
       function refresh() { fetchAlertItems(function (it, ext, n) { paintExt(ext, n); items = it; alCount(items); if (!sel || !items.some(function (x) { return x.key === sel; })) { var f = items.filter(function (x) { return x.live; })[0] || items[0]; sel = f ? f.key : ''; } paintChips(); paintList(); detail(); }); }

@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final Runnable retryLoad = new Runnable() { @Override public void run() { if (web != null) web.loadUrl(Cfg.BASE + "/"); } };
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
@@ -42,7 +44,21 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new Bridge(), "AndroidApp");   // 칠판 설정 화면에서 앱 버전 확인·업데이트 확인
         web.setDownloadListener(new android.webkit.DownloadListener() { @Override public void onDownloadStart(String u, String ua, String cd, String mime, long len) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception e) { } } });   // 앱 안에서 다운로드 링크를 누르면 기본 브라우저로 넘겨서 받음
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // 메인 페이지 로드 실패(와이파이 끊김 등) → 안내 화면을 보여주고 10초마다 자동 재시도
+            @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) {
+                if (rq != null && rq.isForMainFrame()) {
+                    v.loadDataWithBaseURL(Cfg.BASE + "/", "<html><body style='margin:0;background:#0b1020;color:#e8ecf5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center'><div><div style='font-size:42px;font-weight:800'>네트워크 연결을 확인하는 중…</div><div style='margin-top:14px;opacity:.7;font-size:22px'>연결되면 자동으로 다시 불러옵니다</div></div></body></html>", "text/html", "utf-8", null);
+                    h.removeCallbacks(retryLoad);
+                    h.postDelayed(retryLoad, 10000);
+                }
+            }
+            // 렌더러 프로세스가 죽거나 메모리 부족으로 종료되면 WebView를 다시 만들어 복구
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                h.post(() -> recreate());
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final android.webkit.PermissionRequest req) {
                 runOnUiThread(() -> {

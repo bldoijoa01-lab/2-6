@@ -248,7 +248,7 @@
     u.castT = 0.4; ring(u.x, u.y, 0.8, col, 0.35);
     var dmg = u.atk * 2.1 * mul, tgt = nearestTo(u, enemies);
     if (u.group === '국어') {   // 서술형 폭탄: 대상 주변 범위 피해 (EX: 범위↑ + 넉백)
-      if (!tgt) return; var radK = ex ? 2.25 : 1.7; ring(tgt.x, tgt.y, radK, col, 0.5); fight.shake = Math.max(fight.shake, ex ? 0.28 : 0.2);
+      if (!tgt) return; var radK = ex ? 2.25 : 1.7; ring(tgt.x, tgt.y, radK, col, 0.5); fight.fx.push({ k: 'nova', x: tgt.x, y: tgt.y, r: radK, col: col, t: 0, dur: 0.45 }); fight.shake = Math.max(fight.shake, ex ? 0.28 : 0.2);
       enemies.forEach(function (e) { if (dist2(e, tgt) <= radK) { damageUnit(u, e, dmg * 0.85, 'skill'); if (ex && e.alive) { var kx = e.x - tgt.x, ky = e.y - tgt.y, kd = Math.hypot(kx, ky) || 1; e.x = Math.max(0.3, Math.min(7.2, e.x + (kx / kd) * 0.7)); e.y = Math.max(0.3, Math.min(7.7, e.y + (ky / kd) * 0.7)); } } });
     } else if (u.group === '수학') {   // 정답 처리: 가장 약한 적 저격, 체력 낮으면 처형 (EX: 관통 2명 추가 + 처형 28%)
       var weak = null, wr = 2; enemies.forEach(function (e) { var r = e.hp / e.maxHp; if (r < wr) { wr = r; weak = e; } });
@@ -256,7 +256,7 @@
       if (weak.alive && weak.hp < weak.maxHp * (ex ? 0.28 : 0.22)) { weak.hp = 0; weak.alive = false; weak.dieT = 0.55; pop(weak, '✔ 정답!', '#fde047', true); sparks(weak.x, weak.y, '#fde047', 14, 4); fight.hitStop = Math.max(fight.hitStop || 0, 0.045); screenFlash('#fde047', true); }
       if (ex) enemies.filter(function (e) { return e.alive && e !== weak; }).slice(0, 2).forEach(function (e) { beam(weak, e, col); damageUnit(u, e, dmg * 0.7, 'skill'); });
     } else if (u.group === '영어') {   // 원어민 속독: 공속 급증 + 즉시 3연사 (EX: 4연사)
-      u.buffAsp = 4; if (tgt) for (var k = 0; k < (ex ? 4 : 3); k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, sx: u.x, sy: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08, isSkill: true });
+      u.buffAsp = 4; fight.fx.push({ k: 'wind', x: u.x, y: u.y, col: col, t: 0, dur: 0.4 }); if (tgt) for (var k = 0; k < (ex ? 4 : 3); k++) fight.projs.push({ x: u.x, y: u.y - 0.1 * k, sx: u.x, sy: u.y - 0.1 * k, tgt: tgt, src: u, col: col, mul: 0.9, delay: k * 0.08, isSkill: true });
     } else if (u.group === '사회') {   // 합의 도출: 아군 전체 보호막 (EX: +80 보호막 + 상태이상 해제)
       allies.forEach(function (a) { a.shield += Math.round((ex ? 210 : 130) * mul); if (ex) { a.stun = 0; a.silence = 0; } ring(a.x, a.y, 0.6, col, 0.4); addFx({ k: 'dome', x: a.x, y: a.y, l: 0.55, m: 0.55, col: col }); });
     } else if (u.group === '과학') {   // 화학 폭발: 범위 피해 + 화상 (EX: 범위↑ + 추가 충격파)
@@ -277,11 +277,11 @@
       var list = enemies.slice().sort(function (a, b) { return dist2(u, a) - dist2(u, b); }).slice(0, ex ? 5 : 3);
       list.forEach(function (e) { addFx({ k: 'bolt', x: u.x, y: u.y, x2: e.x, y2: e.y, l: 0.35, m: 0.35, col: col }); damageUnit(u, e, dmg * 0.8, 'skill'); });
     } else if (u.group === '제2외국어') {   // 동시 통역: 침묵 + 짧은 기절 (EX: 추가 유도탄)
-      if (!tgt) return; beam(u, tgt, col); damageUnit(u, tgt, dmg * 0.8, 'skill'); tgt.silence = 3; applyStun(tgt, 0.6); pop(tgt, '🤐', '#c7d2fe', false);
+      if (!tgt) return; beam(u, tgt, col); fight.fx.push({ k: 'wave', x: u.x, y: u.y, tx: tgt.x, ty: tgt.y, col: col, t: 0, dur: 0.42 }); damageUnit(u, tgt, dmg * 0.8, 'skill'); tgt.silence = 3; applyStun(tgt, 0.6); pop(tgt, '🤐', '#c7d2fe', false);
       if (ex) fight.projs.push({ x: u.x, y: u.y, sx: u.x, sy: u.y, tgt: tgt, src: u, col: col, mul: 1.0, delay: 0.08, isSkill: true });
     } else {   // 교양 · 인성 격려: 가장 아픈 아군 회복 (EX: 정화 + 큰 보호막)
       var low = null, lr = 2; allies.forEach(function (a) { var r = a.hp / a.maxHp; if (r < lr) { lr = r; low = a; } });
-      if (low) { low.hp = Math.min(low.maxHp, low.hp + Math.round(low.maxHp * 0.3)); low.shield += Math.round((ex ? 200 : 120) * mul); if (ex) { low.stun = 0; low.silence = 0; } ring(low.x, low.y, 0.9, col, 0.5); sparks(low.x, low.y, '#bef264', 8, 2); pop(low, '💚', '#bef264', false); }
+      if (low) { low.hp = Math.min(low.maxHp, low.hp + Math.round(low.maxHp * 0.3)); low.shield += Math.round((ex ? 200 : 120) * mul); if (ex) { low.stun = 0; low.silence = 0; } ring(low.x, low.y, 0.9, col, 0.5); fight.fx.push({ k: 'heal', x: low.x, y: low.y, col: col, t: 0, dur: 0.55 }); sparks(low.x, low.y, '#bef264', 8, 2); pop(low, '💚', '#bef264', false); }
     }
   }
 
@@ -319,6 +319,7 @@
     }
     var t0 = [], t1 = [];
     fight.units.forEach(function (u) { if (u.alive) (u.team === 0 ? t0 : t1).push(u); });
+    if (G && G.spec && !fight.slowDone && t0.length === 1 && t1.length === 1 && (t0[0].hp < t0[0].maxHp * 0.45 || t1[0].hp < t1[0].maxHp * 0.45)) { fight.slowT = 1.2; fight.slowDone = true; }
     if (!fight.specNames) { var mt = fight.myTeam === 0 ? t0 : t1, et = fight.myTeam === 0 ? t1 : t0; if (mt.length <= 1 && et.length >= 3 && mt.length > 0) fight.lowPoint = true; }   // 역전승 판정용
     if (!t0.length || !t1.length || fight.t > FT_END) { finishFight(t0, t1); return; }
     fight.units.forEach(function (u) {

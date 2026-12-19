@@ -137,7 +137,7 @@
       scene.remove(o); coins.splice(coins.indexOf(o), 1); score++; if (opt.onScore) opt.onScore(score);
     }
     // 내 캐릭터 직접 조종: 방향키·WASD, 땅을 탭하면 그 자리로 걸어간다
-    var mine = { on: false, x: 0, z: 0, y: 0, vy: 0, tx: null, tz: null, ry: 0 }, keys = {}, groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp0 = new THREE.Vector3();
+    var mine = { on: false, x: 0, z: 0, y: 0, vy: 0, landT: 0, tx: null, tz: null, ry: 0 }, keys = {}, groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gp0 = new THREE.Vector3();
     function kd(e) {
       var ae = document.activeElement;
       if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
@@ -175,8 +175,9 @@
       frame.pt = frame.pt || t; var dtSec = Math.min(0.1, (t - frame.pt) / 1000);
       if (mine.y > 0 || mine.vy > 0) {
         mine.y += mine.vy * dtSec; mine.vy -= 20 * dtSec;
-        if (mine.y < 0) { mine.y = 0; mine.vy = 0; }
+        if (mine.y < 0) { mine.y = 0; mine.vy = 0; mine.landT = 0.22; }
       }
+      if (mine.landT > 0) mine.landT = Math.max(0, mine.landT - dtSec);
       var ca = Math.sin(tt * 0.12) * 0.35; cam.position.set(Math.sin(ca) * 14, 15, Math.cos(ca) * 4 + 22); cam.lookAt(0, 0.6, 0.5);
       list.forEach(function (p) {
         var g = pl[p.n]; if (!g) return; var moving = 1, sw0 = 0.7;
@@ -198,6 +199,9 @@
           }
           mine.x = Math.max(-18, Math.min(18, mine.x)); mine.z = Math.max(-3, Math.min(13, mine.z));
           g.position.set(mine.x, mine.y, mine.z); g.rotation.y = mine.ry; if (!sw0) moving = 0;
+          if (mine.y > 0.05) { var jv = Math.min(0.18, Math.abs(mine.vy) * 0.025); g.scale.set(1 - jv * 0.5, 1 + jv, 1 - jv * 0.5); }
+          else if (mine.landT > 0) { var lp = mine.landT / 0.22; g.scale.set(1 + lp * 0.2, 1 - lp * 0.22, 1 + lp * 0.2); }
+          else g.scale.set(1, 1, 1);
         } else if (p.x != null && p.z != null) {   // 다른 친구가 직접 움직이는 중: 받은 위치로 부드럽게 따라간다
           var fx = p.x - g.position.x, fz = p.z - g.position.z, fd = Math.hypot(fx, fz), k2 = Math.min(1, 0.18);
           if (!g.userData.init) { g.position.set(p.x, 0, p.z); g.userData.init = 1; fd = 0; }
@@ -205,14 +209,14 @@
           if (fd > 14) g.position.set(p.x, 0, p.z);
         } else { var q = pos(p.n, t), q2 = pos(p.n, t + 150); g.position.set(q.x, 0, q.z); g.rotation.y = Math.atan2(q2.x - q.x, q2.z - q.z); }
         var sw = Math.sin(tt * 9 + p.n) * sw0, u = g.userData; u.body.position.y = Math.abs(sw) * 0.06; u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8;
-        var b = bub[p.n], em = g.userData.em; if (b && t - b.t < 3200) { em.visible = true; em.position.y = 3.9 + Math.sin(tt * 4) * 0.08; } else em.visible = false;
+        var b = bub[p.n], em = g.userData.em; if (b && t - b.t < 3200) { em.visible = true; em.position.y = 3.9 + Math.sin(tt * 4) * 0.08; var ep = Math.min(1, (t - b.t) / 180), esc = ep < 1 ? (0.5 + 0.7 * Math.sin(ep * Math.PI * 0.7)) : 1, bs = em.userData.bs || (em.userData.bs = em.scale.clone()); em.scale.set(bs.x * esc, bs.y * esc, 1); } else em.visible = false;
       });
       smoke.forEach(function (sm, k) { var ph = ((tt * 0.5 + k / smoke.length) % 1); sm.position.set(-9 - 0.9 + ph * 1.6, 2.5 + ph * 3.2, -7); var z = 0.3 + ph * 0.9; sm.scale.set(z, z, z); sm.material.opacity = 0.85 * (1 - ph); });
       wheels.forEach(function (w, k) { w.position.y = 0.3 + Math.sin(tt * 6 + k) * 0.02; });
       train.position.y = Math.sin(tt * 5) * 0.012;
       clouds.forEach(function (c) { c.position.x += 0.012; if (c.position.x > 56) c.position.x = -56; });
       if (coins.length < 5 && t - lastCoin > 700) { lastCoin = t; spawnCoin(t); }
-      coins.slice().forEach(function (c) { c.position.y = Math.max(0.7, c.position.y - 0.09); c.rotation.y += 0.08; if (t - c.userData.born > 7000) { scene.remove(c); coins.splice(coins.indexOf(c), 1); } });
+      coins.slice().forEach(function (c) { if (c.position.y > 0.72) c.position.y = Math.max(0.7, c.position.y - 0.09); else c.position.y = 0.7 + Math.abs(Math.sin(tt * 3.2 + c.userData.born)) * 0.14; c.rotation.y += 0.08; if (t - c.userData.born > 7000) { scene.remove(c); coins.splice(coins.indexOf(c), 1); } });
       frame.pt = t; renderer.render(scene, cam);
     }
     function destroy() { dead = true; removeEventListener('keydown', kd); removeEventListener('keyup', kd); cancelAnimationFrame(raf); removeEventListener('resize', resize); try { renderer.dispose(); } catch (e) {} if (cv.parentNode) cv.parentNode.removeChild(cv); }

@@ -113,6 +113,16 @@ async function extRelogin(env, ext) {   // 성공하면 새 쿠키를 ext 에 �
   try { const c = await credOpen(env, ext.cred); if (!c) { ext.error = '자동 재로그인 정보를 읽지 못했어요 (다시 연결해 주세요)'; return false; } const ck = await extLogin(ext.base, c.u, c.p); if (ck) { ext.cookie = ck; ext.error = ''; ext.reloginOk = Date.now(); return true; } ext.error = '자동 재로그인 실패 (선생님 비밀번호가 바뀌었는지 확인해 주세요)'; } catch { ext.error = '자동 재로그인 중 연결 오류'; }
   return false;
 }
+// 선생님 서버 호출(messages) 점검용: 내용은 남기지 않고 개수·항목 이름·못 띄운 이유만 기록 → 알림 탭에서 확인
+function msgDiag(v) { const a = Array.isArray(v && v.messages) ? v.messages : []; const noBody = a.filter((m) => m && !m.body).length, off = a.filter((m) => m && (m.cancelled || m.acked)).length; return { raw: a.length, noBody, off, keys: a[0] && typeof a[0] === 'object' ? Object.keys(a[0]).slice(0, 12) : [], top: v && typeof v === 'object' ? Object.keys(v).slice(0, 12) : [] }; }
+// 선생님 서버 호출·공지 읽기. 세션이 끊긴 걸 401/403 뿐 아니라 로그인 화면으로의 이동(3xx)·JSON 이 아닌 응답으로도 알아채서, 저장된 계정이 있으면 자동 재로그인 후 한 번 더 읽음
+async function extMessages(env, ext) {
+  const url = `${ext.base}/api/messages?class=${encodeURIComponent(ext.classId)}`, go = () => fetch(url, { headers: { cookie: ext.cookie }, redirect: 'manual' });
+  const bad = (r) => r.status === 401 || r.status === 403 || (r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect' || (r.ok && !/json/i.test(r.headers.get('content-type') || ''));
+  let r = await go(), relogged = false;
+  if (bad(r) && ext.cred && await extRelogin(env, ext)) { relogged = true; r = await go(); }
+  return { r, relogged, expired: bad(r) };
+}
 // 선생님 서버 게시 공지 → 우리 형식. 시간 값이 초/밀리초/날짜 글자 어느 쪽이어도 읽고, 못 띄운 공지는 이유와 함께 diag 로 남김(알림 탭에 표시)
 const tsNorm = (x) => { if (x == null || x === '') return 0; const n = typeof x === 'number' ? x : (String(x).trim() !== '' && !isNaN(Number(x)) ? Number(x) : NaN); if (!isNaN(n)) return n < 1e11 ? n * 1000 : n; const d = Date.parse(x); return isNaN(d) ? 0 : d; };
 function extMapPosts(v, now) {
@@ -479,18 +489,17 @@ export class Board {
         if (ca0.ext && ca0.ext.cookie && ca0.ext.classId && now0 - (this.extLastFetch || 0) >= extGap(now0)) {
           this.extLastFetch = now0;
           try {
-            let er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } });
-            if ((er.status === 401 || er.status === 403) && ca0.ext.cred && await extRelogin(this.env, ca0.ext)) { await this.state.storage.put('ca', ca0); er = await fetch(`${ca0.ext.base}/api/messages?class=${encodeURIComponent(ca0.ext.classId)}`, { headers: { cookie: ca0.ext.cookie } }); }   // 세션이 끊기면 저장된 계정으로 자동 재로그인
+            const mm = await extMessages(this.env, ca0.ext); if (mm.relogged) await this.state.storage.put('ca', ca0); let er = mm.r;   // 세션이 끊기면 저장된 계정으로 자동 재로그인
             { const nc = (er.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca0.ext.cookie.split('=')[0] && nc !== ca0.ext.cookie) { ca0.ext.cookie = nc; await this.state.storage.put('ca', ca0); } }   // 선생님 서버가 세션을 갱신해 주면 그대로 이어받아 만료를 늦춤
-            if (er.ok) {
+            if (er.ok && !mm.expired) {
               const ev = await er.json();
               ca0.ext.error = ''; ca0.ext.lastSync = now0;
               this.extCalls = (ev.messages || []).filter((m) => !m.cancelled && !m.acked && m.body).map((m) => ({
                 id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
                 body: m.body, created: m.created || now0, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
               }));
-              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = mp.diag; }
-            } else ca0.ext.error = er.status === 401 || er.status === 403 ? (ca0.ext.cred ? (/자동/.test(ca0.ext.error || '') ? ca0.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '로그인이 만료됐어요 (다시 연결해 주세요)') : '선생님 서버 응답 오류 (' + er.status + ')';
+              { const mp = extMapPosts(ev, now0); this.extPosts = mp.posts; ca0.ext.diag = { ...mp.diag, msgs: msgDiag(ev) }; }
+            } else ca0.ext.error = mm.expired ? (ca0.ext.cred ? (/자동/.test(ca0.ext.error || '') ? ca0.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '로그인이 만료됐어요 (다시 연결해 주세요)') : '선생님 서버 응답 오류 (' + er.status + ')';
           } catch { ca0.ext.error = '선생님 서버에 연결하지 못했어요'; }
         }
         const activeCalls = [...(ca0.calls || []), ...(this.extCalls || [])].filter((c) => !c.acked && !c.cancelled && now0 - c.created < 86400e3);
@@ -600,10 +609,9 @@ export class Board {
         if (!force && now - (this.extLastFetch || 0) < extGap(now)) return;
         this.extLastFetch = now;
         try {
-          let r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } });
-          if ((r.status === 401 || r.status === 403) && ca.ext.cred && await extRelogin(this.env, ca.ext)) { await this.state.storage.put('ca', ca); r = await fetch(`${ca.ext.base}/api/messages?class=${encodeURIComponent(ca.ext.classId)}`, { headers: { cookie: ca.ext.cookie } }); }
+          const mm = await extMessages(this.env, ca.ext); if (mm.relogged) await this.state.storage.put('ca', ca); const r = mm.r;
           { const nc = (r.headers.get('set-cookie') || '').split(';')[0].trim(); if (nc && nc.split('=')[0] === ca.ext.cookie.split('=')[0] && nc !== ca.ext.cookie) { ca.ext.cookie = nc; await this.state.storage.put('ca', ca); } }
-          if (r.status === 401) { ca.ext.error = ca.ext.cred ? (/자동/.test(ca.ext.error || '') ? ca.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
+          if (mm.expired) { ca.ext.error = ca.ext.cred ? (/자동/.test(ca.ext.error || '') ? ca.ext.error : '자동 재로그인 대기 중 (1분 안에 다시 시도해요)') : '세션 만료 · 교사 도구에서 다시 연결하세요'; await this.state.storage.put('ca', ca); return; }
           if (!r.ok) { ca.ext.error = '연결 오류 (' + r.status + ')'; return; }
           const v = await r.json();
           ca.ext.error = ''; ca.ext.lastSync = now;
@@ -611,7 +619,7 @@ export class Board {
             id: 'ext-m-' + m.id, ext: true, rawId: m.id, teacher_name: m.teacher_name || '선생님',
             body: m.body, created: m.created || now, acked: this.extAcked['m:' + m.id] || 0, cancelled: 0
           }));
-          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = mp.diag; }
+          { const mp = extMapPosts(v, now); this.extPosts = mp.posts; ca.ext.diag = { ...mp.diag, msgs: msgDiag(v) }; }
         } catch { ca.ext.error = '외부 서버 연결 지연'; }
       };
       const caView = () => ({
@@ -1147,10 +1155,51 @@ export class Board {
   }
 }
 
+// 모든 응답에 붙이는 기본 보안 헤더 (웹소켓 업그레이드 응답은 건드리지 않음). 마이크는 같은 출처에서만(받아쓰기), 카메라·위치·결제는 끔.
+const SEC_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'SAMEORIGIN',
+  'permissions-policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+  'strict-transport-security': 'max-age=31536000'
+};
+function secure(res) {
+  try {
+    if (!res || res.status === 101 || res.webSocket) return res;
+    const hd = new Headers(res.headers);
+    for (const k in SEC_HEADERS) if (!hd.has(k)) hd.set(k, SEC_HEADERS[k]);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: hd });
+  } catch { return res; }
+}
+
+
+// 하루 1번(한국시간 새벽 3시대) 핵심 데이터를 7일간 보관되는 백업 키로 복사
+async function dailyBackup(env) {
+  const kst = new Date(Date.now() + 9 * 3600e3), iso = kst.toISOString().slice(0, 10);
+  if (kst.getUTCHours() !== 3 || await env.CLASS_KV.get('backup:' + iso)) return;
+  const d = await env.CLASS_KV.get('data');
+  if (d) await env.CLASS_KV.put('backup:' + iso, d, { expirationTtl: 7 * 86400 });
+}
+// 관리자 작업 기록(최근 100건)
+async function audit(env, who, what) {
+  try { const a = JSON.parse(await env.CLASS_KV.get('audit') || '[]'); a.push({ t: Date.now(), who, what }); await env.CLASS_KV.put('audit', JSON.stringify(a.slice(-100))); } catch (e) {}
+}
+
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
-  async fetch(request, env) {
+  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { await broadcastPush(env); await dailyPush(env, null, false); try { await dailyBackup(env); } catch (e) {} })()); },   // 30분마다: 각자 정한 시각이 된 사람에게 아침 알림장/저녁 일정 알림
+  async fetch(request, env, ctx) { return secure(await this.handle(request, env, ctx)); },
+  async handle(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/health') return json({ ok: true, t: Date.now() });   // 상태 확인용
+    if (url.pathname === '/api/clienterr' && request.method === 'POST') {   // 화면에서 난 오류를 모아서 점검할 수 있게 (최근 30건, IP당 제한)
+      const ip = request.headers.get('cf-connecting-ip') || 'x';
+      if (await limited(env, 'rl:err:' + ip, 20)) return json({ ok: false }, 429);
+      const b = await request.json().catch(() => null); if (!b) return json({ ok: false }, 400);
+      const e = JSON.parse(await env.CLASS_KV.get('clienterr') || '[]');
+      e.push({ t: Date.now(), m: String(b.m || '').slice(0, 300), u: String(b.u || '').slice(0, 120), k: b.k ? 1 : 0 });
+      await env.CLASS_KV.put('clienterr', JSON.stringify(e.slice(-30)));
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/signup' && request.method === 'POST') {   // 다른 반 친구 자유 회원가입 (반·이름·비밀번호)
       const ip = request.headers.get('cf-connecting-ip') || 'x';
       if (await limited(env, 'rl:signup:' + ip, 6)) return json({ error: 'too_many' }, 429);
@@ -1840,6 +1889,7 @@ export default {
       const me = roster.find((x) => x.n === tok.w);
       if (!me || !me.admin) return json({ error: 'forbidden' }, 403);
       const sub = url.pathname.slice('/api/admin/'.length);
+      if (request.method === 'POST') ctx.waitUntil(audit(env, me.name, sub));
       if (sub === 'prep' && request.method === 'POST') return savePrep(env, await request.json().catch(() => ({})), me.name);
       if (sub === 'daily' && request.method === 'POST') return saveDaily(env, await request.json().catch(() => ({})), me.name);
       if (sub === 'setting' && request.method === 'POST') {   // 알림 필수 켜기/끄기

@@ -1542,7 +1542,7 @@
           tring.position.y = 0.04; mesh.add(tring);
         }
         dynamicGroup.add(mesh);
-        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0 };
+        rec = { mesh: mesh, hitMeshes: hm, sig: item.sig, name: item.name, star: item.star, ph: Math.random() * 6.28, lx: item.wx, lz: item.wz, mv: 0, evo: 0, born: rec ? 0 : 1, died: false, burnEmit: 0, dropT: item.prep ? 0.28 : 0, curRotY: item.rotY || 0 };
         unitPool.set(item.key, rec);
         if (evolved) { rec.evo = 1; spawnEvo(item.wx, item.wy || 0.08, item.wz, item.star); }
       }
@@ -1551,26 +1551,51 @@
       /* 이동 감지 → 통통 걷기 */
       var mvd = Math.hypot(bx - rec.lx, bz - rec.lz); rec.lx = bx; rec.lz = bz;
       rec.mv += ((dt > 0 && mvd / dt > 0.35 ? 1 : 0) - rec.mv) * Math.min(1, dt * 12);
-      var body = rec.mesh.userData.body, T = nowT + rec.ph, hop = 0, sx = 1, sy = 1, lean = 0, roll = 0, spin = 0;
+      var body = rec.mesh.userData.body, T = nowT + rec.ph, hop = 0, sx = 1, sy = 1, lean = 0, roll = 0, spin = 0, shScale = 1;
       var fl = item.hit ? 1 : 0, dead = item.alive === false && item.dieT > 0;
       if (!dead) rec.died = false;
-      if (rec.mv > 0.05 && !dead) { var wk = Math.sin(T * 15); hop = Math.abs(wk) * 0.07 * rec.mv; roll = wk * 0.1 * rec.mv; sy += (Math.abs(wk) - 0.5) * 0.06 * rec.mv; sx = 2 - sy; }
-      else if (!dead) { var br = Math.sin(T * 2.6); sy += br * 0.03; sx -= br * 0.02; }
+      if (rec.mv > 0.05 && !dead) {
+        var wf = item.buffAsp > 0 ? 21 : 15;
+        var wk = Math.sin(T * wf); hop = Math.abs(wk) * 0.07 * rec.mv; roll = wk * 0.1 * rec.mv; lean += 0.09 * rec.mv; sy += (Math.abs(wk) - 0.5) * 0.06 * rec.mv; sx = 2 - sy;
+      } else if (!dead) {
+        var brFreq = item.isBoss ? 1.7 : 2.6, brAmp = item.isBoss ? 0.045 : 0.03;
+        var br = Math.sin(T * brFreq); sy += br * brAmp; sx -= br * (brAmp * 0.65);
+        if (!item.isBoss) roll += Math.sin(T * 1.3) * 0.025;
+      }
+      if (item.dragging && !dead) {
+        wy += 0.55 + Math.sin(T * 8) * 0.08;
+        roll += Math.sin(T * 6) * 0.14;
+        sx *= 1.06; sy *= 1.06;
+        shScale = 0.55;
+      }
       if (item.atk > 0 && !dead) {
         var ac = atkCurve(item.atk), isRanged = (item.range || 1) >= 2;
         if (!isRanged) {
-          lean += 0.48 * ac;
+          lean += 0.48 * ac; spin += 0.28 * ac;
           if (ac < 0) { sy += 0.10 * ac; sx -= 0.08 * ac; }
           else { sy += 0.16 * ac; sx -= 0.08 * ac; hop += 0.07 * ac; }
         } else {
           var rc = Math.max(0, ac);
-          lean -= 0.30 * rc; sx += 0.10 * rc; sy -= 0.08 * rc; hop += 0.04 * rc;
+          lean -= 0.34 * rc; sx += 0.10 * rc; sy -= 0.08 * rc; hop += 0.06 * rc;
         }
       }
-      if (item.dash > 0 && !dead) { lean += 0.42; hop += 0.12; sx *= 0.88; sy *= 1.14; }
+      if (item.castT > 0 && !dead) {
+        var cp = Math.sin(Math.min(1, item.castT / 0.4) * Math.PI);
+        hop += cp * 0.34; sy *= 1 + cp * 0.14; sx *= 1 - cp * 0.08;
+      }
+      if (item.hitT > 0 && !dead) {
+        lean -= 0.26 * Math.min(1, item.hitT / 0.18);
+      }
+      if (item.dash > 0 && !dead) { lean += 0.52; hop += 0.14; sx *= 0.84; sy *= 1.18; }
       if (fl && !dead) { roll += Math.sin(T * 60) * 0.12; sx += 0.1; sy -= 0.1; }
+      if (item.buffAtk > 0 && !dead) { sx *= 1.07; sy *= 1.07; }
+      if (item.hpFrac != null && item.hpFrac > 0 && item.hpFrac < 0.25 && !dead) {
+        var hb = Math.max(0, Math.sin(nowT * 14 + rec.ph));
+        sx *= 1 + hb * 0.04; sy *= 1 - hb * 0.03;
+      }
       if (item.spawnT > 0 && !dead) {
         var sp = 1 - Math.max(0, Math.min(1, item.spawnT / 0.45));
+        shScale = 0.35 + 0.65 * Math.min(1, sp / 0.62);
         if (sp < 0.62) {
           var f = sp / 0.62;
           wy += (1 - f * f) * 2.4;
@@ -1607,10 +1632,12 @@
         }
         rec.stunGrp.visible = true;
         rec.stunGrp.rotation.y = nowT * 5.2;
+        for (var si3 = 0; si3 < rec.stunGrp.children.length; si3++) rec.stunGrp.children[si3].position.y = Math.sin(nowT * 6 + si3 * 2.1) * 0.07;
       } else if (rec.stunGrp) {
         rec.stunGrp.visible = false;
       }
       if (!dead && item.burnT > 0) {
+        bx += Math.sin(nowT * 38 + rec.ph) * 0.015;
         rec.burnEmit -= dt;
         if (rec.burnEmit <= 0) { rec.burnEmit = 0.09; spawnBurnEmber(bx, wy, bz); }
       }
@@ -1627,6 +1654,8 @@
         }
         rec.silGrp.visible = true;
         rec.silGrp.position.y = 1.26 + Math.sin(nowT * 4 + rec.ph) * 0.05;
+        rec.silGrp.scale.setScalar(1 + 0.12 * Math.sin(nowT * 7));
+        rec.silGrp.rotation.z = Math.sin(nowT * 5) * 0.15;
       } else if (rec.silGrp) {
         rec.silGrp.visible = false;
       }
@@ -1634,10 +1663,14 @@
       if (dead) {
         if (!rec.died) { rec.died = true; spawnDeathDebris(bx, wy + 0.35, bz, item.group, item.foe); }
         var dp = 1 - Math.max(0, Math.min(1, item.dieT / 0.55));
-        var fall = 1 - Math.pow(1 - Math.min(1, dp / 0.65), 3);
-        lean = -fall * Math.PI * 0.48;
-        roll = fall * 0.18 * (item.foe ? 1 : -1);
-        hop = -fall * 0.16;
+        if (dp < 0.14) {
+          lean = -0.25 * (dp / 0.14);
+        } else {
+          var fall = 1 - Math.pow(1 - Math.min(1, (dp - 0.14) / 0.52), 3);
+          lean = -fall * Math.PI * 0.48;
+          roll = fall * 0.18 * (item.foe ? 1 : -1);
+          hop = -fall * 0.16;
+        }
         if (dp < 0.22) dieGlow = 1 - dp / 0.22;
         if (dp > 0.75) {
           var fd = Math.max(0.05, 1 - (dp - 0.75) / 0.25);
@@ -1653,10 +1686,14 @@
         spin += Math.sin(ep2 * Math.PI) * Math.PI * 2 * (1 - ep2);
         hop += Math.sin(ep2 * Math.PI) * 0.35;
         glow(rec, (Math.sin(ep2 * 28) * 0.5 + 0.5) * (1 - ep2) * 0.9);
-      } else if (rec.born) { rec.born = 0; } else glow(rec, fl ? 0.85 : 0);
+      } else if (rec.born) { rec.born = 0; } else glow(rec, fl ? 0.85 : (item.castT > 0 && !dead ? 0.35 : 0));
+      if (rec.mesh.children[0]) rec.mesh.children[0].scale.setScalar(shScale);
       if (body) { body.position.y = hop; body.scale.set(sx * evs, sy * evs, sx * evs); body.rotation.x = lean; body.rotation.z = roll; }
       rec.mesh.position.set(bx, wy, bz);
-      rec.mesh.rotation.y = (rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0)) + spin;
+      var tgtY = rec.mesh.userData.bill ? (item.foe ? 0.25 : -0.25) : (item.rotY || 0);
+      var dAng = ((tgtY - rec.curRotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      rec.curRotY += dAng * Math.min(1, dt * 14);
+      rec.mesh.rotation.y = rec.curRotY + spin;
       var ssc = item.scale != null ? item.scale : 1;
       var baseSc = (item.star >= 3 ? 1.24 : item.star === 2 ? 1.1 : 0.98) * (item.isBoss ? 1.28 : 1);
       rec.mesh.scale.setScalar(baseSc * Math.max(0.02, ssc));
@@ -1802,8 +1839,8 @@
     portalGrp.visible = true; portalGrp.position.set(w.x, 0.05, w.z); var ps = 0.78 * Math.max(0.01, sc); portalGrp.scale.set(ps, ps, ps);
     var col = pt.away ? 0x5b3df0 : 0x9b30e8; portalDisc.material.color.setHex(col); portalGlow.material.color.setHex(col);
     portalDisc.rotation.z = -t * 2.4; portalGlow.material.opacity = 0.22 + 0.08 * Math.sin(t * 6);
-    portalRing.forEach(function (b, i) { b.rotation.z += 0.02; b.position.z = Math.sin(t * 3 + i) * 0.04; });
-    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph; b.position.set(Math.cos(a) * d.r * 1.3, 1.7 + Math.sin(a * 1.3) * d.r * 1.3, 0.1 + Math.sin(a * 2) * 0.15); });
+    portalRing.forEach(function (b, i) { b.rotation.z += (i % 2 ? 0.025 : -0.025); b.position.z = Math.sin(t * 3 + i) * 0.04 + Math.sin(t * 4 + i * 0.5) * 0.02; });
+    portalBits.forEach(function (b) { var d = b.userData, a = t * d.sp + d.ph, rad = d.r * (1.3 - 0.35 * ((a * 0.4) % 1)); b.position.set(Math.cos(a) * rad, 1.7 + Math.sin(a * 1.3) * rad, 0.1 + Math.sin(a * 2) * 0.15); b.rotation.y = a * 2; });
   }
 
   var petAnim = { kind: null, t: 0, dur: 0, tx: 0, tz: 0 };
@@ -1843,7 +1880,7 @@
         petPool.set(p.key, rec);
       }
       var wx = p.wx, wy = 0.1 + Math.sin(clockTime * 3.8) * 0.08 + (p.hop || 0), wz = p.wz;
-      var rotX = 0, rotY = p.rotY || 0, rotZ = 0, sx = 1, sy = 1, sz = 1;
+      var rotX = (p.hop || 0) > 0.02 ? (p.hop * 0.6) : 0, rotY = p.rotY || 0, rotZ = 0, sx = 1, sy = 1 + Math.sin(clockTime * 3.8) * 0.035, sz = 1;
       if (p.key === 'me' && petAnim.kind) {
         var pt = petAnim.t, pd = petAnim.dur;
         if (petAnim.kind === 'win') {
@@ -1853,6 +1890,8 @@
           rotZ = Math.sin(pt * 14) * 0.15;
           sy = 0.88 + bounce * 0.28;
           sx = sz = 1.08 - bounce * 0.12;
+          var wsp = takeSp('#fde047', 0.85);
+          if (wsp) { var wa = pt * 7; wsp.position.set(wx + Math.cos(wa) * 0.55, wy + 0.5 + (pt % 0.6), wz + Math.sin(wa) * 0.55); wsp.scale.setScalar(0.65); }
         } else if (petAnim.kind === 'lose') {
           var slump = Math.min(1, pt / 0.15, Math.max(0, (pd - pt) / 0.18));
           wy = 0.1 - slump * 0.07;
@@ -1861,6 +1900,8 @@
           wx += Math.sin(pt * 40) * 0.06 * slump;
           rotZ = Math.sin(pt * 36) * 0.12 * slump;
           rotX = 0.32 * slump;
+          var lsp = takeSp('#60a5fa', 0.65 * slump);
+          if (lsp) { lsp.position.set(wx + Math.sin(pt * 12) * 0.35, wy + 0.9 - (pt % 0.4) * 0.5, wz); lsp.scale.setScalar(0.45); }
         } else if (petAnim.kind === 'orb') {
           var prog = Math.min(1, pt / pd);
           var moveP = prog < 0.45 ? (prog / 0.45) : prog < 0.58 ? 1 : 1 - (prog - 0.58) / 0.42;
@@ -2076,7 +2117,12 @@
   var _camFit = { w: 1, h: 1, bx: 0, by: 0, top: 46, fh: 200, baseK: 1, mul: 1 };
   var _redMot = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var camTilt = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, drag: false, lx: 0, ly: 0 };
-  var _lastPeekKey = '';
+  var _lastPeekKey = '', _spot = { t: 0, yaw: 0 };
+  function triggerSpotlight(gx, gy, dur) {
+    if (_redMot) return;
+    _spot.t = dur || 2.0;
+    _spot.yaw = Math.max(-0.12, Math.min(0.12, ((gx || 3.75) - 3.75) * 0.035));
+  }
   function applyCamTilt() {
     camera.position.set(Math.sin(camTilt.yaw) * 9.7, 9.4 + camTilt.pitch * 6.5, 0.9 + Math.cos(camTilt.yaw) * 9.7);
     camera.lookAt(0, 0, 0.9);
@@ -2196,7 +2242,11 @@
       applyCamZoom(_camFit.mul);
     }
     _lastPeekKey = pkKey;
-    var zTarget = (!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0;
+    if (_spot.t > 0) {
+      _spot.t = Math.max(0, _spot.t - zDt);
+      camTilt.tyaw = _spot.t > 0 ? _spot.yaw : 0;
+    }
+    var zTarget = _spot.t > 0 ? 1.12 : ((!_redMot && state.fight) ? (_camFit.fh < 280 ? 1.035 : 1.04) : 1.0);
     if (Math.abs(_camFit.mul - zTarget) > 0.0002) {
       var zAlpha = 1 - Math.exp(-zDt * 4.5);
       _camFit.mul += (zTarget - _camFit.mul) * zAlpha;
@@ -2300,6 +2350,7 @@
       hoverRing.material.color.setHex(0xfbbf24);
       hoverRing.material.opacity = 0.85;
     }
+    if (hoverRing.visible) hoverRing.rotation.z = clockTime * 2.2;
 
     // Selection ring
     selRing.visible = false;
@@ -2314,6 +2365,10 @@
         selRing.position.set(sbp.x, 0.13, sbp.z);
         selRing.visible = true;
       }
+    }
+    if (selRing.visible) {
+      selRing.rotation.z = -clockTime * 1.8;
+      selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5));
     }
 
     if (fight) {
@@ -2356,15 +2411,21 @@
           alive: !!u.alive, dieT: u.dieT || 0,
           range: u.range || 1, dash: u.dash || 0,
           spawnT: u.spawnT || 0, stun: u.stun || 0, burnT: u.burnT || 0, silence: u.silence || 0,
+          buffAsp: u.buffAsp || 0, buffAtk: u.buffAtk || 0, shield: u.shield || 0, hpFrac: u.maxHp ? (u.hp / u.maxHp) : 1,
           atk: u.atkT > 0 ? 1 - u.atkT / 0.2 : 0, hit: u.flash > 0,
           atkT: u.atkT || 0, castT: u.castT || 0, hitT: u.hitT || 0
         });
-        if (u.alive && isc > 0.95) hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+        if (u.alive && isc > 0.95) {
+          hudUnits.push({ u: u, wx: wp.x, wz: wp.z, combat: true });
+          if (u.shield > 0) { var srm = takeRing('#e2e8f0', 0.28 + 0.1 * Math.sin(clockTime * 5 + ui)); if (srm) { srm.scale.setScalar(0.56); srm.position.set(wp.x, 0.12, wp.z); } }
+          if (u.buffAsp > 0) { var hrm = takeRing('#38bdf8', 0.42); if (hrm) { hrm.scale.setScalar(0.52 + 0.05 * Math.sin(clockTime * 12)); hrm.position.set(wp.x, 0.13, wp.z); } }
+          if (u.buffAtk > 0) { var arm = takeRing('#fb7185', 0.42); if (arm) { arm.scale.setScalar(0.54 + 0.05 * Math.sin(clockTime * 10)); arm.position.set(wp.x, 0.13, wp.z); } }
+        }
         if (u.alive && u.spawnT > 0 && u.spawnT <= 0.16) {
           var dr = takeRing('#e2e8f0', (u.spawnT / 0.16) * 0.45);
           if (dr) { dr.scale.setScalar(0.45 + (1 - u.spawnT / 0.16) * 0.45); dr.position.set(wp.x, 0.10, wp.z); }
         }
-        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; }   // 전투 중 선택한 챔피언 표시
+        if (fight.sel === u && u.alive) { selRing.position.set(wp.x, 0.13, wp.z); selRing.visible = true; selRing.rotation.z = -clockTime * 1.8; selRing.scale.setScalar(1 + 0.07 * Math.sin(clockTime * 5.5)); }   // 전투 중 선택한 챔피언 표시
       });
 
       // Projectiles
@@ -2380,10 +2441,15 @@
         var py = 0.62 + arcH;
         var pe = takeProj(p.col);
         if (pe) {
+          var pPulse = p.isSkill ? (1.65 + 0.25 * Math.sin(clockTime * 18)) : 1;
           pe.pm.position.set(wp.x, py, wp.z);
-          pe.pm.scale.setScalar(p.isSkill ? 1.65 : 1);
+          pe.pm.scale.setScalar(pPulse);
           pe.pg.position.set(wp.x, py, wp.z);
-          pe.pg.scale.setScalar(p.isSkill ? 1.5 : 0.85);
+          pe.pg.scale.setScalar(p.isSkill ? (1.5 + 0.3 * Math.sin(clockTime * 18)) : 0.85);
+          if (p.isSkill) {
+            var psp = takeSp(p.col || '#ffffff', 0.55);
+            if (psp) { psp.position.set(wp.x, py + 0.05, wp.z); psp.scale.setScalar(0.55); }
+          }
         }
       });
 
@@ -2396,6 +2462,8 @@
         if (e.k === 'ring') {
           var rm = takeRing(e.col || '#fbbf24', a * 0.8);
           if (rm) { rm.scale.setScalar(Math.max(0.06, e.r * 1.05)); rm.position.set(wp.x, 0.14, wp.z); }
+          var rm2 = takeRing('#ffffff', a * 0.45);
+          if (rm2) { rm2.scale.setScalar(Math.max(0.04, e.r * 0.72)); rm2.position.set(wp.x, 0.16, wp.z); }
         } else if (e.k === 'beam') {
           var gx2 = fight.flip ? 7.5 - e.x2 : e.x2;
           var gy2 = fight.flip ? 8 - e.y2 : e.y2;
@@ -2406,6 +2474,43 @@
             pa.array[0] = wp.x; pa.array[1] = 0.65; pa.array[2] = wp.z;
             pa.array[3] = wp2.x; pa.array[4] = 0.65; pa.array[5] = wp2.z;
             pa.needsUpdate = true;
+          }
+          var bm2 = takeBeam('#ffffff', a * 0.6);
+          if (bm2) {
+            var pa2 = bm2.geometry.attributes.position;
+            pa2.array[0] = wp.x; pa2.array[1] = 0.72; pa2.array[2] = wp.z;
+            pa2.array[3] = wp2.x; pa2.array[4] = 0.72; pa2.array[5] = wp2.z;
+            pa2.needsUpdate = true;
+          }
+        } else if (e.k === 'nova') {
+          var nrm = takeRing(e.col || '#f97316', a * 0.85);
+          if (nrm) { nrm.scale.setScalar(Math.max(0.15, (e.r || 1.7) * (1.2 - a * 0.7))); nrm.position.set(wp.x, 0.18, wp.z); }
+          for (var nvi = 0; nvi < 6; nvi++) {
+            var nva = nvi * 1.047 + (1 - a) * 1.8, nvr = (1 - a) * (e.r || 1.7) * 0.85;
+            var nvs = takeSp(nvi % 2 ? '#ffffff' : (e.col || '#f97316'), a * 0.9);
+            if (nvs) { nvs.position.set(wp.x + Math.cos(nva) * nvr, 0.35 + a * 0.5, wp.z + Math.sin(nva) * nvr); nvs.scale.setScalar(0.5 + a * 0.5); }
+          }
+        } else if (e.k === 'wind') {
+          for (var wi = 0; wi < 4; wi++) {
+            var wa2 = (1 - a) * 10 + wi * 1.571, wr = 0.35 + (1 - a) * 0.55;
+            var wsp2 = takeSp(wi % 2 ? '#e0f2fe' : (e.col || '#38bdf8'), a * 0.85);
+            if (wsp2) { wsp2.position.set(wp.x + Math.cos(wa2) * wr, 0.35 + (1 - a) * 0.85, wp.z + Math.sin(wa2) * wr); wsp2.scale.setScalar(0.6 * a + 0.3); }
+          }
+        } else if (e.k === 'wave') {
+          var gx2w = fight.flip ? 7.5 - e.tx : e.tx, gy2w = fight.flip ? 8 - e.ty : e.ty;
+          var wp2w = gridToWorld(gx2w, gy2w);
+          for (var wvi = 0; wvi < 3; wvi++) {
+            var wt = Math.max(0, Math.min(1, (1 - a) * 1.2 - wvi * 0.15));
+            var wvr = takeRing(e.col || '#c7d2fe', a * 0.75);
+            if (wvr) { wvr.position.set(wp.x + (wp2w.x - wp.x) * wt, 0.55, wp.z + (wp2w.z - wp.z) * wt); wvr.scale.setScalar(0.28 + wt * 0.45); }
+          }
+        } else if (e.k === 'heal') {
+          var hrm = takeRing(e.col || '#bef264', a * 0.75);
+          if (hrm) { hrm.scale.setScalar(0.45 + (1 - a) * 0.65); hrm.position.set(wp.x, 0.15, wp.z); }
+          for (var hi = 0; hi < 4; hi++) {
+            var ha = (1 - a) * 7 + hi * 1.571;
+            var hsp = takeSp(hi % 2 ? '#bef264' : '#ffffff', a * 0.9);
+            if (hsp) { hsp.position.set(wp.x + Math.cos(ha) * 0.42, 0.25 + (1 - a) * 1.4, wp.z + Math.sin(ha) * 0.42); hsp.scale.setScalar(0.55 * a + 0.25); }
           }
         } else if (e.k === 'dash') {
           var dm = takeDash(e.col || '#fb923c', a * 0.55);
@@ -2542,8 +2647,9 @@
       var urg = (state.prepLeft != null && state.prepLeft <= 5) ? 1 + 0.22 * Math.sin(clockTime * 22) : 1;
       og.g.position.set(wp.x, 0, wp.z); og.g.scale.set(sc * urg, sc * urg, sc * urg);
       og.glow.scale.setScalar(1 + Math.sin(clockTime * 4 + oi) * 0.08);
-      og.beam.scale.set(big ? 1.5 : 1, big ? 1.6 : 1, big ? 1.5 : 1);
+      og.beam.scale.set(big ? 1.5 : 1, (big ? 1.6 : 1) * (1 + 0.12 * Math.sin(clockTime * 3.5 + oi)), big ? 1.5 : 1);
       og.core.position.y = bob; og.core.rotation.set(clockTime * 0.9, clockTime * 2.0, 0);
+      og.core.scale.setScalar(1 + 0.1 * Math.sin(clockTime * 4.2 + oi));
       og.inner.position.y = bob; og.inner.rotation.y = -clockTime * 3;
       og.r1.position.y = bob; og.r1.rotation.set(Math.PI / 2 + Math.sin(clockTime * 2 + oi) * 0.35, 0, clockTime * 2.4);
       og.r2.position.y = bob; og.r2.rotation.set(Math.sin(clockTime * 1.6) * 0.5, clockTime * 1.9, Math.PI / 2.3);
@@ -2573,8 +2679,10 @@
       var hcol = hb.k === 'aspd' ? '#facc15' : hb.k === 'mana' ? '#38bdf8' : '#34d399';
       var rm = takeRing(hcol, 0.65 + 0.2 * Math.sin(clockTime * 3.5));
       if (rm) { rm.scale.setScalar(0.56); rm.position.set(hwp.x, 0.09, hwp.z); }
+      var rmIn = takeRing('#ffffff', 0.4 + 0.15 * Math.cos(clockTime * 4.2));
+      if (rmIn) { rmIn.scale.setScalar(0.36); rmIn.position.set(hwp.x, 0.10, hwp.z); }
     });
-    (state.synLinks || []).forEach(function (lk) {
+    (state.synLinks || []).forEach(function (lk, li) {
       var w1 = cellToWorld(4 + lk.r1, lk.c1), w2 = cellToWorld(4 + lk.r2, lk.c2);
       var bm = takeBeam(lk.col || '#fde047', 0.55);
       if (bm) {
@@ -2583,6 +2691,9 @@
         pa.array[3] = w2.x; pa.array[4] = 0.22; pa.array[5] = w2.z;
         pa.needsUpdate = true;
       }
+      var lkt = (clockTime * 0.9 + li * 0.27) % 1;
+      var lksp = takeSp(lk.col || '#fde047', 0.8);
+      if (lksp) { lksp.position.set(w1.x + (w2.x - w1.x) * lkt, 0.26, w1.z + (w2.z - w1.z) * lkt); lksp.scale.setScalar(0.45); }
     });
     if (state.rangeRing) {
       var rwp = cellToWorld(4 + state.rangeRing.r, state.rangeRing.c);
@@ -2621,6 +2732,8 @@
       var by0 = 0.7 + (0.55 - 0.7) * dp + Math.sin(dp * Math.PI) * 1.45;
       db.m.position.set(bx0, by0, bz0);
       db.m.scale.setScalar(1.0 - dp * 0.25);
+      var dbsp = takeSp('#fde047', 0.65 * (1 - dp * 0.4));
+      if (dbsp) { dbsp.position.set(bx0, by0, bz0); dbsp.scale.setScalar(0.55); }
       if (dp >= 1) {
         dynamicGroup.remove(db.m);
         duelBolts.splice(dbi, 1);
@@ -2680,8 +2793,15 @@
       });
     }
 
+    var _shkX = 0, _shkY = 0;
+    if (fight && fight.shake > 0.005 && !_redMot) {
+      _shkX = Math.sin(clockTime * 55) * fight.shake * 0.45;
+      _shkY = Math.cos(clockTime * 47) * fight.shake * 0.28;
+      camera.position.x += _shkX; camera.position.y += _shkY;
+    }
     if (pixRT) { renderer.setRenderTarget(pixRT); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(pixScene, pixCam); }
     else renderer.render(scene, camera);
+    if (_shkX || _shkY) { camera.position.x -= _shkX; camera.position.y -= _shkY; }
 
     // 2D Projected Floating Unit HUD
     if (uctx) {
@@ -2720,10 +2840,12 @@
           }
           drawRoundedBar(uctx, bx, by, bw * hf, 6, 2, u.foe ? '#f43f5e' : (hf > 0.5 ? '#22c55e' : hf > 0.25 ? '#eab308' : '#ef4444'));
           if (u.shield > 0) {
-            drawRoundedBar(uctx, bx, by + 4, bw * Math.min(1, u.shield / Math.max(1, u.maxHp)), 2, 1, '#e2e8f0');
+            var shW = bw * Math.min(1, u.shield / Math.max(1, u.maxHp));
+            drawRoundedBar(uctx, bx, by + 4, shW, 2, 1, '#e2e8f0');
+            drawRoundedBar(uctx, bx, by + 4, shW, 1, 0, '#ffffff');
           }
           var mf = Math.max(0, Math.min(1, (u.mana || 0) / 100));
-          drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? '#ffffff' : '#38bdf8');
+          drawRoundedBar(uctx, bx, by + 7, bw * mf, 3, 1, mf >= 0.99 ? (Math.sin(clockTime * 16) > 0 ? '#ffffff' : '#7dd3fc') : '#38bdf8');
           var stIc = (u.stun > 0 ? '💫' : '') + (u.silence > 0 ? '🤐' : '') + (u.burnT > 0 ? '🔥' : '');
           if ((u.star || 1) >= 2 || stIc) {
             setFont('bold 10px system-ui, sans-serif');
@@ -2761,17 +2883,20 @@
           var tPop = Math.min(1, age / 0.20);
           var c1 = pop.big ? 2.6 : 1.9, c3 = c1 + 1;
           var scPop = 0.35 + 0.65 * (1 + c3 * Math.pow(tPop - 1, 3) + c1 * Math.pow(tPop - 1, 2));
+          var wobX = (pop.big && age < 0.14) ? Math.sin(age * 95) * 3.5 : 0;
           uctx.save();
-          uctx.translate(p.x, p.y);
+          uctx.translate(p.x + wobX, p.y);
           uctx.scale(scPop, scPop);
-          uctx.globalAlpha = Math.max(0, Math.min(1, pop.life * 1.4));
+          uctx.globalAlpha = Math.pow(Math.max(0, Math.min(1, pop.life * 1.5)), 0.7);
           uctx.font = (pop.big ? '900 21px' : '800 16px') + ' "Galmuri11", system-ui, sans-serif';
           uctx.textAlign = 'center'; uctx.lineJoin = 'round';
+          if (pop.big) { uctx.shadowColor = pop.col || '#fbbf24'; uctx.shadowBlur = 10; }
           uctx.lineWidth = 5;
           uctx.strokeStyle = 'rgba(8,10,30,0.92)';
           uctx.strokeText(pop.txt, 0, 0);
           uctx.fillStyle = pop.col || '#ffffff';
           uctx.fillText(pop.txt, 0, 0);
+          uctx.shadowBlur = 0;
           uctx.restore();
         });
       }
@@ -2781,14 +2906,17 @@
         var mp = project2D(me.wx, 2.2 + (1 - me.life / me.max) * 0.7, me.wz);
         if (!mp) return;
         uctx.save();
+        var mAge = Math.min(1, (me.max - me.life) / 0.25);
+        var mSc = 0.8 + 0.35 * Math.sin(mAge * Math.PI * 0.75);
+        uctx.translate(mp.x, mp.y); uctx.scale(mSc, mSc);
         uctx.globalAlpha = Math.min(1, me.life * 2);
         uctx.font = '900 ' + (me.star >= 3 ? '20px' : '16px') + ' system-ui, sans-serif';
         uctx.textAlign = 'center';
         uctx.lineWidth = 5;
         uctx.strokeStyle = 'rgba(0,0,0,0.9)';
-        uctx.strokeText(me.txt, mp.x, mp.y);
+        uctx.strokeText(me.txt, 0, 0);
         uctx.fillStyle = me.star >= 3 ? '#fbbf24' : '#7dd3fc';
-        uctx.fillText(me.txt, mp.x, mp.y);
+        uctx.fillText(me.txt, 0, 0);
         uctx.restore();
       });
     }
@@ -2914,6 +3042,7 @@
     buildChamp: buildChampMesh,
     mergeFx: triggerMergeFx,
     petReact: triggerPetReact,
-    duelBolts: triggerDuelBolts
+    duelBolts: triggerDuelBolts,
+    spotlight: triggerSpotlight
   };
 })();
