@@ -75,6 +75,7 @@
     '  col = (col - 0.5) * 1.16 + 0.5;',                                   /* 대비 ↑ */
     '  col = mix(col, col * vec3(0.5, 0.58, 1.0) + vec3(0.0, 0.01, 0.05), smoothstep(0.6, 0.05, L) * 0.55);',   /* 그림자는 짙은 남색 쪽으로 */
     '  col = mix(col, col * vec3(1.06, 0.98, 0.9), smoothstep(0.55, 0.95, L) * 0.5);',                         /* 밝은 곳은 따뜻하게 */
+    '  col *= 1.0 - smoothstep(0.42, 0.98, length(vUv - 0.5) * 1.35) * 0.34;',                              /* 가장자리 비네트 */
     '  float b = bayer(gl_FragCoord.xy) - 0.5;',
     '  if (L < 0.42 && b > 0.0) col *= 1.0 - (0.42 - L) * 0.9;',           /* 그림자 영역 하프톤 점무늬 */
     '  col = floor(col * lv + 0.5 + b * 0.34) / lv;',
@@ -1700,6 +1701,78 @@
   }
 
 
+
+  // ---- 분위기 효과: 비(초원·해변에 가끔) · 맵별 반짝 입자(반딧불/모래빛/눈반짝/불씨/별가루) · 바닥 장식(꽃·조약돌·결정) ----
+  var amb = { ready: false, rainK: 0, sem: -1 };
+  var AMB_COL = [0xd6ff6a, 0xffd36b, 0xcfeeff, 0xfff6c8, 0xff8a3c, 0xd9b8ff];
+  var AMB_DECOR = [   // 맵별 바닥 장식 색 / 크기(가로,세로)
+    { c: [0xff7aa8, 0xffe14d, 0xffffff, 0xc79bff], s: [0.13, 0.13] },
+    { c: [0xb98a54, 0x8a6a40, 0xd8b378, 0x6f9a4a], s: [0.2, 0.12] },
+    { c: [0xcfeeff, 0xffffff, 0x9fd6ff, 0xe8f6ff], s: [0.16, 0.26] },
+    { c: [0xffd1dc, 0xffffff, 0xffb347, 0x8fe3d8], s: [0.15, 0.1] },
+    { c: [0x3a2c2a, 0x5a3a30, 0xff6a2a, 0x2a2224], s: [0.22, 0.2] },
+    { c: [0xb38cff, 0x6ee7ff, 0xff9ee0, 0xe0d4ff], s: [0.12, 0.34] }
+  ];
+  function ambInit() {
+    amb.ready = true;
+    var sd = 12345, rn = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    // 비
+    var NR = 150; amb.rd = []; for (var i = 0; i < NR; i++) amb.rd.push({ x: (rn() - 0.5) * 30, y: rn() * 9, z: (rn() - 0.5) * 26, v: 11 + rn() * 5 });
+    var rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 6), 3));
+    amb.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0, depthWrite: false }));
+    amb.rain.frustumCulled = false; amb.rain.visible = false; scene.add(amb.rain);
+    // 반짝 입자
+    var NG = 46; amb.gl = []; for (i = 0; i < NG; i++) amb.gl.push({ x: (rn() - 0.5) * 26, y: 0.4 + rn() * 3.2, z: (rn() - 0.5) * 22, ph: rn() * 6.28, sp: 0.5 + rn() });
+    var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NG * 3), 3)); gg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NG * 3), 3));
+    amb.glints = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    amb.glints.frustumCulled = false; scene.add(amb.glints);
+    // 바닥 장식 (판·벤치·레전드 구역 바깥만)
+    var ND = 90, pos = [], tries = 0;
+    while (pos.length < ND && tries++ < 900) { var x = (rn() - 0.5) * 29, z = -11.8 + rn() * 24; if (Math.abs(x) < 8.6 && z > -7.2 && z < 8.4) continue; pos.push([x, z, rn()]); }
+    amb.dm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), pos.length);
+    amb.dpos = pos; amb.dm.frustumCulled = false; scene.add(amb.dm);
+  }
+  function ambTheme(si) {
+    var D = AMB_DECOR[si] || AMB_DECOR[0], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+    amb.dpos.forEach(function (d, k) {
+      var big = d[2] > 0.82 ? 1.7 : 1, sw = D.s[0] * (0.8 + d[2] * 0.5) * big, sh = D.s[1] * (0.8 + d[2] * 0.6) * big;
+      e.set(0, d[2] * 6.28, 0); q.setFromEuler(e); p.set(d[0], -0.21 + sh / 2, d[1]); s.set(sw, sh, sw); m.compose(p, q, s); amb.dm.setMatrixAt(k, m);
+      amb.dm.setColorAt(k, col.setHex(D.c[(k * 7 + (d[2] * 10 | 0)) % D.c.length]));
+    });
+    amb.dm.instanceMatrix.needsUpdate = true; if (amb.dm.instanceColor) amb.dm.instanceColor.needsUpdate = true;
+    amb.glints.material.color.setHex(0xffffff);
+  }
+  function ambUpdate(dt, t) {
+    if (window.__ambOff) { if (amb.ready) { amb.rain.visible = amb.glints.visible = amb.dm.visible = false; } return; }
+    if (!amb.ready) ambInit();
+    dt = Math.min(0.05, dt || 0.016);
+    var lo = Q.lvl >= 3;
+    amb.dm.visible = true; amb.glints.visible = !lo;
+    if (amb.sem !== curSem) { amb.sem = curSem; ambTheme(curSem); }
+    // 비: 초원·해변에서 150초 주기 중 약 50초
+    var rainOn = (window.__forceRain || ((curSem === 0 || curSem === 3) && ((t % 150) > 70 && (t % 150) < 120))) && Q.lvl < 2;
+    amb.rainK += ((rainOn ? 1 : 0) - amb.rainK) * Math.min(1, dt * 0.8);
+    var rv = amb.rainK > 0.02; amb.rain.visible = rv;
+    if (rv) {
+      amb.rain.material.opacity = 0.55 * amb.rainK;
+      var ra = amb.rain.geometry.attributes.position.array;
+      amb.rd.forEach(function (d, i) {
+        d.y -= d.v * dt; d.x += 1.6 * dt; if (d.y < -0.2) { d.y = 8 + Math.random(); d.x = (Math.random() - 0.5) * 30; d.z = (Math.random() - 0.5) * 26; }
+        var o = i * 6; ra[o] = d.x; ra[o + 1] = d.y; ra[o + 2] = d.z; ra[o + 3] = d.x - 0.1; ra[o + 4] = d.y + 0.55; ra[o + 5] = d.z;
+      });
+      amb.rain.geometry.attributes.position.needsUpdate = true;
+    }
+    // 반짝 입자 (밤·비 올 땐 더 환하게)
+    if (!lo) {
+      var gp = amb.glints.geometry.attributes.position.array, gc = amb.glints.geometry.attributes.color.array, base = new THREE.Color(AMB_COL[curSem] || 0xd6ff6a), k0 = 0.5 + 0.5 * (tod.cur || 0) + 0.2 * amb.rainK, rise = curSem === 4;
+      amb.gl.forEach(function (g, i) {
+        var tt = t * g.sp + g.ph, y = rise ? 0.3 + ((g.y + t * 0.35 * g.sp) % 4.2) : g.y + Math.sin(tt * 0.9) * 0.35;
+        gp[i * 3] = g.x + Math.sin(tt * 0.5) * 1.1; gp[i * 3 + 1] = y; gp[i * 3 + 2] = g.z + Math.cos(tt * 0.4) * 1.1;
+        var b = Math.pow(Math.max(0, Math.sin(tt * 1.7)), 2) * k0; gc[i * 3] = base.r * b; gc[i * 3 + 1] = base.g * b; gc[i * 3 + 2] = base.b * b;
+      });
+      amb.glints.geometry.attributes.position.needsUpdate = true; amb.glints.geometry.attributes.color.needsUpdate = true;
+    }
+  }
   // ---- 맵 위에 생기는 3D 포탈 (게임 시작 도착 · 원정 · 귀환). state.portal3d = { gx, gy, p(0~1 열림), away } ----
   var portalGrp = new THREE.Group(), portalDisc, portalGlow, portalBits = [], portalRing = [];
   (function () {
@@ -2145,6 +2218,7 @@
       b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
       b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
     });
+    try { ambUpdate(dt, clockTime); } catch (e) { window.__ambOff = true; }
     if (window.__petals) {
       var pMat = window.__petals.material, pUd = window.__petals.userData;
       var pCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];

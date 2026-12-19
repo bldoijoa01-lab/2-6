@@ -75,6 +75,7 @@
     '  col = (col - 0.5) * 1.16 + 0.5;',                                   /* 대비 ↑ */
     '  col = mix(col, col * vec3(0.5, 0.58, 1.0) + vec3(0.0, 0.01, 0.05), smoothstep(0.6, 0.05, L) * 0.55);',   /* 그림자는 짙은 남색 쪽으로 */
     '  col = mix(col, col * vec3(1.06, 0.98, 0.9), smoothstep(0.55, 0.95, L) * 0.5);',                         /* 밝은 곳은 따뜻하게 */
+    '  col *= 1.0 - smoothstep(0.42, 0.98, length(vUv - 0.5) * 1.35) * 0.34;',                              /* 가장자리 비네트 */
     '  float b = bayer(gl_FragCoord.xy) - 0.5;',
     '  if (L < 0.42 && b > 0.0) col *= 1.0 - (0.42 - L) * 0.9;',           /* 그림자 영역 하프톤 점무늬 */
     '  col = floor(col * lv + 0.5 + b * 0.34) / lv;',
