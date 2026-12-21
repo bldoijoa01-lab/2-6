@@ -2019,16 +2019,17 @@
     var mid = midSub ? numOf(scores[midSub.id], 100) : null;
     var fin = finSub ? numOf(scores[finSub.id], 100) : null;
     var perfRaw = (midSub && scores['perf-' + midSub.id]) || (finSub && scores['perf-' + finSub.id]) || '';
-    var perf = numOf(perfRaw, 50);
+    var wtd = midSub || finSub, PMx = (wtd && wtd.wt && wtd.wt.perf) || 50, KWx = 200 / ((wtd && wtd.wt && wtd.wt.written) || 50);
+    var perf = numOf(perfRaw, PMx);
     var cr = (finSub && finSub.cr) || (midSub && midSub.cr) || sj.cr || 1;
     if (sj.noData) return { mid: null, fin: fin, perf: null, perfAdj: 0, sum: fin, hasBoth: fin != null, cr: cr };
     if (sj.basis === 'teacher_adjusted') {   // 수행 70% + 지필 30%: 학기말 원점수 = 수행(70점 만점) + 지필×0.3
       var p70 = finSub ? numOf(scores['perf70-' + finSub.id], 70) : null, okT = fin != null && p70 != null;
       return { mid: null, fin: fin, perf: p70, perfAdj: 0, sum: okT ? gsR1(Math.max(40, Math.min(100, p70 + 0.3 * fin))) : null, hasBoth: okT, cr: cr, teach: true };
     }
-    var perfAdj = perf != null ? Math.round((50 - perf) * 10) / 10 : 0;   // 수행에서 깎인 점수(원점수에서도 그만큼 깎임)
+    var perfAdj = perf != null ? Math.round((PMx - perf) * 10) / 10 : 0;   // 수행에서 깎인 점수(원점수에서도 그만큼 깎임)
     var hasBoth = mid != null && fin != null;
-    var sum = hasBoth ? Math.max(40, Math.min(100, gsR1(50 - perfAdj + (mid + fin) / 4))) : null;
+    var sum = hasBoth ? Math.max(40, Math.min(100, gsR1(PMx - perfAdj + (mid + fin) / KWx))) : null;
     return { mid: mid, fin: fin, perf: perf, perfAdj: perfAdj, sum: sum, hasBoth: hasBoth, cr: cr };
   }
   function gsPredGrade(sj, info) {
@@ -2342,7 +2343,7 @@
         if (!raw || G.badNum(raw, 0, 100) || G.scoreIssue(d, raw)) return;
         any = true;
         var mid = Object.assign({}, d, { my: raw });
-        var perfIn = h('input', { class: 'field gc-in', type: 'text', inputmode: 'decimal', placeholder: '수행 /50', 'aria-label': d.subject + ' 내 수행 점수' });
+        var perfIn = h('input', { class: 'field gc-in', type: 'text', inputmode: 'decimal', placeholder: '수행 /' + G.PM(mid), 'aria-label': d.subject + ' 내 수행 점수' });
         perfIn.value = scores['perf-' + d.id] || '';
         var out = h('div', { class: 'calc-out' });
         var slider = h('input', { class: 'semrange', type: 'range', min: '0', max: '100', step: '0.5', value: String(Math.min(100, parseFloat(raw))), 'aria-label': d.subject + ' 기말 목표 점수' });
@@ -2358,7 +2359,7 @@
         function drawProbs() {
           rafId = 0;
           var ps = perfIn.value.trim(), fx = parseFloat(slider.value);
-          var r = G.semGp(mid, null, fx, G.badNum(ps, 0, 50) ? '' : ps);
+          var r = G.semGp(mid, null, fx, G.badNum(ps, 0, G.PM(mid)) ? '' : ps);
           if (!r) { probs.hidden = true; return; }
           probs.hidden = false;
           probHeadB.textContent = '기말 ' + fx + '점이면';
@@ -2375,7 +2376,7 @@
         }
         function drawNeed() {
           clear(out);
-          var ps = perfIn.value.trim(), bad = G.badNum(ps, 0, 50), info;
+          var ps = perfIn.value.trim(), bad = G.badNum(ps, 0, G.PM(mid)), info;
           try { info = G.semInfo(mid, null, '', bad ? '' : ps); } catch (e) { info = null; }
           if (!info || !info.M) { out.appendChild(h('div', { class: 'empty', text: '이 과목은 분포 정보가 아직 부족해서 계산할 수 없어요.' })); return; }
           if (bad) out.appendChild(h('div', { class: 'badmsg', text: '수행 점수는 0~50 사이로 넣어 주세요. 지금은 만점으로 계산했어요.' }));
