@@ -511,7 +511,7 @@ export class Board {
           caTop = { sig: 'call:' + c.id + ':' + (c.created || 0), kind: 'call', urgent: true, text: flat, speech: '학생 호출입니다. ' + flat, sound: true, secs: 120 };
         } else if (ringPosts.length) {
           const p = ringPosts[0], flat = (p.urgent ? '[긴급] ' : '') + p.title + (p.body ? ' · ' + String(p.body).replace(/\s*\n\s*/g, ' ').trim() : '');
-          caTop = { sig: 'post:' + p.id + ':' + (p.created || 0) + ':' + p.title, kind: 'post', urgent: !!p.urgent, text: flat, speech: (p.urgent ? '긴급 공지입니다. ' : '교실 공지입니다. ') + p.title + (p.body ? '. ' + p.body : ''), sound: p.sound !== false, secs: 120 };
+          caTop = { sig: 'post:' + p.id + ':' + (p.created || 0) + ':' + p.title, kind: 'post', urgent: !!p.urgent, text: flat, speech: '', sound: p.sound !== false, secs: 120 };
         }
         let bell = null;
         try {

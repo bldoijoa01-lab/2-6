@@ -219,10 +219,12 @@ public class WatchService extends Service {
                 int secs = Math.max(60, ca.optInt("secs", 120));
                 showTopTickerOverlay(tx, secs, "ca");
                 if (sound) playChime();
+                // 학생 호출만 소리 내어 읽어 줌. 게시 공지는 차임 소리와 상단 글자만(읽어주기 없음)
+                String spk = "call".equals(kind) && sound ? sp : null;
                 if ("call".equals(kind) || urgent) {
-                    wakeAndShow("call".equals(kind) ? "📣 학생 호출" : "🚨 긴급 공지", tx, sound ? sp : null);
+                    wakeAndShow("call".equals(kind) ? "📣 학생 호출" : "🚨 긴급 공지", tx, spk);
                 } else {
-                    notifyOnly("📌 교실 공지", tx, sound ? sp : null);
+                    notifyOnly("📌 교실 공지", tx, null);
                 }
             }
         }
