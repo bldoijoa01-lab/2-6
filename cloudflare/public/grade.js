@@ -265,6 +265,8 @@
   }
   const semCache = {}, needCache = {};
   // 수행평가에서 다른 학생 일부가 감점된 과목(d.perf_pen = {n: 기본 인원, why}): 감점 점수·인원은 사용자가 넣음 (비우면 감점 없음)
+  // 반영 비율: 기본 수행 50 + 지필 50(중간+기말 합 200점 → 수행 1점 = 합계 4점). 과목별로 doc.wt = {perf, written} (화학 60:40)
+  const PM = d => (d && d.wt && d.wt.perf) || 50, KW = d => 200 / ((d && d.wt && d.wt.written) || 50);
   const penOf = () => null; // 수행 감점 보정은 아직 안 옮김
   function semModel(mid, fin) {
     const pen = penOf(mid);
@@ -317,9 +319,9 @@
   const topGrade = gp => gp.reduce((bi, p, k) => (p > gp[bi] ? k : bi), 0);
   function semInfo(mid, fin, fstr, pstr) {
     const M = semModel(mid, fin), m = parse(mid.my), f = parse(fstr);
-    const pBad = badNum(pstr, 0, 50), p = pBad ? null : parse(pstr);
+    const pBad = badNum(pstr, 0, PM(mid)), p = pBad ? null : parse(pstr);
     if (!M || !m) return { M, m };
-    const perf = p ? p.n : 50, adj = 4 * (perf - 50);
+    const perf = p ? p.n : PM(mid), adj = KW(mid) * (perf - PM(mid));
     const at = (x, sets) => semProbs(M, m.n + x + adj, sets);
     const upTo = (x, g, sets) => at(x, sets).slice(0, g + 1).reduce((a, p) => a + p, 0);
     // g등급 이내일 확률이 50%를 넘는 가장 낮은 기말 점수 (0점도 되면 0, 100점도 안 되면 null)
@@ -359,11 +361,20 @@
     return { M, m, f, p, pBad, gp, need, perf, myRaw };
   }
   function semGp(mid, fin, fx, pstr) {
-    const M = semModel(mid, fin), m = parse(mid.my), p = badNum(pstr, 0, 50) ? null : parse(pstr);
+    const M = semModel(mid, fin), m = parse(mid.my), p = badNum(pstr, 0, PM(mid)) ? null : parse(pstr);
     if (!M || !m) return null;
-    const perf = p ? p.n : 50;
-    return { gp: semProbs(M, m.n + fx + 4 * (perf - 50)), raw: perf + (m.n + fx) / 4, perf, m };
+    const perf = p ? p.n : PM(mid);
+    return { gp: semProbs(M, m.n + fx + KW(mid) * (perf - PM(mid))), raw: perf + (m.n + fx) / KW(mid), perf, m };
   }
   // 목표 등수 기준: 경우(난이도 dx, 퍼짐 k)마다 기말 r등이 몇 점인지 바꿔서 그 경우의 확률을 구해 평균.
-  window.GradeCut = { parse, badNum, scoreIssue, gradeInfo, rankOf, num, CAL, semInfo, semGp, binsOf };
+  // board.json(등급컷 아카이브)을 '학기말 원점수(수행 만점 가정, 100점 만점)' 기준으로 바꿔 줌: 각 컷의 sum/sum_lo/sum_hi/safe/edge 를 raw 계열 값으로 덮어써서
+  // 화면 코드가 그대로 원점수로 계산한다. 옛 board.json(raw 값 없음)은 원점수 = 50 + 합/4 로 환산. raw_subjects(인공지능 기초처럼 수행 70%인 과목)도 합침.
+  function boardRaw(j) {
+    if (!j || j.rawDone) return j;
+    const R = v => Math.round((50 + v / 4) * 10) / 10, pick = (a, b) => (a != null ? a : (b != null ? R(b) : null));
+    const conv = s => Object.assign({}, s, { cuts: (s.cuts || []).map(c => Object.assign({}, c, {
+      sum0: c.sum, sum: pick(c.raw, c.sum), sum_lo: pick(c.raw_lo, c.sum_lo), sum_hi: pick(c.raw_hi, c.sum_hi), safe: pick(c.safe_raw, c.safe), edge: pick(c.edge_raw, c.edge) })) });
+    return Object.assign({}, j, { subjects: (j.subjects || []).map(conv).concat((j.raw_subjects || []).map(conv)), rawDone: true });
+  }
+  window.GradeCut = { parse, badNum, scoreIssue, gradeInfo, rankOf, num, CAL, semInfo, semGp, binsOf, boardRaw, PM, KW };
 })();

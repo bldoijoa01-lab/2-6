@@ -456,6 +456,7 @@
       b.position.set(Math.cos(a) * (u.r + 6), u.y + 1.5 + Math.sin(a * 2) * 0.3, -12 + Math.sin(a) * 4);
       b.rotation.y = -a; var f = Math.sin(clockTime * 9 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f;
     });
+    try { ambUpdate(dt, clockTime); } catch (e) { window.__ambOff = true; }
     if (window.__petals) {
       var pMat = window.__petals.material, pUd = window.__petals.userData;
       var pCols = [0xffc2d4, 0xf6d08a, 0xffffff, 0xa5f3fc, 0xff7832, 0xd8b4fe];
