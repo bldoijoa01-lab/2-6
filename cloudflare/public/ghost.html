@@ -2,8 +2,8 @@
 <html lang="ko" style="color-scheme:dark">
 <head>
 <meta charset="utf-8">
-<title>오송고 괴담 서른두 번째</title>
-<meta name="claude:search" content="오송고를 배경으로 지어낸 5분짜리 학교 괴담. 불 꺼진 교실 그림 위로 이야기가 한 줄씩 자동으로 넘어가고, 화면을 눌러 넘기거나 멈출 수 있다. 빗소리와 낭독을 켤 수 있는 전자칠판용 무서운 이야기, 비주얼 노벨 형식.">
+<title>오송고 괴담</title>
+<meta name="claude:search" content="오송고를 배경으로 지어낸 학교 괴담 다섯 편을 골라 보는 화면. 선생님께 인사하는 오프닝 뒤에 영상 서비스처럼 괴담 포스터를 고르면, 그림과 함께 이야기가 목소리로 읽히며 한 줄씩 넘어간다. 전자칠판용 무서운 이야기, 비주얼 노벨 형식.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&family=Song+Myung&display=swap">
@@ -37,26 +37,43 @@ button:hover{background:#2a3331}
 button:focus-visible{outline:3px solid #ffb3a8;outline-offset:2px}
 button[aria-pressed=true]{background:#e9e3d2;color:#14100c;border-color:#e9e3d2}
 #exit{position:fixed;top:14px;right:max(16px,2vw);z-index:5}
-#intro{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:0 6vw clamp(40px,9vh,110px);background:linear-gradient(transparent 20%,#080b0ce8 78%)}
-h1{font:400 clamp(52px,min(10vw,19vh),210px)/1 "Song Myung","Gowun Batang",serif;margin:0 0 .2em}
-#intro p{margin:0 0 1.2em;font-size:clamp(18px,min(2vw,3.6vh),38px);line-height:1.5;max-width:32em}
-#intro div{display:flex;flex-wrap:wrap;gap:12px}
-#intro button{min-height:clamp(52px,8vh,84px);font-size:clamp(17px,min(1.7vw,3vh),30px);padding:0 1.3em}
+#hi{position:fixed;inset:0;z-index:6;background:#050707;display:grid;place-content:center;text-align:center;cursor:pointer;transition:opacity .9s}
+#hi.bye{opacity:0;pointer-events:none}
+#hi h1{font:400 clamp(40px,min(8.4vw,17vh),190px)/1.2 "Song Myung","Gowun Batang",serif;margin:0;padding:0 5vw;opacity:0}
+#hi.go h1{animation:hello 4.6s cubic-bezier(.2,.6,.3,1) both}
+#hi p{position:absolute;left:0;right:0;bottom:9vh;margin:0;font-size:clamp(18px,2vw,34px);color:#c9c4b6}
+@keyframes hello{0%{opacity:0;transform:scale(.86)}14%,80%{opacity:1}100%{opacity:0;transform:scale(1.12)}}
+#home{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(18px,4vh,48px);padding:70px 0 clamp(18px,4vh,44px);background:linear-gradient(90deg,#050707e6,#05070766 48%,transparent 75%),linear-gradient(transparent 30%,#080b0c 78%)}
+#who{position:absolute;top:20px;left:5vw;margin:0;font:700 clamp(17px,1.5vw,28px)/1.6 system-ui,"Noto Sans KR",sans-serif;color:#ff5a48}
+#info{padding:0 5vw;max-width:1100px}
+#info h2{font:400 clamp(44px,min(7.4vw,14vh),160px)/1.05 "Song Myung","Gowun Batang",serif;margin:0 0 .22em}
+#info p{margin:0 0 1em;font-size:clamp(17px,min(1.75vw,3.3vh),34px);line-height:1.5;max-width:30em;min-height:3em}
+#info div{display:flex;flex-wrap:wrap;gap:12px}
+#info button{min-height:clamp(50px,7.4vh,80px);font-size:clamp(17px,min(1.6vw,2.9vh),30px);padding:0 1.5em}
 #go{background:#c93625;border-color:#c93625;color:#fff}
 #go:hover{background:#e04a38}
+#row{display:flex;gap:clamp(10px,1.2vw,22px);overflow-x:auto;padding:8px 5vw;scroll-snap-type:x proximity;scrollbar-width:none}
+#row button{position:relative;flex:1 0 clamp(200px,16.4vw,420px);aspect-ratio:16/9;padding:0;overflow:hidden;border:0;border-radius:8px;scroll-snap-align:center;transition:transform .25s;background:#131c1c}
+#row button[aria-pressed=true]{outline:4px solid #f1ede2;transform:scale(1.03)}
+#row svg{position:absolute;inset:0;width:100%;height:100%}
+#row b{color:#f1ede2;position:absolute;inset:auto 0 0;padding:1.6em .6em .5em;text-align:left;font:400 clamp(23px,1.9vw,40px)/1.1 "Song Myung","Gowun Batang",serif;background:linear-gradient(transparent,#050707e6)}
+.wait,.hole,.gone .phone{display:none}.stand .wait,.gone .hole{display:inline}
+.empty .who1,.nog .g2{display:none}.came .who1 *{fill:#0a0f0e}
 [hidden]{display:none!important}
 @media(max-width:640px){#bar{flex-wrap:wrap}#prog{order:-1;flex:1 0 100%}#bar button{flex:1;padding:0 8px;font-size:15px}#text{bottom:112px}}
-@media(prefers-reduced-motion:reduce){.rain,#text p{animation:none}#stage svg{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.rain,#text p{animation:none}#hi.go h1{animation:none;opacity:1}#stage svg{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="stage" aria-hidden="true"></div>
-<div id="intro">
-  <h1>서른두 번째</h1>
-  <p>오송고 괴담. 5분짜리 지어낸 이야기입니다.<br>불을 끄고, 소리를 켜고, 함께 봐 주세요.</p>
-  <div><button id="go" type="button">이야기 시작</button><button id="say0" type="button" aria-pressed="true">목소리로 읽어 주기</button></div>
+<div id="home" hidden>
+  <p id="who">전민근 선생님을 위한 오송고 괴담 (모두 지어낸 이야기)</p>
+  <div id="info"><h2></h2><p></p><div><button id="go" type="button">재생</button><button id="say0" type="button" aria-pressed="true">목소리로 읽어 주기</button></div></div>
+  <div id="row"></div>
 </div>
+<div id="hi"><h1>전민근 선생님,<br>안녕하세요!</h1><p id="tap" hidden>화면을 한 번 눌러 주세요</p></div>
 <div id="bar" hidden>
+  <button id="list" type="button">목록</button>
   <button id="prev" type="button">이전</button>
   <button id="play" type="button">멈춤</button>
   <button id="next" type="button">다음</button>
@@ -69,12 +86,9 @@ h1{font:400 clamp(52px,min(10vw,19vh),210px)/1 "Song Myung","Gowun Batang",serif
 {
 const $ = (i) => document.getElementById(i);
 // ───────── 이야기 ─────────
-// [장면, 글, 옵션]  장면: out 학교 밖 / room 교실 / chairs 의자 올린 교실 / hall 복도 / black 암전
-// 옵션: b 칠판 글(배열이면 재석 화면), off 정전, big 큰 글씨, red 빨강, x 추가로 머무는 초, s 효과음, spot 그 자리 비추기
-const S = [
-['out', '전민근 선생님, 안녕하세요!', { big: 1, x: 1.5 }],
-['out', '오늘은 선생님께 들려드릴\n이야기가 하나 있어요.'],
-['out', '수학 이야기예요.\n…아마도요.', { x: 1 }],
+// [장면, 글, 옵션]  장면: out 학교 밖 / room 교실 / chairs 의자 올린 교실 / hall 복도 / black 암전 / stairs 계단 / desk 책상 위 답안지 / dorm 기숙사 방(w 문밖에 누가 있음, h 인터폰 없음)
+// 옵션: b 칠판 글([숫자]면 재석, ['작은 글','큰 글']도 됨), p 답안지 글(줄 배열), e 빈자리(1 비어 있음, 2 누가 앉음), off 정전, big 큰 글씨, red 빨강, x 추가로 머무는 초, s 효과음, spot 그 자리 비추기
+const S1 = [
 ['out', '오송고에는, 선생님들끼리만\n조용히 하는 이야기가 하나 있어요.'],
 ['out', '몇 해 전 겨울이었대요.\n기말고사가 끝난, 딱 이맘때.'],
 ['out', '비가 왔고, 4층에 불 켜진 교실은\n하나뿐이었어요.', { x: 1 }],
@@ -130,6 +144,187 @@ const S = [
 ['black', '서른한 명에 선생님까지,\n서른둘이면 딱 맞아요. 안심하세요.', { x: 2 }],
 ['black', '그런데, 의자는\n세어 보셨어요?', { big: 1, s: 'hit', x: 5 }],
 ];
+const S2 = [
+['out', '오송고 건물에 층이 네 개뿐이던 때,\n그때 이야기예요.'],
+['out', '4층 위로 올라가는 계단은 없었대요.\n그런데 밤에, 올라간 아이가 있어요.', { x: 1 }],
+['room', '수학 시간에 이런 문제가 나왔어요.', { b: '' }],
+['room', '“한 층에 계단이 스물네 칸.\n1층에서 4층까지, 몇 칸일까?”', { b: '한 층 24칸, 1층→4층?', s: 'chalk' }],
+['room', '한 아이가 바로 손을 들었어요.\n“이십사 곱하기 사, 아흔여섯이요!”', { b: '24 × 4 = 96', s: 'chalk' }],
+['room', '선생님이 고개를 저었어요.\n“층은 네 개지만, 그 사이는 세 개지.”', { b: '24 × 3 = 72', s: 'chalk', x: 1 }],
+['room', '“일흔두 칸이야.\n아흔여섯 칸을 올라가면, 거긴 4층이 아니야.”', { b: '24 × 3 = 72', x: 1.5 }],
+['out', '그날 밤, 그 아이는\n교실에 두고 온 충전기가 생각났어요.'],
+['stairs', '1층 현관은 열려 있었고,\n불은 다 꺼져 있었죠.', { x: 1 }],
+['stairs', '무서우니까,\n계단을 세면서 올라가기로 했어요.', { s: 'step' }],
+['stairs', '하나, 둘, 셋, 넷….', { s: 'step', x: 1 }],
+['stairs', '스물넷. 2층.', { s: 'step' }],
+['stairs', '마흔여덟. 3층.', { s: 'step' }],
+['stairs', '그때 휴대폰이 울렸어요.\n엄마였어요. “어디니?”'],
+['stairs', '“금방 가.”\n전화를 끊고, 계속 올라갔어요.', { s: 'step' }],
+['stairs', '일흔하나, 일흔둘.\n일흔셋.', { s: 'step', x: 1 }],
+['stairs', '세던 버릇에,\n발이 멈추지 않았어요.', { s: 'step', x: 1 }],
+['stairs', '아흔다섯.\n아흔여섯.', { s: 'low', x: 1.5 }],
+['hall', '복도가 나왔어요.\n4층이랑 똑같이 생긴 복도였어요.', { x: 1 }],
+['hall', '다만 교실 팻말에,\n아무 글자도 없었어요.', { s: 'low', x: 1 }],
+['hall', '끝에 누가 서 있었어요.\n교복을 입고, 등을 돌린 채로.', { s: 'heart', x: 1.5 }],
+['hall', '아이는 그제야\n수학 시간이 떠올랐어요.', { s: 'heart' }],
+['black', '“아흔여섯 칸을 올라가면,\n거긴 4층이 아니야.”', { big: 1, s: 'hit', x: 2 }],
+['stairs', '뒤도 안 보고 뛰어 내려갔어요.\n이번엔 소리 내서 세면서.', { s: 'run' }],
+['stairs', '스물넷! 마흔여덟!\n뒤에서 발소리가 따라왔어요.', { s: 'run' }],
+['stairs', '아이가 멈추면, 한 칸 늦게 멈추는\n발소리였어요.', { s: 'heart', x: 1.5 }],
+['stairs', '일흔하나.\n일흔둘!', { s: 'run' }],
+['out', '문이 보였고, 밖으로 나왔어요.\n비가 오고 있었죠.', { x: 1 }],
+['out', '살았다.\n집까지 한 번도 안 쉬고 뛰었어요.'],
+['out', '집에는 불이 켜져 있었고,\n엄마가 문을 열어 줬어요.', { x: 1 }],
+['room', '다음 날, 아이는 친구들에게\n이 이야기를 했어요.', { b: '' }],
+['room', '다들 재밌어했는데,\n수학 선생님만 웃지 않았어요.', { b: '' }],
+['room', '선생님이 조용히 물었어요.\n“올라갈 때, 몇 칸이라고 했지?”', { b: '올라간 칸  96', s: 'chalk' }],
+['room', '“아흔여섯이요.”\n“내려올 때는?”', { b: '내려온 칸  72', s: 'chalk', x: 1 }],
+['room', '“일흔둘….”', { b: '96 − 72 =', s: 'chalk', x: 2 }],
+['black', '스물네 칸이\n모자랐어요.', { big: 1, red: 1, s: 'hit', x: 2.5 }],
+['black', '한 층을,\n덜 내려온 거예요.', { s: 'heart', x: 1.5 }],
+['hall', '아이는 천천히\n주위를 둘러봤어요.', { s: 'heart', x: 1 }],
+['hall', '교실 팻말에,\n아무 글자도 없었어요.', { s: 'low', x: 2.5 }],
+['black', '선생님은 오늘,\n몇 칸을 올라오셨어요?', { x: 2.5 }],
+['black', '내려가실 때,\n꼭 세어 보세요.', { big: 1, s: 'hit', x: 4 }],
+];
+const S3 = [
+['out', '기말고사가 끝난 날 밤.\n오송고 수학 선생님이 혼자 남아 있었어요.'],
+['out', '서술형 채점은\n원래 끝이 없는 법이거든요.', { x: 1 }],
+['desk', '밤 아홉 시 사십 분.\n마지막 답안지를 채점하려는데.', { p: [] }],
+['desk', '한 장이 더 있었어요.', { p: ['이름:', '번호:'], s: 'low', x: 1 }],
+['desk', '이름이 없었어요.\n번호도 비어 있었고요.', { p: ['이름:', '번호:'], x: 1 }],
+['desk', '객관식은 전부 정답.\n풀이도 완벽했어요.', { p: ['1. 정답', '2. 정답', '3. 정답'], s: 'chalk' }],
+['desk', '선생님은 좀 신이 났대요.\n“누구지, 이 녀석?”', { p: ['1. 정답', '2. 정답', '3. 정답'] }],
+['desk', '그런데 마지막 서술형에는\n풀이 대신 숫자만 적혀 있었어요.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57'], x: 1 }],
+['desk', '9시 47분. 51분. 54분.\n56분. 57분.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57'], s: 'low', x: 1.5 }],
+['desk', '그 밑에 한 줄.\n“다음에 올 수를 구하시오.”', { p: ['9:47', '9:51', '9:54', '9:56', '9:57', '다음에 올 수는?'], x: 1.5 }],
+['desk', '“내가 낸 문제가 아닌데.”\n선생님은 시계를 봤어요.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57', '다음에 올 수는?'] }],
+['black', '9시 47분.', { big: 1, s: 'knock', x: 2.5 }],
+['hall', '복도 끝에서\n문 두드리는 소리가 났어요.', { x: 1 }],
+['hall', '나가 봤지만,\n아무도 없었어요.', { x: 1 }],
+['desk', '바람이겠지.\n다시 앉아서 빨간 펜을 들었어요.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57'] }],
+['black', '9시 51분.', { big: 1, s: 'knock', x: 2 }],
+['hall', '이번엔 조금 더\n가까운 교실이었어요.', { x: 1 }],
+['desk', '선생님은 답안지를 다시 봤어요.\n그리고 손이 멈췄죠.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57'], s: 'heart', x: 1 }],
+['black', '9시 54분.', { big: 1, s: 'knock', x: 2 }],
+['hall', '바로 옆 교실.', { s: 'heart', x: 1.5 }],
+['desk', '수학 선생님이잖아요.\n무서워도, 규칙부터 찾게 돼요.', { p: ['9:47', '9:51', '9:54', '9:56', '9:57'] }],
+['desk', '사이를 빼 보니까,\n4분. 3분. 2분. 1분.', { p: ['+4', '+3', '+2', '+1'], s: 'chalk', x: 1.5 }],
+['desk', '하나씩 줄어드는 수열이에요.\n점점, 빨리 오는 거죠.', { p: ['+4', '+3', '+2', '+1'], x: 1 }],
+['black', '9시 56분.', { big: 1, s: 'knock', x: 2 }],
+['desk', '교무실 앞문이었어요.', { p: ['+4', '+3', '+2', '+1'], s: 'heart', x: 1.5 }],
+['desk', '선생님은 문을 잠그고\n불을 켜고, 숨을 참았어요.', { p: ['+4', '+3', '+2', '+1'], s: 'heart' }],
+['black', '9시 57분.', { big: 1, s: 'knock', x: 2 }],
+['desk', '의자 바로 뒤에 있는\n캐비닛에서 소리가 났어요.', { p: ['+4', '+3', '+2', '+1'], s: 'heart', x: 1.5 }],
+['desk', '4, 3, 2, 1.\n그다음은 뭐죠?', { p: ['+4', '+3', '+2', '+1', '?'], x: 2 }],
+['black', '0.', { big: 1, red: 1, s: 'low', x: 2.5 }],
+['black', '57분에, 0분을 더하면\n57분.', { s: 'heart', x: 1.5 }],
+['black', '다음에 올 수는,', { s: 'heart', x: 1.5 }],
+['black', '지금.', { big: 1, red: 1, s: 'hit', x: 3 }],
+['hall', '다음 날 아침, 선생님은\n멀쩡하게 출근했어요.'],
+['hall', '어젯밤 일은\n기억이 안 난다고 했대요.', { x: 1 }],
+['desk', '책상 위에는\n채점이 끝난 답안지가 있었어요.', { p: ['이름:', '번호:', '100점'] }],
+['desk', '전부 정답. 백 점.\n빨간 동그라미가 가득했죠.', { p: ['이름:', '번호:', '100점'], s: 'chalk', x: 1 }],
+['desk', '그런데 이름 칸이,\n더는 비어 있지 않았어요.', { p: ['이름:', '번호:', '100점'], s: 'low', x: 2 }],
+['desk', '선생님 글씨로,\n선생님 이름이 적혀 있었어요.', { p: ['이름: 선생님', '100점'], s: 'hit', x: 3 }],
+['black', '올해 답안지도\n다 채점하셨죠, 선생님?', { x: 2 }],
+['black', '혹시, 한 장\n남지 않았어요?', { big: 1, s: 'hit', x: 4 }],
+];
+const PK = (n) => ['오늘의 발표자', n];
+const S4 = [
+['room', '오송고 어느 반에,\n발표자를 뽑아 주는 전자칠판이 있었어요.', { b: '발표자 뽑기', e: 1 }],
+['room', '버튼을 누르면 번호가 돌아가다가\n딱, 한 명이 나오는 거예요.', { b: PK('??번'), e: 1 }],
+['room', '그 반에는 빈자리가 하나 있었어요.\n17번. 봄에 전학 간 아이 자리요.', { b: PK('??번'), e: 1, x: 1 }],
+['room', '그날도 수학 시간에\n선생님이 버튼을 눌렀어요.', { b: PK('??번'), e: 1, s: 'tick' }],
+['room', '17번.', { b: PK('17번'), e: 1, s: 'low', x: 1 }],
+['room', '“어, 전학 갔는데요.”\n“그러네. 다시.”', { b: PK('17번'), e: 1 }],
+['room', '17번.', { b: PK('17번'), e: 1, s: 'low', x: 1 }],
+['room', '아이들이 웃었어요.\n“쌤, 이거 조작 아니에요?”', { b: PK('17번'), e: 1 }],
+['room', '선생님은 신나서 설명했어요.\n“이런 걸 독립시행이라고 해.”', { b: '독립시행', e: 1, s: 'chalk' }],
+['room', '“앞에 뭐가 나왔든 상관없어.\n매번 똑같이, 서른한 명 중에 하나야.”', { b: '매번 1/31', e: 1, s: 'chalk' }],
+['room', '“그러니까 연달아 나올 수도 있는 거지.\n자, 봐.”', { b: PK('??번'), e: 1, s: 'tick' }],
+['room', '17번.', { b: PK('17번'), e: 1, s: 'low', x: 1.5 }],
+['room', '세 번 연속.\n확률로는 삼만 번에 한 번쯤이에요.', { b: '1/31 × 1/31 × 1/31', e: 1, s: 'chalk', x: 1 }],
+['room', '선생님은 설정에 들어가서\n17번을 지웠어요.', { b: '17번 삭제', e: 1 }],
+['room', '“자, 이제 17번이 나올 확률은?”\n아이들이 대답했어요. “영이요!”', { b: '확률 0', e: 1, s: 'chalk', x: 1 }],
+['room', '버튼을 눌렀어요.\n숫자가, 아까보다 천천히 돌았어요.', { b: PK('??번'), e: 1, s: 'tick', x: 1 }],
+['black', '17번.', { big: 1, red: 1, s: 'hit', x: 2.5 }],
+['room', '이번엔 아무도 웃지 않았어요.', { b: PK('17번'), e: 1, s: 'heart', x: 1.5 }],
+['room', '전원을 껐는데도,\n칠판은 꺼지지 않았어요.', { b: PK('17번'), e: 1, off: 1, s: 'heart', x: 1 }],
+['room', '그때 앞자리 아이가\n작게 말했어요.', { b: PK('17번'), e: 1, off: 1 }],
+['room', '“쌤, 이거… 뽑는 게 아니라\n부르는 거 아니에요?”', { b: PK('17번'), e: 1, off: 1, s: 'low', x: 1.5 }],
+['room', '출석 부를 때 있잖아요.\n대답을 안 하면, 또 부르죠.', { b: PK('17번'), e: 1, off: 1, x: 1 }],
+['room', '대답할 때까지요.', { b: PK('17번'), e: 1, off: 1, s: 'heart', x: 2 }],
+['room', '교실이 조용해졌어요.\n다들 빈자리를 봤어요.', { b: PK('17번'), e: 1, off: 1, s: 'heart', x: 2 }],
+['black', '“네.”', { big: 1, s: 'hit', x: 3 }],
+['room', '분명히,\n그 자리에서 들렸어요.', { b: PK('17번'), e: 2, off: 1, s: 'low', x: 2 }],
+['room', '그러자 칠판 숫자가\n스르륵, 넘어갔어요.', { b: PK('18번'), e: 2, off: 1, s: 'tick', x: 1 }],
+['room', '18번.', { b: PK('18번'), e: 2, off: 1, s: 'low', x: 1.5 }],
+['room', '18번 아이가 벌떡 일어났어요.\n버릇처럼, 입을 벌리는데.', { b: PK('18번'), e: 2, off: 1, s: 'heart' }],
+['room', '선생님이 소리쳤어요.\n“대답하지 마!”', { b: PK('18번'), e: 2, off: 1, s: 'hit', x: 1.5 }],
+['black', '그 순간 종이 쳤고,\n칠판이 꺼졌어요.', { s: 'bell', x: 1.5 }],
+['room', '불을 켜 보니\n17번 자리는 비어 있었어요.', { b: '', e: 1 }],
+['room', '의자가 뒤로\n빠져 있었을 뿐이에요.', { b: '', e: 1, s: 'low', x: 1.5 }],
+['out', '나중에 선생님이\n전학 간 학교에 전화를 해 봤대요.', { x: 1 }],
+['out', '그 아이는 잘 지낸다고 했어요.\n아주 건강하게요.'],
+['out', '그런데 이상한 말을 하더래요.', { x: 1 }],
+['black', '“아까 수학 시간에요,\n누가 제 번호를 계속 불렀어요.”', { s: 'low', x: 1.5 }],
+['black', '“그래서 대답했는데….\n그 뒤로 누가, 자꾸 다음 번호를 물어봐요.”', { s: 'heart', x: 2.5 }],
+['black', '그 반은 졸업할 때까지\n뽑기를 쓰지 않았대요.', { x: 1.5 }],
+['black', '그런데 이 칠판에도,\n발표자 뽑기가 있죠?', { x: 2 }],
+['black', '한번 눌러 보세요, 선생님.\n번호가 나와도….', { x: 1.5 }],
+['black', '대답은,\n하지 마세요.', { big: 1, s: 'hit', x: 4 }],
+];
+const S5 = [
+['out', '이건 오송고 기숙사,\n오송학사에서 있었던 이야기예요.'],
+['dorm', '네 명이 한방을 쓰는,\n복도 맨 끝 방이었어요.', { x: 1 }],
+['hall', '오송학사 사감은\n김광직 선생님.'],
+['hall', '점호 시간이면 손전등 하나 들고\n방마다 직접 세어 보는 분이었어요.', { s: 'step' }],
+['hall', '한 명이라도 안 맞으면,\n맞을 때까지 다시 세셨대요.', { x: 1 }],
+['dorm', '그날도 점호가 끝나고,\n불이 꺼졌어요.'],
+['dorm', '새벽 두 시.', { s: 'low', x: 1.5 }],
+['dorm', '누가 문을 두드렸어요.', { w: 1, s: 'knock', x: 1.5 }],
+['dorm', '“얘들아, 나 사감이다.\n문 열고 나와라.”', { w: 1, x: 1 }],
+['dorm', '김광직 선생님 목소리였어요.\n그런데 좀, 떨리는 것 같았어요.', { w: 1, x: 1 }],
+['dorm', '문 쪽 침대 아이가\n일어나서 손잡이를 잡았어요.', { w: 1, s: 'heart' }],
+['dorm', '그때, 벽에 붙은\n인터폰이 울렸어요.', { w: 1, s: 'ring', x: 1.5 }],
+['dorm', '“얘들아. 나 사감인데,\n지금 1층 사감실이거든.”', { w: 1, s: 'low', x: 1 }],
+['dorm', '똑같은 목소리였어요.', { w: 1, x: 1.5 }],
+['dorm', '“방금 복도 화면을 봤는데\n너희 방 앞에, 누가 서 있다.”', { w: 1, s: 'heart', x: 1.5 }],
+['black', '“문,\n열지 마.”', { big: 1, s: 'hit', x: 2.5 }],
+['dorm', '아이는 손잡이에서\n천천히 손을 뗐어요.', { w: 1, s: 'heart', x: 1 }],
+['dorm', '문밖에서 또 두드렸어요.\n이번엔 더 세게.', { w: 1, s: 'knock', x: 1 }],
+['dorm', '“빨리 나와! 얼른!”', { w: 1, s: 'knock', x: 1.5 }],
+['dorm', '인터폰이 속삭였어요.\n“조용히. 없는 척해.”', { w: 1, s: 'low', x: 1.5 }],
+['dorm', '네 명은 이불을 뒤집어쓰고\n숨을 참았어요.', { w: 1, s: 'heart', x: 1 }],
+['dorm', '한참 뒤에\n두드리는 소리가 멈췄어요.', { w: 1, x: 1 }],
+['dorm', '하지만 문 밑의 그림자는,\n아침까지 그대로였대요.', { w: 1, s: 'low', x: 2 }],
+['hall', '해가 뜨고, 아이들이\n겨우 문을 열었어요.', { x: 1 }],
+['hall', '문 앞에 의자를 놓고,\n김광직 선생님이 앉아 계셨어요.', { x: 1 }],
+['hall', '손전등을 쥔 채로.\n밤새, 한숨도 못 주무신 얼굴로요.', { x: 1 }],
+['hall', '“너희 괜찮아?\n그렇게 부르는데 왜 안 나왔어.”'],
+['dorm', '“선생님이 나오지 말라고 하셨잖아요.\n인터폰으로요.”', { x: 1 }],
+['hall', '선생님 얼굴이 굳었어요.', { s: 'heart', x: 1.5 }],
+['hall', '“나는 밤새\n이 문 앞에 있었는데.”', { s: 'low', x: 1.5 }],
+['hall', '“그리고 그 방 인터폰은,\n작년에 떼어 냈어.”', { s: 'heart', x: 2 }],
+['dorm', '벽을 돌아봤어요.\n나사 구멍 네 개만, 남아 있었어요.', { h: 1, s: 'low', x: 2.5 }],
+['black', '“선생님, 그럼 어젯밤엔\n왜 나오라고 하신 거예요?”', { x: 1.5 }],
+['hall', '“새벽에 한 번 더 돌다가,\n문틈으로 너희 방을 세어 봤거든.”', { s: 'heart', x: 1 }],
+['hall', '“세 번을 다시 셌어.\n아무리 세어도.”', { s: 'heart', x: 2 }],
+['black', '“다섯 명이\n누워 있더라.”', { big: 1, red: 1, s: 'hit', x: 3 }],
+['black', '문 열지 말라던 목소리는,\n방 안에 있었던 거예요.', { s: 'heart', x: 2 }],
+['hall', '그날 이후로 김광직 선생님은\n점호를 꼭 두 번씩 하신대요.', { s: 'step', x: 1 }],
+['black', '그러니까 오늘 밤, 문밖에서\n사감 선생님이 부르시면.', { x: 1.5 }],
+['black', '그냥,\n나가세요.', { big: 1, x: 2 }],
+['black', '안에 있는 게,\n더 위험하니까.', { big: 1, s: 'hit', x: 4 }],
+];
+const STORIES = [
+  { t: '서른두 번째', d: '비 오는 밤 자습 시간. 서른한 명뿐인 교실에서 칠판이 말한다. 재석 32명.', bg: 'out', S: S1 },
+  { t: '없는 층', d: '1층에서 4층까지는 일흔두 칸. 그런데 그 아이는, 아흔여섯 칸을 올라갔다.', bg: 'stairs', S: S2 },
+  { t: '다음에 올 수', d: '채점하던 수학 선생님 앞에 놓인 이름 없는 답안지. 마지막 답은 숫자 다섯 개였다.', bg: 'desk', S: S3 },
+  { t: '17번', d: '발표자 뽑기가 자꾸 전학 간 아이의 번호를 부른다. 확률이 0이 된 다음에도.', bg: 'room', S: S4 },
+  { t: '오송학사 점호', d: '새벽 두 시, 사감 선생님이 문을 두드린다. 그런데 인터폰에서도 사감 선생님 목소리가 들린다.', bg: 'dorm', S: S5 },
+];
 // ───────── 그림 ─────────
 let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const rain = (x, y, w, h, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = x + R() * w, b = y - 100 + R() * 100; for (let j = b; j < y + h; j += 100) d += `M${a | 0} ${j | 0}l-3 ${26 + (i % 4) * 8}`; } return `<path class="rain" d="${d}" stroke="#a9c3c4" stroke-opacity=".32" stroke-width="2" fill="none"/>`; };
@@ -160,9 +355,11 @@ function seats(chairs) {
       if (chairs) s += `<path d="M-62 0H62V14H-62zM-54 14h8v80h-8zM46 14h8v80h-8z" fill="${tone}"/><path d="M-34-12H34V0H-34zM-34-78h7v66h-7zM27-78h7v66h-7zM-30-30H30v-9H-30z" fill="${tone}" stroke="#4d5d59" stroke-width="1.5"/>`;
       else {
         if (g) s += `<g class="g2" fill="#0f1716"><path d="M2 62V10q0-34 34-36q32 2 32 36V62z"/><path d="M14-46q0-30 23-30t23 30q0 26-23 28q-23-2-23-28z"/><path d="M12-44q-2-36 25-36t25 36l5 46h-14l-32 0h-14z"/></g>`;
+        const em = r === 2 && c === 1; if (em) s += '<g class="who1">';
         s += `<path d="M-50 70V16q0-38 50-40q50 2 50 40V70z" fill="${tone}"/><ellipse cy="-44" rx="${25 + (c % 3)}" ry="29" fill="${tone}"/>`;
         if ((c * 5 + r * 3) % 4 === 1) s += `<path d="M-27-46q0-32 27-32t27 32v34h-54z" fill="${tone}"/>`;
         s += `<path class="lit" d="M-24-54q6-20 24-20t24 20" stroke="#8fa8a0" stroke-opacity=".55" stroke-width="3" fill="none"/>`;
+        if (em) s += '</g>';
         s += `<path d="M-44 36H44V74H-44z" fill="#0e1615"/><path d="M-44 36H44v5H-44z" fill="#51625d" opacity=".7"/>`;
       }
       s += '</g>';
@@ -184,7 +381,29 @@ function hall() {
   return svg('hall', `<rect width="1600" height="900" fill="#1d2827"/><path d="M0 0L700 330V500L0 900z" fill="#2a3735"/><path d="M1600 0L900 330V500L1600 900z" fill="#222e2d"/><path d="M0 900L700 500H900L1600 900z" fill="#33413e"/><path d="M0 0L700 330H900L1600 0z" fill="#141c1c"/><path d="M700 330H900V500H700z" fill="#0a0f0f"/>${d}
   <path d="M760 352h80v26h-80z" fill="#2f9e63"/><path d="M730 500h140l130 400H600z" fill="#2f9e63" opacity=".1"/><path d="M787 500v-64q0-12 13-14q13 2 13 14v64z" fill="#030505"/><circle cx="800" cy="411" r="10" fill="#030505"/>`);
 }
-$('stage').innerHTML = out() + room(0) + room(1) + hall() + '<div id="shade"></div><div id="text" aria-live="polite"></div>';
+function stairs() {
+  let d = ''; for (let k = 0; k < 11; k++) { const y = 860 - k * 46, w = 560 - k * 30, v = 26 + k * -1.2; d += `<path d="M${800 - w} ${y}H${800 + w}V${y + 48}H${800 - w}z" fill="rgb(${v + 8},${v + 20},${v + 19})"/><path d="M${800 - w} ${y}H${800 + w}v9H${800 - w}z" fill="rgb(${62 - k * 3},${82 - k * 4},${78 - k * 4})"/>`; }
+  return svg('stairs', `<rect width="1600" height="900" fill="#1f2b2a"/><path d="M0 0H1600L1050 300H550z" fill="#111918"/><path d="M550 300H1050V420H550z" fill="#050808"/><path d="M0 0L550 300V400L240 908H0z" fill="#2b3937"/><path d="M1600 0L1050 300V400L1360 908H1600z" fill="#243130"/>${d}
+  <path d="M150 700L545 330M1450 700L1055 330" stroke="#5b706a" stroke-width="16" stroke-linecap="round"/><path d="M240 616V830M350 513V700M450 420V560M1360 616V830M1250 513V700M1150 420V560" stroke="#465853" stroke-width="8"/>
+  <path d="M776 420v-54q0-14 24-16q24 2 24 16v54z" fill="#121a19"/><circle cx="800" cy="336" r="14" fill="#121a19"/><path d="M1180 60h150v74h-150z" fill="#cfd6c6"/><text x="1255" y="115" text-anchor="middle" font-size="52" class="ui" fill="#1b2423">계단</text>`);
+}
+function desk() {
+  return svg('desk', `<rect width="1600" height="900" fill="#0b1010"/><path d="M0 330H1600V900H0z" fill="#3a2c20"/><path d="M0 330H1600v14H0z" fill="#6b523a"/><path d="M800 -60L250 900H1350z" fill="#f3dfa6" opacity=".12"/><ellipse cx="800" cy="560" rx="620" ry="250" fill="#f3dfa6" opacity=".13"/>
+  <path d="M150 330V120h22v210zM100 330h122v18H100z" fill="#1a2322"/><path d="M161 130L330 60l10 18L170 150z" fill="#1a2322"/><path d="M300 40l110 60-40 60-120-50z" fill="#2f6b55"/>
+  <path d="M1150 300l250 30-20 250-260-30z" fill="#b9b19c"/><path d="M1140 290l250 30-20 250-260-30z" fill="#d8d0ba"/>
+  <path d="M470 70H1130V760H470z" fill="#1d150e" opacity=".5" transform="translate(16 18)"/><path d="M470 70H1130V760H470z" fill="#ece5d0"/><path d="M510 150H1090M510 235H1090M510 320H1090M510 405H1090M510 490H1090M510 575H1090" stroke="#a9b3a6" stroke-width="2"/>
+  <g id="paper"></g><path d="M1175 640l190-70 8 20-190 72-26 4z" fill="#c93625"/>`);
+}
+function dorm() {
+  const bed = (x, f) => { let b = ''; for (const y of [330, 580]) b += `<path d="M${x} ${y}h430v26H${x}z" fill="#5a4a38"/><path d="M${x + 8} ${y - 34}h414v34H${x + 8}z" fill="#6f7f7a"/><path d="M${f ? x + 330 : x + 18} ${y - 62}h82v30h-82z" fill="#a9b3aa"/><ellipse cx="${f ? x + 366 : x + 62}" cy="${y - 66}" rx="28" ry="24" fill="#151d1c"/><path d="M${f ? x + 322 : x + 108} ${y - 26}q${f ? -30 : 30}-62 ${f ? -110 : 110}-56t${f ? -196 : 196} 30v26z" fill="${y < 400 ? '#3d5551' : '#34494a'}"/>`; return b + `<path d="M${x - 14} 190h18v560h-18zM${x + 426} 190h18v560h-18z" fill="#43382b"/>`; };
+  return svg('dorm', `<g transform="translate(0 -140)"><rect width="1600" height="1040" fill="#202b2b"/><path d="M0 700H1600V1040H0z" fill="#2a2620"/>
+  <path d="M640 150H920V704H640z" fill="#151d1c"/><path d="M656 166H904V696H656z" fill="#4a3b2b"/><path d="M684 200H876V400H684zM684 440H876V660H684z" fill="#403325"/><circle cx="880" cy="440" r="11" fill="#b9b19c"/>
+  <path d="M656 688H904V704H656z" fill="#f3dfa6"/><path d="M656 704H904L980 780H580z" fill="#f3dfa6" opacity=".16"/><g class="wait"><path d="M720 688h44v16h-44zM796 688h44v16h-44z" fill="#0b1010"/><path d="M720 704h44l-14 76h-60zM796 704h44l30 76h-60z" fill="#0b1010" opacity=".6"/></g>
+  <g class="phone"><path d="M962 300h64v110h-64z" fill="#cfd3c6"/><path d="M972 310h18v90h-18z" fill="#8e958a"/><circle cx="1010" cy="330" r="7" fill="#d8402f"/><path d="M981 400q-6 60 22 70t18-60" stroke="#8e958a" stroke-width="4" fill="none"/></g>
+  <g class="hole" fill="#070a0a"><path d="M962 300h64v110h-64z" fill="#2b3837"/><circle cx="970" cy="308" r="4"/><circle cx="1018" cy="308" r="4"/><circle cx="970" cy="402" r="4"/><circle cx="1018" cy="402" r="4"/></g>
+  ${bed(110, 0)}${bed(1070, 1)}<path d="M1100 700q4-58 40-60q38 2 42 60z" fill="#0b1111"/><circle cx="1141" cy="632" r="22" fill="#0b1111"/></g>`);
+}
+$('stage').innerHTML = out() + dorm() + room(0) + room(1) + hall() + stairs() + desk() + '<div id="shade"></div><div id="text" aria-live="polite"></div>';
 { // 비추는 원은 둘이 앉은 자리 한가운데로
   const m = /translate\((-?\d+) (-?\d+)\)/.exec($('gs').getAttribute('transform'));
   $('spotg').innerHTML = `<path d="M-2000-2000H4000V3000H-2000zM${+m[1] + 15 - 190} ${+m[2]}a190 190 0 0 0 380 0a190 190 0 0 0-380 0z" fill="#050707" fill-opacity=".94"/><circle cx="${+m[1] + 15}" cy="${m[2]}" r="190" fill="#bfe0d2" opacity=".26"/>`;
@@ -193,9 +412,11 @@ $('stage').removeAttribute('aria-hidden');
 function board(b, off) {
   const g = $('board'); g.textContent = '';
   const t = (x, y, size, cls, fill, s) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', size); e.setAttribute('class', cls); e.setAttribute('fill', fill); e.textContent = s; g.appendChild(e); };
-  if (Array.isArray(b)) { t(800, 168, 40, 'ui', '#b9d3c8', '재석'); t(800, 312, 150, 'ui', off ? '#ff6a55' : '#fff', b[0] + '명'); }
+  if (Array.isArray(b) && b.length > 1) { t(800, 168, 40, 'ui', '#b9d3c8', b[0]); t(800, 312, 150, 'ui', off ? '#ff6a55' : '#fff', b[1]); }
+  else if (Array.isArray(b)) { t(800, 168, 40, 'ui', '#b9d3c8', '재석'); t(800, 312, 150, 'ui', off ? '#ff6a55' : '#fff', b[0] + '명'); }
   else if (b) t(800, 260, b.length > 13 ? 84 : 112, 'pen', '#f4f1e4', b);
 }
+function paper(a) { $('paper').innerHTML = (a || []).map((x, k) => `<text x="540" y="${140 + k * 85}" font-size="82" class="pen" fill="${/점|\+|정답|\?/.test(x) ? '#b5291b' : '#1d2530'}">${x}</text>`).join(''); }
 // ───────── 소리 (파일 없이 즉석 합성) ─────────
 let ac = null, master, sound = true, talk = true;
 function audio() {
@@ -217,13 +438,18 @@ function fx(k) {
   if (k === 'chalk') for (let i = 0; i < 7; i++) burst(2600 + Math.random() * 900, 0.09, 0.25, i * 0.17);
   if (k === 'tick') for (let i = 0; i < 3; i++) burst(500, 0.08, 0.5, i * 0.9);
   if (k === 'heart') for (let i = 0; i < 4; i++) { tone(62, 38, 0.2, 0.7, 'sine', i); tone(56, 36, 0.2, 0.5, 'sine', i + 0.26); }
+  if (k === 'step') for (let i = 0; i < 4; i++) burst(190, 0.14, 0.9, i * 0.75);
+  if (k === 'run') for (let i = 0; i < 12; i++) burst(210, 0.1, 0.9, i * 0.24);
+  if (k === 'knock') for (let i = 0; i < 3; i++) { tone(150, 70, 0.14, 0.9, 'triangle', i * 0.32); burst(420, 0.07, 0.7, i * 0.32); }
+  if (k === 'ring') for (let i = 0; i < 14; i++) tone(i % 2 ? 880 : 1100, i % 2 ? 879 : 1099, 0.1, 0.2, 'square', i * 0.09 + (i > 6 ? 0.6 : 0));
+  if (k === 'bell') [659, 523, 587, 392].forEach((f, i) => tone(f, f * 0.995, 1.3, 0.22, 'sine', i * 0.55));
   if (k === 'low') { tone(98, 46, 2.8, 0.4, 'triangle'); tone(104, 49, 2.8, 0.25, 'triangle'); }
   if (k === 'hit') { tone(120, 30, 2.4, 0.9); tone(233, 220, 2.6, 0.12, 'sawtooth'); tone(247, 233, 2.6, 0.12, 'sawtooth'); burst(300, 0.6, 0.6); }
 }
 // ───────── 낭독: 칠판 앱의 음성 → 없으면 브라우저 음성 ─────────
 let speaking = false, ended = -1, sayId = 0;   // ended: 목소리가 끝난 시각(초, 그 줄 기준). -1 이면 아직/모름
 function hush() { sayId++; speaking = false; ended = -1; try { if (window.AndroidApp && AndroidApp.stopSpeak) AndroidApp.stopSpeak(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
-function speak(s) {
+function speak(s) {   // 숫자 시각·번호는 그대로 두면 음성이 알아서 읽음
   hush(); if (!talk) return; const my = sayId; s = s.replace(/[“”]/g, '').replace(/\n/g, ' ');
   try { if (window.AndroidApp && AndroidApp.speak) { AndroidApp.speak(s, 0.95); return; } } catch (e) {}
   try {
@@ -233,41 +459,67 @@ function speak(s) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-// ───────── 진행: 전체가 정확히 5분이 되도록 줄 길이에 따라 시간 배분 ─────────
-const raw = S.map(([, t, o]) => 1.3 + t.replace(/\s/g, '').length * 0.16 + ((o && o.x) || 0));
-const sum = raw.reduce((a, b) => a + b, 0), dur = raw.map((x) => x * 300 / sum), start = []; dur.reduce((a, b, i) => (start[i] = a, a + b), 0);
+// ───────── 진행: 줄 길이에 따라 시간 배분 ─────────
+let S = S1, dur = [], start = [], total = 1, cur = 0;
+function load(k) {
+  S = STORIES[k].S; const raw = S.map(([, t, o]) => 1.3 + t.replace(/\s/g, '').length * 0.16 + ((o && o.x) || 0)), sum = raw.reduce((a, b) => a + b, 0);
+  dur = raw; total = sum; start = []; dur.reduce((a, b, i) => (start[i] = a, a + b), 0);
+}
 let i = -1, t = 0, on = false, last = 0;
 function show(n) {
   i = n; t = 0; const [sc, text, o = {}] = S[n], st = $('stage');
   st.classList.toggle('cut', !!(o.s === 'hit' || o.off || (S[n - 1] && S[n - 1][2] && S[n - 1][2].s === 'hit')));
   st.querySelectorAll('svg').forEach((v) => v.classList.toggle('on', v.id === 's-' + sc));
-  if (sc === 'room') { $('s-room').classList.toggle('off', !!o.off); board(o.b, o.off); $('spotg').setAttribute('visibility', o.spot ? 'inherit' : 'hidden'); }
+  if (sc === 'room') { $('s-room').classList.toggle('off', !!o.off); $('s-room').classList.toggle('empty', o.e === 1); $('s-room').classList.toggle('came', o.e === 2); $('s-room').classList.toggle('nog', S !== S1); board(o.b, o.off); $('spotg').setAttribute('visibility', o.spot ? 'inherit' : 'hidden'); }
   st.classList.toggle('spot', !!o.spot);
+  if (sc === 'desk') paper(o.p);
+  $('s-dorm').classList.toggle('stand', !!o.w); $('s-dorm').classList.toggle('gone', !!o.h);
   $('text').className = (o.big ? 'big ' : '') + (o.red ? 'red' : '');
   const p = document.createElement('p'); p.textContent = text; $('text').replaceChildren(p);
   fx(o.s); speak(text); draw();
 }
-function draw() { const e = Math.min(300, start[i] + Math.min(t, dur[i])), r = Math.ceil(300 - e); $('prog').firstElementChild.style.transform = `scaleX(${e / 300})`; $('clock').textContent = (r / 60 | 0) + ':' + String(r % 60).padStart(2, '0'); }
+function draw() { const e = Math.min(total, start[i] + Math.min(t, dur[i])), r = Math.ceil(total - e); $('prog').firstElementChild.style.transform = `scaleX(${e / total})`; $('clock').textContent = (r / 60 | 0) + ':' + String(r % 60).padStart(2, '0'); }
 function play(v) { on = v; last = performance.now(); $('play').textContent = v ? '멈춤' : '계속'; if (!v) hush(); if (ac) v && sound ? ac.resume() : ac.suspend(); }
 function go(n) { if (n < 0) return; if (n >= S.length) { end(); return; } show(n); if (!on) hush(); }
-function end() { play(false); i = -1; $('bar').hidden = true; $('intro').hidden = false; $('go').textContent = '처음부터 다시'; $('text').replaceChildren(); $('stage').querySelectorAll('svg').forEach((v) => v.classList.toggle('on', v.id === 's-out')); }
+function end() { play(false); if (ac && sound) ac.resume(); i = -1; $('bar').hidden = true; $('text').replaceChildren(); $('stage').classList.remove('spot', 'cut'); home(cur); }
+// ───────── 고르기 화면 ─────────
+$('row').innerHTML = STORIES.map((x, k) => `<button type="button" id="c${k}" aria-pressed="false">${$('s-' + x.bg).outerHTML.replace(/ (id|class)="(?!pen|ui|wait|hole)[^"]*"/g, '')}<b>${x.t}</b></button>`).join('');
+function home(k) {
+  cur = k; const x = STORIES[k]; $('home').hidden = false;
+  $('info').querySelector('h2').textContent = x.t; $('info').querySelector('p').textContent = x.d;
+  STORIES.forEach((_, j) => $('c' + j).setAttribute('aria-pressed', j === k));
+  if (x.bg === 'room') { $('s-room').setAttribute('class', 'empty nog off'); board(PK('17번'), 1); $('spotg').setAttribute('visibility', 'hidden'); } if (x.bg === 'desk') paper(['9:47', '9:51', '9:54', '9:56', '9:57']);
+  $('stage').querySelectorAll('svg').forEach((v) => v.classList.toggle('on', v.id === 's-' + x.bg));
+}
+function start1() { load(cur); $('home').hidden = true; $('bar').hidden = false; audio(); play(true); show(0); }
+STORIES.forEach((_, k) => { $('c' + k).onclick = () => { if (k === cur) start1(); else { home(k); $('c' + k).scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } }; });
+// ───────── 첫 인사: 소리를 낼 수 있으면 바로, 브라우저가 막으면 한 번 눌러서 ─────────
+let greeted = false;
+function greet() {
+  if (greeted) return; greeted = true; $('tap').hidden = true; $('hi').classList.add('go');
+  if (ac) { tone(70, 48, 2.2, 0.8); tone(140, 139, 3, 0.18, 'triangle'); burst(1200, 1.6, 0.12); }
+  setTimeout(() => speak('전민근 선생님, 안녕하세요!'), 500);
+  setTimeout(bye, 4300);
+}
+function bye() { $('hi').classList.add('bye'); if ($('home').hidden && i < 0) home(0); }
+$('hi').onclick = () => { if (greeted) bye(); else { audio(); greet(); } };
+audio(); setTimeout(() => { if (greeted) return; if (ac && ac.state === 'running') greet(); else $('tap').hidden = false; }, 700);
 setInterval(() => { if (!on || i < 0) return; const n = performance.now(); t += Math.min(1, (n - last) / 1000); last = n; draw(); const hold = 0.7 + ((S[i][2] && S[i][2].x) || 0);   // 목소리가 끝나면 여운을 두고 다음 줄로 (목소리를 못 쓰면 정해 둔 시간대로)
   if (ended >= 0 ? t >= ended + hold : t >= dur[i] && !(speaking && t < dur[i] + 15)) go(i + 1); }, 200);
 function setTalk() { talk = !talk; $('say').setAttribute('aria-pressed', talk); $('say0').setAttribute('aria-pressed', talk); if (!talk) hush(); else if (on && i >= 0) speak(S[i][1]); }
 try { speechSynthesis.getVoices(); } catch (e) {}   // 음성 목록 미리 불러오기
-$('go').onclick = () => { $('intro').hidden = true; $('bar').hidden = false; audio(); play(true); show(0); };
+$('go').onclick = start1; $('list').onclick = end;
 $('say').onclick = $('say0').onclick = setTalk;
-$('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); if (ac) sound && on ? ac.resume() : ac.suspend(); };
+$('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); if (ac) sound && (on || i < 0) ? ac.resume() : ac.suspend(); };
 $('play').onclick = () => { play(!on); if (on && talk) speak(S[i][1]); };
 $('prev').onclick = () => go(i - 1); $('next').onclick = () => go(i + 1);
 $('stage').onclick = () => { if (i >= 0) go(i + 1); };
 const embed = window.parent !== window && /embed=1/.test(location.search);
 function exit() { hush(); if (embed) window.parent.postMessage('ghost-exit', location.origin); }
 if (embed) { $('exit').hidden = false; $('exit').onclick = exit; }
-addEventListener('pagehide', hush);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') return exit(); if (i < 0 || e.target.closest('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === 'ArrowRight' || e.key === 'Enter') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === ' ') { e.preventDefault(); $('play').click(); } });
-$('s-out').classList.add('on');
-window.__ghost = { go, S, dur };
+addEventListener('pagehide', hush); if (/embed=1/.test(location.search)) $('home').style.paddingTop = '80px';
+addEventListener('keydown', (e) => { if (e.key === 'Escape') return i >= 0 ? end() : exit(); if (!greeted) return $('hi').click(); if (i < 0 || e.target.closest('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === 'ArrowRight' || e.key === 'Enter') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === ' ') { e.preventDefault(); $('play').click(); } });
+window.__ghost = { go, STORIES, load, start1, home, get S() { return S; }, get dur() { return dur; } };
 }
 </script>
 </body>
