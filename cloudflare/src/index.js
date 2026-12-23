@@ -2141,7 +2141,7 @@ export default {
       const body = ASSETS['/cheer.html'].body.replace('<title>2-6 기말고사 응원</title>', `<title>${ttl}</title>`).replace(/(<meta charset="?utf-8"?>)/i, '$1' + meta);   // charset 다음에 넣어야 앞쪽 1KB 안에서 인코딩을 먼저 읽는 크롤러도 안전
       return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     }
-    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
+    const a = ASSETS[url.pathname === '/' ? '/index.html' : url.pathname === '/cheer' ? '/cheer.html' : url.pathname === '/year' ? '/year.html' : url.pathname === '/ghost' ? '/ghost.html' : url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname];
     if (!a) return new Response('Not found', { status: 404 });
     const isImmut = url.pathname === '/three.min.js' || (url.searchParams.has('v') && a.type.indexOf('text/html') !== 0);
     const cc = url.pathname === '/game/subjects.json' ? 'public, max-age=300, stale-while-revalidate=3600' : (isImmut ? 'public, max-age=31536000, immutable' : 'no-cache');

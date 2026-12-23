@@ -3064,7 +3064,7 @@
       btn('🌙 다크', function () { send('theme', { theme: 'dark' }, '다크 모드'); }),
       btn('☀ 라이트', function () { send('theme', { theme: 'light' }, '라이트 모드'); })
     ]));
-    body.appendChild(sec('화면 전환', MODES.map(function (m) { var b = btn(m[1], function () { send('mode', { m: m[0], view: m[2] }, m[1] + ' 화면'); }); modeBtns[m[0] + (m[2] || '')] = b; return b; })));
+    body.appendChild(sec('화면 전환', MODES.map(function (m) { var b = btn(m[1], function () { send('mode', { m: m[0], view: m[2] }, m[1] + ' 화면'); }); modeBtns[m[0] + (m[2] || '')] = b; return b; }).concat([btn('👻 괴담', function () { send('mode', { m: 'game', g: 'ghost' }, '괴담 화면'); })])));
     body.appendChild(sec('자리 바꾸기', [btn('🔀 자리 섞기', function () { send('seat', { action: 'shuffle' }, '자리 섞기'); }), btn('↺ 처음 배치', function () { send('seat', { action: 'reset' }, '처음 배치'); }), btn('🔢 번호순', function () { send('seat', { action: 'num' }, '번호순'); })]));
     var gn = h('input', { type: 'number', class: 'rc-in', min: '2', max: '10', value: '6', inputmode: 'numeric' });
     body.appendChild(sec('발표자 · 모둠', [btn('🎲 발표자 뽑기', function () { send('pick', { action: 'go' }, '발표자 뽑기'); }), btn('처음부터', function () { send('pick', { action: 'reset' }, '뽑기 초기화'); }), gn, h('span', { text: '모둠' }), btn('🔀 모둠 섞기', function () { send('group', { n: +gn.value || 6 }, '모둠 나누기'); })]));

@@ -3265,6 +3265,16 @@
     f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#0b0b1a'; document.body.appendChild(f); tftFrame = f;
     window.addEventListener('message', onTftMsg);
   }
+  // 괴담(전체 화면 이야기, /ghost). 나가기는 iframe 안 버튼이 메시지로 알려 줌
+  var ghostFrame = null, ghostOpts = null;
+  function closeGhost() { if (ghostFrame) { try { ghostFrame.remove(); } catch (e) {} ghostFrame = null; } window.removeEventListener('message', onGhostMsg); try { if (window.AndroidApp && window.AndroidApp.stopSpeak) window.AndroidApp.stopSpeak(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+  function onGhostMsg(ev) { if (ev.origin !== location.origin || ev.data !== 'ghost-exit') return; var o = ghostOpts; closeGhost(); if (o && o.onExit) { try { o.onExit(); } catch (e) {} } }
+  function ghost(opts) {
+    if (ghostFrame) return; closeAll(); ghostOpts = opts || null;
+    var f = document.createElement('iframe'); f.src = '/ghost?embed=1'; f.allow = 'autoplay; fullscreen'; f.title = '오송고 괴담';
+    f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:8000;background:#080b0c'; document.body.appendChild(f); ghostFrame = f;
+    window.addEventListener('message', onGhostMsg);
+  }
   var unrailedWrap = null, unrailedSpec = null;
   function closeUnrailed(opts) {
     if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
@@ -3379,7 +3389,8 @@
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || i < 4; }).filter(function (g) { return !(KIO && (g[1] === '수강신청 체스' || g[1] === '맞드라이브 탁구')); });
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }],
+     ['👻', '오송고 괴담', '불 끄고 함께 듣는 5분짜리 무서운 이야기 (목소리로 읽어 줘요)', function () { ghost(opts); }]].filter(function (x, i) { return !hubLite || i < 4; }).filter(function (g) { return !(KIO && (g[1] === '수강신청 체스' || g[1] === '맞드라이브 탁구')); });
     if (isAdmin) games.push(['🚂', '언레일드 2 (관리자)', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }]);
     games.forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);
@@ -3481,6 +3492,7 @@
     if (unrailedWrap) { try { unrailedWrap.remove(); } catch (e) {} unrailedWrap = null; }
     if (unrailedSpec) { try { unrailedSpec.close(); } catch (e) {} unrailedSpec = null; }
     if (tftFrame) { try { tftFrame.remove(); } catch (e) {} tftFrame = null; }
+    if (ghostFrame) closeGhost();
     if (hubOpen) { try { hubOpen.remove(); } catch (e) {} hubOpen = null; }
   }
   function active() {
@@ -3494,8 +3506,9 @@
     if (unrailedSpec) return '언레일드 2 (중계)';
     if (unrailedWrap) return '언레일드 2';
     if (tftFrame) return '수강신청 체스';
+    if (ghostFrame) return '오송고 괴담';
     if (hubOpen) return '미니게임 메뉴';
     return '';
   }
-  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, brick: brickGame, swipe: swipeGame, pingpong: pingpongGame, hub: hub, closeAll: closeAll, active: active };
+  window.Game26 = { show: show, circle: circle, fortress: fortress, seq: seqGame, brick: brickGame, swipe: swipeGame, pingpong: pingpongGame, ghost: ghost, hub: hub, closeAll: closeAll, active: active };
 })();

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko" style="color-scheme:dark">
+<head>
+<meta charset="utf-8">
+<title>오송고 괴담 서른두 번째</title>
+<meta name="claude:search" content="오송고를 배경으로 지어낸 5분짜리 학교 괴담. 불 꺼진 교실 그림 위로 이야기가 한 줄씩 자동으로 넘어가고, 화면을 눌러 넘기거나 멈출 수 있다. 빗소리와 낭독을 켤 수 있는 전자칠판용 무서운 이야기, 비주얼 노벨 형식.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&family=Song+Myung&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#080b0c;color:#f1ede2;font:400 18px/1.6 "Gowun Batang","Nanum Myeongjo","Noto Serif KR",serif;overflow:hidden;word-break:keep-all;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:pointer}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;visibility:hidden;transition:opacity 1.6s,visibility 0s 1.6s}
+#stage svg.on{opacity:1;visibility:visible;transition:opacity 1.6s}
+#stage.cut svg{transition:none}
+#shade{position:absolute;inset:auto 0 0;height:52%;background:linear-gradient(transparent,#080b0cd9 45%,#080b0c 80%);pointer-events:none}
+#text{position:absolute;left:6vw;right:6vw;bottom:clamp(84px,13vh,150px);min-height:3em;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:clamp(24px,min(3.5vw,6.2vh),76px);line-height:1.45;pointer-events:none;white-space:pre-line}
+#text p{margin:0;animation:in .9s both}
+#text.big{top:0;bottom:0;align-items:center;font-size:clamp(30px,min(5vw,9vh),110px)}
+#text.big p{font-family:"Song Myung","Gowun Batang",serif}
+#text.red p{color:#ff5a48}
+@keyframes in{from{opacity:0;transform:translateY(.25em)}}
+.rain{animation:fall .75s linear infinite}
+@keyframes fall{from{transform:translateY(-100px)}to{transform:translateY(0)}}
+.pen{font-family:"Nanum Pen Script","Gowun Batang",cursive}
+.ui{font-family:system-ui,"Noto Sans KR",sans-serif;font-weight:700}
+.spot #shade{opacity:0}.spot #gs .g2{fill:#d8402f}
+.off .lamp,.off .lit{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:0 max(16px,3vw) 14px;display:flex;align-items:center;gap:10px;z-index:3}
+#prog{flex:1;height:4px;background:#ffffff2e;border-radius:2px;overflow:hidden}
+#prog i{display:block;height:100%;width:100%;background:#d8402f;transform:scaleX(0);transform-origin:0 0}
+#clock{font:600 15px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#c9c4b6;min-width:3em;text-align:right}
+button{font:600 16px/1 system-ui,"Noto Sans KR",sans-serif;color:#f1ede2;background:#1b2221;border:1px solid #47514e;border-radius:8px;min-height:46px;padding:0 16px;cursor:pointer;white-space:nowrap}
+button:hover{background:#2a3331}
+button:focus-visible{outline:3px solid #ffb3a8;outline-offset:2px}
+button[aria-pressed=true]{background:#e9e3d2;color:#14100c;border-color:#e9e3d2}
+#exit{position:fixed;top:14px;right:max(16px,2vw);z-index:5}
+#intro{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:0 6vw clamp(40px,9vh,110px);background:linear-gradient(transparent 20%,#080b0ce8 78%)}
+h1{font:400 clamp(52px,min(10vw,19vh),210px)/1 "Song Myung","Gowun Batang",serif;margin:0 0 .2em}
+#intro p{margin:0 0 1.2em;font-size:clamp(18px,min(2vw,3.6vh),38px);line-height:1.5;max-width:32em}
+#intro div{display:flex;flex-wrap:wrap;gap:12px}
+#intro button{min-height:clamp(52px,8vh,84px);font-size:clamp(17px,min(1.7vw,3vh),30px);padding:0 1.3em}
+#go{background:#c93625;border-color:#c93625;color:#fff}
+#go:hover{background:#e04a38}
+[hidden]{display:none!important}
+@media(max-width:640px){#bar{flex-wrap:wrap}#prog{order:-1;flex:1 0 100%}#bar button{flex:1;padding:0 8px;font-size:15px}#text{bottom:112px}}
+@media(prefers-reduced-motion:reduce){.rain,#text p{animation:none}#stage svg{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<div id="intro">
+  <h1>서른두 번째</h1>
+  <p>오송고 괴담. 5분짜리 지어낸 이야기입니다.<br>불을 끄고, 소리를 켜고, 함께 봐 주세요.</p>
+  <div><button id="go" type="button">이야기 시작</button><button id="say0" type="button" aria-pressed="true">목소리로 읽어 주기</button></div>
+</div>
+<div id="bar" hidden>
+  <button id="prev" type="button">이전</button>
+  <button id="play" type="button">멈춤</button>
+  <button id="next" type="button">다음</button>
+  <div id="prog"><i></i></div><span id="clock">5:00</span>
+  <button id="snd" type="button" aria-pressed="true">소리</button>
+  <button id="say" type="button" aria-pressed="true">낭독</button>
+</div>
+<button id="exit" type="button" hidden>나가기</button>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+// ───────── 이야기 ─────────
+// [장면, 글, 옵션]  장면: out 학교 밖 / room 교실 / chairs 의자 올린 교실 / hall 복도 / black 암전
+// 옵션: b 칠판 글(배열이면 재석 화면), off 정전, big 큰 글씨, red 빨강, x 추가로 머무는 초, s 효과음, spot 그 자리 비추기
+const S = [
+['out', '전민근 선생님, 안녕하세요!', { big: 1, x: 1.5 }],
+['out', '오늘은 선생님께 들려드릴\n이야기가 하나 있어요.'],
+['out', '수학 이야기예요.\n…아마도요.', { x: 1 }],
+['out', '오송고에는, 선생님들끼리만\n조용히 하는 이야기가 하나 있어요.'],
+['out', '몇 해 전 겨울이었대요.\n기말고사가 끝난, 딱 이맘때.'],
+['out', '비가 왔고, 4층에 불 켜진 교실은\n하나뿐이었어요.', { x: 1 }],
+['room', '그 반은 밤까지 남아 자습을 하고 있었어요.', { b: '자습' }],
+['room', '감독은 수학 선생님.\n조용한 게 심심했는지, 칠판에 이렇게 썼대요.', { b: '' }],
+['room', '“비둘기집 원리.”', { b: '비둘기집 원리', s: 'chalk' }],
+['room', '“비둘기가 열한 마리, 집이 열 개.\n모두 집에 들어갔다면?”', { b: '비둘기 11, 집 10' }],
+['room', '“적어도 한 집에는,\n두 마리가 같이 들어가 있는 거야.”', { b: '적어도 한 집에는 둘', s: 'chalk', x: 1 }],
+['room', '아이들은 웃었어요.\n“쌤, 그건 너무 당연하잖아요.”', { b: '적어도 한 집에는 둘' }],
+['room', '선생님도 웃었어요.\n“당연한 게 제일 무서운 거야.”', { b: '적어도 한 집에는 둘', x: 1 }],
+['room', '아홉 시가 조금 넘었을 때.\n칠판 화면이 혼자 바뀌었어요.', { b: [32], s: 'low', x: 1 }],
+['room', '재석 32명.', { b: [32], x: 1.5 }],
+['room', '맨 앞자리 아이가 말했어요.\n“쌤, 저거 틀렸는데요. 저희 서른한 명이에요.”', { b: [32] }],
+['room', '선생님이 손가락으로 세어 봤어요.\n하나, 둘, 셋, 넷….', { b: [32], s: 'tick' }],
+['room', '스물아홉도, 서른도 아니고\n정확히 서른하나.', { b: [32] }],
+['room', '빈자리는 없었어요.\n서 있는 사람도 없었고요.', { b: [32], x: 1 }],
+['room', '새로고침을 했어요.', { b: '…' }],
+['room', '재석 32명.', { b: [32], s: 'low', x: 1.5 }],
+['room', '“고장이네. 그럼 번호를 불러 보자.\n앞에서부터, 하나씩.”', { b: [32] }],
+['room', '“하나.” “둘.” “셋.”\n목소리가 뒤로, 뒤로 넘어갔어요.', { b: [32], s: 'tick' }],
+['room', '“스물아홉.”\n“서른.”\n“서른하나.”', { b: [32], x: 1 }],
+['room', '거기서 끝나야 했어요.', { b: [32], x: 1.5 }],
+['black', '“서른둘.”', { big: 1, s: 'hit', x: 2.5 }],
+['room', '정전이었어요.\n칠판만, 켜져 있었어요.', { b: [32], off: 1, x: 1 }],
+['room', '아무도 움직이지 못했어요.\n빗소리만 들렸죠.', { b: [32], off: 1, s: 'heart', x: 1 }],
+['room', '그때 뒷자리에서 누가 속삭였어요.\n“야, 좀 비켜 봐. 좁아.”', { b: [32], off: 1, s: 'heart' }],
+['room', '옆에서 대답했어요.\n“나 너한테 안 붙었는데.”', { b: [32], off: 1, s: 'heart', x: 2 }],
+['black', '그리고, 불이 들어왔어요.', { x: 1 }],
+['room', '교탁 앞에서 선생님이\n배를 잡고 웃고 있었어요.', { b: [32] }],
+['room', '“서른둘은 나지, 나!\n선생님까지 세면 서른두 명이잖아.”', { b: [32] }],
+['room', '비명이 터지고, 욕이 나올 뻔하고,\n다들 한참을 웃었어요.', { b: [32] }],
+['room', '학생 서른한 명, 선생님 한 명.\n합쳐서 서른둘. 칠판이 맞았던 거예요.', { b: '31 + 1 = 32', s: 'chalk', x: 1 }],
+['out', '열 시. 아이들은 우산을 쓰고\n집으로 돌아갔어요.', { x: 1 }],
+['hall', '선생님은 혼자 남아\n교실을 정리했어요.'],
+['chairs', '의자를 하나씩 책상 위로 올렸죠.\n버릇처럼, 세면서요.', { s: 'tick' }],
+['chairs', '스물여덟.\n스물아홉.\n서른.', { s: 'tick', x: 1 }],
+['chairs', '그런데 올릴 의자가,\n더는 없었어요.', { s: 'low', x: 2 }],
+['chairs', '다시 세어도 서른 개.\n책상도, 서른 개.', { x: 1 }],
+['hall', '선생님은 교무실로 가서\n출석부를 폈어요.'],
+['black', '2학년. 재적 30명.', { big: 1, s: 'low', x: 2 }],
+['black', '처음부터, 서른 명이었어요.\n그 반은.', { x: 1.5 }],
+['black', '그런데 왜 아무도\n이상하다고 하지 않았을까요?', { x: 1 }],
+['black', '의자는 서른 개.\n앉아 있던 아이는 서른한 명.', { s: 'heart', x: 1 }],
+['black', '빈자리는 없었고,\n서 있는 사람도 없었어요.', { s: 'heart', x: 1.5 }],
+['black', '그렇다면,', { s: 'heart', x: 1 }],
+['black', '적어도 한 의자에는\n둘이 앉아 있었다.', { big: 1, red: 1, s: 'hit', x: 3 }],
+['room', '사실 여러분도, 아까부터\n보고 있었어요.', { b: '', off: 1, x: 1 }],
+['room', '이 자리요.', { b: '', off: 1, spot: 1, s: 'low', x: 4 }],
+['hall', '선생님이 교실로 뛰어갔을 때,\n칠판에는 새 기록이 한 줄 떠 있었대요.'],
+['room', '이탈 1명.\n사유, 다른 반으로.', { b: '이탈 1명 · 다른 반으로', off: 1, s: 'low', x: 2 }],
+['black', '그 뒤로 매년 겨울이면,\n어느 반인가 한 명이 많아진대요.', { x: 1 }],
+['black', '자, 이제 불을 켜기 전에.\n선생님, 이 교실도 한번 세어 주세요.', { x: 2 }],
+['black', '서른한 명에 선생님까지,\n서른둘이면 딱 맞아요. 안심하세요.', { x: 2 }],
+['black', '그런데, 의자는\n세어 보셨어요?', { big: 1, s: 'hit', x: 5 }],
+];
+// ───────── 그림 ─────────
+let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const rain = (x, y, w, h, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = x + R() * w, b = y - 100 + R() * 100; for (let j = b; j < y + h; j += 100) d += `M${a | 0} ${j | 0}l-3 ${26 + (i % 4) * 8}`; } return `<path class="rain" d="${d}" stroke="#a9c3c4" stroke-opacity=".32" stroke-width="2" fill="none"/>`; };
+const svg = (id, body) => `<svg id="s-${id}" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
+function out() {
+  let w = '';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 14; c++) {
+    const on = r === 0 && (c === 8 || c === 9), x = 215 + c * 86, y = 262 + r * 88;
+    w += `<rect x="${x}" y="${y}" width="66" height="50" fill="${on ? '#f3d98b' : '#121b1d'}"/><path d="M${x + 33} ${y}v50" stroke="#29383a" stroke-width="4"/>`;
+    if (on) w += `<path d="M${x + 8} ${y + 50}q9-24 18 0M${x + 40} ${y + 50}q9-22 18 0" fill="#5a4520"/>`;
+  }
+  return svg('out', `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0d1719"/><stop offset="1" stop-color="#35494a"/></linearGradient></defs>
+  <rect width="1600" height="900" fill="url(#sky)"/><path d="M0 520Q220 380 460 470T980 430T1600 480V900H0z" fill="#22312f"/>
+  <path d="M170 220H1450V640H170z" fill="#2c3a3b"/><path d="M1270 220H1450V640H1270z" fill="#202c2d"/><path d="M150 200H1470V226H150z" fill="#3f5051"/><path d="M700 130H900V200H700z" fill="#2c3a3b"/><circle cx="800" cy="164" r="22" fill="#cdd3c4"/><path d="M800 164V149M800 164h10" stroke="#1a2020" stroke-width="4"/>${w}
+  <path d="M890 312L700 660H1240L1040 312z" fill="#f3d98b" opacity=".07"/>
+  <path d="M0 640H1600V900H0z" fill="#131c1c"/><path d="M730 640H870L980 900H620z" fill="#263231"/>
+  <g fill="#0b1112"><path d="M60 900V470h14v430zM1530 900V430h16v470z"/><path d="M67 330q-110 60-80 190q80 60 160 0q30-130-80-190zM1538 270q-140 80-100 240q100 70 200 0q40-160-100-240z"/></g>${rain(0, 0, 1600, 900, 90)}`);
+}
+// 교실: 뒤에서 앞을 본 모습. 책상 30개(5줄 × 6), 한 자리에만 머리가 둘
+const GX = 4, GY = 2;
+function seats(chairs) {
+  let s = '';
+  for (let r = 0; r < 5; r++) {
+    const k = 0.52 + r * 0.13, y = 432 + r * 52 + r * r * 5, tone = ['#33423f', '#2b3836', '#23302e', '#1b2625', '#141d1c'][r];
+    for (let c = 0; c < 6; c++) {
+      const x = 800 + (c - 2.5) * (168 + r * 34), g = r === GY && c === GX;
+      s += `<g transform="translate(${x | 0} ${y | 0}) scale(${k.toFixed(2)})"${g ? ' id="' + (chairs ? 'cg' : 'gs') + '"' : ''}>`;
+      if (chairs) s += `<path d="M-62 0H62V14H-62zM-54 14h8v80h-8zM46 14h8v80h-8z" fill="${tone}"/><path d="M-34-12H34V0H-34zM-34-78h7v66h-7zM27-78h7v66h-7zM-30-30H30v-9H-30z" fill="${tone}" stroke="#4d5d59" stroke-width="1.5"/>`;
+      else {
+        if (g) s += `<g class="g2" fill="#0f1716"><path d="M2 62V10q0-34 34-36q32 2 32 36V62z"/><path d="M14-46q0-30 23-30t23 30q0 26-23 28q-23-2-23-28z"/><path d="M12-44q-2-36 25-36t25 36l5 46h-14l-32 0h-14z"/></g>`;
+        s += `<path d="M-50 70V16q0-38 50-40q50 2 50 40V70z" fill="${tone}"/><ellipse cy="-44" rx="${25 + (c % 3)}" ry="29" fill="${tone}"/>`;
+        if ((c * 5 + r * 3) % 4 === 1) s += `<path d="M-27-46q0-32 27-32t27 32v34h-54z" fill="${tone}"/>`;
+        s += `<path class="lit" d="M-24-54q6-20 24-20t24 20" stroke="#8fa8a0" stroke-opacity=".55" stroke-width="3" fill="none"/>`;
+        s += `<path d="M-44 36H44V74H-44z" fill="#0e1615"/><path d="M-44 36H44v5H-44z" fill="#51625d" opacity=".7"/>`;
+      }
+      s += '</g>';
+    }
+  }
+  return s;
+}
+function room(chairs) {
+  const id = chairs ? 'chairs' : 'room';
+  let win = ''; for (const x of [60, 1330]) win += `<g transform="translate(${x} 120)"><path d="M0 0H210V270H0z" fill="#1c2c30"/><path d="M0 0H210V270H0zM105 0V270" stroke="#53635f" stroke-width="9" fill="none"/></g>`;
+  return svg(id, `<defs><radialGradient id="spot"><stop offset=".35" stop-color="#050707" stop-opacity="0"/><stop offset="1" stop-color="#050707" stop-opacity=".94"/></radialGradient></defs>
+  <rect width="1600" height="900" fill="#17201f"/><g class="lamp"><rect width="1600" height="420" fill="#4a5b55"/><path d="M0 420H1600V900H0z" fill="#37413b"/><path d="M0 0H1600L1320 70H280z" fill="#5d6e67"/><path d="M430 24H700L690 40H450zM900 24H1170L1150 40H910z" fill="#f4f1d8"/></g>
+  ${win}<g>${rain(64, 124, 202, 262, 12)}${rain(1334, 124, 202, 262, 12)}</g><path d="M0 390H1600V424H0z" fill="#17201f" opacity=".6"/><path d="M0 0H1600V116H0z" fill="#17201f" opacity="${chairs ? .5 : .12}"/>
+  <path d="M340 84H1260V372H340z" fill="#0d1413"/><path d="M356 100H1244V356H356z" fill="${chairs ? '#0f1b19' : '#123a33'}"/>
+  ${chairs ? '' : '<g id="board"></g>'}${seats(chairs)}${chairs ? '<rect width="1600" height="900" fill="#0a1011" opacity=".35"/>' : '<g id="spotg" visibility="hidden"><circle r="2000" fill="none"/><rect id="spotr" x="-2400" y="-2400" width="4800" height="4800" fill="none"/></g>'}`);
+}
+function hall() {
+  let d = ''; [[60, 300], [330, 470], [490, 575]].forEach(([a, b], i) => { const t = (x) => 150 + (x / 700) * 210, u = (x) => 900 - (x / 700) * 400; d += `<path d="M${a} ${t(a) + 60}L${b} ${t(b) + 40}V${u(b)}L${a} ${u(a)}z" fill="#0f1817"/><path d="M${1600 - a} ${t(a)}L${1600 - b} ${t(b)}V${u(b) - 90}L${1600 - a} ${u(a) - 210}z" fill="#3b5355"/>`; });
+  return svg('hall', `<rect width="1600" height="900" fill="#1d2827"/><path d="M0 0L700 330V500L0 900z" fill="#2a3735"/><path d="M1600 0L900 330V500L1600 900z" fill="#222e2d"/><path d="M0 900L700 500H900L1600 900z" fill="#33413e"/><path d="M0 0L700 330H900L1600 0z" fill="#141c1c"/><path d="M700 330H900V500H700z" fill="#0a0f0f"/>${d}
+  <path d="M760 352h80v26h-80z" fill="#2f9e63"/><path d="M730 500h140l130 400H600z" fill="#2f9e63" opacity=".1"/><path d="M787 500v-64q0-12 13-14q13 2 13 14v64z" fill="#030505"/><circle cx="800" cy="411" r="10" fill="#030505"/>`);
+}
+$('stage').innerHTML = out() + room(0) + room(1) + hall() + '<div id="shade"></div><div id="text" aria-live="polite"></div>';
+{ // 비추는 원은 둘이 앉은 자리 한가운데로
+  const m = /translate\((-?\d+) (-?\d+)\)/.exec($('gs').getAttribute('transform'));
+  $('spotg').innerHTML = `<path d="M-2000-2000H4000V3000H-2000zM${+m[1] + 15 - 190} ${+m[2]}a190 190 0 0 0 380 0a190 190 0 0 0-380 0z" fill="#050707" fill-opacity=".94"/><circle cx="${+m[1] + 15}" cy="${m[2]}" r="190" fill="#bfe0d2" opacity=".26"/>`;
+}
+$('stage').removeAttribute('aria-hidden');
+function board(b, off) {
+  const g = $('board'); g.textContent = '';
+  const t = (x, y, size, cls, fill, s) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', size); e.setAttribute('class', cls); e.setAttribute('fill', fill); e.textContent = s; g.appendChild(e); };
+  if (Array.isArray(b)) { t(800, 168, 40, 'ui', '#b9d3c8', '재석'); t(800, 312, 150, 'ui', off ? '#ff6a55' : '#fff', b[0] + '명'); }
+  else if (b) t(800, 260, b.length > 13 ? 84 : 112, 'pen', '#f4f1e4', b);
+}
+// ───────── 소리 (파일 없이 즉석 합성) ─────────
+let ac = null, master, sound = true, talk = true;
+function audio() {
+  if (ac) { ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+    const n = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(); src.buffer = n; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = ac.createGain(); g.gain.value = 0.09;
+    src.connect(f); f.connect(g); g.connect(master); src.start(); audio.noise = n;
+    for (const q of [55, 55.7, 82]) { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.value = q; v.gain.value = 0.05; o.connect(v); v.connect(master); o.start(); }
+  } catch (e) { ac = null; }
+}
+function tone(f0, f1, len, vol, type, at) { const t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.05); }
+function burst(freq, len, vol, at) { const t = ac.currentTime + (at || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = audio.noise; f.type = 'bandpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + len); }
+function fx(k) {
+  if (!ac || !sound || !k) return;
+  if (k === 'chalk') for (let i = 0; i < 7; i++) burst(2600 + Math.random() * 900, 0.09, 0.25, i * 0.17);
+  if (k === 'tick') for (let i = 0; i < 3; i++) burst(500, 0.08, 0.5, i * 0.9);
+  if (k === 'heart') for (let i = 0; i < 4; i++) { tone(62, 38, 0.2, 0.7, 'sine', i); tone(56, 36, 0.2, 0.5, 'sine', i + 0.26); }
+  if (k === 'low') { tone(98, 46, 2.8, 0.4, 'triangle'); tone(104, 49, 2.8, 0.25, 'triangle'); }
+  if (k === 'hit') { tone(120, 30, 2.4, 0.9); tone(233, 220, 2.6, 0.12, 'sawtooth'); tone(247, 233, 2.6, 0.12, 'sawtooth'); burst(300, 0.6, 0.6); }
+}
+// ───────── 낭독: 칠판 앱의 음성 → 없으면 브라우저 음성 ─────────
+let speaking = false, ended = -1, sayId = 0;   // ended: 목소리가 끝난 시각(초, 그 줄 기준). -1 이면 아직/모름
+function hush() { sayId++; speaking = false; ended = -1; try { if (window.AndroidApp && AndroidApp.stopSpeak) AndroidApp.stopSpeak(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} }
+function speak(s) {
+  hush(); if (!talk) return; const my = sayId; s = s.replace(/[“”]/g, '').replace(/\n/g, ' ');
+  try { if (window.AndroidApp && AndroidApp.speak) { AndroidApp.speak(s, 0.95); return; } } catch (e) {}
+  try {
+    const u = new SpeechSynthesisUtterance(s); u.lang = 'ko-KR'; u.rate = 0.92; u.pitch = 0.8;
+    const v = speechSynthesis.getVoices().find((v) => /^ko/i.test(v.lang)); if (v) u.voice = v;
+    u.onstart = () => { if (my === sayId) speaking = true; }; u.onend = u.onerror = () => { if (my === sayId) { if (speaking) ended = t; speaking = false; } };
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+// ───────── 진행: 전체가 정확히 5분이 되도록 줄 길이에 따라 시간 배분 ─────────
+const raw = S.map(([, t, o]) => 1.3 + t.replace(/\s/g, '').length * 0.16 + ((o && o.x) || 0));
+const sum = raw.reduce((a, b) => a + b, 0), dur = raw.map((x) => x * 300 / sum), start = []; dur.reduce((a, b, i) => (start[i] = a, a + b), 0);
+let i = -1, t = 0, on = false, last = 0;
+function show(n) {
+  i = n; t = 0; const [sc, text, o = {}] = S[n], st = $('stage');
+  st.classList.toggle('cut', !!(o.s === 'hit' || o.off || (S[n - 1] && S[n - 1][2] && S[n - 1][2].s === 'hit')));
+  st.querySelectorAll('svg').forEach((v) => v.classList.toggle('on', v.id === 's-' + sc));
+  if (sc === 'room') { $('s-room').classList.toggle('off', !!o.off); board(o.b, o.off); $('spotg').setAttribute('visibility', o.spot ? 'inherit' : 'hidden'); }
+  st.classList.toggle('spot', !!o.spot);
+  $('text').className = (o.big ? 'big ' : '') + (o.red ? 'red' : '');
+  const p = document.createElement('p'); p.textContent = text; $('text').replaceChildren(p);
+  fx(o.s); speak(text); draw();
+}
+function draw() { const e = Math.min(300, start[i] + Math.min(t, dur[i])), r = Math.ceil(300 - e); $('prog').firstElementChild.style.transform = `scaleX(${e / 300})`; $('clock').textContent = (r / 60 | 0) + ':' + String(r % 60).padStart(2, '0'); }
+function play(v) { on = v; last = performance.now(); $('play').textContent = v ? '멈춤' : '계속'; if (!v) hush(); if (ac) v && sound ? ac.resume() : ac.suspend(); }
+function go(n) { if (n < 0) return; if (n >= S.length) { end(); return; } show(n); if (!on) hush(); }
+function end() { play(false); i = -1; $('bar').hidden = true; $('intro').hidden = false; $('go').textContent = '처음부터 다시'; $('text').replaceChildren(); $('stage').querySelectorAll('svg').forEach((v) => v.classList.toggle('on', v.id === 's-out')); }
+setInterval(() => { if (!on || i < 0) return; const n = performance.now(); t += Math.min(1, (n - last) / 1000); last = n; draw(); const hold = 0.7 + ((S[i][2] && S[i][2].x) || 0);   // 목소리가 끝나면 여운을 두고 다음 줄로 (목소리를 못 쓰면 정해 둔 시간대로)
+  if (ended >= 0 ? t >= ended + hold : t >= dur[i] && !(speaking && t < dur[i] + 15)) go(i + 1); }, 200);
+function setTalk() { talk = !talk; $('say').setAttribute('aria-pressed', talk); $('say0').setAttribute('aria-pressed', talk); if (!talk) hush(); else if (on && i >= 0) speak(S[i][1]); }
+try { speechSynthesis.getVoices(); } catch (e) {}   // 음성 목록 미리 불러오기
+$('go').onclick = () => { $('intro').hidden = true; $('bar').hidden = false; audio(); play(true); show(0); };
+$('say').onclick = $('say0').onclick = setTalk;
+$('snd').onclick = () => { sound = !sound; $('snd').setAttribute('aria-pressed', sound); if (ac) sound && on ? ac.resume() : ac.suspend(); };
+$('play').onclick = () => { play(!on); if (on && talk) speak(S[i][1]); };
+$('prev').onclick = () => go(i - 1); $('next').onclick = () => go(i + 1);
+$('stage').onclick = () => { if (i >= 0) go(i + 1); };
+const embed = window.parent !== window && /embed=1/.test(location.search);
+function exit() { hush(); if (embed) window.parent.postMessage('ghost-exit', location.origin); }
+if (embed) { $('exit').hidden = false; $('exit').onclick = exit; }
+addEventListener('pagehide', hush);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') return exit(); if (i < 0 || e.target.closest('button') && /^( |Enter)$/.test(e.key)) return; if (e.key === 'ArrowRight' || e.key === 'Enter') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === ' ') { e.preventDefault(); $('play').click(); } });
+$('s-out').classList.add('on');
+window.__ghost = { go, S, dur };
+}
+</script>
+</body>
+</html>
