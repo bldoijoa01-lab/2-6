@@ -3382,15 +3382,16 @@
     var isAdmin = !!(window.DATA && window.DATA.me && window.DATA.me.admin);
     var row = el('div', 'gm-hubrow');
     var KIO = !!opts.kiosk;
-    var games = [['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
+    var games = [
+     ['👻', '오송고 괴담', '불 끄고 골라 듣는 무서운 이야기 5편 (목소리로 읽어 줘요)', function () { ghost(opts); }],
+     ['♟️', '수강신청 체스', '오송고 110과목 롤토체스! 방을 만들고 친구들과 같은 판으로 6학기 졸업 도전', function () { openTft('', opts); }],
      ['🏓', '맞드라이브 탁구', '각자 패드에서 1:1 실시간 대결! AI 연습·칠판 생중계', function () { closeHub(); pingpongGame({ onExit: opts.onExit }); }],
      ['⚔️', '2인 대전', '한 화면을 반으로 나눠 마주 보고 결투 (🔥 눌러서 발사)', function () { show({}); }],
      ['⭕', '원 그리기', '한 번에 원을 그려 정확도(%) 도전!', function () { circle({}); }],
      ['💣', '포트리스', '번갈아 대포를 쏴서 상대 탱크를 맞혀요 (바람·지형 파괴)', function () { fortress({}); }],
      ['🧠', '기억력 테스트', '반짝이는 순서를 기억해서 똑같이 눌러요 (3×3)', function () { seqGame({}); }],
      ['🧱', '스와이프 벽돌깨기', '끌어서 조준하고 놓으면 공이 줄줄이! 숫자 벽돌을 깨고 오래 버텨요', function () { swipeGame({}); }],
-     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }],
-     ['👻', '오송고 괴담', '불 끄고 골라 듣는 무서운 이야기 5편 (목소리로 읽어 줘요)', function () { ghost(opts); }]].filter(function (x, i) { return !hubLite || i < 4; }).filter(function (g) { return !(KIO && (g[1] === '수강신청 체스' || g[1] === '맞드라이브 탁구')); });
+     ['🏓', '클래식 벽돌깨기', '패들로 공을 튕기는 옛날 벽돌깨기 (멀티볼·폭탄·레이저)', function () { brickGame({}); }]].filter(function (x, i) { return !hubLite || (i > 0 && i < 5); }).filter(function (g) { return !(KIO && (g[1] === '수강신청 체스' || g[1] === '맞드라이브 탁구')); });
     if (isAdmin) games.push(['🚂', '언레일드 2 (관리자)', '달리는 기차 앞에서 선로 깔기! 협동·1v1·2v2 대전·보스전', function () { openUnrailed(opts); }]);
     games.forEach(function (g) {
       var b = el('button', 'gm-hubb'); b.type = 'button'; b.appendChild(el('div', 'gm-hube', g[0])); b.appendChild(el('b', null, g[1])); b.appendChild(el('small', null, g[2])); b.addEventListener('click', g[3]); row.appendChild(b);

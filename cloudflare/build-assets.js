@@ -45,6 +45,16 @@ if (fs.existsSync(gameHtmlPath)) {
   });
   if (html1 !== html0) fs.writeFileSync(gameHtmlPath, html1);
 }
+// public/index.html 의 파일.(js|css)?v=... 도 내용 해시로 자동 갱신: ?v= 가 그대로면 칠판·폰이 1년 캐시된 옛 파일을 계속 씀
+const idxPath = path.join(__dirname, 'public/index.html');
+{
+  const h0 = fs.readFileSync(idxPath, 'utf8');
+  const h1 = h0.replace(/(["'])([a-zA-Z0-9_.-]+\.(?:js|css))\?v=[^"']*\1/g, (m, q, f) => {
+    const fp = path.join(__dirname, 'public', f);
+    return fs.existsSync(fp) ? q + f + '?v=' + crypto.createHash('sha1').update(fs.readFileSync(fp)).digest('hex').slice(0, 8) + q : m;
+  });
+  if (h1 !== h0) fs.writeFileSync(idxPath, h1);
+}
 // public/game/ → ../game/ 미러 동기화
 if (MIRROR) {
   const mirrorDir = path.resolve(__dirname, '../game');

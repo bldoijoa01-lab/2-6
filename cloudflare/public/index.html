@@ -107,7 +107,7 @@
 })();
 </script>
 <link rel="preload" href="/fonts/pretendard-1.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261215h">
+<link rel="stylesheet" href="style.css?v=f38ab94e">
 </head>
 <body class="locked">
 <noscript><div style="padding:24px;font:16px sans-serif">이 화면은 자바스크립트가 필요해요. 브라우저 설정에서 자바스크립트를 켜 주세요.</div></noscript>
@@ -176,7 +176,7 @@
 <script src="electives.js"></script>
 <script src="conv9.js"></script>
 <script src="demo.js"></script>
-<script src="board.js?v=20261117t"></script>
+<script src="board.js?v=1b603382"></script>
 <script>
 /* 무거운 스크립트(칠판 화면 84KB·미니게임 100KB)는 쓸 때만 내려받아 학생 폰의 첫 화면을 가볍게 */
 (function () {
@@ -185,11 +185,11 @@
     fns.forEach(function (f) { stub[f] = function () { var a = arguments; if (!loading) loading = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { loading = null; no(); }; document.head.appendChild(s); }); loading.then(function () { var real = window[name]; if (real && real !== stub) real[f].apply(real, a); }); }; });
     window[name] = stub;
   }
-  lazy('Kiosk26', 'kiosk.js?v=20261215g', ['start']);
-  lazy('Game26', 'game.js?v=20261214a', ['hub', 'show', 'circle', 'fortress', 'pingpong']);
+  lazy('Kiosk26', 'kiosk.js?v=362671de', ['start']);
+  lazy('Game26', 'game.js?v=b6939761', ['hub', 'show', 'circle', 'fortress', 'seq', 'brick', 'swipe', 'pingpong', 'ghost']);
 })();
 </script>
 <script src="grade.js"></script>
-<script src="app.js?v=20261215d"></script>
+<script src="app.js?v=5e9ab5cc"></script>
 </body>
 </html>
